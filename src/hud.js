@@ -1,0 +1,724 @@
+/* PROTOTYPE - NOT FOR PRODUCTION
+   Question: Can quiet sailing and one-chance encounters share a readable interface?
+   Date: 2026-12-07 */
+(() => {
+  "use strict";
+
+  const chart = {
+    shelf: { type: "Open water", color: "#b8deb3", fill: "#355548" },
+    kelp: { type: "Kelp beds", color: "#bad185", fill: "#4e5d39" },
+    shoal: { type: "Shallow water", color: "#e5ca8c", fill: "#647653" },
+    current: { type: "Strong current", color: "#accfef", fill: "#345d66" },
+    trench: { type: "Deep water", color: "#b8afe5", fill: "#242d4c" }
+  };
+  const panels = {
+    hold: ["Below deck", "Cargo hold"],
+    dock: ["Shore leave", "Outfitter"],
+    tackle: ["On deck", "Tackle"],
+    journal: ["Voyage records", "Field journal"],
+    settings: ["Hushwater", "Options"]
+  };
+  const hotkeys = { i: "hold", o: "dock", q: "tackle", j: "journal" };
+  const icons = (id) => '<svg aria-hidden="true"><use href="#h-icon-' + id + '"/></svg>';
+  const attr = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+  const clamp = (value, lower, upper) => Math.max(lower, Math.min(upper, value));
+  const fieldName = (entry, fallback) => entry?.name ?? entry ?? fallback;
+  const button = (name, action, id, { primary = false, disabled = false } = {}) =>
+    '<button type="button" class="hud-action' + (primary ? ' hud-primary' : '') + '" data-hud-action="' + action +
+    '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + attr(name) + '</button>';
+  const row = (title, subtitle, actions = "") =>
+    '<div class="hud-row hud-row-choices"><div><div class="hud-row-name">' + attr(title) + '</div>' +
+    (subtitle ? '<span class="hud-row-sub">' + attr(subtitle) + '</span>' : '') +
+    '</div>' + (actions ? '<div class="hud-row-actions">' + actions + '</div>' : '') + '</div>';
+  const definition = (label, value) => value ? '<dt>' + attr(label) + '</dt><dd>' + attr(value) + '</dd>' : "";
+
+  function create({ world, onStyle, onNewVoyage, onAudio, style = "pastel", audio = true, art = {} }) {
+    const el = (id) => document.getElementById(id);
+    const root = el("hush-hud");
+    const dialog = el("hud-dialog");
+    const body = el("hud-dialog-body");
+    const notice = el("hud-dialog-notice");
+    const radar = el("hud-radar");
+    const map = radar.getContext("2d");
+    const radial = el("hud-radial");
+    const prompt = el("hud-prompt");
+    const catchTray = el("hud-catch");
+    const toastList = el("hud-toast-list");
+    const dockButton = root.querySelector('[data-hud-panel="dock"]');
+    const getWorld = typeof world === "function" ? world : () => world;
+    const catalog = () => globalThis.HushWorld;
+    let openPanel = null;
+    let outfitterTab = "craft";
+    let journalEntry = null;
+    let confirmingNew = false;
+    let rmbStart = null;
+    let radialChoices = [];
+    let lastFish = null;
+    let currentStyle = style === "flat" ? "flat" : "pastel";
+    let audioEnabled = audio;
+    let field = [];
+    let lastField = -1;
+    let lastRadar = -1;
+    let lastClocks = -1;
+    let uiTime = 0;
+    let catchEnds = -1;
+    let noticeEnds = -1;
+    let lastPrompt = "";
+    let lastBiome = null;
+    let previousWorld = null;
+    let depthValue = null;
+    let panelSignature = "";
+    let radialSelection = null;
+    const toasts = [];
+
+    function picture(id) {
+      const source = typeof art === "function" ? art(id) : art[id];
+      return source ? '<img src="' + attr(source) + '" alt="" draggable="false">' : icons("fish");
+    }
+
+    function toast(message, { tone = "normal", duration = 3.6 } = {}) {
+      if (!message || toasts.some((entry) => entry.node.textContent === message)) return;
+      const node = document.createElement("div");
+      node.className = "hud-toast";
+      node.dataset.tone = tone;
+      node.textContent = message;
+      toastList.append(node);
+      toasts.push({ node, until: uiTime + duration });
+      if (toasts.length > 3) toasts.shift().node.remove();
+      if (dialog.open) {
+        notice.textContent = message;
+        notice.hidden = false;
+        noticeEnds = uiTime + duration;
+      }
+    }
+
+    function clearCatch() {
+      catchTray.hidden = true;
+      lastFish = null;
+      catchEnds = -1;
+    }
+
+    function takeCatch(id) {
+      const fish = catalog().species?.[id];
+      if (!fish) return;
+      lastFish = id;
+      catchEnds = uiTime + 18;
+      el("hud-catch-name").textContent = fish.name;
+      el("hud-catch-art").innerHTML = picture(id);
+      el("hud-catch-actions").innerHTML = button("Harvest", "harvest", id, { primary: true }) +
+        (fish.companion && !getWorld().state.tamed[id] ? button("Tame", "tame", id) : "");
+      catchTray.hidden = false;
+    }
+
+    function event(e) {
+      if (!e) return;
+      if (e.type === "catch") {
+        takeCatch(e.species);
+      } else if (!["cast", "bite", "tug", "passive"].includes(e.type)) {
+        const danger = ["damage", "escape", "wreck", "boss"].includes(e.type);
+        const good = ["harvest", "tame", "discovery", "purchase", "dock"].includes(e.type);
+        toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
+      }
+    }
+
+    function showPrompt(copy, icon = "hook", className = "") {
+      const signature = copy + icon + className;
+      if (lastPrompt === signature) return;
+      lastPrompt = signature;
+      el("hud-prompt-text").textContent = copy;
+      el("hud-prompt-icon").setAttribute("href", "#h-icon-" + icon);
+      prompt.className = "hud-prompt" + (className ? " " + className : "");
+    }
+
+    function updateStatus(w) {
+      const s = w.state;
+      const b = s.boat;
+      const biome = chart[s.biome] || chart.shelf;
+      if (lastBiome !== s.biome) {
+        el("hud-biome").textContent = fieldName(catalog().biomes[s.biome], "The Verdant Shelf");
+        el("hud-biome-type").textContent = biome.type;
+        el("hud-biome-dot").style.background = biome.color;
+        lastBiome = s.biome;
+      }
+      const depth = s.line ? Math.round((s.line.depth ?? 0) * 100) : null;
+      if (depthValue !== depth) {
+        depthValue = depth;
+        const text = el("hud-chart-depth");
+        text.hidden = depth === null;
+        text.textContent = depth === null ? "" : "Line at " + depth + "% depth";
+      }
+      const hull = clamp(b.hull / Math.max(1, b.maxHull), 0, 1);
+      const hullLabel = Math.ceil(b.hull) + " / " + b.maxHull;
+      if (el("hud-hull-count").textContent !== hullLabel) el("hud-hull-count").textContent = hullLabel;
+      el("hud-hull-meter").style.transform = "scaleX(" + hull + ")";
+      el("hud-hull-meter").closest(".hud-vitals").classList.toggle("hud-hull-low", hull < 0.4);
+      dockButton.classList.toggle("hud-at-port", w.atPort());
+      el("hud-boss").hidden = !s.boss?.active;
+      if (s.boss?.active) {
+        el("hud-boss-name").textContent = catalog().species.drowncoil.name;
+        el("hud-boss-meter").style.transform = "scaleX(" + clamp(s.boss.health / s.boss.maxHealth, 0, 1) + ")";
+      }
+
+      if (s.line?.phase === "bite") showPrompt("A bite! Click to hook", "spark", "hud-biting");
+      else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
+      else if (s.boss?.active && s.gear.harpoon > 0) showPrompt("Press H to harpoon", "harpoon", "hud-danger");
+      else if (s.boss?.active) showPrompt("Paddle back to calmer water", "wave", "hud-danger");
+      else if (s.line) showPrompt("Watch the float", "hook");
+      else if (s.blocked) showPrompt("This water needs upgraded gear", "lock");
+      else if (w.atPort()) showPrompt("Open the outfitter with O", "anchor");
+      else showPrompt("Cast near a shoal", "hook");
+    }
+
+    function cacheChart(w) {
+      const { x, y } = w.state.boat;
+      const fieldNext = [];
+      for (let rowIndex = 0; rowIndex < 20; rowIndex += 1) {
+        for (let column = 0; column < 20; column += 1) {
+          const dx = column * 8.4 + 4.2 - 84;
+          const dy = rowIndex * 8.4 + 4.2 - 84;
+          if (Math.hypot(dx, dy) > 87) continue;
+          const id = w.biomeAt(x + dx * 11.8, y + dy * 11.8);
+          fieldNext.push([column * 8.4, rowIndex * 8.4, (chart[id] || chart.shelf).fill]);
+        }
+      }
+      field = fieldNext;
+    }
+
+    function radarIcon(x, y, kind, color, size) {
+      map.save();
+      map.translate(x, y);
+      map.strokeStyle = color;
+      map.fillStyle = color;
+      map.lineWidth = 1.1;
+      map.beginPath();
+      if (kind === "dock") {
+        map.moveTo(0, -6);
+        map.lineTo(0, 5);
+        map.moveTo(-3, -1);
+        map.lineTo(3, -1);
+        map.moveTo(-5, 1);
+        map.quadraticCurveTo(-4, 6, 0, 5);
+        map.quadraticCurveTo(4, 6, 5, 1);
+        map.stroke();
+      } else if (kind === "diamond") {
+        map.moveTo(0, -size);
+        map.lineTo(size, 0);
+        map.lineTo(0, size);
+        map.lineTo(-size, 0);
+        map.closePath();
+        map.stroke();
+      } else {
+        map.arc(0, 0, size, 0, Math.PI * 2);
+        map.fill();
+      }
+      map.restore();
+    }
+
+    function drawRadar(w) {
+      if (!map) return;
+      const s = w.state;
+      const origin = 84;
+      const r = 81;
+      const position = (entity) => [origin + (entity.x - s.boat.x) / 11.8, origin + (entity.y - s.boat.y) / 11.8];
+      map.clearRect(0, 0, 168, 168);
+      map.save();
+      map.beginPath();
+      map.arc(origin, origin, r, 0, Math.PI * 2);
+      map.clip();
+      map.fillStyle = "#223e35";
+      map.fillRect(0, 0, 168, 168);
+      for (const [x, y, fill] of field) {
+        map.fillStyle = fill;
+        map.fillRect(x, y, 9, 9);
+      }
+      const shading = map.createRadialGradient(84, 84, 0, 84, 84, 84);
+      shading.addColorStop(0, "rgba(7,28,27,.24)");
+      shading.addColorStop(1, "rgba(6,23,29,.71)");
+      map.fillStyle = shading;
+      map.fillRect(0, 0, 168, 168);
+
+      for (const island of s.islands) {
+        const [x, y] = position(island);
+        if (Math.hypot(x - origin, y - origin) < r + 9) {
+          radarIcon(x, y, "dot", "#79916aaf", clamp(island.size / 40, 2, 7));
+        }
+      }
+
+      map.strokeStyle = "#c7d4af50";
+      map.lineWidth = 0.8;
+      for (const radius of [24, 48, 72, 80]) {
+        map.beginPath();
+        map.arc(origin, origin, radius, 0, Math.PI * 2);
+        map.stroke();
+      }
+      map.beginPath();
+      map.moveTo(origin, 4);
+      map.lineTo(origin, 164);
+      map.moveTo(4, origin);
+      map.lineTo(164, origin);
+      map.stroke();
+      const sweep = uiTime * 0.83;
+      map.beginPath();
+      map.moveTo(origin, origin);
+      map.arc(origin, origin, r, sweep - 0.57, sweep);
+      map.closePath();
+      map.fillStyle = "#b5e6b416";
+      map.fill();
+      map.beginPath();
+      map.moveTo(origin, origin);
+      map.lineTo(origin + r * Math.cos(sweep), origin + r * Math.sin(sweep));
+      map.strokeStyle = "#b9dda54e";
+      map.stroke();
+      for (const school of s.schools) {
+        if (school.visible === false || school.spent) continue;
+        const [x, y] = position(school);
+        if (Math.hypot(x - origin, y - origin) < 76) radarIcon(x, y, "dot", "#e5dc9ab8", 1.45);
+      }
+      for (const creature of s.creatures) {
+        if (creature.visible === false || creature.spent) continue;
+        const [x, y] = position(creature);
+        if (Math.hypot(x - origin, y - origin) < 77) {
+          const threat = creature.species === "drowncoil" || creature.species === "raider";
+          radarIcon(x, y, "diamond", threat ? "#f0a184" : "#e5cb8e", Math.max(2.4, Math.min(4, creature.size / 90)));
+        }
+      }
+      if (s.port) {
+        const [x, y] = position(s.port);
+        const distance = Math.hypot(x - origin, y - origin);
+        const scale = distance > 72 ? 72 / distance : 1;
+        radarIcon(origin + (x - origin) * scale, origin + (y - origin) * scale, "dock", "#e8d095", 6);
+      }
+
+      map.save();
+      map.translate(origin, origin);
+      map.rotate(s.boat.angle);
+      map.beginPath();
+      map.moveTo(6, 0);
+      map.lineTo(-4, -3.5);
+      map.lineTo(-2, 0);
+      map.lineTo(-4, 3.5);
+      map.closePath();
+      map.fillStyle = "#fff2be";
+      map.shadowBlur = 4;
+      map.shadowColor = "#eddba9";
+      map.fill();
+      map.restore();
+      map.restore();
+    }
+
+    function price(cost) {
+      return Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) =>
+        count + " " + (id === "credits" ? (count === 1 ? "crown" : "crowns") : fieldName(catalog().materials[id], id))
+      ).join(" · ");
+    }
+
+    function affordability(cost, s) {
+      return Object.entries(cost || {}).every(([id, count]) =>
+        (id === "credits" ? s.credits : s.materials[id] || 0) >= count
+      );
+    }
+
+    function money(s) {
+      return '<div class="hud-money">' + icons("coin") + '<span>' + attr(s.credits) + (s.credits === 1 ? ' crown' : ' crowns') + '</span></div>';
+    }
+
+    function hold(w) {
+      const s = w.state;
+      const { species, materials } = catalog();
+      const held = Object.entries(s.inventory).filter(([, amount]) => amount > 0);
+      const saved = Object.entries(s.tamed || {}).filter(([, tamed]) => tamed);
+      const parts = Object.entries(s.materials).filter(([, amount]) => amount > 0);
+      let html = money(s) + '<h2>Catch</h2>';
+      html += held.length ? held.map(([id, count]) => {
+        const item = species[id];
+        return row(item.name + " ×" + count, item.rarity, button("Harvest", "harvest", id, { primary: true }) +
+          (item.companion && !s.tamed[id] ? button("Tame", "tame", id) : ""));
+      }).join("") : '<p>Catch something to bring it aboard.</p>';
+      html += '<h2>Materials</h2>' + (parts.length ? '<div class="hud-mat-list">' + parts.map(([id, count]) =>
+        '<span class="hud-mat"><strong>' + count + '</strong>' + attr(fieldName(materials[id], id)) + '</span>'
+      ).join("") + '</div>' : '<p>Harvest catches to collect parts for upgrades.</p>');
+      html += '<h2>Companions</h2>' + (saved.length ? saved.map(([id]) => {
+        const item = species[id];
+        const deployed = s.companion === id;
+        return row(item.name, item.companion,
+          button(deployed ? "Aboard" : "Bring aboard", "equipCompanion", id, { disabled: deployed }));
+      }).join("") : '<p>Tame an eligible catch to sail with a companion.</p>');
+      return html;
+    }
+
+    function segmented(entries, active, action, label) {
+      return '<div class="hud-segment" role="group" aria-label="' + attr(label) + '">' + entries.map(([id, label]) =>
+        '<button type="button" data-hud-action="' + action + '" data-hud-id="' + attr(id) +
+        '" aria-pressed="' + (active === id) + '">' + attr(label) + '</button>'
+      ).join("") + '</div>';
+    }
+
+    function shop(w) {
+      const s = w.state;
+      const { gear, baits, species } = catalog();
+      const atPort = w.atPort();
+      const portName = s.port?.name ?? "the dock";
+      let html = money(s);
+      if (!atPort) html += '<div class="hud-port-tip">' + icons("anchor") + '<span>Follow the anchor on your radar to ' +
+        attr(portName) + ' to craft, trade, and repair.</span></div>';
+      html += segmented([["craft", "Craft & repair"], ["trade", "Trade"]], outfitterTab, "dockTab", "Outfitter services");
+      if (outfitterTab === "trade") {
+        html += '<h2>Bait</h2>';
+        html += Object.entries(baits).filter(([id]) => id !== "none").map(([id, item]) =>
+          row(item.name + " · " + (s.bait[id] || 0) + " aboard", item.description,
+            button("Buy · " + item.price + " crowns", "buyBait", id, { disabled: !atPort || s.credits < item.price }))
+        ).join("");
+        const held = Object.entries(s.inventory).filter(([, quantity]) => quantity > 0);
+        html += '<h2>Sell a catch</h2>';
+        html += held.length ? held.map(([id, count]) => {
+          const item = species[id];
+          return row(item.name + " ×" + count, item.rarity,
+            button("Sell · " + item.value + " crowns", "sell", id, { disabled: !atPort }));
+        }).join("") : '<p>Your hold is empty.</p>';
+        return html;
+      }
+      const repair = w.getRepairCost?.() ?? 0;
+      const damaged = s.boat.hull < s.boat.maxHull;
+      html += '<h2>Hull</h2>' + row(damaged ? "Patch the hull" : "Hull intact",
+        Math.ceil(s.boat.hull) + " / " + s.boat.maxHull + " integrity",
+        button(repair > 0 ? "Repair · " + repair + (repair === 1 ? " crown" : " crowns") : "Repair", "repair", "",
+          { disabled: !atPort || !damaged || repair > s.credits }));
+      html += '<h2>Workshop</h2>';
+      html += Object.entries(gear).map(([id, item]) => {
+        const level = s.gear[id] || 0;
+        const next = item.levels[level];
+        const label = next?.name || item.levels[Math.max(0, level - 1)]?.name || item.name;
+        const description = next?.description || item.description;
+        return row(label, [description, next && price(next.cost)].filter(Boolean).join(" · "),
+          button(next ? "Fit" : "Fitted", "buyGear", id,
+            { disabled: !next || !atPort || !affordability(next.cost, s) || (id === "harpoon" && !s.gear.keel) }));
+      }).join("");
+      return html;
+    }
+
+    function tackle(w) {
+      const s = w.state;
+      const { baits, gear } = catalog();
+      let html = '<h2>Bait</h2>' + Object.entries(baits).map(([id, item]) => {
+        const selected = s.equippedBait === id;
+        const qty = id === "none" ? "" : " · " + (s.bait[id] || 0);
+        return row(item.name + qty, item.description, button(selected ? "On hook" : "Select",
+          "selectBait", id, { disabled: selected || (id !== "none" && !s.bait[id]) }));
+      }).join("");
+      html += '<h2>Rods</h2>' + gear.rod.levels.slice(0, s.gear.rod).map((item, index) => {
+        const rank = index + 1;
+        const selected = rank === s.equippedRod;
+        return row(item.name, item.description, button(selected ? "Equipped" : "Equip", "equipRod", rank, {
+          disabled: selected
+        }));
+      }).join("");
+      return html;
+    }
+
+    function journal(w) {
+      const s = w.state;
+      const { species, gear, baits } = catalog();
+      const ids = Object.keys(species).filter((id) => id !== "raider");
+      if (!ids.includes(journalEntry)) journalEntry = ids.find((id) => s.known[id]) || ids.find((id) => s.seen?.[id]) || ids[0];
+      if (!journalEntry) return "";
+      const progress = ids.filter((id) => s.known[id]).length;
+      const known = s.known[journalEntry];
+      const seen = s.seen?.[journalEntry];
+      const item = species[journalEntry];
+      let html = '<div class="hud-journal-progress">' + icons("compass") + progress + ' of ' + ids.length + ' identified</div>';
+      html += '<div class="hud-journal-layout"><div class="hud-journal-list" aria-label="Creature entries">';
+      html += ids.map((id) =>
+        '<button class="hud-journal-item" type="button" data-hud-action="journalEntry" data-hud-id="' + attr(id) +
+        '" aria-current="' + (id === journalEntry) + '">' + (s.known[id] ? icons("fish") : '<span class="hud-unknown-icon" aria-hidden="true">?</span>') +
+        '<span>' + (s.known[id] ? attr(species[id].name) : s.seen?.[id] ? "Unidentified" : "Undiscovered") + '</span></button>'
+      ).join("") + '</div>';
+      html += '<article class="hud-entry"><div class="hud-entry-art' + (known ? '' : ' hud-entry-unknown') + '">' +
+        (known || (seen && (typeof art === "function" ? art(journalEntry) : art[journalEntry])) ? picture(journalEntry) : '') +
+        (known ? "" : '<span aria-hidden="true">?</span>') + '</div>';
+      if (known) html += '<div class="hud-eyebrow">' + attr(item.rarity) + '</div><h2>' + attr(item.name) + '</h2><p>' +
+        attr(item.description) + '</p><dl>' + definition("Water", Array.isArray(item.habitat) ? item.habitat.join(", ") : item.habitat) +
+        definition("Bait", fieldName(baits[item.bait], "")) + definition("Companion", item.companion) + '</dl>';
+      else {
+        const sounder = gear.sounder?.levels[0]?.name || "Sounder";
+        html += '<h2>' + (seen ? "Unidentified sighting" : "No sighting yet") + '</h2><p>' +
+          (seen ? (s.gear.sounder ? "Sail close enough to identify it with your sounder." :
+            "Catch it or fit the " + attr(sounder) + " to identify a nearby sighting.") :
+            "Explore other waters to find this creature.") + '</p>';
+      }
+      return html + '</article></div>';
+    }
+
+    function settings() {
+      let html = '<h2>Art style</h2>' + segmented([
+        ["pastel", "Painterly pastel"], ["flat", "Flat-shaded pixel"]
+      ], currentStyle, "style", "Art style");
+      if (typeof onAudio === "function") {
+        html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]],
+          audioEnabled ? "on" : "off", "audio", "Sound");
+      }
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
+        definition("Click / Space", "Cast, then hook the fish when the float tugs") + definition("Scroll", "Raise or lower the line") +
+        definition("Hold RMB / Q", "Quick tackle / open tackle") + definition("I / O", "Cargo hold / outfitter") +
+        definition("J", "Field journal") + definition("H", "Harpoon an active threat with the right gear") +
+        definition("V", "Switch art style") + definition("Esc", "Close a panel or reel in") + '</dl>';
+      if (typeof onNewVoyage === "function") {
+        html += '<h2>Voyage</h2>';
+        html += confirmingNew ? '<p>Start over in a newly generated sea? This replaces your local voyage.</p>' +
+          button("Start over", "newVoyage", "confirmed", { primary: true }) + ' ' + button("Keep sailing", "newVoyage", "cancel") :
+          button("New voyage", "newVoyage", "");
+      }
+      return html;
+    }
+
+    function renderPanel(keepScroll = true) {
+      if (!openPanel) return;
+      const oldScroll = keepScroll ? body.scrollTop : 0;
+      const active = document.activeElement;
+      const action = body.contains(active) ? active.dataset.hudAction : null;
+      const id = action ? active.dataset.hudId : null;
+      const w = getWorld();
+      const contents = { hold, dock: shop, tackle, journal, settings };
+      body.innerHTML = contents[openPanel](w);
+      if (action) {
+        const replacement = Array.from(body.querySelectorAll("button[data-hud-action]")).find(
+          (candidate) => candidate.dataset.hudAction === action && candidate.dataset.hudId === id
+        );
+        if (replacement && !replacement.disabled) replacement.focus({ preventScroll: true });
+      }
+      body.scrollTop = oldScroll;
+    }
+
+    function signature(w) {
+      const s = w.state;
+      if (openPanel === "hold") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.companion]);
+      if (openPanel === "dock") return JSON.stringify([w.atPort(), s.inventory, s.materials, s.credits, s.gear, s.bait, Math.ceil(s.boat.hull)]);
+      if (openPanel === "tackle") return JSON.stringify([s.bait, s.equippedBait, s.gear.rod, s.equippedRod]);
+      if (openPanel === "journal") return JSON.stringify([s.known, s.seen, s.gear.sounder]);
+      return "";
+    }
+
+    function open(name) {
+      if (!Object.hasOwn(panels, name)) return false;
+      if (openPanel === name && dialog.open) return close();
+      setRadial(false);
+      confirmingNew = false;
+      notice.hidden = true;
+      openPanel = name;
+      dialog.dataset.panel = name;
+      el("hud-dialog-kicker").textContent = panels[name][0];
+      el("hud-dialog-title").textContent = panels[name][1];
+      renderPanel(false);
+      panelSignature = signature(getWorld());
+      if (!dialog.open) dialog.showModal();
+      el("hud-dialog-close").focus({ preventScroll: true });
+      return true;
+    }
+
+    function close() {
+      openPanel = null;
+      if (dialog.open) dialog.close();
+      return true;
+    }
+
+    function changeStyle(next) {
+      currentStyle = next === "flat" ? "flat" : "pastel";
+      onStyle?.(currentStyle);
+      if (openPanel === "settings") renderPanel();
+      else toast(currentStyle === "flat" ? "Flat-shaded pixel" : "Painterly pastel", { duration: 2 });
+    }
+
+    function action(name, id) {
+      switch (name) {
+        case "dockTab":
+          outfitterTab = id === "trade" ? "trade" : "craft";
+          renderPanel(false);
+          return;
+        case "journalEntry":
+          journalEntry = id;
+          renderPanel();
+          return;
+        case "style":
+          changeStyle(id);
+          return;
+        case "audio":
+          audioEnabled = id === "on";
+          onAudio?.(audioEnabled);
+          renderPanel();
+          return;
+        case "newVoyage":
+          if (id === "confirmed") {
+            close();
+            clearCatch();
+            while (toasts.length) toasts.shift().node.remove();
+            onNewVoyage?.();
+          } else {
+            confirmingNew = id !== "cancel";
+            renderPanel();
+          }
+          return;
+        default:
+          break;
+      }
+      const result = getWorld().interact(name, id);
+      if (result && (name === "harvest" || name === "tame" || name === "sell") && id === lastFish) clearCatch();
+      if (openPanel) {
+        panelSignature = signature(getWorld());
+        renderPanel();
+      }
+    }
+
+    function setRadial(visible, x, y) {
+      radial.hidden = !visible;
+      if (!visible) {
+        rmbStart = null;
+        radialSelection = null;
+        return;
+      }
+      if (dialog.open) {
+        radial.hidden = true;
+        return;
+      }
+      const s = getWorld().state;
+      const { baits, gear } = catalog();
+      rmbStart = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+      radial.style.setProperty("--radial-y", clamp(y ?? innerHeight * 0.55, 145, Math.max(145, innerHeight - 150)) + "px");
+      const nextRod = (s.equippedRod % s.gear.rod) + 1;
+      radialChoices = Object.entries(baits).map(([id, bait]) => ({
+        label: bait.name, detail: id === "none" ? "No bait" : String(s.bait[id] || 0),
+        action: "selectBait", id, selected: id === s.equippedBait, disabled: id !== "none" && !s.bait[id]
+      }));
+      radialChoices.push({ label: "Switch rod", detail: gear.rod.levels[s.equippedRod - 1]?.name || "",
+        action: "equipRod", id: nextRod, disabled: s.gear.rod < 2 });
+      if (s.gear.harpoon) radialChoices.push({
+        label: "Harpoon", detail: "H", action: "harpoon", id: "", disabled: !s.boss?.active
+      });
+      el("hud-radial-items").innerHTML = radialChoices.map((choice, index) => {
+        const angle = -Math.PI / 2 + Math.PI * 2 * index / radialChoices.length;
+        choice.angle = angle;
+        return '<button class="hud-radial-choice" type="button" data-hud-action="' + choice.action + '" data-hud-id="' +
+          attr(choice.id) + '" data-radial-index="' + index + '" style="--rx:' + Math.round(Math.cos(angle) * 86) +
+          'px;--ry:' + Math.round(Math.sin(angle) * 86) + 'px" aria-pressed="' + Boolean(choice.selected) + '"' +
+          (choice.disabled ? ' disabled' : '') + '>' + attr(choice.label) + '<small>' + attr(choice.detail) + '</small></button>';
+      }).join("");
+    }
+
+    function aimRadial(x, y) {
+      if (radial.hidden) return null;
+      const choice = document.elementFromPoint(x, y)?.closest("[data-radial-index]");
+      let index = choice ? Number(choice.dataset.radialIndex) : null;
+      if (index === null && rmbStart) {
+        const dx = x - rmbStart.x;
+        const dy = y - rmbStart.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 33 && distance < 205) {
+          const f = Math.atan2(dy, dx) + (5 * Math.PI / 2);
+          index = Math.round(f * radialChoices.length / (Math.PI * 2)) % radialChoices.length;
+        }
+      }
+      if (index !== radialSelection) {
+        radial.querySelector('[data-radial-aim="true"]')?.removeAttribute("data-radial-aim");
+        if (index !== null && !radialChoices[index].disabled) {
+          radial.querySelector('[data-radial-index="' + index + '"]')?.setAttribute("data-radial-aim", "true");
+        }
+        radialSelection = index;
+      }
+      return index === null || radialChoices[index].disabled ? null : radialChoices[index];
+    }
+
+    function commitRadial(x, y) {
+      const choice = Number.isFinite(x) && Number.isFinite(y) ? aimRadial(x, y) : null;
+      setRadial(false);
+      if (choice) action(choice.action, choice.id);
+      return Boolean(choice);
+    }
+
+    function keyboard(e) {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return false;
+      const key = e.key.toLowerCase();
+      if (key === "escape" && !radial.hidden) {
+        setRadial(false);
+        return true;
+      }
+      if (key === "escape" && dialog.open) {
+        close();
+        return true;
+      }
+      if (key === "escape" && !e.repeat && getWorld().state.line) {
+        action("cancelLine", "");
+        return true;
+      }
+      if (e.repeat) return dialog.open || Boolean(hotkeys[key]) || ["h", "v"].includes(key);
+      if (hotkeys[key]) return open(hotkeys[key]);
+      if (key === "v") {
+        changeStyle(currentStyle === "pastel" ? "flat" : "pastel");
+        return true;
+      }
+      if (key === "h" && !dialog.open) {
+        action("harpoon", "");
+        return true;
+      }
+      return false;
+    }
+
+    function update(dt) {
+      const w = getWorld();
+      if (!w?.state) return;
+      if (w !== previousWorld) {
+        previousWorld = w;
+        lastField = -1;
+        lastBiome = null;
+        lastClocks = -1;
+      }
+      uiTime += Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0.016;
+      if (uiTime >= lastClocks + 0.055) {
+        lastClocks = uiTime;
+        updateStatus(w);
+        if (catchEnds >= 0 && (uiTime > catchEnds || !w.state.inventory[lastFish])) clearCatch();
+        if (noticeEnds >= 0 && uiTime > noticeEnds) notice.hidden = true;
+        for (let i = toasts.length - 1; i >= 0; i -= 1) {
+          if (toasts[i].until < uiTime) toasts.splice(i, 1)[0].node.remove();
+        }
+        if (openPanel) {
+          const state = signature(w);
+          if (state !== panelSignature) {
+            panelSignature = state;
+            renderPanel();
+          }
+        }
+      }
+      if (uiTime >= lastField + 0.36) {
+        lastField = uiTime;
+        cacheChart(w);
+      }
+      if (uiTime >= lastRadar + 0.083) {
+        lastRadar = uiTime;
+        drawRadar(w);
+      }
+    }
+
+    root.addEventListener("click", (e) => {
+      const trigger = e.target.closest("button");
+      if (trigger?.dataset.hudPanel) open(trigger.dataset.hudPanel);
+      if (trigger?.dataset.hudAction) {
+        action(trigger.dataset.hudAction, trigger.dataset.hudId);
+        if (trigger.dataset.radialIndex !== undefined) setRadial(false);
+      }
+    });
+    body.addEventListener("click", (e) => {
+      const trigger = e.target.closest("button[data-hud-action]");
+      if (trigger) action(trigger.dataset.hudAction, trigger.dataset.hudId);
+    });
+    el("hud-dialog-close").addEventListener("click", close);
+    el("hud-catch-dismiss").addEventListener("click", clearCatch);
+    dialog.addEventListener("click", (e) => { if (e.target === dialog) close(); });
+    dialog.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+    root.hidden = false;
+    update(0);
+    return { update, event, isBlocking: () => dialog.open || !radial.hidden, open, close, setRadial, aimRadial,
+      radialActive: () => !radial.hidden, commitRadial, keyboard, toast };
+  }
+
+  globalThis.HushHUD = { create };
+})();

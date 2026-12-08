@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "docs/art-direction.md",
+  "assets": [
+    {
+      "id": "calm",
+      "role": "Painted open water",
+      "path": "assets/calm.jpg",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "1540x867",
+        "alpha": false,
+        "anchor": "tile origin",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "water plate"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "water",
+      "role": "Secondary surface strokes",
+      "path": "assets/water.jpg",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "840x560",
+        "alpha": false,
+        "anchor": "tile origin",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "water plate"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "skiff",
+      "role": "Sailing skiff",
+      "path": "assets/skiff.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "420x179",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "boat"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "cliff",
+      "role": "Large overhead reef",
+      "path": "assets/cliff.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "494x440",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "solid shoreline"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "cay",
+      "role": "Small overhead reef",
+      "path": "assets/cay.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "336x285",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "solid shoreline"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "reeffry",
+      "role": "Reef Fry journal illustration",
+      "path": "assets/reeffry.png",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "140x85",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "reference"
+      },
+      "source": {
+        "kind": "procedurally-authored",
+        "url_or_tool": "Canvas 2D",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "lilyray",
+      "role": "Lilyray master and journal pose",
+      "path": "assets/lilyray.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "330x254",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "lilyray-swim",
+      "role": "Lilyray swim cycle",
+      "path": "assets/lilyray-swim.png",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "1536x336",
+        "alpha": true,
+        "anchor": [
+          96,
+          84
+        ],
+        "frames": 16,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature animation",
+        "frame_dimensions": "192x168",
+        "playback": "16 frames at 12 fps, loop"
+      },
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "OpenAI ImageGen and Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md",
+        "derives_from": "assets/lilyray.webp",
+        "motion_method": "Fixed-canvas fin and tail deformation packaged with Sprite Forge"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "lanternnewt",
+      "role": "Lantern Newt",
+      "path": "assets/lanternnewt.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "330x233",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "mossback",
+      "role": "Mossback",
+      "path": "assets/mossback.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "354x207",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "ribbonscale",
+      "role": "Ribbonscale",
+      "path": "assets/ribbonscale.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "410x141",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "cairnback",
+      "role": "Cairnback",
+      "path": "assets/cairnback.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "1040x355",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "drowncoil",
+      "role": "Drowncoil",
+      "path": "assets/drowncoil.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "906x447",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature"
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    }
+  ]
+}
