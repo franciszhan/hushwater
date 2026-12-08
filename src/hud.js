@@ -11,6 +11,10 @@
     current: { type: "Strong current", color: "#accfef", fill: "#345d66" },
     trench: { type: "Deep water", color: "#b8afe5", fill: "#242d4c" }
   };
+  const journalWaters = [["all", "All waters"], ["shelf", "Shelf"], ["kelp", "Kelp"],
+    ["shoal", "Shoals"], ["current", "Current"], ["trench", "Trench"]];
+  const journalRecords = [["all", "All records"], ["known", "Identified"], ["seen", "Sightings"],
+    ["unknown", "Undiscovered"]];
   const panels = {
     hold: ["Below deck", "Cargo hold"],
     dock: ["Shore leave", "Outfitter"],
@@ -52,6 +56,9 @@
     let openPanel = null;
     let outfitterTab = "craft";
     let journalEntry = null;
+    let journalWater = "all";
+    let journalRecord = "all";
+    let journalSearch = "";
     let confirmingNew = false;
     let rmbStart = null;
     let radialChoices = [];
@@ -417,37 +424,108 @@
       return html;
     }
 
-    function journal(w) {
-      const s = w.state;
+    function journal() {
+      const { biomes } = catalog();
+      const filters = journalWaters.map(([id, label]) =>
+        '<button type="button" class="hud-journal-water" data-hud-action="journalWater" data-hud-id="' + attr(id) +
+        '" title="' + attr(fieldName(biomes[id], label)) + '" aria-label="' + attr(fieldName(biomes[id], label)) +
+        '" aria-pressed="' + (id === journalWater) + '">' +
+        (chart[id] ? '<span aria-hidden="true" style="--water-tone:' + chart[id].color + '"></span>' : '') + attr(label) + '</button>'
+      ).join("");
+      return '<div class="hud-journal-summary"><div id="hud-journal-progress" class="hud-journal-progress"></div>' +
+        '<progress id="hud-journal-meter" aria-label="Field journal completion" max="1" value="0"></progress></div>' +
+        '<div class="hud-journal-waters" role="group" aria-label="Filter by waters">' + filters + '</div>' +
+        '<div class="hud-journal-tools">' +
+        '<label>Find a creature<input id="hud-journal-search" type="search" autocomplete="off" spellcheck="false" maxlength="64"' +
+        ' placeholder="Identified names" value="' + attr(journalSearch) + '"></label>' +
+        '<label>Record status<select id="hud-journal-status">' + journalRecords.map(([id, label]) =>
+          '<option value="' + id + '"' + (id === journalRecord ? ' selected' : '') + '>' + label + '</option>'
+        ).join("") + '</select></label></div>' +
+        '<div class="hud-journal-layout"><div class="hud-journal-index">' +
+        '<div id="hud-journal-count" class="hud-journal-count" role="status"></div>' +
+        '<div id="hud-journal-list" class="hud-journal-list" role="group" aria-label="Creature entries"></div>' +
+        '</div><article id="hud-journal-entry" class="hud-entry" aria-label="Creature notes"></article></div>';
+    }
+
+    function recordStatus(state, id) {
+      if (state.known[id]) return "known";
+      return state.seen?.[id] ? "seen" : "unknown";
+    }
+
+    function renderJournalEntry(w) {
+      const details = el("hud-journal-entry");
       const { species, gear, baits } = catalog();
-      const ids = Object.keys(species).filter((id) => id !== "raider");
-      if (!ids.includes(journalEntry)) journalEntry = ids.find((id) => s.known[id]) || ids.find((id) => s.seen?.[id]) || ids[0];
-      if (!journalEntry) return "";
-      const progress = ids.filter((id) => s.known[id]).length;
-      const known = s.known[journalEntry];
-      const seen = s.seen?.[journalEntry];
       const item = species[journalEntry];
-      let html = '<div class="hud-journal-progress">' + icons("compass") + progress + ' of ' + ids.length + ' identified</div>';
-      html += '<div class="hud-journal-layout"><div class="hud-journal-list" aria-label="Creature entries">';
-      html += ids.map((id) =>
-        '<button class="hud-journal-item" type="button" data-hud-action="journalEntry" data-hud-id="' + attr(id) +
-        '" aria-current="' + (id === journalEntry) + '">' + (s.known[id] ? icons("fish") : '<span class="hud-unknown-icon" aria-hidden="true">?</span>') +
-        '<span>' + (s.known[id] ? attr(species[id].name) : s.seen?.[id] ? "Unidentified" : "Undiscovered") + '</span></button>'
-      ).join("") + '</div>';
-      html += '<article class="hud-entry"><div class="hud-entry-art' + (known ? '' : ' hud-entry-unknown') + '">' +
-        (known || (seen && (typeof art === "function" ? art(journalEntry) : art[journalEntry])) ? picture(journalEntry) : '') +
-        (known ? "" : '<span aria-hidden="true">?</span>') + '</div>';
-      if (known) html += '<div class="hud-eyebrow">' + attr(item.rarity) + '</div><h2>' + attr(item.name) + '</h2><p>' +
-        attr(item.description) + '</p><dl>' + definition("Water", Array.isArray(item.habitat) ? item.habitat.join(", ") : item.habitat) +
-        definition("Bait", fieldName(baits[item.bait], "")) + definition("Companion", item.companion) + '</dl>';
-      else {
-        const sounder = gear.sounder?.levels[0]?.name || "Sounder";
-        html += '<h2>' + (seen ? "Unidentified sighting" : "No sighting yet") + '</h2><p>' +
-          (seen ? (s.gear.sounder ? "Sail close enough to identify it with your sounder." :
-            "Catch it or fit the " + attr(sounder) + " to identify a nearby sighting.") :
-            "Explore other waters to find this creature.") + '</p>';
+      if (!item) {
+        details.innerHTML = '<div class="hud-journal-empty">' + icons("compass") +
+          '<h2>No matching records</h2><p>Search an identified name or change the filters.</p>' +
+          button("Clear filters", "journalReset", "") + '</div>';
+        return;
       }
-      return html + '</article></div>';
+
+      const s = w.state;
+      const status = recordStatus(s, journalEntry);
+      const known = status === "known";
+      const water = chart[journalWater] || chart[item.water?.[0]] || chart.shelf;
+      const portrait = '<div class="hud-entry-art' + (known ? '' : ' hud-entry-unknown') +
+        '" style="--portrait-water:' + water.fill + '">' +
+        (status === "unknown" ? '' : picture(journalEntry)) +
+        (known ? '' : '<span aria-hidden="true">?</span>') + '</div>';
+      if (known) {
+        details.innerHTML = portrait + '<div class="hud-eyebrow">' + attr(item.rarity) + '</div><h2>' + attr(item.name) +
+          '</h2><p>' + attr(item.description) + '</p><dl>' +
+          definition("Water", Array.isArray(item.habitat) ? item.habitat.join(", ") : item.habitat) +
+          definition("Bait", fieldName(baits[item.bait], "")) + definition("Companion", item.companion) + '</dl>';
+        return;
+      }
+
+      const sounder = gear.sounder?.levels[0]?.name || "Field Lens";
+      const seen = status === "seen";
+      const hint = seen ? (s.gear.sounder ? "Sail closer to identify this sighting with the " + sounder + "." :
+        "Catch it or fit the " + sounder + " to identify a nearby sighting.") : "Explore the listed waters to record a sighting.";
+      details.innerHTML = portrait + '<h2>' + (seen ? "Unidentified sighting" : "No sighting yet") + '</h2><p>' + attr(hint) + '</p>';
+    }
+
+    function renderJournal(w, resetScroll = false) {
+      const list = el("hud-journal-list");
+      const scroll = resetScroll ? 0 : list.scrollTop;
+      const active = document.activeElement;
+      const focusedId = list.contains(active) ? active.dataset.hudId : null;
+      const species = Object.entries(catalog().species).filter(([, item]) => !item.hostile);
+      const rank = { known: 0, seen: 1, unknown: 2 };
+      const records = species.map(([id, item]) => ({ id, item, status: recordStatus(w.state, id) }));
+      const identified = records.filter(({ status }) => status === "known").length;
+      const meter = el("hud-journal-meter");
+      meter.max = records.length || 1;
+      meter.value = identified;
+      el("hud-journal-progress").innerHTML = icons("compass") + '<span><strong>' + identified +
+        '</strong> of ' + records.length + ' identified</span>';
+
+      const query = journalSearch.trim().toLocaleLowerCase();
+      const entries = records.filter(({ item, status }) =>
+        (journalWater === "all" || item.water?.includes(journalWater)) &&
+        (journalRecord === "all" || status === journalRecord) &&
+        (!query || (status === "known" && item.name.toLocaleLowerCase().includes(query)))
+      ).sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "known" ? a.item.name.localeCompare(b.item.name) : 0));
+      if (!entries.some(({ id }) => id === journalEntry)) journalEntry = entries[0]?.id ?? null;
+      el("hud-journal-count").textContent = entries.length + (entries.length === 1 ? " entry" : " entries");
+      list.innerHTML = entries.map(({ id, item, status }, index) => {
+        const name = status === "known" ? item.name : status === "seen" ? "Unidentified" : "Undiscovered";
+        const mark = status === "known" ? icons("fish") : '<span class="hud-unknown-icon" aria-hidden="true">?</span>';
+        const label = status === "known" ? '' : ' aria-label="' + name + ' entry ' + (index + 1) + ' of ' + entries.length + '"';
+        return '<button class="hud-journal-item" type="button" data-hud-action="journalEntry" data-hud-id="' + attr(id) +
+          '" data-record="' + status + '" aria-controls="hud-journal-entry" aria-current="' + (id === journalEntry) +
+          '"' + label + '>' + mark + '<span>' + attr(name) + '</span></button>';
+      }).join("");
+      for (const control of body.querySelectorAll('[data-hud-action="journalWater"]')) {
+        control.setAttribute("aria-pressed", control.dataset.hudId === journalWater);
+      }
+      list.scrollTop = scroll;
+      if (focusedId) {
+        const focused = Array.from(list.children).find((entry) => entry.dataset.hudId === focusedId);
+        focused?.focus({ preventScroll: true });
+      }
+      renderJournalEntry(w);
     }
 
     function settings() {
@@ -474,6 +552,10 @@
 
     function renderPanel(keepScroll = true) {
       if (!openPanel) return;
+      if (openPanel === "journal" && el("hud-journal-list")) {
+        renderJournal(getWorld(), !keepScroll);
+        return;
+      }
       const oldScroll = keepScroll ? body.scrollTop : 0;
       const active = document.activeElement;
       const action = body.contains(active) ? active.dataset.hudAction : null;
@@ -481,6 +563,7 @@
       const w = getWorld();
       const contents = { hold, dock: shop, tackle, journal, settings };
       body.innerHTML = contents[openPanel](w);
+      if (openPanel === "journal") renderJournal(w, true);
       if (action) {
         const replacement = Array.from(body.querySelectorAll("button[data-hud-action]")).find(
           (candidate) => candidate.dataset.hudAction === action && candidate.dataset.hudId === id
@@ -506,6 +589,7 @@
       confirmingNew = false;
       notice.hidden = true;
       openPanel = name;
+      body.replaceChildren();
       dialog.dataset.panel = name;
       el("hud-dialog-kicker").textContent = panels[name][0];
       el("hud-dialog-title").textContent = panels[name][1];
@@ -537,7 +621,23 @@
           return;
         case "journalEntry":
           journalEntry = id;
-          renderPanel();
+          for (const entry of el("hud-journal-list").children) {
+            entry.setAttribute("aria-current", entry.dataset.hudId === id);
+          }
+          renderJournalEntry(getWorld());
+          return;
+        case "journalWater":
+          journalWater = id;
+          renderJournal(getWorld(), true);
+          return;
+        case "journalReset":
+          journalWater = "all";
+          journalRecord = "all";
+          journalSearch = "";
+          el("hud-journal-search").value = "";
+          el("hud-journal-status").value = "all";
+          renderJournal(getWorld(), true);
+          el("hud-journal-search").focus({ preventScroll: true });
           return;
         case "style":
           changeStyle(id);
@@ -550,6 +650,10 @@
         case "newVoyage":
           if (id === "confirmed") {
             close();
+            journalEntry = null;
+            journalWater = "all";
+            journalRecord = "all";
+            journalSearch = "";
             clearCatch();
             while (toasts.length) toasts.shift().node.remove();
             onNewVoyage?.();
@@ -649,6 +753,7 @@
         action("cancelLine", "");
         return true;
       }
+      if (dialog.open && e.target instanceof Element && e.target.closest("input, select, textarea")) return false;
       if (e.repeat) return dialog.open || Boolean(hotkeys[key]) || ["h", "v"].includes(key);
       if (hotkeys[key]) return open(hotkeys[key]);
       if (key === "v") {
@@ -709,6 +814,16 @@
     body.addEventListener("click", (e) => {
       const trigger = e.target.closest("button[data-hud-action]");
       if (trigger) action(trigger.dataset.hudAction, trigger.dataset.hudId);
+    });
+    body.addEventListener("input", (e) => {
+      if (e.target.id !== "hud-journal-search") return;
+      journalSearch = e.target.value;
+      renderJournal(getWorld(), true);
+    });
+    body.addEventListener("change", (e) => {
+      if (e.target.id !== "hud-journal-status") return;
+      journalRecord = e.target.value;
+      renderJournal(getWorld(), true);
     });
     el("hud-dialog-close").addEventListener("click", close);
     el("hud-catch-dismiss").addEventListener("click", clearCatch);

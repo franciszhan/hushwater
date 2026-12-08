@@ -4,16 +4,17 @@
   "assets": [
     {
       "id": "calm",
-      "role": "Painted open water",
+      "role": "Open-water paint plate",
       "path": "assets/calm.jpg",
       "status": "prototype",
       "technical": {
-        "dimensions": "1540x867",
+        "dimensions": "1672x941",
         "alpha": false,
         "anchor": "tile origin",
         "frames": 1,
         "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "water plate"
+        "collision_role": "visual only",
+        "image_bytes": 354258
       },
       "source": {
         "kind": "generated-before-runtime",
@@ -21,7 +22,7 @@
         "creator": "Hushwater project",
         "created_at": "2026-12-07",
         "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
+        "source_record": "docs/art-direction.md"
       },
       "verification": {
         "native_scale_reviewed": true,
@@ -41,266 +42,8 @@
         "anchor": "tile origin",
         "frames": 1,
         "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "water plate"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "skiff",
-      "role": "Sailing skiff",
-      "path": "assets/skiff.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "420x179",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "boat"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "cliff",
-      "role": "Large overhead reef",
-      "path": "assets/cliff.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "494x440",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "solid shoreline"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "cay",
-      "role": "Small overhead reef",
-      "path": "assets/cay.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "336x285",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "solid shoreline"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "reeffry",
-      "role": "Reef Fry journal illustration",
-      "path": "assets/reeffry.png",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "140x85",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "reference"
-      },
-      "source": {
-        "kind": "procedurally-authored",
-        "url_or_tool": "Canvas 2D",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "lilyray",
-      "role": "Lilyray master and journal pose",
-      "path": "assets/lilyray.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "330x254",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "lilyray-swim",
-      "role": "Lilyray swim cycle",
-      "path": "assets/lilyray-swim.png",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "1536x336",
-        "alpha": true,
-        "anchor": [
-          96,
-          84
-        ],
-        "frames": 16,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature animation",
-        "frame_dimensions": "192x168",
-        "playback": "16 frames at 12 fps, loop"
-      },
-      "source": {
-        "kind": "generated-master-and-authored-motion",
-        "url_or_tool": "OpenAI ImageGen and Agent Sprite Forge v0.7.0",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md",
-        "derives_from": "assets/lilyray.webp",
-        "motion_method": "Fixed-canvas fin and tail deformation packaged with Sprite Forge"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "lanternnewt",
-      "role": "Lantern Newt",
-      "path": "assets/lanternnewt.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "330x233",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "mossback",
-      "role": "Mossback",
-      "path": "assets/mossback.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "354x207",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
-      },
-      "source": {
-        "kind": "generated-before-runtime",
-        "url_or_tool": "OpenAI ImageGen",
-        "creator": "Hushwater project",
-        "created_at": "2026-12-07",
-        "license": "Project license pending owner selection",
-        "prompt_or_source_record": "docs/art-direction.md"
-      },
-      "verification": {
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true,
-        "technical_checks_passed": true,
-        "reviewed_by": "Codex"
-      }
-    },
-    {
-      "id": "ribbonscale",
-      "role": "Ribbonscale",
-      "path": "assets/ribbonscale.webp",
-      "status": "prototype",
-      "technical": {
-        "dimensions": "410x141",
-        "alpha": true,
-        "anchor": "center",
-        "frames": 1,
-        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
+        "collision_role": "water plate",
+        "image_bytes": 124068
       },
       "source": {
         "kind": "generated-before-runtime",
@@ -328,7 +71,8 @@
         "anchor": "center",
         "frames": 1,
         "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
+        "collision_role": "creature",
+        "image_bytes": 112136
       },
       "source": {
         "kind": "generated-before-runtime",
@@ -346,6 +90,1614 @@
       }
     },
     {
+      "id": "cay",
+      "role": "Small overhead reef",
+      "path": "assets/cay.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "336x285",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "solid shoreline",
+        "image_bytes": 28464
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "cliff",
+      "role": "Large overhead reef",
+      "path": "assets/cliff.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "494x440",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "solid shoreline",
+        "image_bytes": 73560
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "barkbelly",
+      "path": "assets/creatures/barkbelly.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "305x236",
+        "alpha": true,
+        "image_bytes": 18562,
+        "habitat": "kelp",
+        "motion_family": "newt"
+      },
+      "role": "Barkbelly painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Ochre-brown swimmer with bark-like armor channels and fan hands"
+      }
+    },
+    {
+      "id": "bellmidge",
+      "path": "assets/creatures/bellmidge.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "293x213",
+        "alpha": true,
+        "image_bytes": 17044,
+        "habitat": "shelf",
+        "motion_family": "jelly"
+      },
+      "role": "Bellmidge painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Translucent periwinkle bell with gold rim dots and curling whisker ribbons"
+      }
+    },
+    {
+      "id": "brinearch",
+      "path": "assets/creatures/brinearch.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "279x320",
+        "alpha": true,
+        "image_bytes": 27286,
+        "habitat": "trench",
+        "motion_family": "ray"
+      },
+      "role": "Brinearch painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Charcoal crescent ray with ivory edge stains and small bright joints"
+      }
+    },
+    {
+      "id": "brineorchid",
+      "path": "assets/creatures/brineorchid.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "352x180",
+        "alpha": true,
+        "image_bytes": 15576,
+        "habitat": "shoal",
+        "motion_family": "newt"
+      },
+      "role": "Brine Orchid painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Opal green sea slug with an orchid frill and pointed ivory feelers"
+      }
+    },
+    {
+      "id": "burrtail",
+      "path": "assets/creatures/burrtail.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "283x229",
+        "alpha": true,
+        "image_bytes": 17358,
+        "habitat": "kelp",
+        "motion_family": "newt"
+      },
+      "role": "Burrtail painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Olive lizard with a thick tapering tail wearing straw seed burrs"
+      }
+    },
+    {
+      "id": "chalkstrider",
+      "path": "assets/creatures/chalkstrider.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "266x235",
+        "alpha": true,
+        "image_bytes": 19544,
+        "habitat": "shoal",
+        "motion_family": "shell"
+      },
+      "role": "Chalkstrider painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Ivory limestone crustacean with folded legs and clay shovel claws"
+      }
+    },
+    {
+      "id": "chimespine",
+      "path": "assets/creatures/chimespine.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "302x177",
+        "alpha": true,
+        "image_bytes": 18010,
+        "habitat": "trench",
+        "motion_family": "coil"
+      },
+      "role": "Chimespine painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Slate lavender eel with six shell fins arranged like a folded hand fan"
+      }
+    },
+    {
+      "id": "clovershell",
+      "path": "assets/creatures/clovershell.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "263x244",
+        "alpha": true,
+        "image_bytes": 17032,
+        "habitat": "shelf",
+        "motion_family": "shell"
+      },
+      "role": "Clovershell painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Olive paddle turtle with four armor lobes of light sage like a clover"
+      }
+    },
+    {
+      "id": "cobaltdarter",
+      "path": "assets/creatures/cobaltdarter.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "275x182",
+        "alpha": true,
+        "image_bytes": 11628,
+        "habitat": "current",
+        "motion_family": "fish"
+      },
+      "role": "Cobalt Darter painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Marine-blue fish with ivory paddles and a wide crimson triangular rudder"
+      }
+    },
+    {
+      "id": "copperkite",
+      "path": "assets/creatures/copperkite.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "294x320",
+        "alpha": true,
+        "image_bytes": 19628,
+        "habitat": "current",
+        "motion_family": "ray"
+      },
+      "role": "Copperkite painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Sharp copper ray with ink edges and an ivory spot on each wing"
+      }
+    },
+    {
+      "id": "crownclam",
+      "path": "assets/creatures/crownclam.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "287x273",
+        "alpha": true,
+        "image_bytes": 17998,
+        "habitat": "shoal",
+        "motion_family": "shell"
+      },
+      "role": "Crownclam painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Salt-sand clamshell crown over a flat indigo mantle and little paddles"
+      }
+    },
+    {
+      "id": "dewcoil",
+      "path": "assets/creatures/dewcoil.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "282x298",
+        "alpha": true,
+        "image_bytes": 22206,
+        "habitat": "kelp",
+        "motion_family": "coil"
+      },
+      "role": "Dewcoil painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Emerald S-shaped eel with ice-mint trailing frills and dew pearl spots"
+      }
+    },
+    {
+      "id": "drifturchin",
+      "path": "assets/creatures/drifturchin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "234x273",
+        "alpha": true,
+        "image_bytes": 18386,
+        "habitat": "shoal",
+        "motion_family": "shell"
+      },
+      "role": "Drifturchin painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Smoky tawny urchin swimmer with radial flat slate spines and two fins"
+      }
+    },
+    {
+      "id": "duskbulb",
+      "path": "assets/creatures/duskbulb.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "295x234",
+        "alpha": true,
+        "image_bytes": 16424,
+        "habitat": "trench",
+        "motion_family": "fish"
+      },
+      "role": "Duskbulb painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Tar-blue fish with dusk-purple fins, glassy spots, and a snout lantern"
+      }
+    },
+    {
+      "id": "emberwisp",
+      "path": "assets/creatures/emberwisp.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "296x146",
+        "alpha": true,
+        "image_bytes": 10984,
+        "habitat": "trench",
+        "motion_family": "newt"
+      },
+      "role": "Emberwisp painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Dark red-blue serpentine salamander with five orange organ lights"
+      }
+    },
+    {
+      "id": "fernfrill",
+      "path": "assets/creatures/fernfrill.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "300x211",
+        "alpha": true,
+        "image_bytes": 18640,
+        "habitat": "kelp",
+        "motion_family": "newt"
+      },
+      "role": "Fernfrill painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Forest newt with fernlike gill fans and a teal belly stripe"
+      }
+    },
+    {
+      "id": "fernneedle",
+      "path": "assets/creatures/fernneedle.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "302x127",
+        "alpha": true,
+        "image_bytes": 9700,
+        "habitat": "current",
+        "motion_family": "fish"
+      },
+      "role": "Fernneedle painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Verdigris needlefish with three fern blades and a divided reed tail"
+      }
+    },
+    {
+      "id": "flintjaw",
+      "path": "assets/creatures/flintjaw.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "324x213",
+        "alpha": true,
+        "image_bytes": 17216,
+        "habitat": "shoal",
+        "motion_family": "fish"
+      },
+      "role": "Flintjaw painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Charcoal flint fish with peach underjaw blazes and a square tail"
+      }
+    },
+    {
+      "id": "foamcrest",
+      "path": "assets/creatures/foamcrest.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "297x177",
+        "alpha": true,
+        "image_bytes": 13194,
+        "habitat": "current",
+        "motion_family": "fish"
+      },
+      "role": "Foamcrest painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Slate-ivory surf swimmer with a fringe of white fins and a square tail"
+      }
+    },
+    {
+      "id": "glassghost",
+      "path": "assets/creatures/glassghost.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "294x218",
+        "alpha": true,
+        "image_bytes": 20598,
+        "habitat": "trench",
+        "motion_family": "coil"
+      },
+      "role": "Glassghost painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Luminous ivory and cyan ribbon swimmer with translucent feather fins"
+      }
+    },
+    {
+      "id": "gloamtoad",
+      "path": "assets/creatures/gloamtoad.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "299x259",
+        "alpha": true,
+        "image_bytes": 20524,
+        "habitat": "trench",
+        "motion_family": "newt"
+      },
+      "role": "Gloamtoad painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Purple amphibian with a pearl-brown crescent shield and amber eyes"
+      }
+    },
+    {
+      "id": "honeygill",
+      "path": "assets/creatures/honeygill.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "283x287",
+        "alpha": true,
+        "image_bytes": 17204,
+        "habitat": "shelf",
+        "motion_family": "newt"
+      },
+      "role": "Honeygill painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Duck-billed honey ochre mudskipper with webbed arms and orange gill freckles"
+      }
+    },
+    {
+      "id": "inkveil",
+      "path": "assets/creatures/inkveil.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "296x260",
+        "alpha": true,
+        "image_bytes": 23474,
+        "habitat": "trench",
+        "motion_family": "jelly"
+      },
+      "role": "Inkveil painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Lilac-black jelly canopy with a chalk crescent and broad ink ribbons"
+      }
+    },
+    {
+      "id": "knotfin",
+      "path": "assets/creatures/knotfin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "281x259",
+        "alpha": true,
+        "image_bytes": 17652,
+        "habitat": "current",
+        "motion_family": "shell"
+      },
+      "role": "Knotfin painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Violet-brown slate glider with rusty red fins and concentric knot marks"
+      }
+    },
+    {
+      "id": "lacefin",
+      "path": "assets/creatures/lacefin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "290x320",
+        "alpha": true,
+        "image_bytes": 39530,
+        "habitat": "kelp",
+        "motion_family": "ray"
+      },
+      "role": "Lacefin painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Lace-windowed sage ray with translucent scalloped papery fins"
+      }
+    },
+    {
+      "id": "leafskate",
+      "path": "assets/creatures/leafskate.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "293x316",
+        "alpha": true,
+        "image_bytes": 15486,
+        "habitat": "shelf",
+        "motion_family": "ray"
+      },
+      "role": "Leafskate painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Pointed celadon leaf ray with pale veins and a stem tail"
+      }
+    },
+    {
+      "id": "moonmason",
+      "path": "assets/creatures/moonmason.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "297x271",
+        "alpha": true,
+        "image_bytes": 19848,
+        "habitat": "trench",
+        "motion_family": "leviathan"
+      },
+      "role": "Moonmason painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Ceramic blue-gray whale with irregular plates, moon scars and squared fins"
+      }
+    },
+    {
+      "id": "mosslantern",
+      "path": "assets/creatures/mosslantern.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "296x201",
+        "alpha": true,
+        "image_bytes": 17036,
+        "habitat": "kelp",
+        "motion_family": "shell"
+      },
+      "role": "Mosslantern painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Scalloped moss dish shell with an orange lure stalk"
+      }
+    },
+    {
+      "id": "mossmunch",
+      "path": "assets/creatures/mossmunch.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "297x262",
+        "alpha": true,
+        "image_bytes": 22008,
+        "habitat": "kelp",
+        "motion_family": "shell"
+      },
+      "role": "Mossmunch painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Square turtle crawler with rounded emerald rock sponges and cream scoops"
+      }
+    },
+    {
+      "id": "opalray",
+      "path": "assets/creatures/opalray.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "298x291",
+        "alpha": true,
+        "image_bytes": 15968,
+        "habitat": "shoal",
+        "motion_family": "ray"
+      },
+      "role": "Opalray painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Opal mauve and cream fan ray with blush fins and a banded tail"
+      }
+    },
+    {
+      "id": "pearltoad",
+      "path": "assets/creatures/pearltoad.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "302x231",
+        "alpha": true,
+        "image_bytes": 18366,
+        "habitat": "shelf",
+        "motion_family": "newt"
+      },
+      "role": "Pearltoad painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Pearl-lavender tadpole-frog with shoulder bubbles and indigo fingers"
+      }
+    },
+    {
+      "id": "pebbleback",
+      "path": "assets/creatures/pebbleback.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "279x308",
+        "alpha": true,
+        "image_bytes": 23262,
+        "habitat": "shoal",
+        "motion_family": "shell"
+      },
+      "role": "Pebbleback painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Blue-gray mosaic turtle with pebble armor and flat jade paddles"
+      }
+    },
+    {
+      "id": "plumethread",
+      "path": "assets/creatures/plumethread.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "292x287",
+        "alpha": true,
+        "image_bytes": 21954,
+        "habitat": "current",
+        "motion_family": "coil"
+      },
+      "role": "Plumethread painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Winding indigo swimmer with golden plumes sweeping into a veil tail"
+      }
+    },
+    {
+      "id": "pollenmote",
+      "path": "assets/creatures/pollenmote.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "287x184",
+        "alpha": true,
+        "image_bytes": 15690,
+        "habitat": "kelp",
+        "motion_family": "newt"
+      },
+      "role": "Pollenmote painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Lemon-olive spotted salamander with seed pods and ruddy toes"
+      }
+    },
+    {
+      "id": "pondcrown",
+      "path": "assets/creatures/pondcrown.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "271x320",
+        "alpha": true,
+        "image_bytes": 28050,
+        "habitat": "kelp",
+        "motion_family": "newt"
+      },
+      "role": "Pondcrown painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Teal pond frog with marigold nape ridges and oval scooping fins"
+      }
+    },
+    {
+      "id": "porchray",
+      "path": "assets/creatures/porchray.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "285x307",
+        "alpha": true,
+        "image_bytes": 15942,
+        "habitat": "shelf",
+        "motion_family": "ray"
+      },
+      "role": "Porchray painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Cream diamond ray with a scalloped leading edge and short russet tail"
+      }
+    },
+    {
+      "id": "ribbonbud",
+      "path": "assets/creatures/ribbonbud.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "272x199",
+        "alpha": true,
+        "image_bytes": 11786,
+        "habitat": "shelf",
+        "motion_family": "coil"
+      },
+      "role": "Ribbonbud painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Short curved slate-blue eel with coral feather buds and a blunt head"
+      }
+    },
+    {
+      "id": "rootshoe",
+      "path": "assets/creatures/rootshoe.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "281x221",
+        "alpha": true,
+        "image_bytes": 17000,
+        "habitat": "kelp",
+        "motion_family": "shell"
+      },
+      "role": "Rootshoe painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Dark kelp-green horseshoe creature with leglets and rootlike tail forks"
+      }
+    },
+    {
+      "id": "sandspool",
+      "path": "assets/creatures/sandspool.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "293x212",
+        "alpha": true,
+        "image_bytes": 16638,
+        "habitat": "shoal",
+        "motion_family": "coil"
+      },
+      "role": "Sandspool painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Cream and brown looping sand eel with a round paddle head"
+      }
+    },
+    {
+      "id": "seaglasshopper",
+      "path": "assets/creatures/seaglasshopper.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "238x309",
+        "alpha": true,
+        "image_bytes": 20264,
+        "habitat": "shoal",
+        "motion_family": "newt"
+      },
+      "role": "Seaglass Hopper painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Turquoise mud frog with transparent ears and very long webbed feet"
+      }
+    },
+    {
+      "id": "seamrunner",
+      "path": "assets/creatures/seamrunner.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "303x107",
+        "alpha": true,
+        "image_bytes": 9138,
+        "habitat": "current",
+        "motion_family": "fish"
+      },
+      "role": "Seamrunner painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Silver-olive speed fish with a diamond backbone seam and pointed snout"
+      }
+    },
+    {
+      "id": "silkwhip",
+      "path": "assets/creatures/silkwhip.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "269x241",
+        "alpha": true,
+        "image_bytes": 16012,
+        "habitat": "current",
+        "motion_family": "coil"
+      },
+      "role": "Silkwhip painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Orange and cream whip eel with charcoal ribbon filaments and open fork tail"
+      }
+    },
+    {
+      "id": "silversprig",
+      "path": "assets/creatures/silversprig.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "301x191",
+        "alpha": true,
+        "image_bytes": 15568,
+        "habitat": "shelf",
+        "motion_family": "fish"
+      },
+      "role": "Silversprig painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Ivory turquoise fish with one long sprig-like frond and silver fork tail"
+      }
+    },
+    {
+      "id": "splitfin",
+      "path": "assets/creatures/splitfin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "311x189",
+        "alpha": true,
+        "image_bytes": 14176,
+        "habitat": "shelf",
+        "motion_family": "fish"
+      },
+      "role": "Splitfin painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Warm-coral fish with a deeply split spade tail and plum rudder fins"
+      }
+    },
+    {
+      "id": "stormtassel",
+      "path": "assets/creatures/stormtassel.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "263x320",
+        "alpha": true,
+        "image_bytes": 24692,
+        "habitat": "current",
+        "motion_family": "ray"
+      },
+      "role": "Stormtassel painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Wide blue-black manta with feathery slate tips and two gold tassels"
+      }
+    },
+    {
+      "id": "sunbutton",
+      "path": "assets/creatures/sunbutton.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "250x268",
+        "alpha": true,
+        "image_bytes": 15210,
+        "habitat": "shelf",
+        "motion_family": "fish"
+      },
+      "role": "Sunbutton painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Coin-round gold fish with two cream oar fins and an apricot spatula tail"
+      }
+    },
+    {
+      "id": "tidelily",
+      "path": "assets/creatures/tidelily.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "293x269",
+        "alpha": true,
+        "image_bytes": 17384,
+        "habitat": "shoal",
+        "motion_family": "newt"
+      },
+      "role": "Tidelily painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Cobalt salamander with five peach petal fins like a tide flower"
+      }
+    },
+    {
+      "id": "tombshell",
+      "path": "assets/creatures/tombshell.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "300x320",
+        "alpha": true,
+        "image_bytes": 33848,
+        "habitat": "trench",
+        "motion_family": "shell"
+      },
+      "role": "Tombshell painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Abyssal turtle with lumpy blue stone armor, garnet coral and salt-white paddles"
+      }
+    },
+    {
+      "id": "velvetmaw",
+      "path": "assets/creatures/velvetmaw.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "303x281",
+        "alpha": true,
+        "image_bytes": 22836,
+        "habitat": "trench",
+        "motion_family": "leviathan"
+      },
+      "role": "Velvetmaw painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Broad indigo plated glider with a shield head and fanlike plum fins"
+      }
+    },
+    {
+      "id": "windnewt",
+      "path": "assets/creatures/windnewt.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "301x249",
+        "alpha": true,
+        "image_bytes": 15632,
+        "habitat": "current",
+        "motion_family": "newt"
+      },
+      "role": "Windnewt painted master",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "design": "Russet and blue amphibian with long ribbon arms and tapered tail"
+      }
+    },
+    {
       "id": "drowncoil",
       "role": "Drowncoil",
       "path": "assets/drowncoil.webp",
@@ -356,7 +1708,2404 @@
         "anchor": "center",
         "frames": 1,
         "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
-        "collision_role": "creature"
+        "collision_role": "creature",
+        "image_bytes": 143124
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "lanternnewt",
+      "role": "Lantern Newt",
+      "path": "assets/lanternnewt.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "330x233",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature",
+        "image_bytes": 19262
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "lilyray",
+      "role": "Lilyray master and journal pose",
+      "path": "assets/lilyray.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "330x254",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature",
+        "image_bytes": 24226
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "mossback",
+      "role": "Mossback",
+      "path": "assets/mossback.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "354x207",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature",
+        "image_bytes": 23304
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "barkbelly-swim",
+      "path": "assets/motion/barkbelly.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.927573
+      },
+      "technical": {
+        "anchor": [
+          74,
+          68
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x272",
+        "alpha": true,
+        "image_bytes": 73654,
+        "frame_size": [
+          148,
+          136
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Barkbelly swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/barkbelly.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "bellmidge-swim",
+      "path": "assets/motion/bellmidge.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.9765
+      },
+      "technical": {
+        "anchor": [
+          72,
+          61
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1152x244",
+        "alpha": true,
+        "image_bytes": 76660,
+        "frame_size": [
+          144,
+          122
+        ],
+        "motion_family": "jelly"
+      },
+      "role": "Bellmidge swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/bellmidge.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "brinearch-swim",
+      "path": "assets/motion/brinearch.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.542575
+      },
+      "technical": {
+        "anchor": [
+          84,
+          124
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1344x496",
+        "alpha": true,
+        "image_bytes": 103836,
+        "frame_size": [
+          168,
+          248
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Brinearch swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/brinearch.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "brineorchid-swim",
+      "path": "assets/motion/brineorchid.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.006494
+      },
+      "technical": {
+        "anchor": [
+          74,
+          49
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x196",
+        "alpha": true,
+        "image_bytes": 43780,
+        "frame_size": [
+          148,
+          98
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Brine Orchid swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/brineorchid.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "burrtail-swim",
+      "path": "assets/motion/burrtail.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.766055
+      },
+      "technical": {
+        "anchor": [
+          74,
+          70
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x280",
+        "alpha": true,
+        "image_bytes": 74488,
+        "frame_size": [
+          148,
+          140
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Burrtail swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/burrtail.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "chalkstrider-swim",
+      "path": "assets/motion/chalkstrider.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.660446
+      },
+      "technical": {
+        "anchor": [
+          81,
+          84
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x336",
+        "alpha": true,
+        "image_bytes": 94854,
+        "frame_size": [
+          162,
+          168
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Chalkstrider swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/chalkstrider.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "chimespine-swim",
+      "path": "assets/motion/chimespine.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.002809
+      },
+      "technical": {
+        "anchor": [
+          95,
+          68
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1520x272",
+        "alpha": true,
+        "image_bytes": 100138,
+        "frame_size": [
+          190,
+          136
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Chimespine swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/chimespine.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "clovershell-swim",
+      "path": "assets/motion/clovershell.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.587898
+      },
+      "technical": {
+        "anchor": [
+          81,
+          88
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x352",
+        "alpha": true,
+        "image_bytes": 83264,
+        "frame_size": [
+          162,
+          176
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Clovershell swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/clovershell.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "cobaltdarter-swim",
+      "path": "assets/motion/cobaltdarter.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.872871
+      },
+      "technical": {
+        "anchor": [
+          70,
+          55
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1120x220",
+        "alpha": true,
+        "image_bytes": 43082,
+        "frame_size": [
+          140,
+          110
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Cobalt Darter swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/cobaltdarter.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "copperkite-swim",
+      "path": "assets/motion/copperkite.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.566893
+      },
+      "technical": {
+        "anchor": [
+          81,
+          114
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x456",
+        "alpha": true,
+        "image_bytes": 70134,
+        "frame_size": [
+          162,
+          228
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Copperkite swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/copperkite.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "crownclam-swim",
+      "path": "assets/motion/crownclam.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.52
+      },
+      "technical": {
+        "anchor": [
+          81,
+          90
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x360",
+        "alpha": true,
+        "image_bytes": 72706,
+        "frame_size": [
+          162,
+          180
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Crownclam swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/crownclam.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "dewcoil-swim",
+      "path": "assets/motion/dewcoil.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.966779
+      },
+      "technical": {
+        "anchor": [
+          88,
+          108
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1408x432",
+        "alpha": true,
+        "image_bytes": 129640,
+        "frame_size": [
+          176,
+          216
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Dewcoil swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/dewcoil.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "drifturchin-swim",
+      "path": "assets/motion/drifturchin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.804043
+      },
+      "technical": {
+        "anchor": [
+          81,
+          110
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x440",
+        "alpha": true,
+        "image_bytes": 116298,
+        "frame_size": [
+          162,
+          220
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Drifturchin swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/drifturchin.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "duskbulb-swim",
+      "path": "assets/motion/duskbulb.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.781173
+      },
+      "technical": {
+        "anchor": [
+          72,
+          67
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1152x268",
+        "alpha": true,
+        "image_bytes": 47522,
+        "frame_size": [
+          144,
+          134
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Duskbulb swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/duskbulb.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "emberwisp-swim",
+      "path": "assets/motion/emberwisp.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.924684
+      },
+      "technical": {
+        "anchor": [
+          81,
+          52
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x208",
+        "alpha": true,
+        "image_bytes": 56402,
+        "frame_size": [
+          162,
+          104
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Emberwisp swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/emberwisp.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "fernfrill-swim",
+      "path": "assets/motion/fernfrill.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.856134
+      },
+      "technical": {
+        "anchor": [
+          74,
+          61
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x244",
+        "alpha": true,
+        "image_bytes": 74880,
+        "frame_size": [
+          148,
+          122
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Fernfrill swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/fernfrill.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "fernneedle-swim",
+      "path": "assets/motion/fernneedle.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.6768
+      },
+      "technical": {
+        "anchor": [
+          70,
+          40
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1120x160",
+        "alpha": true,
+        "image_bytes": 31926,
+        "frame_size": [
+          140,
+          80
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Fernneedle swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/fernneedle.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "flintjaw-swim",
+      "path": "assets/motion/flintjaw.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.820601
+      },
+      "technical": {
+        "anchor": [
+          65,
+          51
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1040x204",
+        "alpha": true,
+        "image_bytes": 39272,
+        "frame_size": [
+          130,
+          102
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Flintjaw swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/flintjaw.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "foamcrest-swim",
+      "path": "assets/motion/foamcrest.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.835503
+      },
+      "technical": {
+        "anchor": [
+          70,
+          51
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1120x204",
+        "alpha": true,
+        "image_bytes": 42672,
+        "frame_size": [
+          140,
+          102
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Foamcrest swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/foamcrest.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "glassghost-swim",
+      "path": "assets/motion/glassghost.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.978396
+      },
+      "technical": {
+        "anchor": [
+          95,
+          82
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1520x328",
+        "alpha": true,
+        "image_bytes": 115968,
+        "frame_size": [
+          190,
+          164
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Glassghost swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/glassghost.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "gloamtoad-swim",
+      "path": "assets/motion/gloamtoad.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.824063
+      },
+      "technical": {
+        "anchor": [
+          81,
+          82
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x328",
+        "alpha": true,
+        "image_bytes": 89256,
+        "frame_size": [
+          162,
+          164
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Gloamtoad swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/gloamtoad.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "honeygill-swim",
+      "path": "assets/motion/honeygill.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.968987
+      },
+      "technical": {
+        "anchor": [
+          74,
+          88
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x352",
+        "alpha": true,
+        "image_bytes": 71244,
+        "frame_size": [
+          148,
+          176
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Honeygill swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/honeygill.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "inkveil-swim",
+      "path": "assets/motion/inkveil.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.989459
+      },
+      "technical": {
+        "anchor": [
+          79,
+          81
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1264x324",
+        "alpha": true,
+        "image_bytes": 101414,
+        "frame_size": [
+          158,
+          162
+        ],
+        "motion_family": "jelly"
+      },
+      "role": "Inkveil swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/inkveil.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "knotfin-swim",
+      "path": "assets/motion/knotfin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.655078
+      },
+      "technical": {
+        "anchor": [
+          86,
+          92
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1376x368",
+        "alpha": true,
+        "image_bytes": 86474,
+        "frame_size": [
+          172,
+          184
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Knotfin swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/knotfin.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "lacefin-swim",
+      "path": "assets/motion/lacefin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.579284
+      },
+      "technical": {
+        "anchor": [
+          77,
+          109
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1232x436",
+        "alpha": true,
+        "image_bytes": 120542,
+        "frame_size": [
+          154,
+          218
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Lacefin swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/lacefin.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "lanternnewt-swim",
+      "path": "assets/motion/lanternnewt.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.996687
+      },
+      "technical": {
+        "anchor": [
+          84,
+          70
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1344x280",
+        "alpha": true,
+        "image_bytes": 68004,
+        "frame_size": [
+          168,
+          140
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Lanternnewt swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/lanternnewt.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "leafskate-swim",
+      "path": "assets/motion/leafskate.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.566368
+      },
+      "technical": {
+        "anchor": [
+          77,
+          106
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1232x424",
+        "alpha": true,
+        "image_bytes": 67798,
+        "frame_size": [
+          154,
+          212
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Leafskate swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/leafskate.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "lilyray-swim",
+      "path": "assets/motion/lilyray.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.484161
+      },
+      "technical": {
+        "anchor": [
+          86,
+          86
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1376x344",
+        "alpha": true,
+        "image_bytes": 79706,
+        "frame_size": [
+          172,
+          172
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Lilyray swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/lilyray.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "moonmason-swim",
+      "path": "assets/motion/moonmason.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.037844
+      },
+      "technical": {
+        "anchor": [
+          109,
+          115
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1744x460",
+        "alpha": true,
+        "image_bytes": 121190,
+        "frame_size": [
+          218,
+          230
+        ],
+        "motion_family": "leviathan"
+      },
+      "role": "Moonmason swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/moonmason.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "mossback-swim",
+      "path": "assets/motion/mossback.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.724983
+      },
+      "technical": {
+        "anchor": [
+          91,
+          65
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1456x260",
+        "alpha": true,
+        "image_bytes": 69466,
+        "frame_size": [
+          182,
+          130
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Mossback swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/mossback.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "mosslantern-swim",
+      "path": "assets/motion/mosslantern.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.51826
+      },
+      "technical": {
+        "anchor": [
+          81,
+          65
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x260",
+        "alpha": true,
+        "image_bytes": 67254,
+        "frame_size": [
+          162,
+          130
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Mosslantern swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/mosslantern.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "mossmunch-swim",
+      "path": "assets/motion/mossmunch.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.873487
+      },
+      "technical": {
+        "anchor": [
+          81,
+          84
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x336",
+        "alpha": true,
+        "image_bytes": 88508,
+        "frame_size": [
+          162,
+          168
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Mossmunch swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/mossmunch.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "opalray-swim",
+      "path": "assets/motion/opalray.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.48526
+      },
+      "technical": {
+        "anchor": [
+          77,
+          97
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1232x388",
+        "alpha": true,
+        "image_bytes": 59570,
+        "frame_size": [
+          154,
+          194
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Opalray swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/opalray.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "pearltoad-swim",
+      "path": "assets/motion/pearltoad.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.814515
+      },
+      "technical": {
+        "anchor": [
+          74,
+          67
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x268",
+        "alpha": true,
+        "image_bytes": 70588,
+        "frame_size": [
+          148,
+          134
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Pearltoad swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/pearltoad.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "pebbleback-swim",
+      "path": "assets/motion/pebbleback.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.521066
+      },
+      "technical": {
+        "anchor": [
+          81,
+          105
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x420",
+        "alpha": true,
+        "image_bytes": 99928,
+        "frame_size": [
+          162,
+          210
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Pebbleback swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/pebbleback.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "plumethread-swim",
+      "path": "assets/motion/plumethread.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.978157
+      },
+      "technical": {
+        "anchor": [
+          93,
+          106
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1488x424",
+        "alpha": true,
+        "image_bytes": 131228,
+        "frame_size": [
+          186,
+          212
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Plumethread swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/plumethread.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "pollenmote-swim",
+      "path": "assets/motion/pollenmote.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.732015
+      },
+      "technical": {
+        "anchor": [
+          74,
+          57
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x228",
+        "alpha": true,
+        "image_bytes": 64060,
+        "frame_size": [
+          148,
+          114
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Pollenmote swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/pollenmote.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "pondcrown-swim",
+      "path": "assets/motion/pondcrown.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.051906
+      },
+      "technical": {
+        "anchor": [
+          74,
+          102
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x408",
+        "alpha": true,
+        "image_bytes": 98622,
+        "frame_size": [
+          148,
+          204
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Pondcrown swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/pondcrown.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "porchray-swim",
+      "path": "assets/motion/porchray.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.545532
+      },
+      "technical": {
+        "anchor": [
+          77,
+          106
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1232x424",
+        "alpha": true,
+        "image_bytes": 64418,
+        "frame_size": [
+          154,
+          212
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Porchray swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/porchray.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "ribbonbud-swim",
+      "path": "assets/motion/ribbonbud.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.00722
+      },
+      "technical": {
+        "anchor": [
+          88,
+          76
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1408x304",
+        "alpha": true,
+        "image_bytes": 71956,
+        "frame_size": [
+          176,
+          152
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Ribbonbud swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/ribbonbud.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "ribbonscale-swim",
+      "path": "assets/motion/ribbonscale.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.023958
+      },
+      "technical": {
+        "anchor": [
+          97,
+          50
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1552x200",
+        "alpha": true,
+        "image_bytes": 58546,
+        "frame_size": [
+          194,
+          100
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Ribbonscale swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/ribbonscale.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "rootshoe-swim",
+      "path": "assets/motion/rootshoe.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.69696
+      },
+      "technical": {
+        "anchor": [
+          81,
+          75
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x300",
+        "alpha": true,
+        "image_bytes": 88274,
+        "frame_size": [
+          162,
+          150
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Rootshoe swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/rootshoe.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "sandspool-swim",
+      "path": "assets/motion/sandspool.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.012711
+      },
+      "technical": {
+        "anchor": [
+          88,
+          75
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1408x300",
+        "alpha": true,
+        "image_bytes": 91112,
+        "frame_size": [
+          176,
+          150
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Sandspool swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/sandspool.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "seaglasshopper-swim",
+      "path": "assets/motion/seaglasshopper.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.988348
+      },
+      "technical": {
+        "anchor": [
+          74,
+          112
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x448",
+        "alpha": true,
+        "image_bytes": 107748,
+        "frame_size": [
+          148,
+          224
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Seaglass Hopper swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/seaglasshopper.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "seamrunner-swim",
+      "path": "assets/motion/seamrunner.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.69045
+      },
+      "technical": {
+        "anchor": [
+          70,
+          36
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1120x144",
+        "alpha": true,
+        "image_bytes": 30510,
+        "frame_size": [
+          140,
+          72
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Seamrunner swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/seamrunner.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "silkwhip-swim",
+      "path": "assets/motion/silkwhip.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.036582
+      },
+      "technical": {
+        "anchor": [
+          93,
+          97
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1488x388",
+        "alpha": true,
+        "image_bytes": 121424,
+        "frame_size": [
+          186,
+          194
+        ],
+        "motion_family": "coil"
+      },
+      "role": "Silkwhip swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/silkwhip.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "silversprig-swim",
+      "path": "assets/motion/silversprig.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.811205
+      },
+      "technical": {
+        "anchor": [
+          65,
+          50
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1040x200",
+        "alpha": true,
+        "image_bytes": 46798,
+        "frame_size": [
+          130,
+          100
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Silversprig swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/silversprig.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "splitfin-swim",
+      "path": "assets/motion/splitfin.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.762525
+      },
+      "technical": {
+        "anchor": [
+          65,
+          48
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1040x192",
+        "alpha": true,
+        "image_bytes": 38916,
+        "frame_size": [
+          130,
+          96
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Splitfin swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/splitfin.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "stormtassel-swim",
+      "path": "assets/motion/stormtassel.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.56095
+      },
+      "technical": {
+        "anchor": [
+          81,
+          127
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1296x508",
+        "alpha": true,
+        "image_bytes": 100468,
+        "frame_size": [
+          162,
+          254
+        ],
+        "motion_family": "ray"
+      },
+      "role": "Stormtassel swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/stormtassel.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "sunbutton-swim",
+      "path": "assets/motion/sunbutton.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.007792
+      },
+      "technical": {
+        "anchor": [
+          65,
+          81
+        ],
+        "frames": 10,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1040x324",
+        "alpha": true,
+        "image_bytes": 49914,
+        "frame_size": [
+          130,
+          162
+        ],
+        "motion_family": "fish"
+      },
+      "role": "Sunbutton swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/sunbutton.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "tidelily-swim",
+      "path": "assets/motion/tidelily.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.082452
+      },
+      "technical": {
+        "anchor": [
+          74,
+          80
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1184x320",
+        "alpha": true,
+        "image_bytes": 75622,
+        "frame_size": [
+          148,
+          160
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Tidelily swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/tidelily.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "tombshell-swim",
+      "path": "assets/motion/tombshell.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.710288
+      },
+      "technical": {
+        "anchor": [
+          88,
+          109
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1408x436",
+        "alpha": true,
+        "image_bytes": 120986,
+        "frame_size": [
+          176,
+          218
+        ],
+        "motion_family": "shell"
+      },
+      "role": "Tombshell swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/tombshell.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "velvetmaw-swim",
+      "path": "assets/motion/velvetmaw.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 0.941513
+      },
+      "technical": {
+        "anchor": [
+          109,
+          117
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1744x468",
+        "alpha": true,
+        "image_bytes": 140580,
+        "frame_size": [
+          218,
+          234
+        ],
+        "motion_family": "leviathan"
+      },
+      "role": "Velvetmaw swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/velvetmaw.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "windnewt-swim",
+      "path": "assets/motion/windnewt.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex",
+        "loop_seam_over_p95": 1.062686
+      },
+      "technical": {
+        "anchor": [
+          79,
+          76
+        ],
+        "frames": 12,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "1264x304",
+        "alpha": true,
+        "image_bytes": 78042,
+        "frame_size": [
+          158,
+          152
+        ],
+        "motion_family": "newt"
+      },
+      "role": "Windnewt swim cycle",
+      "source": {
+        "kind": "generated-master-and-authored-motion",
+        "url_or_tool": "Agent Sprite Forge v0.7.0",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md",
+        "derives_from": "assets/creatures/windnewt.webp",
+        "motion_method": "Fixed-pivot deformation of the painted master"
+      }
+    },
+    {
+      "id": "reef-bank",
+      "path": "assets/reef-bank.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "356x540",
+        "alpha": true,
+        "image_bytes": 74284,
+        "collision_role": "solid shoreline"
+      },
+      "role": "Overhead granite island",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md"
+      }
+    },
+    {
+      "id": "reef-chalk",
+      "path": "assets/reef-chalk.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "533x540",
+        "alpha": true,
+        "image_bytes": 58670,
+        "collision_role": "solid shoreline"
+      },
+      "role": "Overhead chalk sandbar",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md"
+      }
+    },
+    {
+      "id": "reef-kelp",
+      "path": "assets/reef-kelp.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "650x331",
+        "alpha": true,
+        "image_bytes": 65816,
+        "collision_role": "visual only"
+      },
+      "role": "Submerged kelp and coral patch",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md"
+      }
+    },
+    {
+      "id": "reef-stone",
+      "path": "assets/reef-stone.webp",
+      "status": "prototype",
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      },
+      "technical": {
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "dimensions": "650x330",
+        "alpha": true,
+        "image_bytes": 44508,
+        "collision_role": "visual only"
+      },
+      "role": "Submerged stone bed",
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "source_record": "docs/art-direction.md"
+      }
+    },
+    {
+      "id": "reeffry",
+      "role": "Reef Fry journal illustration",
+      "path": "assets/reeffry.png",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "140x85",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "reference",
+        "image_bytes": 6265
+      },
+      "source": {
+        "kind": "procedurally-authored",
+        "url_or_tool": "Canvas 2D",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "ribbonscale",
+      "role": "Ribbonscale",
+      "path": "assets/ribbonscale.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "410x141",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "creature",
+        "image_bytes": 18152
+      },
+      "source": {
+        "kind": "generated-before-runtime",
+        "url_or_tool": "OpenAI ImageGen",
+        "creator": "Hushwater project",
+        "created_at": "2026-12-07",
+        "license": "Project license pending owner selection",
+        "prompt_or_source_record": "docs/art-direction.md"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "reviewed_by": "Codex"
+      }
+    },
+    {
+      "id": "skiff",
+      "role": "Sailing skiff",
+      "path": "assets/skiff.webp",
+      "status": "prototype",
+      "technical": {
+        "dimensions": "420x179",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "linear in Painterly Pastel, nearest in Flat-shaded Pixel",
+        "collision_role": "boat",
+        "image_bytes": 34884
       },
       "source": {
         "kind": "generated-before-runtime",

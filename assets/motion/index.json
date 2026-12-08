@@ -1,0 +1,1388 @@
+{
+  "lilyray": {
+    "columns": 8,
+    "cellSize": [
+      172,
+      172
+    ],
+    "pivot": [
+      86,
+      86
+    ],
+    "bodyWidth": 144,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "mossback": {
+    "columns": 8,
+    "cellSize": [
+      182,
+      130
+    ],
+    "pivot": [
+      91,
+      65
+    ],
+    "bodyWidth": 152,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "lanternnewt": {
+    "columns": 8,
+    "cellSize": [
+      168,
+      140
+    ],
+    "pivot": [
+      84,
+      70
+    ],
+    "bodyWidth": 140,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "ribbonscale": {
+    "columns": 8,
+    "cellSize": [
+      194,
+      100
+    ],
+    "pivot": [
+      97,
+      50
+    ],
+    "bodyWidth": 164,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "sunbutton": {
+    "columns": 8,
+    "cellSize": [
+      130,
+      162
+    ],
+    "pivot": [
+      65,
+      81
+    ],
+    "bodyWidth": 108,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "pearltoad": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      134
+    ],
+    "pivot": [
+      74,
+      67
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "leafskate": {
+    "columns": 8,
+    "cellSize": [
+      154,
+      212
+    ],
+    "pivot": [
+      77,
+      106
+    ],
+    "bodyWidth": 128,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "bellmidge": {
+    "columns": 8,
+    "cellSize": [
+      144,
+      122
+    ],
+    "pivot": [
+      72,
+      61
+    ],
+    "bodyWidth": 120,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "clovershell": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      176
+    ],
+    "pivot": [
+      81,
+      88
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "honeygill": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      176
+    ],
+    "pivot": [
+      74,
+      88
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "silversprig": {
+    "columns": 8,
+    "cellSize": [
+      130,
+      100
+    ],
+    "pivot": [
+      65,
+      50
+    ],
+    "bodyWidth": 108,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "ribbonbud": {
+    "columns": 8,
+    "cellSize": [
+      176,
+      152
+    ],
+    "pivot": [
+      88,
+      76
+    ],
+    "bodyWidth": 148,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "splitfin": {
+    "columns": 8,
+    "cellSize": [
+      130,
+      96
+    ],
+    "pivot": [
+      65,
+      48
+    ],
+    "bodyWidth": 108,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "porchray": {
+    "columns": 8,
+    "cellSize": [
+      154,
+      212
+    ],
+    "pivot": [
+      77,
+      106
+    ],
+    "bodyWidth": 128,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "fernfrill": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      122
+    ],
+    "pivot": [
+      74,
+      61
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "burrtail": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      140
+    ],
+    "pivot": [
+      74,
+      70
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "rootshoe": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      150
+    ],
+    "pivot": [
+      81,
+      75
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "mossmunch": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      168
+    ],
+    "pivot": [
+      81,
+      84
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "pollenmote": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      114
+    ],
+    "pivot": [
+      74,
+      57
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "lacefin": {
+    "columns": 8,
+    "cellSize": [
+      154,
+      218
+    ],
+    "pivot": [
+      77,
+      109
+    ],
+    "bodyWidth": 128,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "barkbelly": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      136
+    ],
+    "pivot": [
+      74,
+      68
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "dewcoil": {
+    "columns": 8,
+    "cellSize": [
+      176,
+      216
+    ],
+    "pivot": [
+      88,
+      108
+    ],
+    "bodyWidth": 148,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "pondcrown": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      204
+    ],
+    "pivot": [
+      74,
+      102
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "mosslantern": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      130
+    ],
+    "pivot": [
+      81,
+      65
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "chalkstrider": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      168
+    ],
+    "pivot": [
+      81,
+      84
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "opalray": {
+    "columns": 8,
+    "cellSize": [
+      154,
+      194
+    ],
+    "pivot": [
+      77,
+      97
+    ],
+    "bodyWidth": 128,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "pebbleback": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      210
+    ],
+    "pivot": [
+      81,
+      105
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "tidelily": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      160
+    ],
+    "pivot": [
+      74,
+      80
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "sandspool": {
+    "columns": 8,
+    "cellSize": [
+      176,
+      150
+    ],
+    "pivot": [
+      88,
+      75
+    ],
+    "bodyWidth": 148,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "crownclam": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      180
+    ],
+    "pivot": [
+      81,
+      90
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "seaglasshopper": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      224
+    ],
+    "pivot": [
+      74,
+      112
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "brineorchid": {
+    "columns": 8,
+    "cellSize": [
+      148,
+      98
+    ],
+    "pivot": [
+      74,
+      49
+    ],
+    "bodyWidth": 124,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "drifturchin": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      220
+    ],
+    "pivot": [
+      81,
+      110
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "flintjaw": {
+    "columns": 8,
+    "cellSize": [
+      130,
+      102
+    ],
+    "pivot": [
+      65,
+      51
+    ],
+    "bodyWidth": 108,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "silkwhip": {
+    "columns": 8,
+    "cellSize": [
+      186,
+      194
+    ],
+    "pivot": [
+      93,
+      97
+    ],
+    "bodyWidth": 156,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "copperkite": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      228
+    ],
+    "pivot": [
+      81,
+      114
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "seamrunner": {
+    "columns": 8,
+    "cellSize": [
+      140,
+      72
+    ],
+    "pivot": [
+      70,
+      36
+    ],
+    "bodyWidth": 116,
+    "durationsMs": [
+      71,
+      72,
+      71,
+      72,
+      71,
+      71,
+      72,
+      71,
+      72,
+      71
+    ]
+  },
+  "plumethread": {
+    "columns": 8,
+    "cellSize": [
+      186,
+      212
+    ],
+    "pivot": [
+      93,
+      106
+    ],
+    "bodyWidth": 156,
+    "durationsMs": [
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      84,
+      83,
+      83,
+      84,
+      83
+    ]
+  },
+  "cobaltdarter": {
+    "columns": 8,
+    "cellSize": [
+      140,
+      110
+    ],
+    "pivot": [
+      70,
+      55
+    ],
+    "bodyWidth": 116,
+    "durationsMs": [
+      71,
+      72,
+      71,
+      72,
+      71,
+      71,
+      72,
+      71,
+      72,
+      71
+    ]
+  },
+  "knotfin": {
+    "columns": 8,
+    "cellSize": [
+      172,
+      184
+    ],
+    "pivot": [
+      86,
+      92
+    ],
+    "bodyWidth": 144,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "foamcrest": {
+    "columns": 8,
+    "cellSize": [
+      140,
+      102
+    ],
+    "pivot": [
+      70,
+      51
+    ],
+    "bodyWidth": 116,
+    "durationsMs": [
+      71,
+      72,
+      71,
+      72,
+      71,
+      71,
+      72,
+      71,
+      72,
+      71
+    ]
+  },
+  "windnewt": {
+    "columns": 8,
+    "cellSize": [
+      158,
+      152
+    ],
+    "pivot": [
+      79,
+      76
+    ],
+    "bodyWidth": 132,
+    "durationsMs": [
+      77,
+      77,
+      77,
+      77,
+      77,
+      77,
+      76,
+      77,
+      77,
+      77,
+      77,
+      77
+    ]
+  },
+  "fernneedle": {
+    "columns": 8,
+    "cellSize": [
+      140,
+      80
+    ],
+    "pivot": [
+      70,
+      40
+    ],
+    "bodyWidth": 116,
+    "durationsMs": [
+      71,
+      72,
+      71,
+      72,
+      71,
+      71,
+      72,
+      71,
+      72,
+      71
+    ]
+  },
+  "stormtassel": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      254
+    ],
+    "pivot": [
+      81,
+      127
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "inkveil": {
+    "columns": 8,
+    "cellSize": [
+      158,
+      162
+    ],
+    "pivot": [
+      79,
+      81
+    ],
+    "bodyWidth": 132,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "emberwisp": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      104
+    ],
+    "pivot": [
+      81,
+      52
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "moonmason": {
+    "columns": 8,
+    "cellSize": [
+      218,
+      230
+    ],
+    "pivot": [
+      109,
+      115
+    ],
+    "bodyWidth": 184,
+    "durationsMs": [
+      167,
+      166,
+      167,
+      167,
+      166,
+      167,
+      167,
+      166,
+      167,
+      167,
+      166,
+      167
+    ]
+  },
+  "chimespine": {
+    "columns": 8,
+    "cellSize": [
+      190,
+      136
+    ],
+    "pivot": [
+      95,
+      68
+    ],
+    "bodyWidth": 160,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "gloamtoad": {
+    "columns": 8,
+    "cellSize": [
+      162,
+      164
+    ],
+    "pivot": [
+      81,
+      82
+    ],
+    "bodyWidth": 136,
+    "durationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  "brinearch": {
+    "columns": 8,
+    "cellSize": [
+      168,
+      248
+    ],
+    "pivot": [
+      84,
+      124
+    ],
+    "bodyWidth": 140,
+    "durationsMs": [
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
+    ]
+  },
+  "glassghost": {
+    "columns": 8,
+    "cellSize": [
+      190,
+      164
+    ],
+    "pivot": [
+      95,
+      82
+    ],
+    "bodyWidth": 160,
+    "durationsMs": [
+      111,
+      111,
+      111,
+      111,
+      111,
+      112,
+      111,
+      111,
+      111,
+      111,
+      111,
+      111
+    ]
+  },
+  "duskbulb": {
+    "columns": 8,
+    "cellSize": [
+      144,
+      134
+    ],
+    "pivot": [
+      72,
+      67
+    ],
+    "bodyWidth": 120,
+    "durationsMs": [
+      91,
+      91,
+      91,
+      91,
+      91,
+      90,
+      91,
+      91,
+      91,
+      91
+    ]
+  },
+  "tombshell": {
+    "columns": 8,
+    "cellSize": [
+      176,
+      218
+    ],
+    "pivot": [
+      88,
+      109
+    ],
+    "bodyWidth": 148,
+    "durationsMs": [
+      143,
+      143,
+      143,
+      142,
+      143,
+      143,
+      143,
+      143,
+      143,
+      142,
+      143,
+      143
+    ]
+  },
+  "velvetmaw": {
+    "columns": 8,
+    "cellSize": [
+      218,
+      234
+    ],
+    "pivot": [
+      109,
+      117
+    ],
+    "bodyWidth": 184,
+    "durationsMs": [
+      167,
+      166,
+      167,
+      167,
+      166,
+      167,
+      167,
+      166,
+      167,
+      167,
+      166,
+      167
+    ]
+  }
+}

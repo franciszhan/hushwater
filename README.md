@@ -22,6 +22,6 @@ Download [Hushwater.html](Hushwater.html) and open it in Chrome or Edge. The gam
 
 Run `node build.cjs` from the repository root to regenerate `Hushwater.html` from `src/` and `assets/`. Node.js is the only build dependency. Open the resulting file in a browser to test changes.
 
-The simulation lives in `src/world.js`. Water and sprites are drawn by `src/render.js`, and the HUD files handle the journal, tackle, and outfitter.
+The simulation lives in `src/world.js`. The scene renderer draws the swells, sprites, and shoreline. `src/water-effects.js` handles wakes, paddle eddies, and impact ripples. The HUD files handle the journal, tackle, and outfitter.
 
-The [art direction](docs/art-direction.md) and [asset manifest](docs/asset-manifest.json) record the camera, scale, palette, and provenance for future additions.
+The [art direction](docs/art-direction.md) and [asset manifest](docs/asset-manifest.json) record the camera, scale, palette, and provenance for future additions. Run `node build-field-guide.cjs` to build a separate offline guide with all 50 new creatures and their swim cycles.

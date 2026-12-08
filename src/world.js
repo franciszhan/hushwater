@@ -21,9 +21,9 @@
 
   const baits = {
     none: { name: "Bare hook", description: "A plain hook that any small fish might take.", price: 0 },
-    worm: { name: "Sea Worm", description: "Best for Reef Fry and Lilyrays.", price: 2 },
-    shrimp: { name: "Reef Shrimp", description: "Draws Mossbacks and rare Ribbonscales.", price: 4 },
-    glow: { name: "Glow Slug", description: "A faint light for Lantern Newts and Cairnbacks.", price: 6 },
+    worm: { name: "Sea Worm", description: "Draws small fish, leaf-finned rays, and other light swimmers.", price: 2 },
+    shrimp: { name: "Reef Shrimp", description: "Draws shellbacks, swift swimmers, and many ribbon eels.", price: 4 },
+    glow: { name: "Glow Slug", description: "A faint light for unusual newts and creatures of the deep.", price: 6 },
   };
 
   const gear = {
@@ -57,13 +57,13 @@
     },
   };
 
-  const species = {
+  const legacySpecies = {
     reeffry: {
       name: "Reef Fry", rarity: "Common",
       description: "A thread of copper turns into a shoal as it catches the light.",
       habitat: "Shelf and kelp beds", water: ["shelf", "kelp", "shoal"], bait: "worm",
       material: "scale", amount: 2, value: 9, salvage: 5, companion: null,
-      requiredRod: 1, size: 16, chance: 0.46,
+      requiredRod: 1, size: 16, chance: 0.46, depth: 0.22,
     },
     lilyray: {
       name: "Lilyray", rarity: "Common",
@@ -71,7 +71,7 @@
       habitat: "Shelf and shallow beds", water: ["shelf", "kelp", "shoal"], bait: "worm",
       material: "fiber", amount: 2, value: 14, salvage: 7,
       companion: "Collects Reef Fry as you sail or drift.",
-      requiredRod: 1, size: 53, chance: 0.35, passive: 21, towSpeed: 0.06,
+      requiredRod: 1, size: 53, chance: 0.35, passive: 21, towSpeed: 0.06, depth: 0.45,
     },
     lanternnewt: {
       name: "Lantern Newt", rarity: "Uncommon",
@@ -79,7 +79,7 @@
       habitat: "Shelf and kelp pools", water: ["shelf", "kelp", "shoal"], bait: "glow",
       material: "fiber", amount: 3, value: 16, salvage: 8,
       companion: "Finds Reef Fry slowly and gives a small towing boost.",
-      requiredRod: 1, size: 57, chance: 0.29, passive: 31, towSpeed: 0.12,
+      requiredRod: 1, size: 57, chance: 0.29, passive: 31, towSpeed: 0.12, depth: 0.55,
     },
     mossback: {
       name: "Mossback", rarity: "Uncommon",
@@ -87,7 +87,7 @@
       habitat: "Kelp beds and limestone shoals", water: ["kelp", "shoal", "current"], bait: "shrimp",
       material: "plate", amount: 3, value: 21, salvage: 10,
       companion: "Tows the boat with a strong, steady pull.",
-      requiredRod: 2, size: 110, chance: 0.28, tug: 2.6, towSpeed: 0.24,
+      requiredRod: 2, size: 110, chance: 0.28, tug: 2.6, towSpeed: 0.24, depth: 0.64,
     },
     ribbonscale: {
       name: "Ribbonscale", rarity: "Rare",
@@ -95,7 +95,7 @@
       habitat: "Open shelf and seams of current", water: ["shelf", "kelp", "current", "trench"], bait: "shrimp",
       material: "pearl", amount: 2, value: 30, salvage: 16,
       companion: "Tows the boat swiftly through open water.",
-      requiredRod: 2, size: 150, chance: 0.14, tug: 3.7, rare: true, towSpeed: 0.32,
+      requiredRod: 2, size: 150, chance: 0.14, tug: 3.7, rare: true, towSpeed: 0.32, depth: 0.62,
     },
     cairnback: {
       name: "Cairnback", rarity: "Colossal",
@@ -103,22 +103,47 @@
       habitat: "Open water near the shelf edge", water: ["shelf", "kelp", "current", "trench"], bait: "glow",
       material: "plate", amount: 6, value: 58, salvage: 32,
       companion: "Carries the boat gently and harvests a small catch on the way.",
-      requiredRod: 3, size: 690, chance: 0.12, tug: 5.3, rare: true, towSpeed: 0.39, passive: 24,
+      requiredRod: 3, size: 690, chance: 0.12, tug: 5.3, rare: true, towSpeed: 0.39, passive: 24, depth: 0.68,
     },
     drowncoil: {
       name: "Drowncoil", rarity: "Apex",
       description: "Its pale frills show above the water a moment before the hull takes a blow.",
       habitat: "Blackglass Trench", water: ["trench"], bait: "none",
       material: "plate", amount: 6, value: 90, salvage: 48,
-      companion: null, requiredRod: 4, size: 560, chance: 0, boss: true,
+      companion: null, requiredRod: 4, size: 560, chance: 0, boss: true, depth: 0.81,
     },
     raider: {
       name: "Wreckrunner", rarity: "Hostile",
       description: "A scavenger in fast water. Give its bow a wide berth.",
       habitat: "Ravel Current", water: ["current"], bait: "none",
       material: null, amount: 0, value: 0, salvage: 0,
-      companion: null, requiredRod: 4, size: 69, chance: 0, hostile: true,
+      companion: null, requiredRod: 4, size: 69, chance: 0, hostile: true, depth: 0,
     },
+  };
+
+  const fauna = globalThis.HushCreatureCatalog || {};
+  const species = { ...legacySpecies, ...fauna };
+
+  // Keep legacy slots stable so older saves can still resolve lines and spent encounters.
+  const originalPools = Object.fromEntries(Object.keys(biomes).map((biome) => [biome,
+    Object.keys(legacySpecies).filter((id) => {
+      const data = legacySpecies[id];
+      return data.water.includes(biome) && !data.rare && !data.boss && !data.hostile;
+    }),
+  ]));
+  const faunaPools = Object.fromEntries(Object.keys(biomes).map((biome) => {
+    const ids = Object.keys(fauna).filter((id) => fauna[id].biome === biome);
+    return [biome, { common: ids.filter((id) => !fauna[id].rare), rare: ids.filter((id) => fauna[id].rare) }];
+  }));
+
+  const swimProfiles = {
+    fish: { pace: 0.52, span: 0.98, turn: 0.29 },
+    newt: { pace: 0.33, span: 0.71, turn: 0.18 },
+    ray: { pace: 0.27, span: 1.0, turn: 0.15 },
+    jelly: { pace: 0.22, span: 0.63, turn: 0.09 },
+    shell: { pace: 0.21, span: 0.51, turn: 0.13 },
+    coil: { pace: 0.39, span: 1.07, turn: 0.27 },
+    leviathan: { pace: 0.16, span: 0.90, turn: 0.08 },
   };
 
   const CHUNK = 610;
@@ -234,6 +259,12 @@
       entity("dock-mossback", "mossback", -164, 225, -0.54, seed),
       entity("mooring-reef", "reeffry", -174, 118, 0.45, seed),
     ];
+    if (fauna.sunbutton && fauna.pearltoad) {
+      fixedSchools.push(
+        entity("sunwash-sunbutton", "sunbutton", 66, 190, 0.14, seed),
+        entity("sunwash-pearltoad", "pearltoad", -224, -167, -0.6, seed),
+      );
+    }
     const fixedCreatures = [
       entity("first-cairnback", "cairnback", 365, -45, 0.65, seed),
       { ...entity("shelf-ribbonscale", "ribbonscale", 200, 194, -0.72, seed), starts: 17.5 },
@@ -241,7 +272,7 @@
     ];
 
     refreshNeighborhood();
-    if (save?.line && species[save.line.species] && entities.has(save.line.targetId) &&
+    if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
         ["waiting", "bite", "towing"].includes(save.line.phase) && Number.isFinite(save.line.elapsed)) {
       state.line = { ...save.line };
     }
@@ -287,7 +318,10 @@
 
     function entity(id, kind, x, y, angle, salt) {
       const phase = hash(Math.round(x), Math.round(y), salt ^ 6293) * TAU;
-      return { id, species: kind, x, y, angle, size: species[kind].size, baseX: x, baseY: y, heading: angle, phase };
+      const data = species[kind];
+      const variation = Math.sin(phase) * 0.032;
+      const depth = data.hostile ? 0 : clamp(data.depth + variation, 0, 1);
+      return { id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase };
     }
 
     function generateChunk(cx, cy) {
@@ -312,12 +346,36 @@
           const kind = (draw > 0.91 && biome !== "shoal") ? "cairnback" : "ribbonscale";
           cells.creatures.push(entity(id, kind, x, y, heading, seed));
         } else if (i < 4) {
-          const pool = Object.keys(species).filter((key) => species[key].water.includes(biome) &&
-            !species[key].rare && !species[key].boss && !species[key].hostile);
+          const pool = originalPools[biome];
           if (pool.length > 0) cells.schools.push(entity(id, pool[Math.floor(draw * pool.length)], x, y, heading, seed));
         }
       }
+      addFauna(cells, cx, cy, room);
       return cells;
+    }
+
+    function addFauna(cells, cx, cy, room) {
+      const slots = room(7, 4569) < 0.54 ? 2 : 1;
+      for (let slot = 0; slot < slots; slot++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const index = 8 + slot * 5 + attempt;
+          const x = (cx + 0.16 + room(index, 7529) * 0.68) * CHUNK;
+          const y = (cy + 0.16 + room(index, 8609) * 0.68) * CHUNK;
+          if (x * x + y * y < 550 * 550) continue;
+          const pool = faunaPools[biomeAt(x, y)];
+          if (!pool.common.length) continue;
+          const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.48 + 38) &&
+            !cells.schools.some((fish) => distance(fish, { x, y }) < 74) &&
+            !cells.creatures.some((fish) => distance(fish, { x, y }) < 114);
+          if (!clear) continue;
+          const kinds = pool.rare.length && room(index, 1723) < 0.34 ? pool.rare : pool.common;
+          const kind = kinds[Math.floor(room(index, 5371) * kinds.length)];
+          const id = cx + "/" + cy + "/fauna-" + slot;
+          const item = entity(id, kind, x, y, room(index, 1447) * TAU, seed);
+          (species[kind].rare ? cells.creatures : cells.schools).push(item);
+          break;
+        }
+      }
     }
 
     function refreshNeighborhood() {
@@ -355,9 +413,10 @@
 
     function moveEntity(item, dt) {
       const data = species[item.species];
-      const pace = data.boss ? 0.25 : data.size > 200 ? 0.19 : 0.34;
+      const swim = swimProfiles[data.motion];
+      const pace = swim?.pace ?? (data.boss ? 0.25 : data.size > 200 ? 0.19 : 0.34);
       const angle = state.time * pace + item.phase;
-      const span = data.boss ? 43 : Math.min(38, data.size * 0.48);
+      const span = data.boss ? 43 : Math.min(38, data.size * 0.48) * (swim?.span ?? 1);
       const chase = (data.boss || data.hostile) && distance(item, state.boat) < (data.boss ? 422 : 244);
       if (chase) {
         const dx = state.boat.x - item.x;
@@ -381,7 +440,7 @@
         item.x = x;
         item.y = y;
       }
-      item.angle = item.heading + Math.sin(state.time * pace + item.phase) * (data.size > 200 ? 0.088 : 0.21);
+      item.angle = item.heading + Math.sin(angle) * (swim?.turn ?? (data.size > 200 ? 0.088 : 0.21));
     }
 
     function visible(item) {
@@ -498,7 +557,7 @@
       const target = entities.get(line?.targetId);
       if (line?.phase === "towing" && visible(target)) {
         const range = distance(boat, target);
-        const force = Math.min(range * 0.23, target.species === "cairnback" ? 120 : 62);
+        const force = Math.min(range * 0.23, target.size > 260 ? 120 : 62);
         if (range > 18) {
           boat.vx += (target.x - boat.x) / range * force * blend;
           boat.vy += (target.y - boat.y) / range * force * blend;
@@ -555,11 +614,14 @@
       }
       const boat = state.boat;
       const lateral = 21 + Math.sin(state.time * 1.5) * 8;
-      const forward = state.companion === "cairnback" ? 172 : 65;
+      const forward = state.companion === "cairnback" ? 172 : Math.max(65, data.size * 0.32 + 26);
       const x = boat.x + Math.cos(boat.angle) * forward - Math.sin(boat.angle) * lateral;
       const y = boat.y + Math.sin(boat.angle) * forward + Math.cos(boat.angle) * lateral;
       if (state.tow?.species !== state.companion) {
-        state.tow = { id: "tamed", species: state.companion, size: data.size * 0.78, x, y, angle: boat.angle, visible: true };
+        state.tow = {
+          id: "tamed", species: state.companion, size: data.size * 0.78,
+          x, y, angle: boat.angle, depth: Math.max(0.26, data.depth * 0.68), visible: true,
+        };
       }
       const tow = state.tow;
       const follow = 1 - Math.exp(-dt * 2.7);

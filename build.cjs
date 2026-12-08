@@ -8,15 +8,35 @@ const path = require('node:path');
 const text = name => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8');
 const artDir = path.join(__dirname, 'assets');
 const types = {jpg:'jpeg', png:'png', webp:'webp'};
-const images = Object.fromEntries(fs.readdirSync(artDir).filter(name => types[name.split('.').at(-1)]).map(name => {
-  const [key, ext] = name.split('.');
-  return [key, `data:image/${types[ext]};base64,${fs.readFileSync(path.join(artDir, name)).toString('base64')}`];
-}));
-for (const key of ['calm','water','skiff','cliff','cay','cairnback','drowncoil','mossback','lanternnewt','lilyray','lilyray-swim','ribbonscale','reeffry']) {
+function imageFiles(dir, prefix = '') {
+  return fs.readdirSync(dir, {withFileTypes:true})
+    .filter(file => file.isFile() && types[path.extname(file.name).slice(1)])
+    .map(({name}) => {
+      const ext = path.extname(name);
+      const key = prefix + path.basename(name,ext);
+      const content = fs.readFileSync(path.join(dir,name));
+      return [key,`data:image/${types[ext.slice(1)]};base64,${content.toString('base64')}`];
+    });
+}
+const motionDir = path.join(artDir,'motion');
+const creatureDir = path.join(artDir,'creatures');
+const reefImages = ['reef-bank','reef-chalk','reef-kelp','reef-stone'];
+const images = Object.fromEntries([
+  ...imageFiles(artDir),
+  ...imageFiles(creatureDir),
+  ...imageFiles(motionDir,'motion-'),
+]);
+for (const key of ['calm','water','skiff','cliff','cay','cairnback','drowncoil','mossback','lanternnewt','lilyray','ribbonscale','reeffry',...reefImages]) {
   if (!images[key]) throw new Error(`Missing ${key} art`);
 }
-const lilyraySwim = JSON.parse(fs.readFileSync(path.join(artDir, 'lilyray-swim.json'), 'utf8'));
-const game = ['world.js','render.js','hud.js','main.js'].map(text).join('\n');
+require('./src/creature-catalog.js');
+const ids = Object.keys(globalThis.HushCreatureCatalog);
+const motion = JSON.parse(fs.readFileSync(path.join(motionDir,'index.json'),'utf8'));
+if (ids.length !== 50) throw new Error(`Expected 50 new creature species, found ${ids.length}`);
+for (const id of ids) {
+  if (!images[id] || !images[`motion-${id}`] || !motion[id]) throw new Error(`Missing poster or swim atlas for ${id}`);
+}
+const game = ['creature-catalog.js','world.js','water-effects.js','render.js','hud.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
@@ -41,7 +61,7 @@ ${text('hud.css')}
 <canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 ${text('hud.html')}
-<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushLilyraySwim = ${JSON.stringify(lilyraySwim)};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
+<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushMotion = ${JSON.stringify(motion)};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>
 </html>`;
 const target = path.join(__dirname, 'Hushwater.html');

@@ -14,6 +14,11 @@
     shelf: [53, 112, 124], kelp: [47, 114, 85], shoal: [109, 154, 115],
     current: [41, 74, 127], trench: [21, 34, 64]
   };
+  const throughWater = {
+    shelf: '38,105,142', kelp: '37,94,86', shoal: '71,129,106',
+    current: '39,76,124', trench: '26,48,87'
+  };
+  const hardIslands = ['cliff','cay','reef-bank','reef-chalk'];
   const vertexSource = `attribute vec2 a;
     varying vec2 position;
     void main() { position = a * vec2(.5,-.5) + .5; gl_Position = vec4(a,0.,1.); }`;
@@ -27,12 +32,14 @@
       vec2 screen = position * size;
       vec2 p = origin + screen / scale;
       if(pixelMode > .5) p = (floor(p / 4.) + .5) * 4.;
-      float phase = time * .28;
-      vec2 flow = vec2(sin(p.y*.012 + p.x*.003 + phase)*9. + sin(p.y*.028 - phase*.44)*3.,
-                       cos(p.x*.009 - p.y*.004 - phase)*6.);
+      float swell = sin(p.x*.009 + p.y*.015 - time*.58);
+      float crossSwell = sin(p.x*.019 - p.y*.012 + time*.74);
+      float capillary = sin(p.x*.024 + p.y*.055 - time*1.25 + swell*1.4);
+      vec2 flow = vec2(swell*5.9 + crossSwell*2.4, crossSwell*4.6 - swell*2.6);
       vec2 uv = mirror((p + flow + vec2(698., 562.)) / vec2(1575., 1110.));
       vec3 paint = texture2D(ground,uv).rgb;
-      vec3 strokes = texture2D(brush,mirror((p + flow*.40 + vec2(803.,313.)) / vec2(1270.,870.))).rgb;
+      vec2 brushFlow = vec2(crossSwell*8. + capillary, swell*6. - capillary*1.8);
+      vec3 strokes = texture2D(brush,mirror((p + brushFlow + vec2(803.,313.)) / vec2(1270.,870.))).rgb;
       vec3 biome = texture2D(zones,(p - gridStart) / gridSize).rgb;
       vec3 base = vec3(.208,.439,.486);
       float value = dot(paint, vec3(.21,.72,.07));
@@ -47,8 +54,9 @@
       ocean += light * vec3(.079,.147,.138) * (.38 + paint.g*.72 + strokes.g*.44);
       ocean += smoothstep(.62,.84,strokes.g) * light * vec3(.035,.055,.044);
       ocean -= topPaint * vec3(.017,.038,.026);
-      float sun = sin(p.x*.0039 + p.y*.0097 + sin(p.x*.009)*1.3 + phase*.50);
-      ocean += (sun*.006 + .016) * vec3(.49,.94,1.);
+      float slope = swell*.57 + crossSwell*.43;
+      float specular = smoothstep(.56,1.,capillary + crossSwell*.23) * smoothstep(.28,.71,strokes.g);
+      ocean += (slope*.019 + specular*.035) * vec3(.47,1.,.83);
       float edge = dot(position-.5,position-.5);
       ocean *= (1.04 - edge*.36);
       if(pixelMode > .5) {
@@ -150,7 +158,7 @@
         gl.uniform2f(uniforms.size, view.width, view.height);
         gl.uniform2f(uniforms.origin, view.x, view.y);
         gl.uniform1f(uniforms.scale, view.scale);
-        gl.uniform1f(uniforms.time, time % 300);
+        gl.uniform1f(uniforms.time, time);
         gl.uniform1f(uniforms.pixelMode, flat ? 1 : 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       };
@@ -188,7 +196,7 @@
       const tall = 1020;
       const factor = view.scale * view.dpr;
       const originX = view.x + 697;
-      const originY = view.y + 561 + Math.sin(time * .25) * 5;
+      const originY = view.y + 561;
       const x0 = Math.floor(originX / size);
       const y0 = Math.floor(originY / tall);
       ctx.setTransform(factor, 0, 0, factor, -originX * factor, -originY * factor);
@@ -230,6 +238,72 @@
       light.addColorStop(1, 'rgba(155,216,190,0)');
       ctx.fillStyle = light;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+    };
+  }
+
+  function surfaceLight(ctx) {
+    const texture = document.createElement('canvas');
+    const light = texture.getContext('2d');
+    let pixels;
+    let stampX;
+    let stampY;
+    let spacing;
+    let sampledAt = -Infinity;
+    let columns;
+    return (view, time, flat) => {
+      const cell = Math.max(flat ? 10 : 8, Math.ceil(view.width / view.scale / 200),
+        Math.ceil(view.height / view.scale / 137));
+      const x = Math.floor(view.x / cell) * cell;
+      const y = Math.floor(view.y / cell) * cell;
+      const width = Math.ceil(view.width / view.scale / cell) + 2;
+      const height = Math.ceil(view.height / view.scale / cell) + 2;
+      if (!pixels || texture.width !== width || texture.height !== height) {
+        texture.width = width;
+        texture.height = height;
+        pixels = light.createImageData(width, height);
+        columns = new Float32Array(width * 5);
+        sampledAt = -Infinity;
+      }
+      if (spacing !== cell || stampX !== x || stampY !== y || time - sampledAt >= 1 / 30) {
+        spacing = cell;
+        stampX = x;
+        stampY = y;
+        sampledAt = time;
+        for (let c = 0; c < width; c++) {
+          const wx = x + c * cell;
+          const at = c * 5;
+          columns[at] = Math.sin(wx * .009);
+          columns[at + 1] = Math.cos(wx * .009);
+          columns[at + 2] = Math.sin(wx * .019);
+          columns[at + 3] = Math.cos(wx * .019);
+          columns[at + 4] = wx * .024;
+        }
+        const data = pixels.data;
+        let at = 0;
+        for (let r = 0; r < height; r++) {
+          const wy = y + r * cell;
+          const first = wy * .015 - time * .58;
+          const second = wy * -.012 + time * .74;
+          const firstSin = Math.sin(first);
+          const firstCos = Math.cos(first);
+          const secondSin = Math.sin(second);
+          const secondCos = Math.cos(second);
+          const small = wy * .055 - time * 1.25;
+          for (let c = 0; c < columns.length; c += 5) {
+            const swell = columns[c] * firstCos + columns[c + 1] * firstSin;
+            const cross = columns[c + 2] * secondCos + columns[c + 3] * secondSin;
+            const edge = Math.max(0, Math.sin(columns[c + 4] + small + swell * 1.4) + cross * .27 - .57);
+            const amount = swell * .045 + cross * .030 + edge * edge * .16;
+            data[at++] = amount > 0 ? 177 : 14;
+            data[at++] = amount > 0 ? 230 : 36;
+            data[at++] = amount > 0 ? 211 : 59;
+            data[at++] = Math.abs(amount) * (flat ? 178 : 255);
+          }
+        }
+        light.putImageData(pixels, 0, 0);
+      }
+      ctx.imageSmoothingEnabled = !flat;
+      ctx.drawImage(texture, x - cell / 2, y - cell / 2, width * cell, height * cell);
     };
   }
 
@@ -285,6 +359,19 @@
     return stamp;
   }
 
+  function bottomShadowStamp() {
+    const stamp = document.createElement('canvas');
+    stamp.width = stamp.height = 96;
+    const cx = stamp.getContext('2d');
+    const tint = cx.createRadialGradient(48,48,7,48,48,48);
+    tint.addColorStop(0,'rgba(8,30,58,.88)');
+    tint.addColorStop(.43,'rgba(8,30,58,.61)');
+    tint.addColorStop(1,'rgba(8,30,58,0)');
+    cx.fillStyle = tint;
+    cx.fillRect(0,0,96,96);
+    return stamp;
+  }
+
   function islandFootprint(image) {
     const stamp = document.createElement('canvas');
     stamp.width = 128;
@@ -319,55 +406,82 @@
     const shadows = {};
     const reefs = {};
     const footprints = {};
-    const lilyrayClip = globalThis.HushLilyraySwim;
-    const lilyrayFrames = [];
+    const clipSpecs = globalThis.HushMotion || {};
+    const clips = {};
+    const loading = new Set();
+    const wetCanvas = document.createElement('canvas');
+    wetCanvas.width = wetCanvas.height = 272;
+    const wet = wetCanvas.getContext('2d');
+    const bottomShadow = bottomShadowStamp();
     const keelSamples = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]];
-    const effects = [];
+    const waterFx = globalThis.HushWaterEffects.create(ctx);
+    const paintSurface = surfaceLight(ctx);
+    const pendingImpacts = [];
+    const harpoons = [];
+    const swimmerStirs = new WeakMap();
+    const craftPositions = new WeakMap();
     const skinLayers = {};
-    const flecks = Array.from({length: 66}, (_, i) => [randomAt(i, 13), randomAt(i, 7), randomAt(i, 53)]);
     let shadeWater;
     let time = 0;
     let flat = false;
     let lastWorld;
+    let lastVoyageTime;
     let anchorX = 0;
     let anchorY = 0;
     let hover = null;
     let shake = 0;
-    let wakeTime = 0;
+    let rowPhase = .74;
+    let rowPower = 0;
+    let previousLine;
+    let previousLinePhase;
+    let nextFloatStir = 0;
+    let castFlight;
+    let lunge;
     let bigLight = 0;
 
-    const ready = Promise.all(Object.entries(sourceArt).map(async ([key, url]) => {
-      images[key] = await loadImage(url);
-      if (key === 'lilyray-swim') {
-        const [cellWidth, cellHeight] = lilyrayClip.cellSize;
-        const cell = document.createElement('canvas');
-        cell.width = cellWidth;
-        cell.height = cellHeight;
-        const cellCtx = cell.getContext('2d');
-        let endMs = 0;
-        lilyrayClip.durationsMs.forEach((ms, index) => {
-          const left = index % lilyrayClip.columns * cellWidth;
-          const top = Math.floor(index / lilyrayClip.columns) * cellHeight;
-          cellCtx.clearRect(0,0,cellWidth,cellHeight);
-          cellCtx.drawImage(images[key],left,top,cellWidth,cellHeight,0,0,cellWidth,cellHeight);
-          endMs += ms;
-          lilyrayFrames.push({left,top,endMs,pixel:smallSprite(cell,62)});
-        });
-        return;
-      }
+    function installImage(key, image) {
+      images[key] = image;
       if (!['calm', 'water'].includes(key)) {
         const width = { cairnback: 213, drowncoil: 166, cliff: 98, cay: 83, skiff: 36 }[key] || 54;
-        pixels[key] = smallSprite(images[key], width);
-        const shadow = coloredSilhouette(images[key], '#102941');
-        const blur = {cairnback:12,drowncoil:13,cliff:7,cay:7,skiff:7}[key];
-        shadows[key] = blur ? blurredStamp(shadow,blur) : shadow;
+        pixels[key] = smallSprite(image,width);
+        if (hardIslands.includes(key) || key === 'skiff') {
+          shadows[key] = blurredStamp(coloredSilhouette(image,'#102941'),key === 'skiff' ? 7 : 9);
+        }
       }
-      if (key === 'cliff' || key === 'cay') {
-        const reef = coloredSilhouette(images[key], '#a5c3a0');
-        reefs[key] = [blurredStamp(reef,15),blurredStamp(reef,9),blurredStamp(reef,4)];
-        footprints[key] = islandFootprint(images[key]);
+      if (hardIslands.includes(key)) {
+        const reef = coloredSilhouette(image,'#92ba99');
+        reefs[key] = [blurredStamp(reef,22),blurredStamp(reef,12),blurredStamp(reef,5)];
+        footprints[key] = islandFootprint(image);
       }
-    })).then(() => { shadeWater = waterLayer(water, images); });
+    }
+
+    function installClip(id, image) {
+      const spec = clipSpecs[id];
+      const [width,height] = spec.cellSize;
+      let endMs = 0;
+      const frames = spec.durationsMs.map((ms,index) => {
+        endMs += ms;
+        return {left:index % spec.columns * width,top:Math.floor(index/spec.columns)*height,endMs};
+      });
+      clips[id] = {...spec,image,frames,totalMs:endMs};
+    }
+
+    function requestBody(id) {
+      if (!images[id] && sourceArt[id] && !loading.has(id)) {
+        loading.add(id);
+        loadImage(sourceArt[id]).then(image => installImage(id,image)).catch(() => {});
+      }
+      const key = `motion-${id}`;
+      if (!clips[id] && clipSpecs[id] && sourceArt[key] && !loading.has(key)) {
+        loading.add(key);
+        loadImage(sourceArt[key]).then(image => installClip(id,image)).catch(() => {});
+      }
+    }
+
+    const immediate = ['calm','water','skiff','reeffry','lilyray','mossback','lanternnewt',
+      'ribbonscale','cairnback','drowncoil','reef-kelp','reef-stone',...hardIslands];
+    const ready = Promise.all(immediate.map(async id => installImage(id,await loadImage(sourceArt[id]))))
+      .then(() => { shadeWater = waterLayer(water,images); });
 
     function resize() {
       const bounds = canvas.getBoundingClientRect();
@@ -426,44 +540,27 @@
       ctx.restore();
     }
 
-    function drawLilyray(entity, alpha) {
-      const totalMs = lilyrayFrames.at(-1).endMs;
-      const elapsed = (time * 1000 + (entity.phase || 0) * 77) % totalMs;
-      const frame = lilyrayFrames.find(item => elapsed < item.endMs);
-      const [cellWidth, cellHeight] = lilyrayClip.cellSize;
-      const [pivotX,pivotY] = lilyrayClip.pivot;
-      const factor = entity.size / lilyrayClip.bodyWidth;
-      const target = [-pivotX * factor, -pivotY * factor, cellWidth * factor, cellHeight * factor];
-      ctx.save();
-      ctx.translate(entity.x,entity.y);
-      ctx.rotate(entity.angle || 0);
-      ctx.globalAlpha = alpha;
-      if (flat) ctx.drawImage(frame.pixel,...target);
-      else ctx.drawImage(images['lilyray-swim'],frame.left,frame.top,cellWidth,cellHeight,...target);
-      ctx.restore();
-    }
-
-    function ripples(x, y, phase, radius, strength, angle = 0, color = '196,238,218') {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      for (let j = 0; j < 3; j++) {
-        const r = radius * (1 + j * .26 + phase * .58);
-        ctx.lineWidth = j === 0 ? 1.6 : .9;
-        ctx.strokeStyle = `rgba(${color},${strength * (1 - phase) * (1 - j * .22)})`;
-        ctx.beginPath();
-        for (let k = 0; k < 3; k++) {
-          const a = (k * TAU / 3 + j * .92 + .2) % TAU;
-          const aa = a + (j === 0 ? 1.38 : .96);
-          ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r * .91);
-          ctx.ellipse(0, 0, r, r * .91, 0, a, aa);
-        }
-        ctx.stroke();
+    function clipFrame(clip, entity) {
+      const phase = (entity.phase || 0) * 109;
+      const elapsed = (time * 1000 + phase) % clip.totalMs;
+      const frame = clip.frames.find(item => elapsed < item.endMs) || clip.frames[0];
+      if (flat && !frame.pixel) {
+        const cell = document.createElement('canvas');
+        [cell.width,cell.height] = clip.cellSize;
+        cell.getContext('2d').drawImage(clip.image,frame.left,frame.top,cell.width,cell.height,0,0,cell.width,cell.height);
+        const detail = clamp(Math.round(entity.size * .72),32,118);
+        frame.pixel = smallSprite(cell,detail);
       }
-      ctx.restore();
+      return frame;
     }
 
-    function islandArt(island) { return island.variant === 1 ? 'cay' : 'cliff'; }
+    function islandArt(island) {
+      if (island.id === 'moor-rock' || island.id === 'outer-cairn') return 'cay';
+      if (island.id === 'moss-cliff') return 'reef-bank';
+      const variant = randomAt(island.x,island.y);
+      if (island.variant === 1) return variant > .46 ? 'reef-chalk' : 'cay';
+      return variant > .50 ? 'reef-bank' : 'cliff';
+    }
 
     function touchesIsland(island,x,y) {
       const shape = footprints[islandArt(island)];
@@ -481,31 +578,99 @@
     function rockWater(island) {
       const { x, y, size, angle = 0 } = island;
       const art = islandArt(island);
-      const coast = footprints[art].edge;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      const washes = [[1.48,.12],[1.29,.17],[1.13,.28]];
+      const washes = [[1.79,.10],[1.43,.19],[1.19,.32]];
       for (let i = 0; i < washes.length; i++) {
         const [factor,alpha] = washes[i];
         ctx.globalAlpha = alpha;
         stamp(reefs[art][i],size*factor);
       }
-      ctx.globalAlpha = 1;
-      for (let i = 0; i < coast.length; i++) {
-        if (randomAt(i,x) < .47) continue;
-        const r = 1.07 + randomAt(i, y) * .18 + Math.sin(time*.74+i*.33)*.025;
-        const [xx, yy] = coast[i].map(c => c*size*r);
-        const [nextX, nextY] = coast[(i+1)%coast.length].map(c => c*size*r);
-        const glimmer = Math.sin(i * 1.28 + time * .67) * .1;
-        ctx.strokeStyle = `rgba(${i % 4 ? '212,227,180' : '139,184,163'},${.17 + glimmer})`;
-        ctx.lineWidth = flat ? 2.1 : 1 + randomAt(i, 6) * 1.7;
-        ctx.beginPath();
-        ctx.moveTo(xx, yy);
-        ctx.lineTo(nextX, nextY);
-        ctx.stroke();
+      ctx.restore();
+    }
+
+    function shoreWash(island) {
+      const { x, y, size, angle = 0 } = island;
+      const coast = footprints[islandArt(island)].edge;
+      const bands = size > 240 ? 13 : 8;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < bands; i++) {
+        const seed = randomAt(x * .015 + 2, y + i);
+        const phase = (time * (.28 + seed * .07) + seed + i * .12) % 1;
+        const wash = Math.sin(Math.PI * phase) ** 2;
+        if (wash < .09) continue;
+        const first = Math.floor((i + seed * .38) * coast.length / bands);
+        const samples = Math.floor(3 + seed * (size > 240 ? 4 : 5));
+        const offset = 2.5 + (1 - phase) ** 1.7 * Math.min(21, size * .066);
+        for (let layer = 0; layer < 2; layer++) {
+          ctx.beginPath();
+          for (let k = 0; k < samples; k++) {
+            const index = (first + k) % coast.length;
+            const [u, v] = coast[index];
+            const [prevU, prevV] = coast[(index + coast.length - 1) % coast.length];
+            const [nextU, nextV] = coast[(index + 1) % coast.length];
+            const radius = Math.max(.08, Math.hypot(u, v));
+            const inset = offset + (layer ? 0 : 2.6) + Math.sin(k * .85 + seed * 8) * 1.3;
+            const px = (.60 * u + .20 * (prevU + nextU)) * size + u / radius * inset;
+            const py = (.60 * v + .20 * (prevV + nextV)) * size + v / radius * inset;
+            if (!k || Math.hypot(u - prevU, v - prevV) > .115) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.lineWidth = layer ? (flat ? 1.9 : 1.2 + seed * 1.2) : 5.6;
+          ctx.strokeStyle = layer ? `rgba(214,238,201,${wash * (.20 + seed * .28)})`
+            : `rgba(25,76,85,${wash * .22})`;
+          ctx.stroke();
+        }
       }
       ctx.restore();
+    }
+
+    function driftingGlints(world) {
+      const span = 91;
+      const firstX = Math.floor((view.x - 35) / span);
+      const firstY = Math.floor((view.y - 35) / span);
+      const endX = Math.ceil((view.x + view.width / view.scale + 35) / span);
+      const endY = Math.ceil((view.y + view.height / view.scale + 35) / span);
+      ctx.lineCap = 'round';
+      for (let j = firstY; j < endY; j++) {
+        for (let i = firstX; i < endX; i++) {
+          const seed = randomAt(i + 87, j - 23);
+          if (seed < .60) continue;
+          const salt = randomAt(j - 31, i);
+          const phase = (time * (.18 + salt * .14) + seed * 5.3) % 1;
+          const glint = Math.sin(Math.PI * phase) ** 3;
+          if (glint < .18) continue;
+          const x = (i + .06 + salt * .76) * span;
+          const y = (j + .1 + seed * .69) * span;
+          const zone = world.biomeAt(x, y);
+          const current = zone === 'current';
+          const px = x + phase * (current ? 57 : 37) - 12;
+          const py = y - phase * (current ? 23 : 12) + Math.sin(phase * Math.PI + salt * 7) * 5;
+          const height = (salt - .58) * 11;
+          const length = (7 + salt * 19 + phase * 13) * (current ? 1.32 : 1);
+          const brightness = glint * (zone === 'trench' ? .28 : .45);
+          ctx.beginPath();
+          ctx.moveTo(px - length * .34, py + 2.8);
+          ctx.quadraticCurveTo(px + length * .29, py + height + 1.2, px + length * .69, py + 1.8);
+          ctx.strokeStyle = `rgba(21,63,87,${brightness * .49})`;
+          ctx.lineWidth = flat ? 3.2 : 3.9;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.quadraticCurveTo(px + length * .31, py + height, px + length * .64, py - .4);
+          ctx.moveTo(px + length * .80, py - .2);
+          ctx.lineTo(px + length, py - height * .19);
+          ctx.strokeStyle = `rgba(169,228,210,${brightness * (.41 + salt * .33)})`;
+          ctx.lineWidth = flat ? 1.6 : 1.2 + salt * 1.2;
+          ctx.stroke();
+        }
+      }
+      ctx.lineCap = 'butt';
     }
 
     function scatteredGrowth(world) {
@@ -520,6 +685,12 @@
           const x = (i + rng) * 112;
           const y = (j + randomAt(j, i)) * 112;
           const zone = world.biomeAt(x, y);
+          const patchChance = zone === 'kelp' || zone === 'shoal' ? .89 : .95;
+          if (rng > patchChance && zone !== 'current') {
+            const bed = zone === 'trench' || rng > .97 ? 'reef-stone' : 'reef-kelp';
+            const alpha = zone === 'shoal' ? .27 : zone === 'trench' ? .07 : .14;
+            drawSprite(bed,x,y,65 + rng*41,rng*TAU,alpha);
+          }
           if (zone === 'trench' || zone === 'current') continue;
           const leaves = zone === 'kelp' ? 9 : zone === 'shoal' ? 7 : 3;
           ctx.save();
@@ -543,32 +714,123 @@
       }
     }
 
-    function shoal(entity, active) {
+    function depthFor(entity, state) {
+      const nominal = entity.depth ?? globalThis.HushWorld.species[entity.species]?.depth ?? .44;
+      const breath = Math.sin(time * .79 + (entity.phase || 0)) * .058;
+      let lift = 0;
+      if (state.line?.targetId === entity.id) {
+        lift = state.line.phase === 'towing' || state.line.phase === 'bite' ? .33 : .13;
+      }
+      if (state.boss?.id === entity.id && state.boss.phase === 'lunge') lift = .48;
+      return clamp(nominal + breath - lift,.08,.96);
+    }
+
+    function seabedShadow(entity, depth, heightRatio) {
+      const {size,x,y,angle = 0} = entity;
+      const scatter = size * (.035 + .12*depth);
+      const wide = size * (1.12 + depth * .37);
+      const tall = size * Math.max(.34,heightRatio) * (1.05 + depth * .63);
+      ctx.save();
+      ctx.translate(x - 7 - scatter,y + 8 + scatter*.72);
+      ctx.rotate(angle + .04);
+      ctx.globalAlpha = size > 220 ? .66 - depth * .26 : .41 - depth * .22;
+      ctx.drawImage(bottomShadow,-wide/2,-tall/2,wide,tall);
+      if (size > 220) {
+        ctx.globalAlpha *= .55;
+        ctx.drawImage(bottomShadow,-wide*.21,-tall*.34,wide*.61,tall*.69);
+      }
+      ctx.restore();
+    }
+
+    function washThroughWater(paint,width,height,entity,depth,zone) {
+      const marine = throughWater[zone] || throughWater.shelf;
+      paint.globalCompositeOperation = 'source-atop';
+      const glaze = paint.createLinearGradient(width*.92,height*.18,width*.12,height*.79);
+      glaze.addColorStop(0,`rgba(${marine},${.08 + .25*depth})`);
+      glaze.addColorStop(.56,`rgba(${marine},${.14 + .41*depth})`);
+      glaze.addColorStop(1,`rgba(${marine},${.24 + .48*depth})`);
+      paint.fillStyle = glaze;
+      paint.fillRect(0,0,width,height);
+      if (!flat) {
+        const tex = images.calm;
+        const sourceX = 1 - Math.abs((((entity.x + 698) / 1575 % 2) + 2) % 2 - 1);
+        const sourceY = 1 - Math.abs((((entity.y + 562) / 1110 % 2) + 2) % 2 - 1);
+        const sampleWidth = clamp(entity.size * 1.12 / 1575,.055,.50) * tex.width;
+        const sampleHeight = clamp(entity.size * .74 / 1110,.055,.42) * tex.height;
+        const sx = clamp(sourceX * tex.width - sampleWidth/2,0,tex.width-sampleWidth);
+        const sy = clamp(sourceY * tex.height - sampleHeight/2,0,tex.height-sampleHeight);
+        const reach = Math.hypot(width,height);
+        paint.save();
+        paint.translate(width/2,height/2);
+        paint.rotate(-(entity.angle || 0));
+        paint.globalAlpha = .11 + depth*.28;
+        paint.drawImage(tex,sx,sy,sampleWidth,sampleHeight,-reach/2,-reach/2,reach,reach);
+        paint.restore();
+        const sheen = paint.createLinearGradient(0,0,width,height*.65);
+        const shift = .44 + Math.sin(time*.81 + entity.x*.011 + entity.y*.015)*.255;
+        sheen.addColorStop(0,'rgba(174,231,211,0)');
+        sheen.addColorStop(shift-.185,'rgba(174,231,211,0)');
+        sheen.addColorStop(shift,`rgba(182,236,222,${.23 - .16*depth})`);
+        sheen.addColorStop(shift+.185,'rgba(174,231,211,0)');
+        sheen.addColorStop(1,'rgba(174,231,211,0)');
+        paint.fillStyle = sheen;
+        paint.fillRect(0,0,width,height);
+      }
+      paint.globalCompositeOperation = 'source-over';
+    }
+
+    function submergedBody(entity, depth, zone, active) {
+      const {species,size,x,y,angle = 0} = entity;
+      requestBody(species);
+      const sprite = (flat ? pixels : images)[species];
+      const clip = clips[species];
+      if (!sprite && !clip) return;
+      const frame = clip ? clipFrame(clip,entity) : null;
+      const [sourceWidth,sourceHeight] = clip ? clip.cellSize : [sprite.width,sprite.height];
+      const reduction = Math.min(1,263 / Math.max(sourceWidth,sourceHeight));
+      const width = Math.max(1,Math.round(sourceWidth*reduction));
+      const height = Math.max(1,Math.round(sourceHeight*reduction));
+      const pivot = clip?.pivot || [sourceWidth / 2,sourceHeight / 2];
+      const factor = size / (clip?.bodyWidth ?? sourceWidth);
+      seabedShadow(entity,depth,clamp(sourceHeight/sourceWidth,.32,.95));
+      wet.clearRect(0,0,width,height);
+      wet.imageSmoothingEnabled = !flat;
+      if (frame?.pixel) {
+        wet.drawImage(frame.pixel,0,0,width,height);
+      } else if (frame) {
+        wet.drawImage(clip.image,frame.left,frame.top,sourceWidth,sourceHeight,0,0,width,height);
+      } else {
+        wet.drawImage(sprite,0,0,width,height);
+      }
+      washThroughWater(wet,width,height,entity,depth,zone);
+      ctx.save();
+      const warp = flat ? 0 : Math.sin(time*1.35 + x*.025 + y*.017)*depth*1.9;
+      ctx.translate(x + warp,y + warp*.52);
+      ctx.rotate(angle);
+      ctx.globalAlpha = .91 - depth * .45 + (active ? .055 : 0);
+      ctx.drawImage(wetCanvas,0,0,width,height,-pivot[0]*factor,-pivot[1]*factor,sourceWidth*factor,sourceHeight*factor);
+      ctx.restore();
+    }
+
+    function shoal(entity, active, depth, zone) {
       const { x, y, species, size, angle = 0 } = entity;
-      const seed = randomAt(x * .01, species.length);
       if (species !== 'reeffry') {
-        const alpha = active ? .95 : .79;
-        if (species === 'lilyray' && lilyrayFrames.length) {
-          drawSprite(species,x + 7,y + 10,size,angle,.22,0,true);
-          drawLilyray(entity,alpha);
-        } else {
-          drawSprite(species, x + 7, y + 10, size, angle, .22, .75, true);
-          drawSprite(species, x, y, size, angle, alpha, .75);
-        }
+        submergedBody(entity,depth,zone,active);
       } else {
         ctx.save();
         ctx.translate(x, y);
+        ctx.rotate(angle + Math.sin(time * .31 + (entity.phase || 0)) * .25);
         for (let i = 0; i < 9; i++) {
-          const a = i * 2.39 + time * .16;
-          const radius = 5 + i * 3.05;
-          const xx = Math.cos(a) * radius;
-          const yy = Math.sin(a) * radius * .57 + Math.sin(time * 1.2 + i) * 3;
+          const a = i * 2.39 + time * .22 + (entity.phase || 0);
+          const radius = 4 + i * 2.8 + Math.sin(time * .90 + i * 1.4) * 3.1;
+          const xx = Math.cos(a) * radius + Math.sin(time * .84 + i) * 2.7;
+          const yy = Math.sin(a) * radius * .67 + Math.sin(time * 1.1 + i) * 3.8;
           const s = (size || 16) * (.45 + randomAt(i, 71) * .42);
           ctx.save();
           ctx.translate(xx, yy);
-          ctx.rotate(a + 1.2 + Math.sin(time * 4 + i) * .22);
-          ctx.fillStyle = i % 3 === 0 ? '#cf9b75' : i % 2 === 0 ? '#9fb9a2' : '#74a2a0';
-          ctx.globalAlpha = .58 + .2 * Math.sin(time * .8 + i);
+          ctx.rotate(a + 1.34 + Math.sin(time * 3.1 + i) * .19);
+          ctx.fillStyle = i % 3 === 0 ? '#b29976' : i % 2 === 0 ? '#8eaa9d' : '#6f9a9c';
+          ctx.globalAlpha = .50 + .15 * Math.sin(time * .8 + i) - depth * .13;
           ctx.beginPath();
           ctx.moveTo(-s * .52, 0);
           ctx.quadraticCurveTo(s * .2, -s * .39, s * .55, 0);
@@ -582,22 +844,32 @@
         }
         ctx.restore();
       }
-      if (!active) ripples(x, y, (time * .28 + seed) % 1, 23, .43, angle);
+      if ((!active && (species === 'reeffry' || depth < .23)) || (entity.id === 'tamed' && depth < .30)) {
+        const seed = randomAt(entity.phase ?? 1, size);
+        const interval = species === 'reeffry' ? 1.45 + seed * .74 : 2.45 + seed * 1.15;
+        if (!swimmerStirs.has(entity)) swimmerStirs.set(entity, time + seed * interval * .74);
+        if (time >= swimmerStirs.get(entity)) {
+          const dx = Math.cos(angle) * Math.min(14,size*.31);
+          const dy = Math.sin(angle) * Math.min(14,size*.31);
+          waterFx.impact('swim', x - dx, y - dy, angle);
+          swimmerStirs.set(entity, time + interval);
+        }
+      }
     }
 
-    function leviathan(entity, boss) {
+    function leviathan(entity, boss, depth, zone) {
       const { x, y, angle, size, species } = entity;
-      const pulse = Math.sin(time * 1.39) * .5 + .5;
       const active = boss && boss.active && boss.id === entity.id;
+      const lunging = active && boss.phase === 'lunge';
       const sprite = (flat ? pixels : images)[species];
       const layer = skinLayers[species] ??= (() => {
         const image = document.createElement('canvas');
         return {image, cx:image.getContext('2d')};
       })();
       const {image:skin,cx:skinCtx} = layer;
-      const width = flat ? sprite.width : Math.round(size * .88);
+      const width = flat ? sprite.width : Math.round(size * .75);
       const height = Math.round(width * sprite.height / sprite.width);
-      const pad = Math.ceil(width * .049);
+      const pad = Math.ceil(width * .076);
       if (skin.width !== width || skin.height !== height + pad * 2) { skin.width = width; skin.height = height + pad * 2; }
       skinCtx.globalCompositeOperation = 'source-over';
       skinCtx.globalAlpha = 1;
@@ -606,35 +878,35 @@
       const segmentCount = flat ? 18 : 30;
       for (let i = 0; i < segmentCount; i++) {
         const t = i / segmentCount;
-        const wiggle = (1 - t) ** 2 * Math.sin(time * 1.16 - 8.1 * t + (active ? 1.75 : .62)) * width * .025;
+        const phase = time * (species === 'drowncoil' ? 1.75 : 1.16) - 7.3*t + (entity.phase || .62);
+        const wiggle = (1 - t) ** 1.7 * Math.sin(phase) * width * (species === 'drowncoil' ? .049 : .034);
+        const flare = 1 + Math.sin(phase - .8) * Math.sin(Math.PI*t)**2 * (lunging ? .15 : .077);
+        const segmentHeight = height*flare;
         const srcA = Math.round(t * sprite.width);
         const srcB = Math.round((i + 1) / segmentCount * sprite.width);
         const a = Math.round(t * width);
         const b = Math.round((i + 1) / segmentCount * width);
-        skinCtx.drawImage(sprite, srcA, 0, srcB - srcA, sprite.height, a, pad + wiggle, b - a, height);
+        skinCtx.drawImage(sprite,srcA,0,srcB-srcA,sprite.height,a,pad+wiggle+(height-segmentHeight)/2,b-a,segmentHeight);
       }
+      washThroughWater(skinCtx,width,skin.height,entity,depth,zone);
       if (!flat) {
         skinCtx.globalCompositeOperation = 'source-atop';
-        const haze = skinCtx.createLinearGradient(0,0,width,height*.4);
-        haze.addColorStop(0, 'rgba(21,91,124,.59)');
-        haze.addColorStop(.39, 'rgba(32,115,143,.19)');
-        haze.addColorStop(.72, 'rgba(112,182,173,.20)');
-        haze.addColorStop(1, 'rgba(29,106,139,.32)');
-        skinCtx.fillStyle = haze;
+        const fadeToTail = skinCtx.createLinearGradient(0,0,width,0);
+        fadeToTail.addColorStop(0,'rgba(0,0,0,0)');
+        fadeToTail.addColorStop(.18,'rgba(0,0,0,.06)');
+        fadeToTail.addColorStop(.78,'rgba(0,0,0,.01)');
+        fadeToTail.addColorStop(1,'rgba(0,0,0,0)');
+        skinCtx.fillStyle = fadeToTail;
         skinCtx.fillRect(0,0,width,skin.height);
-        skinCtx.globalAlpha = .17;
-        const waveX = 80 + Math.sin(time*.42) * 52;
-        skinCtx.drawImage(images.water, waveX,235,images.water.width*.72,images.water.height*.34,0,0,width,skin.height);
-        skinCtx.globalAlpha = 1;
-        const phase = time * .73;
-        for (let i = 0; i < 49; i++) {
-          const r = randomAt(i, 32);
-          const a = (r * .78 + .20) * width + Math.sin(phase+i*2) * width*.018;
-          const b = pad + (randomAt(i,67) * .91 + .05) * height;
-          const length = (randomAt(i,91) * .042 + .012) * width;
-          const strength = (.08 + .18 * randomAt(i, 29)) * (.75 + Math.sin(phase + i*.88)*.20);
-          skinCtx.strokeStyle = `rgba(197,240,218,${strength * (active ? .73 : 1)})`;
-          skinCtx.lineWidth = .55 + randomAt(i,101) * 2.20;
+        for (let i = 0; i < 27; i++) {
+          const r = randomAt(i,32);
+          const a = ((r + time*.021) % 1 * .80 + .16) * width;
+          const wave = Math.sin(a * .031 + time * .67 + randomAt(i,23) * 2.0);
+          const b = pad + (.17 + randomAt(i,67) * .68) * height + wave*height*.09;
+          const length = (.018 + randomAt(i,91) * .091) * width;
+          const strength = (.055 + .12 * randomAt(i,29)) * (1-depth*.73) * (.77 + wave*.23);
+          skinCtx.strokeStyle = `rgba(192,238,217,${strength})`;
+          skinCtx.lineWidth = .62 + randomAt(i,101) * 1.8;
           skinCtx.beginPath();
           skinCtx.moveTo(a, b);
           skinCtx.bezierCurveTo(a+length*.25,b+length*.04,a+length*.75,b-length*.34,a+length,b-length*.47);
@@ -642,33 +914,20 @@
         }
       }
       skinCtx.globalCompositeOperation = 'source-over';
-      drawSprite(species, x - size * .026, y + size * .063, size * 1.045, angle + .019,
-        active ? .53 : .57, 0, true);
+      seabedShadow(entity,depth,sprite.height/sprite.width);
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(x + Math.sin(time*.82+x*.011)*2.2,y);
       ctx.rotate(angle);
-      ctx.globalAlpha = active ? .95 : .78 + pulse * .07;
+      ctx.globalAlpha = .95 - depth * .36;
       const fullHeight = size * skin.height / skin.width;
       ctx.drawImage(skin,-size/2,-fullHeight/2,size,fullHeight);
       ctx.restore();
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      for (let i = 0; i < 24; i++) {
-        const start = randomAt(i, 79);
-        const mark = (start + time * .047) % 1;
-        const dx = (mark - .50) * size;
-        const tail = Math.abs(mark - .48);
-        const dy = (randomAt(i, 88) - .5) * (1 - tail * 1.72) * size * .47;
-        ctx.lineWidth = .8 + randomAt(i, 96) * 1.75;
-        ctx.strokeStyle = `rgba(192,232,224,${Math.sin(mark * Math.PI) * (.06 + randomAt(i, 105) * .14)})`;
-        ctx.beginPath();
-        ctx.moveTo(dx, dy);
-        ctx.quadraticCurveTo(dx - 10, dy + 2, dx - 20 - randomAt(i, 24) * 34, dy + 5);
-        ctx.stroke();
+      if (!lunging) {
+        if (lunge === entity) lunge = undefined;
+      } else if (lunge !== entity) {
+        lunge = entity;
+        waterFx.impact('breach', x + Math.cos(angle)*size*.33, y + Math.sin(angle)*size*.33, angle);
       }
-      ctx.restore();
-      if (active) ripples(x, y, (time * .57) % 1, 82, .52, angle, '241,138,114');
     }
 
     function drawDock(port) {
@@ -721,21 +980,52 @@
       ctx.restore();
     }
 
-    function boat(state, dt) {
+    function prepareBoat(state, dt, advancing) {
       const b = state.boat;
       const speed = Math.hypot(b.vx, b.vy);
-      const side = Math.sin(time * 1.8) * 1.35;
-      const angle = b.angle + Math.sin(time * 1.5) * .033;
-      const x = b.x + Math.sin(time * 1.14) * .8;
-      const y = b.y + side;
+      const travel = clamp(speed / 140,0,1);
+      const wave = b.x * .009 + b.y * .015 - time * .58;
+      const angle = b.angle + Math.sin(wave * 1.65) * (.025 - travel * .012);
+      const x = b.x + Math.sin(wave) * (1.0 - travel * .65);
+      const y = b.y + Math.cos(wave * 1.25) * (1.45 - travel * .88);
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      wakeTime += dt;
-      if (wakeTime > .064 && speed > 10) {
-        wakeTime = 0;
-        effects.push({type:'wake', x:x - cos*27, y:y - sin*27, a:angle, life:.95, max:.95, strength:clamp(speed/112,.23,.78)});
+      waterFx.track('skiff', x, y, angle, 77, advancing ? speed : 0);
+      const effort = advancing ? clamp((speed-14) / 66, 0, 1) : 0;
+      const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
+      const rowing = state.line?.phase === 'towing' ? effort * .29 : effort * (1 - sailing);
+      rowPower += (rowing - rowPower) * (1 - Math.exp(-8 * dt));
+      const before = rowPhase;
+      rowPhase += dt * (.76 + travel * .49) * Math.min(1, rowPower * 3);
+      const oars = [];
+      if (rowPower > .025) {
+        for (const side of [-1,1]) {
+          const delay = side * .052 + 1;
+          const cycle = rowPhase + delay;
+          const phase = cycle % 1;
+          const drive = phase < .5;
+          const sweep = .5 - Math.cos(phase * TAU) * .5;
+          const dip = drive ? Math.sin(phase * TAU) ** .7 : 0;
+          const lift = !drive ? Math.sin((phase - .5) * TAU) : 0;
+          const tipX = -16 + (39 - 51 * sweep) * rowPower;
+          const tipY = side * (11 + (21 + Math.sin(sweep * Math.PI) * 5 - lift * 5) * rowPower);
+          const strength = (.38 + travel * .60) * rowPower;
+          if (rowPower > .22) {
+            const entry = Math.floor(cycle) > Math.floor(before + delay);
+            const release = Math.floor(cycle + .5) > Math.floor(before + delay + .5);
+            if (entry || release) {
+              waterFx.stroke(x + cos * tipX - sin * tipY, y + sin * tipX + cos * tipY,
+                angle, side, strength, release);
+            }
+          }
+          oars.push({side, tipX, tipY, dip, lift});
+        }
       }
-      ripples(x + cos * 20, y + sin * 20, (time * .44) % 1, 16, .51, angle);
+      return {x, y, angle, cos, sin, speed, oars};
+    }
+
+    function boat(state, pose) {
+      const {x, y, angle, cos, sin, speed, oars} = pose;
       if (state.tow) {
         const tow = state.tow;
         ctx.strokeStyle = 'rgba(218,207,158,.65)';
@@ -744,9 +1034,52 @@
         ctx.moveTo(x + cos * 24, y + sin * 24);
         ctx.quadraticCurveTo((x + tow.x)/2, (y + tow.y)/2 + 7, tow.x, tow.y);
         ctx.stroke();
-        shoal(tow, true);
       }
       drawSprite('skiff', x-3, y+8, 79, angle, .50, 0, true);
+      if (oars.length) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.lineCap = 'round';
+        for (const {side, tipX, tipY, dip, lift} of oars) {
+          const pivotY = side * 8;
+          const dx = tipX + 5;
+          const dy = tipY - pivotY;
+          const length = Math.hypot(dx, dy);
+          const tx = dx / length;
+          const ty = dy / length;
+          const edgeX = -ty * (1.75 + (1 - lift) * 1.35);
+          const edgeY = tx * (1.75 + (1 - lift) * 1.35);
+          const baseX = tipX - tx * 11;
+          const baseY = tipY - ty * 11;
+          ctx.strokeStyle = `rgba(12,44,51,${.34 - dip * .19})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-4,pivotY+2);
+          ctx.lineTo(tipX+1,tipY+3+lift*2);
+          ctx.stroke();
+          ctx.strokeStyle = '#b78754';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-5,pivotY);
+          ctx.lineTo(baseX,baseY);
+          ctx.stroke();
+          ctx.fillStyle = dip > .30 ? '#91a78b' : '#d6aa6d';
+          ctx.beginPath();
+          ctx.moveTo(baseX,baseY);
+          ctx.quadraticCurveTo(tipX - tx * 7 + edgeX, tipY - ty * 7 + edgeY, tipX + edgeX*.74, tipY + edgeY*.74);
+          ctx.quadraticCurveTo(tipX+tx*2,tipY+ty*2,tipX-edgeX,tipY-edgeY);
+          ctx.quadraticCurveTo(tipX-tx*8-edgeX,tipY-ty*8-edgeY,baseX,baseY);
+          ctx.fill();
+          ctx.strokeStyle = dip > .30 ? '#b1ba98' : '#eacf8c';
+          ctx.lineWidth = .85;
+          ctx.beginPath();
+          ctx.moveTo(tipX - tx * 8 + edgeX*.33,tipY - ty * 8 + edgeY*.33);
+          ctx.lineTo(tipX - tx + edgeX*.58,tipY - ty + edgeY*.58);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       drawSprite('skiff', x, y, 77, angle);
       if (state.gear.sail || state.gear.harpoon || state.gear.keel) {
         ctx.save();
@@ -792,104 +1125,115 @@
         }
         ctx.restore();
       }
-      if (speed > 17) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        for (const direction of [-1, 1]) {
-          const swing = Math.sin(time * 6.9 + direction * .75) * 12;
-          ctx.strokeStyle = '#9e764b';
-          ctx.lineWidth = 2.7;
-          ctx.beginPath();
-          ctx.moveTo(-5, direction * 6);
-          ctx.lineTo(swing-6, direction * 34);
-          ctx.stroke();
-          ctx.strokeStyle = '#dfb472';
-          ctx.lineWidth = 5.8;
-          ctx.beginPath();
-          ctx.moveTo(swing * .79-6, direction * 28);
-          ctx.lineTo(swing-6, direction * 35);
-          ctx.stroke();
+    }
+
+    function stirFloat(line, angle) {
+      if (!line) {
+        previousLine = undefined;
+        return;
+      }
+      const {phase, elapsed} = line;
+      if (line !== previousLine || phase !== previousLinePhase) {
+        previousLine = line;
+        previousLinePhase = phase;
+        nextFloatStir = elapsed + (phase === 'bite' ? .34 : phase === 'towing' ? .33 : .76);
+      }
+      if (elapsed < nextFloatStir) return;
+      waterFx.impact(phase === 'towing' ? 'swim' : phase === 'bite' ? 'strike' : 'bob', line.x, line.y, angle);
+      nextFloatStir = elapsed + (phase === 'bite' ? .41 : phase === 'towing' ? .52 : 1.16);
+    }
+
+    function fishingLine(line, pose) {
+      if (!line) return;
+      const atX = pose.x + pose.cos * 36;
+      const atY = pose.y + pose.sin * 36 - 3;
+      const tugging = line.phase === 'towing';
+      const biting = line.phase === 'bite';
+      const flight = castFlight ? (time - castFlight.at) / castFlight.duration : 1;
+      const travel = 1 - (1 - clamp(flight, 0, 1)) ** 1.25;
+      const bob = Math.sin(time * (biting ? 17 : tugging ? 9 : 2.6)) * (biting ? 3.2 : tugging ? 2 : .9);
+      const sway = Math.sin(time * 2.08 + line.x*.02) * (biting ? 1.6 : .74);
+      const surfaceX = atX + (line.x + sway - atX) * travel;
+      const surfaceY = atY + (line.y + bob - atY) * travel;
+      const lift = Math.sin(Math.PI * travel) * (castFlight ? 23 : 0);
+      const x = surfaceX + lift * .19;
+      const y = surfaceY - lift;
+      const slack = (tugging ? .6 : (biting ? 2 : 8) + Math.sin(time * 2.2)*1.9) * travel;
+      const lit = biting && bob < 1;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(236,224,183,.69)';
+      ctx.beginPath();
+      ctx.moveTo(atX, atY);
+      ctx.quadraticCurveTo((x + atX) / 2, (y + atY) / 2 + slack, x, y);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(16,48,65,${.63 - lift * .017})`;
+      ctx.beginPath();
+      ctx.ellipse(surfaceX + 1.4, surfaceY + 2.2, 5.4, 3, .15, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = lit ? '#ef9664' : '#cb7457';
+      ctx.beginPath();
+      ctx.ellipse(x,y-1.7,3.2,3.95 - Math.max(0,bob)*.23,sway*.24,0,TAU);
+      ctx.fill();
+      ctx.fillStyle = lit ? '#fff2c6' : '#ead4a2';
+      ctx.fillRect(x-1.7,y-4.4,2.9,2.2);
+      ctx.restore();
+    }
+
+    function waterEvents(state) {
+      for (const impact of pendingImpacts) {
+        if (impact.type === 'cast' && state.line) {
+          const distance = Math.hypot(impact.x - state.boat.x, impact.y - state.boat.y);
+          castFlight = {line:state.line, at:time, duration:.14 + Math.min(.12,distance*.0005)};
+          continue;
         }
-        ctx.restore();
+        if (impact.type === 'harpoon') {
+          const angle = Math.atan2(impact.y - impact.fromY, impact.x - impact.fromX);
+          harpoons.push({...impact, at: time, angle});
+          continue;
+        }
+        const angle = Math.atan2(impact.y - state.boat.y, impact.x - state.boat.x);
+        waterFx.impact(impact.type, impact.x, impact.y, angle);
+      }
+      pendingImpacts.length = 0;
+      if (castFlight && castFlight.line !== state.line) castFlight = undefined;
+      if (castFlight && time - castFlight.at >= castFlight.duration) {
+        const {x, y} = castFlight.line;
+        waterFx.impact('cast', x, y, Math.atan2(y - state.boat.y, x - state.boat.x));
+        castFlight = undefined;
+      }
+      for (let i = harpoons.length - 1; i >= 0; i--) {
+        const shot = harpoons[i];
+        const age = time - shot.at;
+        if (shot.hit && !shot.splashed && age >= .20) {
+          waterFx.impact('harpoon', shot.x, shot.y, shot.angle);
+          shot.splashed = true;
+        }
+        if (age >= .64) harpoons.splice(i,1);
       }
     }
 
-    function fishingLine(state) {
-      const {line, boat} = state;
-      if (!line) return;
-      const atX = boat.x + Math.cos(boat.angle) * 36;
-      const atY = boat.y + Math.sin(boat.angle) * 36 - 3;
-      const tugging = line.phase === 'towing';
-      const biting = line.phase === 'bite';
-      const bob = Math.sin(time * (biting ? 20 : 3.8)) * (biting ? 4.4 : 1.35);
-      ctx.save();
-      ctx.lineWidth = 1.1;
-      ctx.strokeStyle = 'rgba(239,220,171,.74)';
-      ctx.beginPath();
-      ctx.moveTo(atX, atY);
-      ctx.quadraticCurveTo((line.x + atX) / 2, (line.y + atY) / 2 + (tugging ? 0 : 10), line.x, line.y + bob);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(16,44,56,.66)';
-      ctx.fillRect(line.x - 3.5, line.y + bob + 1, 8, 6);
-      ctx.fillStyle = '#dd825b';
-      ctx.fillRect(line.x - 3, line.y + bob - 4, 6, 7);
-      ctx.fillStyle = '#f5ddaa';
-      ctx.fillRect(line.x - 2, line.y + bob - 4, 4, 2);
-      ctx.restore();
-      ripples(line.x, line.y, (time * (biting ? 2.4 : 1.13)) % 1, biting ? 17 : 7, biting ? .93 : .61);
-    }
-
-    function drawEffects(dt) {
-      for (let i = effects.length - 1; i >= 0; i--) {
-        const fx = effects[i];
-        fx.life -= dt;
-        if (fx.life <= 0) { effects.splice(i, 1); continue; }
-        const p = 1 - fx.life / fx.max;
-        if (fx.type === 'wake') {
-          ctx.save();
-          ctx.translate(fx.x, fx.y);
-          ctx.rotate(fx.a);
-          for (const di of [-1, 1]) {
-            ctx.strokeStyle = `rgba(190,233,220,${(1-p)**1.9 * fx.strength * .58})`;
-            ctx.lineWidth = 1.4 - p*.52;
-            ctx.beginPath();
-            ctx.moveTo(5 - p*10, di * (8 + p*16));
-            ctx.quadraticCurveTo(-5 - p*18, di*(11 + p*21), -16 - p*24, di*(18 + p*27));
-            ctx.stroke();
-          }
-          ctx.restore();
-        } else if (fx.type === 'harpoon') {
-          const x = fx.fromX + (fx.x - fx.fromX) * Math.min(1, p * 2.8);
-          const y = fx.fromY + (fx.y - fx.fromY) * Math.min(1, p * 2.8);
-          ctx.strokeStyle = `rgba(244,204,154,${1 - p})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(fx.fromX, fx.fromY);
-          ctx.lineTo(x, y);
-          ctx.stroke();
-          if (fx.hit && p > .31) ripples(fx.x, fx.y, p, 27, .92, 0, '239,171,128');
-        } else {
-          ripples(fx.x, fx.y, p, fx.radius, 1.0, 0, fx.type === 'damage' ? '242,160,120' : '223,242,210');
-          for (let k = 0; k < 16; k++) {
-            const a = k / 16 * TAU + fx.y;
-            const r = (9 + (24 + k * 2) * p) * fx.radius / 22;
-            ctx.fillStyle = `rgba(222,241,215,${(.65 + .31 * (k % 2)) * (1 - p)**2})`;
-            const x = fx.x + Math.cos(a)*r;
-            const y = fx.y + Math.sin(a)*r*.64 - Math.sin(p * Math.PI)*8;
-            ctx.fillRect(x, y, k % 3 ? 2 : 3, 1.8);
-          }
-        }
+    function drawHarpoons() {
+      for (const shot of harpoons) {
+        const age = time - shot.at;
+        const travel = Math.min(1, age / .20);
+        const x = shot.fromX + (shot.x - shot.fromX) * travel;
+        const y = shot.fromY + (shot.y - shot.fromY) * travel;
+        const drop = Math.max(0,age - .20);
+        ctx.strokeStyle = `rgba(239,211,164,${.85 * (1 - drop / .44)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(shot.fromX, shot.fromY);
+        ctx.quadraticCurveTo((shot.fromX+x)*.5,(shot.fromY+y)*.5 + drop*20, x, y);
+        ctx.stroke();
       }
     }
 
     function event(e) {
-      const splash = {cast:[8,.54],bite:[17,.52],tug:[25,.91],catch:[32,1.1],damage:[32,.8],wreck:[57,1.3],escape:[18,.62]};
-      if (splash[e.type] && Number.isFinite(e.x) && Number.isFinite(e.y)) {
-        const [radius, life] = splash[e.type];
-        effects.push({...e, radius, life, max:life});
+      if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
+        if (e.type !== 'harpoon' || Number.isFinite(e.fromX)) pendingImpacts.push(e);
       }
-      if (e.type === 'harpoon' && Number.isFinite(e.fromX)) effects.push({...e, life:.65, max:.65});
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 8 : 4;
       if (e.type === 'wreck') bigLight = .30;
     }
@@ -904,7 +1248,13 @@
       if (world !== lastWorld || Math.hypot(tx - anchorX, ty - anchorY) > 820) {
         anchorX = tx;
         anchorY = ty;
-        effects.length = 0;
+        waterFx.reset();
+        harpoons.length = 0;
+        rowPower = 0;
+        rowPhase = .74;
+        previousLine = undefined;
+        castFlight = undefined;
+        lunge = undefined;
         lastWorld = world;
       }
       const follow = 1 - Math.exp(-4.7 * dt);
@@ -919,15 +1269,46 @@
       const scale = view.scale * view.dpr;
       ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
       ctx.imageSmoothingEnabled = !flat;
+      waterFx.advance(time, flat, state.biome);
+      waterEvents(state);
+      const pose = prepareBoat(state,dt,state.time !== lastVoyageTime);
+      lastVoyageTime = state.time;
+      stirFloat(state.line, pose.angle);
+      if (state.boss?.phase !== 'lunge') lunge = undefined;
       const islands = state.islands.filter(i => onScreen(i.x, i.y, i.size));
       for (const island of islands) rockWater(island);
       scatteredGrowth(world);
+      const swimmers = [];
+      const surfaceCraft = [];
       for (const e of [...state.creatures, ...state.schools]) {
         if (e.visible === false || e.spent) continue;
         if (!onScreen(e.x, e.y, Math.max(85, e.size * .8))) continue;
-        if (e.species === 'cairnback' || e.species === 'drowncoil') leviathan(e, state.boss);
-        else if (e.species === 'raider') {
-          ripples(e.x, e.y, (time * .66) % 1, 24, .66, e.angle, '242,147,112');
+        if (e.species === 'raider') surfaceCraft.push(e);
+        else swimmers.push({entity:e,depth:depthFor(e,state)});
+      }
+      if (state.tow) swimmers.push({entity:state.tow,depth:depthFor(state.tow,state)});
+      swimmers.sort((a,b) => b.depth-a.depth);
+      for (const {entity,depth} of swimmers) {
+        const zone = world.biomeAt(entity.x,entity.y);
+        if ((entity.species === 'cairnback' && entity !== state.tow) || entity.species === 'drowncoil') {
+          leviathan(entity,state.boss,depth,zone);
+        } else {
+          const active = entity === state.tow || state.line?.targetId === entity.id || state.time < (entity.restUntil || 0);
+          shoal(entity,active,depth,zone);
+        }
+      }
+      paintSurface(view,time,flat);
+      driftingGlints(world);
+      for (const island of islands) shoreWash(island);
+      for (const e of surfaceCraft) {
+        const previous = craftPositions.get(e);
+        const speed = previous && state.time > previous.at && state.time - previous.at < .25
+          ? Math.hypot(e.x - previous.x, e.y - previous.y) / (state.time - previous.at) : 0;
+        craftPositions.set(e,{x:e.x,y:e.y,at:state.time});
+        waterFx.track(e.id,e.x,e.y,e.angle,e.size,speed);
+      }
+      waterFx.draw(view);
+      for (const e of surfaceCraft) {
           drawSprite('skiff', e.x+8, e.y+10, e.size, e.angle, .55, 0, true);
           ctx.save();
           ctx.filter = 'saturate(.44) brightness(.64)';
@@ -941,7 +1322,6 @@
           ctx.fillStyle = '#c37e6a';
           ctx.fillRect(-7,-8,10,2);
           ctx.restore();
-        } else shoal(e, state.line?.targetId === e.id || state.time < (e.restUntil || 0));
       }
       for (const island of islands) {
         const art = islandArt(island);
@@ -951,21 +1331,9 @@
         drawSprite(art, island.x, island.y, island.size, angle);
       }
       if (onScreen(state.port.x, state.port.y, 80)) drawDock(state.port);
-      for (const [a, c, length] of flecks) {
-        const px = ((a*1640 + time * (1.65 + length) - view.x) % 1640 + 1640) % 1640 + view.x;
-        const py = ((c*1030 + Math.sin(time*.31 + a*18)*12 - view.y) % 1030+1030)%1030+view.y;
-        const phase = Math.sin(time * (1.1 + length) + c * 26);
-        if (phase < .28) continue;
-        ctx.strokeStyle = `rgba(197,236,218,${phase * .33})`;
-        ctx.lineWidth = flat ? 1.7 : 1 + length;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + 3 + length * 10, py - 1 - length * 2.4);
-        ctx.stroke();
-      }
-      drawEffects(dt);
-      boat(state, dt);
-      fishingLine(state);
+      drawHarpoons();
+      boat(state, pose);
+      fishingLine(state.line, pose);
       if (hover && !state.line) {
         const target = [...state.creatures, ...state.schools].find(e => e.visible !== false && !e.spent && onScreen(e.x,e.y,e.size) &&
           Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
