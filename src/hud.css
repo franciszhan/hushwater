@@ -316,3 +316,7 @@
 @media (prefers-reduced-motion: reduce) {
   #hush-hud *, .hud-dialog, .hud-dialog * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* No map and no chart: the only view is the water around the boat. */
+.hud-radar-wrap { display: none !important; }
+.hud-chart-label > :not(#hud-chart-depth) { display: none !important; }

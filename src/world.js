@@ -229,7 +229,7 @@
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
       companion: tamed[save?.companion] ? save.companion : null, tow: null,
-      schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, nearPort: false,
+      schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
       line: null, boss: null, wrecked: 0, catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
     };
@@ -240,6 +240,7 @@
     let currentChunk = "";
     let lastGate = "";
     let gateNoticeAt = -10;
+    const openWater = { x: 0, y: 0 };
     let harpoonAt = -10;
     let savedBoss = save?.boss;
 
@@ -251,6 +252,9 @@
       return { id, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, width };
     });
     const trench = outlets.find((outlet) => outlet.id === "trench");
+    // The nearest deep water to the mooring: the first giant lives there, not in the home shallows.
+    const flow = outlets.find((outlet) => outlet.id === "current");
+    const deepHome = { x: flow.x * 0.9, y: flow.y * 0.9 };
     const fixedSchools = [
       entity("first-reef", "reeffry", 134, 51, 0.2, seed),
       entity("shelf-lily", "lilyray", 230, 128, 0.94, seed),
@@ -266,7 +270,7 @@
       );
     }
     const fixedCreatures = [
-      entity("first-cairnback", "cairnback", 365, -45, 0.65, seed),
+      entity("first-cairnback", "cairnback", deepHome.x, deepHome.y, 0.65, seed),
       { ...entity("shelf-ribbonscale", "ribbonscale", 200, 194, -0.72, seed), starts: 17.5 },
       entity("trench-drowncoil", "drowncoil", trench.x * 0.91, trench.y * 0.91, 2.5, seed),
     ];
@@ -343,8 +347,11 @@
         } else if (i === 3 && draw > 0.88 && biome === "trench" && Math.hypot(x, y) > 1900) {
           cells.creatures.push(entity(id, "drowncoil", x, y, heading, seed));
         } else if (i === 2 && draw > 0.75) {
-          const kind = (draw > 0.91 && biome !== "shoal") ? "cairnback" : "ribbonscale";
-          cells.creatures.push(entity(id, kind, x, y, heading, seed));
+          const deepWater = biome === "current" || biome === "trench";
+          if (deepWater || biome === "kelp") {
+            const kind = draw > 0.91 && deepWater ? "cairnback" : "ribbonscale";
+            cells.creatures.push(entity(id, kind, x, y, heading, seed));
+          }
         } else if (i < 4) {
           const pool = originalPools[biome];
           if (pool.length > 0) cells.schools.push(entity(id, pool[Math.floor(draw * pool.length)], x, y, heading, seed));
@@ -370,6 +377,8 @@
           if (!clear) continue;
           const kinds = pool.rare.length && room(index, 1723) < 0.34 ? pool.rare : pool.common;
           const kind = kinds[Math.floor(room(index, 5371) * kinds.length)];
+          const openDeep = ["current", "trench"].includes(biomeAt(x, y));
+          if (species[kind].size > 150 && !openDeep) continue;
           const id = cx + "/" + cy + "/fauna-" + slot;
           const item = entity(id, kind, x, y, room(index, 1447) * TAU, seed);
           (species[kind].rare ? cells.creatures : cells.schools).push(item);
@@ -565,30 +574,48 @@
         }
       }
       const pushing = state.biome === "current" && state.gear.sail;
-      const newX = boat.x + (boat.vx + (pushing ? 26 : 0)) * dt;
-      const newY = boat.y + (boat.vy + (pushing ? -16 : 0)) * dt;
-      const intoBiome = biomeAt(newX, newY);
-      const access = biomes[intoBiome].gear;
-      if (access && !state.gear[access] && state.biome !== intoBiome) {
-        state.blocked = intoBiome;
-        if (magnitude && (lastGate !== intoBiome || state.time - gateNoticeAt > 6)) {
-          gateNoticeAt = state.time;
-          lastGate = intoBiome;
-          signal("notice", biomes[intoBiome].description, { biome: intoBiome, x: boat.x, y: boat.y });
-        }
-        boat.vx *= 0.22;
-        boat.vy *= 0.22;
-        return;
+      // There are no walls. Water the hull is not fitted for runs against the boat like an escalator going the other way:
+      // the further in it sails, the harder the current carries it back toward the last easy water.
+      const here = biomeAt(boat.x, boat.y);
+      const need = biomes[here].gear;
+      if (!need || state.gear[need]) {
+        openWater.x = boat.x;
+        openWater.y = boat.y;
       }
+      const inX = boat.x - openWater.x;
+      const inY = boat.y - openWater.y;
+      const inward = Math.hypot(inX, inY);
+      const pushBack = need && !state.gear[need] && inward > 1 ? Math.min(speed * 1.12, inward * 0.62) : 0;
+      const ease = 1 - Math.exp(-dt * 1.6);
+      state.drift.x += ((inward > 1 ? -inX / inward * pushBack : 0) - state.drift.x) * ease;
+      state.drift.y += ((inward > 1 ? -inY / inward * pushBack : 0) - state.drift.y) * ease;
+      const against = Math.hypot(state.drift.x, state.drift.y);
+      state.blocked = against > speed * 0.45 ? here : null;
+      if (state.blocked && magnitude && (lastGate !== here || state.time - gateNoticeAt > 9)) {
+        gateNoticeAt = state.time;
+        lastGate = here;
+        signal("notice", "The current is carrying you back. " + biomes[here].description, { biome: here, x: boat.x, y: boat.y });
+      }
+      const stepX = (boat.vx + state.drift.x + (pushing ? 26 : 0)) * dt;
+      const stepY = (boat.vy + state.drift.y + (pushing ? -16 : 0)) * dt;
+      let newX = boat.x + stepX;
+      let newY = boat.y + stepY;
+      // Rock is the only solid thing, and the hull slides along it instead of stopping dead.
       if (state.islands.some((island) => touchesIsland(island, newX, newY))) {
-        boat.vx *= 0.32;
-        boat.vy *= 0.32;
-        return;
+        if (!state.islands.some((island) => touchesIsland(island, newX, boat.y))) { newY = boat.y; boat.vy *= 0.5; }
+        else if (!state.islands.some((island) => touchesIsland(island, boat.x, newY))) { newX = boat.x; boat.vx *= 0.5; }
+        else {
+          const rock = state.islands.find((island) => touchesIsland(island, newX, newY));
+          const away = Math.max(1, distance(rock, boat));
+          newX = boat.x + (boat.x - rock.x) / away * 30 * dt;
+          newY = boat.y + (boat.y - rock.y) / away * 30 * dt;
+          boat.vx *= 0.6;
+          boat.vy *= 0.6;
+        }
       }
-      if (Math.hypot(boat.x - newX, boat.y - newY) > 0.12 && state.time - gateNoticeAt > 0.75) state.blocked = null;
       boat.x = newX;
       boat.y = newY;
-      state.biome = intoBiome;
+      state.biome = biomeAt(newX, newY);
     }
 
     function update(dt, axes = {}) {

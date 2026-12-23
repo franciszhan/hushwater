@@ -173,7 +173,7 @@
       else if (s.boss?.active && s.gear.harpoon > 0) showPrompt("Press H to harpoon", "harpoon", "hud-danger");
       else if (s.boss?.active) showPrompt("Paddle back to calmer water", "wave", "hud-danger");
       else if (s.line) showPrompt("Watch the float", "hook");
-      else if (s.blocked) showPrompt("This water needs upgraded gear", "lock");
+      else if (s.blocked) showPrompt("The current here is too strong for this hull", "lock");
       else if (w.atPort()) showPrompt("Open the outfitter with O", "anchor");
       else showPrompt("Cast near a shoal", "hook");
     }
@@ -368,7 +368,7 @@
       const atPort = w.atPort();
       const portName = s.port?.name ?? "the dock";
       let html = money(s);
-      if (!atPort) html += '<div class="hud-port-tip">' + icons("anchor") + '<span>Follow the anchor on your radar to ' +
+      if (!atPort) html += '<div class="hud-port-tip">' + icons("anchor") + '<span>Follow the anchor at the edge of the view to ' +
         attr(portName) + ' to craft, trade, and repair.</span></div>';
       html += segmented([["craft", "Craft & repair"], ["trade", "Trade"]], outfitterTab, "dockTab", "Outfitter services");
       if (outfitterTab === "trade") {

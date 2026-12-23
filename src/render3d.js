@@ -1,0 +1,1420 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
+// 3D renderer: a tilted camera over clear shallow water, modelled boat and rocks, painted creatures swimming beneath.
+
+(() => {
+  'use strict';
+  const T = globalThis.THREE;
+  const TAU = Math.PI * 2;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const randomAt = (x, y) => {
+    const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return value - Math.floor(value);
+  };
+  // What each charted water is like: chlorophyll (greens the water), silt (milky and bright), abyss (clear, dark, deep), and its usual depth.
+  // These are blurred into one another over hundreds of metres, so a traveller never crosses a line.
+  const WATERS = {
+    shelf: [.15, .10, 0, 52], kelp: [1, .05, 0, 70], shoal: [.25, 1, 0, 30],
+    current: [0, 0, .55, 190], trench: [0, 0, 1, 420]
+  };
+  const ZN = 40, ZCELL = 110;
+  const SUN = new T.Vector3(.50, .78, -.38).normalize();
+  const zonePixels = new Uint8Array(ZN * ZN * 4);
+  const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
+  zoneTexture.magFilter = zoneTexture.minFilter = T.LinearFilter;
+  const shared = { uTime: { value: 0 }, uBoat: { value: new T.Vector3() },
+    uZones: { value: zoneTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
+
+  const noiseGLSL = `
+    float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f*f*(3.-2.*f);
+      return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+1.),f.x),f.y);
+    }
+    float fbm2(vec2 p) { return vnoise(p)*.58 + vnoise(p*2.1+17.3)*.28 + vnoise(p*4.4+41.7)*.14; }
+    float lightNet(vec2 uv, float t) {
+      vec2 p = mod(uv*6.2831853,6.2831853)-250.;
+      vec2 i = p;
+      float c = 1.;
+      for(int n = 0; n < 4; n++) {
+        float tt = t*(1.-(3.5/float(n+1)));
+        i = p + vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));
+        c += 1./length(vec2(p.x/(sin(i.x+tt)/.005),p.y/(cos(i.y+tt)/.005)));
+      }
+      c = 1.17-pow(c/4.,1.4);
+      return pow(abs(c),8.);
+    }`;
+
+  // Anything that can sit below the waterline is tinted by the water above it and lit by moving light nets.
+  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false } = {}) {
+    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}`;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uTime = shared.uTime;
+      shader.uniforms.uZones = shared.uZones;
+      shader.uniforms.uZoneBox = shared.uZoneBox;
+      shader.uniforms.uBoat = shared.uBoat;
+      if (swim) { shader.uniforms.uSwim = material.userData.swim; shader.uniforms.uFlap = material.userData.flap; }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uBoat;\nuniform vec4 uSwim;\nuniform float uFlap;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          ${swim ? `{
+            // A travelling wave down the spine drives the body; anything wide of the spine beats like a fin or wing.
+            float along = position.x/uSwim.w + .5;
+            float tailward = pow(clamp(1.-along,0.,1.),1.5);
+            float stroke = uSwim.x + uTime*uSwim.y;
+            transformed.z += sin(stroke - along*5.5) * uSwim.z * (.12+tailward);
+            float span = abs(position.z)/uSwim.w;
+            transformed.y += sin(stroke*.8 - along*2.2) * span*span*uSwim.w*uFlap;
+          }` : ''}
+          ${sway ? `#ifdef USE_INSTANCING
+            float swayPhase = uTime*1.25 + instanceMatrix[3].x*.045 + instanceMatrix[3].z*.031;
+            float bend = position.y*position.y*.0045;
+            transformed.x += sin(swayPhase + position.y*.06)*bend;
+            transformed.z += cos(swayPhase*.8 + position.y*.05)*bend*.6;
+          #endif` : ''}`)
+        .replace('#include <project_vertex>', shoal ? `
+          // Small reef fish: each circles its own rock, bobs, flicks its tail, and darts aside when the hull comes near.
+          float fishId = float(gl_InstanceID);
+          float seedA = fract(sin(fishId*12.9898)*43758.5453), seedB = fract(sin(fishId*78.233)*12543.21);
+          vec3 home = instanceMatrix[3].xyz;
+          float lap = (.30+seedA*.45)*(seedB > .5 ? 1. : -1.);
+          float bearing = seedA*6.2831 + uTime*lap;
+          float orbit = 6. + seedB*17.;
+          vec3 spot = home + vec3(cos(bearing)*orbit,sin(uTime*.7+seedA*9.)*2.4,sin(bearing)*orbit*.8);
+          vec2 fromHull = spot.xz - uBoat.xy;
+          spot.xz += normalize(fromHull+vec2(.001)) * smoothstep(80.,12.,length(fromHull))*40.;
+          float heading = bearing + (lap > 0. ? 1.5708 : -1.5708);
+          vec3 body = transformed;
+          body.z += sin(uTime*11.+seedA*20.+body.x*2.4)*.16*(1.-body.x);
+          body *= length(instanceMatrix[0].xyz);
+          float hc = cos(heading), hs = sin(heading);
+          vec3 swimAt = spot + vec3(body.x*hc - body.z*hs,body.y,body.x*hs + body.z*hc);
+          vWp = swimAt;
+          vec4 mvPosition = viewMatrix * vec4(swimAt,1.);
+          gl_Position = projectionMatrix * mvPosition;` : `#include <project_vertex>
+          vec4 aquaWorld = vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+            aquaWorld = instanceMatrix * aquaWorld;
+          #endif
+          vWp = (modelMatrix * aquaWorld).xyz;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform vec4 uZoneBox;\n${noiseGLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          ${bed ? `
+            float patchA = fbm2(vWp.xz*.011);
+            float patchB = fbm2(vWp.xz*.043+9.);
+            vec3 sandTone = vec3(.46,.53,.42);
+            vec3 mossTone = vec3(.05,.30,.20);
+            vec3 siltTone = vec3(.04,.15,.13);
+            diffuseColor.rgb = mix(mix(sandTone,mossTone,smoothstep(.34,.58,patchA)),siltTone,smoothstep(.50,.74,patchB)*.65);
+            diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}`)
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+          float below = max(0.,-vWp.y);
+          if(below > 0.) {
+            // The water column. Pure water eats red first; plankton greens it; silt makes it milky and bright; peat stains it like tea.
+            // Scattering by particles is what hides things: contrast falls off exponentially with the water in between.
+            vec4 zone = texture2D(uZones,(vWp.xz-uZoneBox.xy)/uZoneBox.zw);
+            float chl = zone.r, silt = zone.g, abyss = zone.b;
+            float tea = smoothstep(.60,.82,vnoise(vWp.xz*.00055+vec2(41.,13.)));
+            float strange = smoothstep(.62,.82,vnoise(vWp.xz*.00042+vec2(7.3,2.1))) * smoothstep(800.,1700.,length(vWp.xz));
+            vec3 absorb = vec3(.026,.0090,.0058) + chl*vec3(.010,-.002,.016) + tea*vec3(-.006,.006,.022) + strange*vec3(-.012,.010,-.002);
+            float deepness = smoothstep(.16,.50,zone.a);
+            float murk = .0040 + chl*.007 + silt*.009 + tea*.012 + deepness*.013 - abyss*.004 + strange*.006;
+            vec3 hazeNear = vec3(.003,.235,.325);
+            hazeNear = mix(hazeNear,vec3(.030,.270,.070),chl);
+            hazeNear = mix(hazeNear,vec3(.10,.42,.38),silt);
+            hazeNear = mix(hazeNear,vec3(.055,.050,.012),tea*.8);
+            hazeNear = mix(hazeNear,vec3(.075,.028,.11),strange);
+            vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.0012,.008,.034),abyss);
+            hazeFar = mix(hazeFar,hazeNear*.16,max(chl,max(tea,strange))*.7);
+            float shaft = .80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.));
+            vec2 netAt = vWp.xz + 14.*vec2(vnoise(vWp.xz*.008),vnoise(vWp.xz*.008+19.));
+            float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
+            net *= exp(-below*.016) * smoothstep(0.,6.,below);
+            vec3 seen = gl_FragColor.rgb * (1. + net*2.6);
+            vec3 through = exp(-below*(absorb+murk));
+            vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
+            gl_FragColor.rgb = seen*through + haze*(1.-through);
+          }`);
+    };
+    return material;
+  }
+
+  // Things floating on the surface drift aside as the hull pushes through them, and bob with the swell.
+  function floating(material) {
+    material.customProgramCacheKey = () => 'floating';
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uTime = shared.uTime;
+      shader.uniforms.uBoat = shared.uBoat;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBoat;')
+        .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+            mvPosition = instanceMatrix * mvPosition;
+            vec2 home = instanceMatrix[3].xz;
+            vec2 away = home - uBoat.xy;
+            float c = cos(uBoat.z), s = sin(uBoat.z);
+            vec2 local = vec2(away.x*c + away.y*s, -away.x*s + away.y*c) / vec2(50.,27.);
+            float inside = length(local);
+            if(inside < 1.) mvPosition.xz += normalize(away + vec2(.001)) * (1.-inside) * 34.;
+            mvPosition.xz += vec2(sin(uTime*.6 + home.y*.03),cos(uTime*.5 + home.x*.03)) * 1.4;
+          #endif
+          mvPosition = modelViewMatrix * mvPosition;
+          gl_Position = projectionMatrix * mvPosition;`);
+    };
+    return material;
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url;
+    });
+  }
+
+  function textureFrom(image) {
+    const texture = new T.Texture(image);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  // Faceted boulders, three shapes shared by every rock in the world.
+  function boulderGeometry(seed) {
+    const geometry = new T.IcosahedronGeometry(1, 2);
+    const at = geometry.attributes.position;
+    const v = new T.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i);
+      const lump = 1 + (randomAt(Math.round(v.x * 5) + seed * 13, Math.round(v.y * 5 + v.z * 9)) - .5) * .34
+        + Math.sin(v.x * 2.3 + seed) * Math.cos(v.z * 2.7 - seed) * .16;
+      v.multiplyScalar(lump);
+      v.y = Math.max(v.y, -.25) * .72;
+      at.setXYZ(i, v.x, v.y, v.z);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  function hullParts() {
+    const stations = 20, ring = 10;
+    const outline = [];
+    const shape = t => {
+      const width = 15.5 * Math.pow(1 - Math.pow(Math.max(0, t), 2.3), .72) * (t < 0 ? 1 - .20 * t * t : 1);
+      const sheer = 8.5 + (t > 0 ? 4.2 * t * t : 1.4 * t * t);
+      const keel = -5 + (t > .55 ? (t - .55) * 17 : 0);
+      return { width, sheer, keel };
+    };
+    const positions = [], index = [];
+    for (let i = 0; i <= stations; i++) {
+      const t = -1 + 2 * i / stations;
+      const { width, sheer, keel } = shape(t);
+      for (let j = 0; j <= ring; j++) {
+        const angle = (-1 + 2 * j / ring) * Math.PI / 2;
+        const z = Math.sign(angle) * width * Math.pow(Math.abs(Math.sin(angle)), .68);
+        const y = sheer - (sheer - keel) * Math.pow(Math.cos(angle), 1.15);
+        positions.push(t * 38, y, z);
+      }
+      outline.push({ x: t * 38, width, sheer });
+    }
+    for (let i = 0; i < stations; i++) for (let j = 0; j < ring; j++) {
+      const a = i * (ring + 1) + j, b = a + ring + 1;
+      index.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    const centre = positions.length / 3;
+    positions.push(-38, 2, 0);
+    for (let j = 0; j < ring; j++) index.push(centre, j + 1, j);
+    const hull = new T.BufferGeometry();
+    hull.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    hull.setIndex(index);
+    hull.computeVertexNormals();
+    const deckPositions = [], deckIndex = [];
+    outline.forEach(({ x, width }, i) => {
+      deckPositions.push(x, .6, -width * .74, x, .6, width * .74);
+      if (i) { const a = i * 2; deckIndex.push(a - 2, a - 1, a, a, a - 1, a + 1); }
+    });
+    const deck = new T.BufferGeometry();
+    deck.setAttribute('position', new T.Float32BufferAttribute(deckPositions, 3));
+    deck.setIndex(deckIndex);
+    deck.computeVertexNormals();
+    const rimPoints = [];
+    outline.forEach(({ x, width, sheer }) => rimPoints.push(new T.Vector3(x, sheer, width)));
+    [...outline].reverse().forEach(({ x, width, sheer }) => rimPoints.push(new T.Vector3(x, sheer, -width)));
+    const rim = new T.TubeGeometry(new T.CatmullRomCurve3(rimPoints, true, 'catmullrom', .1), 120, 1.25, 6, true);
+    const foamPoints = [];
+    outline.forEach(({ x, width }) => foamPoints.push(new T.Vector3(x * 1.01, .35, width * .93 + .8)));
+    [...outline].reverse().forEach(({ x, width }) => foamPoints.push(new T.Vector3(x * 1.01, .35, -width * .93 - .8)));
+    const foam = new T.TubeGeometry(new T.CatmullRomCurve3(foamPoints, true, 'catmullrom', .1), 120, .55, 4, true);
+    return { hull, deck, rim, foam };
+  }
+
+  function buildBoat(parts, palette) {
+    const group = new T.Group();
+    const wood = aquatic(new T.MeshLambertMaterial({ color: palette.hull, side: T.DoubleSide }));
+    const plank = new T.MeshLambertMaterial({ color: palette.deck, side: T.DoubleSide });
+    const trim = new T.MeshLambertMaterial({ color: palette.trim });
+    const add = (mesh, shadow = true) => { mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); return mesh; };
+    add(new T.Mesh(parts.hull, wood));
+    add(new T.Mesh(parts.deck, plank), false);
+    add(new T.Mesh(parts.rim, trim));
+    const foam = add(new T.Mesh(parts.foam, new T.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: .85 })), false);
+    foam.receiveShadow = false;
+    for (const x of [-20, 6]) {
+      const bench = add(new T.Mesh(new T.BoxGeometry(6, 1.4, 26), plank));
+      bench.position.set(x, 5.4, 0);
+    }
+    const crew = {};
+    if (palette.crew) {
+      // The Lamplighter: stands at the stern under a wide pale hat, sculls with one long oar, trails a red scarf,
+      // carries a lantern over the bow, and keeps a fishing bird.
+      const coat = new T.MeshLambertMaterial({ color: '#2a3470' });
+      const skin = new T.MeshLambertMaterial({ color: '#d9a47e' });
+      const reed = new T.MeshLambertMaterial({ color: '#efe4c6' });
+      const red = new T.MeshLambertMaterial({ color: '#e2452c', side: T.DoubleSide });
+      const figure = new T.Group();
+      figure.position.set(-23, 6, 0);
+      const robe = new T.Mesh(new T.CylinderGeometry(2.4, 4.8, 15, 12), coat);
+      robe.position.y = 7.5;
+      const sash = new T.Mesh(new T.CylinderGeometry(3.5, 3.7, 1.6, 12), red);
+      sash.position.y = 8.4;
+      const head = new T.Mesh(new T.SphereGeometry(2.9, 12, 10), skin);
+      head.position.y = 17.4;
+      const hat = new T.Mesh(new T.ConeGeometry(10.5, 4.6, 26), reed);
+      hat.position.y = 21.2;
+      const hatRing = new T.Mesh(new T.TorusGeometry(10.3, .45, 6, 30), coat);
+      hatRing.rotation.x = Math.PI / 2;
+      hatRing.position.y = 19.1;
+      const finial = new T.Mesh(new T.SphereGeometry(1, 8, 6), red);
+      finial.position.y = 23.8;
+      for (const side of [-1, 1]) {
+        const arm = new T.Mesh(new T.CapsuleGeometry(1.25, 8, 3, 8), coat);
+        arm.rotation.set(side * .35, 0, 1.15);
+        arm.position.set(-4.2, 12.6, side * 2.4);
+        arm.castShadow = true;
+        figure.add(arm);
+      }
+      for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
+      group.add(figure);
+      crew.figure = figure;
+      const scarf = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 9), red);
+      scarf.frustumCulled = false;
+      scarf.castShadow = true;
+      group.add(scarf);
+      crew.scarf = scarf;
+      // One long sculling oar over the stern.
+      const scull = new T.Group();
+      scull.position.set(-36, 10.5, 0);
+      const shaft = new T.Mesh(new T.CylinderGeometry(.7, .7, 44, 6), new T.MeshLambertMaterial({ color: '#b98a52' }));
+      shaft.rotation.z = Math.PI / 2 - .40;
+      shaft.position.set(-6, -2.6, 0);
+      const blade = new T.Mesh(new T.BoxGeometry(13, 3.4, .8), aquatic(new T.MeshLambertMaterial({ color: '#e07a3c' })));
+      blade.rotation.z = -.40;
+      blade.position.set(-28, -11.6, 0);
+      shaft.castShadow = blade.castShadow = true;
+      scull.add(shaft, blade);
+      group.add(scull);
+      crew.scull = scull;
+      // Lantern on a bowed pole over the stem.
+      const dark = new T.MeshLambertMaterial({ color: '#3a2c22' });
+      const pole = new T.Mesh(new T.TorusGeometry(13, .55, 6, 14, 1.25), dark);
+      pole.position.set(22, 9, 0);
+      pole.rotation.z = .35;
+      const lamp = new T.Mesh(new T.BoxGeometry(3.4, 4.4, 3.4), new T.MeshLambertMaterial({ color: '#ffd768', emissive: '#e09a18', emissiveIntensity: 1.2 }));
+      const roof = new T.Mesh(new T.ConeGeometry(3.2, 2, 4), dark);
+      const lantern = new T.Group();
+      roof.position.y = 3.2;
+      roof.rotation.y = Math.PI / 4;
+      lantern.add(lamp, roof);
+      lantern.position.set(37.5, 17.5, 0);
+      pole.castShadow = lamp.castShadow = true;
+      group.add(pole, lantern);
+      crew.lantern = lantern;
+      // The fishing bird on the gunwale.
+      const feather = new T.MeshLambertMaterial({ color: '#1d2b33' });
+      const bird = new T.Group();
+      const breast = new T.Mesh(new T.SphereGeometry(2.6, 10, 8), feather);
+      breast.scale.set(1.35, 1.05, .9);
+      const neck = new T.Mesh(new T.CapsuleGeometry(.75, 3.6, 3, 6), feather);
+      neck.position.set(1.8, 3.3, 0);
+      neck.rotation.z = -.35;
+      const birdHead = new T.Group();
+      birdHead.position.set(2.7, 5.9, 0);
+      const skull = new T.Mesh(new T.SphereGeometry(1.2, 8, 6), feather);
+      const beak = new T.Mesh(new T.ConeGeometry(.5, 3.2, 6), new T.MeshLambertMaterial({ color: '#f2a53a' }));
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.x = 2.2;
+      const cheek = new T.Mesh(new T.SphereGeometry(.62, 6, 5), reed);
+      cheek.position.set(.6, -.2, .85);
+      birdHead.add(skull, beak, cheek);
+      const tailFan = new T.Mesh(new T.ConeGeometry(1.5, 4, 5), feather);
+      tailFan.rotation.z = Math.PI / 2 + .3;
+      tailFan.position.set(-3.6, -.4, 0);
+      bird.add(breast, neck, birdHead, tailFan);
+      bird.position.set(14, 11.6, 11.5);
+      bird.rotation.y = -.5;
+      bird.traverse(part => { part.castShadow = true; });
+      group.add(bird);
+      crew.birdHead = birdHead;
+      const barrel = add(new T.Mesh(new T.CylinderGeometry(4, 4, 6.5, 12), new T.MeshLambertMaterial({ color: '#8a5a33' })));
+      barrel.position.set(17, 4.6, -3.5);
+      const coil = add(new T.Mesh(new T.TorusGeometry(3, 1, 6, 14), new T.MeshLambertMaterial({ color: '#efe6cf' })), false);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(4, 2.2, 5.5);
+    }
+    return { group, crew };
+  }
+
+  function waterMaterial() {
+    return new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: shared.uTime,
+        uSun: { value: SUN },
+        uRings: { value: Array.from({ length: 24 }, () => new T.Vector4()) },
+      },
+      vertexShader: `varying vec3 vWp;
+        void main() { vec4 w = modelMatrix * vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform vec4 uRings[24];
+        varying vec3 vWp;
+        ${noiseGLSL}
+        float swell(vec2 p) {
+          return vnoise(p*.030+vec2(uTime*.30,uTime*.17))*.62 + vnoise(p*.083-vec2(uTime*.42,-uTime*.26))*.30
+            + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22;
+        }
+        void main() {
+          vec2 p = vWp.xz;
+          float h = swell(p);
+          vec2 g = vec2(swell(p+vec2(1.6,0.))-h,swell(p+vec2(0.,1.6))-h)/1.6;
+          vec3 N = normalize(vec3(-g.x*15.,1.,-g.y*15.));
+          vec3 V = normalize(cameraPosition-vWp);
+          vec3 H = normalize(V+uSun);
+          float shine = pow(max(dot(N,H),0.),150.);
+          float flash = smoothstep(.66,.72,shine) * smoothstep(.42,.66,vnoise(p*.0065+vec2(uTime*.03,-uTime*.02)));
+          vec2 cell = floor(p/5.);
+          float glint = step(.965,hash21(cell)) * pow(max(0.,sin(hash21(cell+7.)*40.+uTime*3.)),6.)
+            * smoothstep(.9,.25,length(fract(p/5.)-.5)*2.) * smoothstep(.02,.2,shine);
+          float fresnel = pow(1.-max(dot(N,V),0.),2.6);
+          float ring = 0.;
+          for(int i = 0; i < 24; i++) {
+            vec4 r = uRings[i];
+            if(r.w > 0.) ring += (1.-smoothstep(0.,1.0+r.z*.018,abs(length(p-r.xy)-r.z))) * r.w;
+          }
+          ring = clamp(ring,0.,1.);
+          // The sun's road: a broad patch facing the light, broken into short flat dabs that wink on and off.
+          float road = pow(max(dot(vec3(0.,1.,0.),H),0.),14.);
+          float streak = vnoise(vec2(p.x*.070,p.y*.23)+vec2(uTime*.20,-uTime*.46))*.6
+            + vnoise(vec2(p.x*.150,p.y*.52)-vec2(uTime*.31,uTime*.66))*.4;
+          float dab = smoothstep(0.,.03,streak-(1.0-road*.41)) * smoothstep(.05,.3,road);
+          float white = clamp(flash + glint + ring + dab,0.,1.);
+          vec3 sky = mix(vec3(.10,.46,.56),vec3(.55,.84,.90),fresnel);
+          float trough = smoothstep(.15,-.25,dot(N.xz,uSun.xz)*3.);
+          vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(1.),white);
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07,0.,.5),white*.96);
+          gl_FragColor = vec4(color,alpha);
+          #include <colorspace_fragment>
+        }`,
+    });
+  }
+
+  function create(water, canvas, sourceArt) {
+    const renderer = new T.WebGLRenderer({ canvas: water, antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.setClearColor('#0a3a44');
+    water.dataset.renderer = 'webgl3d';
+    const overlay = canvas.getContext('2d');
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(34, 1, 20, 4000);
+    const view = { x: 0, y: 0, width: 1, height: 1, scale: 1, dpr: 1 };
+    const clipSpecs = globalThis.HushMotion || {};
+    const speciesInfo = () => globalThis.HushWorld.species;
+
+    scene.add(new T.HemisphereLight('#d8f4f8', '#2f7a70', 1.25));
+    const sun = new T.DirectionalLight('#fff0cf', 3.3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -.0006;
+    sun.shadow.normalBias = .6;
+    Object.assign(sun.shadow.camera, { left: -460, right: 460, top: 460, bottom: -460, near: 50, far: 1900 });
+    scene.add(sun, sun.target);
+
+    // Seabed: a patch of real terrain that follows the boat.
+    const GRID = 45, STEP = 40, HALF = (GRID - 1) / 2 * STEP;
+    const bedGeometry = new T.PlaneGeometry(HALF * 2, HALF * 2, GRID - 1, GRID - 1);
+    bedGeometry.rotateX(-Math.PI / 2);
+    const bed = new T.Mesh(bedGeometry, aquatic(new T.MeshLambertMaterial({ color: '#ffffff' }), { bed: true }));
+    bed.receiveShadow = true;
+    bed.frustumCulled = false;
+    scene.add(bed);
+    const depths = new Float32Array(GRID * GRID);
+    const zoneField = new Float32Array(ZN * ZN * 4);
+    let zoneX = 0, zoneZ = 0;
+    const smooth = (x, y) => {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      let fx = x - ix, fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const a = randomAt(ix, iy), b = randomAt(ix + 1, iy), c = randomAt(ix, iy + 1), d = randomAt(ix + 1, iy + 1);
+      return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+    };
+    function chartWaters(world, cx, cz) {
+      zoneX = Math.round(cx / ZCELL) * ZCELL - ZN / 2 * ZCELL;
+      zoneZ = Math.round(cz / ZCELL) * ZCELL - ZN / 2 * ZCELL;
+      let from = new Float32Array(ZN * ZN * 4);
+      for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) {
+        from.set(WATERS[world.biomeAt(zoneX + (i + .5) * ZCELL, zoneZ + (j + .5) * ZCELL)] || WATERS.shelf, (j * ZN + i) * 4);
+      }
+      for (let pass = 0; pass < 5; pass++) {
+        const to = pass === 4 ? zoneField : new Float32Array(ZN * ZN * 4);
+        for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) for (let k = 0; k < 4; k++) {
+          let sum = 0, n = 0;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const a = clamp(i + di, 0, ZN - 1), b = clamp(j + dj, 0, ZN - 1);
+            sum += from[(b * ZN + a) * 4 + k]; n++;
+          }
+          to[(j * ZN + i) * 4 + k] = sum / n;
+        }
+        from = to;
+      }
+      for (let i = 0; i < ZN * ZN; i++) {
+        zonePixels[i * 4] = zoneField[i * 4] * 255;
+        zonePixels[i * 4 + 1] = zoneField[i * 4 + 1] * 255;
+        zonePixels[i * 4 + 2] = zoneField[i * 4 + 2] * 255;
+        zonePixels[i * 4 + 3] = clamp(zoneField[i * 4 + 3] / 420, 0, 1) * 255;
+      }
+      zoneTexture.needsUpdate = true;
+      shared.uZoneBox.value.set(zoneX, zoneZ, ZN * ZCELL, ZN * ZCELL);
+    }
+    const waters = [0, 0, 0, 95];
+    function watersAt(x, z) {
+      const gx = clamp((x - zoneX) / ZCELL - .5, 0, ZN - 1.001), gz = clamp((z - zoneZ) / ZCELL - .5, 0, ZN - 1.001);
+      const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+      for (let k = 0; k < 4; k++) {
+        const a = zoneField[(iz * ZN + ix) * 4 + k], b = zoneField[(iz * ZN + ix + 1) * 4 + k];
+        const c = zoneField[((iz + 1) * ZN + ix) * 4 + k], d = zoneField[((iz + 1) * ZN + ix + 1) * 4 + k];
+        waters[k] = (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+      }
+      return waters;
+    }
+    let bedX = Infinity, bedZ = Infinity, bedWorld, bedIslands = '';
+    function bedAt(x, z) {
+      const gx = clamp((x - bedX + HALF) / STEP, 0, GRID - 1.001);
+      const gz = clamp((z - bedZ + HALF) / STEP, 0, GRID - 1.001);
+      const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+      const a = depths[iz * GRID + ix], b = depths[iz * GRID + ix + 1];
+      const c = depths[(iz + 1) * GRID + ix], d = depths[(iz + 1) * GRID + ix + 1];
+      return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+    }
+
+    const skirt = new T.Mesh(new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2),
+      aquatic(new T.MeshLambertMaterial({ color: '#16302c' })));
+    skirt.position.y = -460;
+    scene.add(skirt);
+
+    const sea = new T.Mesh(new T.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), waterMaterial());
+    sea.renderOrder = 5;
+    scene.add(sea);
+    const rings = Array.from({ length: 24 }, () => ({ x: 0, z: 0, age: 0, life: 0, reach: 0, strength: 0 }));
+    let ringCursor = 0;
+    function ripple(x, z, reach = 34, life = 1.5, strength = .8, start = 0) {
+      Object.assign(rings[ringCursor], { x, z, age: 0, life, reach, strength, start });
+      ringCursor = (ringCursor + 1) % rings.length;
+    }
+
+    // Scenery scattered over the bed and the surface.
+    const rockMaterial = aquatic(new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }));
+    const rockShapes = [1, 2, 3].map(seed => {
+      const mesh = new T.InstancedMesh(boulderGeometry(seed), rockMaterial, 520);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return mesh;
+    });
+    const bladeGeometry = new T.PlaneGeometry(5, 34, 1, 6);
+    bladeGeometry.translate(0, 17, 0);
+    {
+      const at = bladeGeometry.attributes.position;
+      for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) * (1 - at.getY(i) / 40));
+    }
+    const weeds = new T.InstancedMesh(bladeGeometry,
+      aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide }), { sway: true }), 3200);
+    const tubes = new T.InstancedMesh(new T.CylinderGeometry(2.2, 1.7, 14, 8, 1, true),
+      aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 900);
+    const corals = new T.InstancedMesh(new T.DodecahedronGeometry(1, 1),
+      aquatic(new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true })), 520);
+    const padGeometry = new T.CircleGeometry(1, 22, .32, TAU - .64);
+    padGeometry.rotateX(-Math.PI / 2);
+    const pads = new T.InstancedMesh(padGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 1900);
+    const petalGeometry = new T.ConeGeometry(.5, 1.5, 5);
+    petalGeometry.translate(0, .75, 0);
+    const blooms = new T.InstancedMesh(petalGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff' })), 1400);
+    for (const mesh of [weeds, tubes, corals, pads, blooms]) {
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh !== weeds;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+    const reefFish = new T.InstancedMesh(null, aquatic(new T.MeshLambertMaterial({ color: '#ffffff' }), { shoal: true }), 1500);
+    reefFish.frustumCulled = false;
+    const dummy = new T.Object3D();
+    dummy.rotation.order = 'YXZ';
+    const tint = new T.Color();
+
+    function scatter(world, islands, port) {
+      const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish].map(mesh => [mesh, 0]));
+      const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
+      const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
+        const n = counts.get(mesh);
+        if (n >= mesh.instanceMatrix.count) return;
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(tiltX, turn, tiltZ);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(n, dummy.matrix);
+        mesh.setColorAt(n, tint.set(color));
+        counts.set(mesh, n + 1);
+      };
+      const blocked = (x, z, margin) => islands.some(i => Math.hypot(x - i.x, z - i.y) < i.size * .42 + margin)
+        || Math.hypot(x - port.x, z - port.y) < 58 + margin;
+      const cell = 58;
+      const x0 = Math.floor((bedX - 720) / cell), x1 = Math.ceil((bedX + 720) / cell);
+      const z0 = Math.floor((bedZ - 760) / cell), z1 = Math.ceil((bedZ + 560) / cell);
+      const greens = ['#3f9a4c', '#5fb955', '#2f7f52', '#7cc45a'];
+      const padGreens = ['#7fd64e', '#9be35a', '#5fc452', '#b6ea62', '#4fb35a'];
+      const greys = ['#8f8f86', '#84877f', '#9b998c', '#787d76'];
+      for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
+        const r = randomAt(i * 1.31 + 3, j * 1.77 - 8);
+        const r2 = randomAt(i + 51, j - 17);
+        const r3 = randomAt(i - 23, j + 77);
+        const x = (i + .15 + r2 * .7) * cell, z = (j + .15 + r3 * .7) * cell;
+        const [chl, silt, , usual] = watersAt(x, z);
+        const deepness = clamp((usual - 120) / 90, 0, 1);
+        const deep = deepness > .6;
+        const floor = -bedAt(x, z);
+        // Habitat: rock, coral and sponge gather into reefs with open sand between; weed stands in groves; pads keep to sheltered shallows.
+        const reef = clamp((smooth(x * .0065 + 3, z * .0065 + 8) - .44) / .26, 0, 1);
+        const grove = clamp((smooth(x * .005 - 20, z * .005 + 31) - .50) / .28, 0, 1);
+        if (r < (.07 + reef * .62 + silt * .10) * (1 - deepness * .75) && !blocked(x, z, 18)) {
+          const big = r2 > .72;
+          const size = big ? 20 + r3 * 26 : 7 + r3 * 12;
+          // Loose rocks stay under the keel: only islands break the surface, because only islands stop the boat.
+          const tall = Math.min(size * (.55 + r2 * .5), Math.max(3, (-floor - 5) / .98));
+          place(rockShapes[Math.floor(r3 * 2.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
+          if (big && floor > -75) {
+            const shoalSize = 4 + Math.floor(r * 6);
+            for (let k = 0; k < shoalSize; k++) {
+              const scale = 2.2 + randomAt(i + k * 5, j - k) * 2.4;
+              place(reefFish, x, floor + tall * .8 + 4 + randomAt(k, i * j) * Math.min(14, -floor * .3), z, scale, scale, scale, 0, fishTints[Math.floor(r2 * 5.99 + k * .34) % 6]);
+            }
+          }
+          for (let k = 0; k < (big ? 3 : 1); k++) {
+            const a = randomAt(i + k, j * 3) * TAU, d = size * (1.1 + randomAt(k, i + j) * .9);
+            const s = 4 + randomAt(i * 2 + k, j) * 7;
+            place(rockShapes[k % 3], x + Math.cos(a) * d, -bedAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + s * .1, z + Math.sin(a) * d, s * 1.2, s * .7, s, a, greys[k % 4]);
+          }
+        }
+        if (deep) continue;
+        const lush = .05 + chl * .22 + grove * .55 + reef * .10;
+        if (r3 < lush) {
+          const wx = (i + randomAt(i, j + 5) * .9) * cell, wz = (j + randomAt(i + 5, j) * .9) * cell;
+          if (!blocked(wx, wz, 4)) {
+            const blades = 3 + Math.floor(randomAt(i * 5, j * 7) * (4 + chl * 4));
+            const bottom = -bedAt(wx, wz);
+            for (let k = 0; k < blades; k++) {
+              const a = randomAt(i + k * 3, j - k) * TAU, d = randomAt(k, i - j) * 11;
+              // Kelp grows up through the gloom toward the light; its tips are what you see first.
+              const tall = Math.min((-bottom - 5) / 34, (-bottom / 34) * (.30 + chl * .45 + randomAt(i - k, j + k * 2) * .30));
+              place(weeds, wx + Math.cos(a) * d, bottom - 1, wz + Math.sin(a) * d, 1.2, tall, 1.2, a, greens[(i + k) & 3]);
+            }
+          }
+        }
+        if (r2 < .13 && reef > .35) {
+          const tx = (i + .5 + (r - .5) * .6) * cell, tz = (j + .5 + (r3 - .5) * .6) * cell;
+          if (!blocked(tx, tz, 6)) {
+            const bottom = -bedAt(tx, tz);
+            const sponge = r3 > .5 ? ['#d9a35c', '#c98a48', '#e6b873'] : ['#8a7bb8', '#a08fd0', '#7568a6'];
+            for (let k = 0; k < 4 + Math.floor(r * 4); k++) {
+              const a = k * 1.9 + r * 6, d = 2 + k * 1.3;
+              const tall = .7 + randomAt(k + i, j) * .9;
+              place(tubes, tx + Math.cos(a) * d, bottom + tall * 6, tz + Math.sin(a) * d, 1, tall, 1, a, sponge[k % 3], Math.cos(a) * .16, Math.sin(a) * .16);
+            }
+          }
+        } else if (r2 > .80 && reef > .25) {
+          const cx = (i + .5 + (r3 - .5) * .7) * cell, cz = (j + .5 + (r - .5) * .7) * cell;
+          if (!blocked(cx, cz, 6)) {
+            const s = 6 + r * 9;
+            place(corals, cx, -bedAt(cx, cz) + s * .35, cz, s * 1.25, s * .6, s * 1.1, r * TAU, r > .5 ? '#4fb08a' : '#6bbf6f');
+            place(corals, cx + s, -bedAt(cx + s, cz + 3) + s * .25, cz + 3, s * .8, s * .45, s * .75, r3 * TAU, '#3f9c7e');
+          }
+        }
+        const padChance = floor > -42 ? (.012 + grove * .15) * (1 - deepness) : 0;
+        if (randomAt(i * 2.3 + 11, j * 1.9 + 4) < padChance) {
+          const px = (i + .5) * cell, pz = (j + .5) * cell;
+          const count = 2 + Math.floor(r * 4);
+          for (let k = 0; k < count; k++) {
+            const a = randomAt(i * 3 + k, j * 5 + 1) * TAU, d = 6 + Math.sqrt(randomAt(i * 7 + 2, j * 3 + k)) * 44;
+            const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+            if (blocked(x, z, -4)) continue;
+            const size = 5 + randomAt(k + i, j - k) * 7;
+            place(pads, x, .55 + k * .012, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
+            if (randomAt(k * 9 + i, j) > .80) {
+              const pink = randomAt(i, k + j) > .45 ? '#f6a9c8' : '#fff4ee';
+              for (let petal = 0; petal < 7; petal++) {
+                const turn = petal / 7 * TAU;
+                place(blooms, x, .8, z, size * .34, size * .42, size * .34, turn, pink, Math.sin(turn) * .0 + .78, 0);
+              }
+              place(blooms, x, .9, z, size * .22, size * .3, size * .22, 0, '#ffd75a');
+            }
+          }
+        }
+      }
+      for (const [mesh, count] of counts) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function rebuildBed(world, state, cx, cz) {
+      bedX = cx; bedZ = cz; bedWorld = world;
+      bedIslands = state.islands.map(i => i.id).join();
+      chartWaters(world, cx, cz);
+      const at = bedGeometry.attributes.position;
+      for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+        const x = cx - HALF + i * STEP, z = cz - HALF + j * STEP;
+        let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
+        for (const island of state.islands) {
+          const edge = Math.hypot(x - island.x, z - island.y) - island.size * .40;
+          depth = Math.min(depth, Math.max(-6, 5 + edge * .42));
+        }
+        depths[j * GRID + i] = depth;
+        at.setXYZ(j * GRID + i, x, -depth, z);
+      }
+      at.needsUpdate = true;
+      bedGeometry.computeVertexNormals();
+      scatter(world, state.islands, state.port);
+    }
+
+    // Islands: piles of big boulders with moss on top.
+    const islandGroups = new Map();
+    const islandRock = aquatic(new T.MeshLambertMaterial({ color: '#b3b1a4', flatShading: true }));
+    const islandMoss = new T.MeshLambertMaterial({ color: '#7fb04a', flatShading: true });
+    const islandSand = aquatic(new T.MeshLambertMaterial({ color: '#cdbb84' }));
+    const islandShapes = [4, 5, 6].map(boulderGeometry);
+    function buildIsland(island) {
+      const group = new T.Group();
+      const reach = island.size * .36;
+      const sand = new T.Mesh(new T.CylinderGeometry(reach * .95, reach * 1.5, 14, 22), islandSand);
+      sand.position.y = -6.5;
+      sand.receiveShadow = true;
+      group.add(sand);
+      const count = 5 + Math.floor(island.size / 38);
+      for (let k = 0; k < count; k++) {
+        const r1 = randomAt(island.x + k * 7, island.y - k), r2 = randomAt(island.y + k, island.x * .5 + k * 3);
+        const a = k / count * TAU + r1, d = k ? reach * (.25 + r2 * .55) : 0;
+        const size = reach * (k ? .30 + r1 * .32 : .62);
+        const tall = size * (.55 + r2 * .55);
+        const rock = new T.Mesh(islandShapes[k % 3], islandRock);
+        rock.position.set(Math.cos(a) * d, tall * .1, Math.sin(a) * d);
+        rock.scale.set(size * 1.1, tall, size);
+        rock.rotation.y = r1 * TAU;
+        rock.castShadow = rock.receiveShadow = true;
+        group.add(rock);
+        if (r2 > .3 || !k) {
+          const moss = new T.Mesh(islandShapes[(k + 1) % 3], islandMoss);
+          moss.position.set(rock.position.x, tall * .62, rock.position.z);
+          moss.scale.set(size * .78, tall * .22, size * .72);
+          moss.rotation.y = r2 * TAU;
+          moss.castShadow = moss.receiveShadow = true;
+          group.add(moss);
+        }
+      }
+      group.position.set(island.x, 0, island.y);
+      scene.add(group);
+      return group;
+    }
+    function touchesIsland(island, x, y) {
+      return Math.hypot(x - island.x, y - island.y) < island.size * .36 + 9;
+    }
+
+    const dock = new T.Group();
+    {
+      const plank = new T.MeshLambertMaterial({ color: '#c49a62' });
+      const dark = aquatic(new T.MeshLambertMaterial({ color: '#6a5038' }));
+      for (let i = 0; i < 13; i++) {
+        const board = new T.Mesh(new T.BoxGeometry(5.2, 1.4, 22), plank);
+        board.position.set(-36 + i * 6, 7, (i % 2) * .8);
+        board.castShadow = board.receiveShadow = true;
+        dock.add(board);
+      }
+      for (const [x, z] of [[-34, -9], [-34, 9], [0, -9], [0, 9], [34, -9], [34, 9]]) {
+        const post = new T.Mesh(new T.CylinderGeometry(1.8, 1.8, 46, 8), dark);
+        post.position.set(x, -12, z);
+        post.castShadow = true;
+        dock.add(post);
+      }
+      const pole = new T.Mesh(new T.CylinderGeometry(.7, .7, 30, 6), dark);
+      pole.position.set(30, 22, -9);
+      const flag = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshLambertMaterial({ color: '#d9603f', side: T.DoubleSide }));
+      flag.position.set(37, 32, -9);
+      dock.add(pole, flag);
+      dock.rotation.y = .25;
+      scene.add(dock);
+    }
+
+    const parts = hullParts();
+    const skiff = buildBoat(parts, { hull: '#b9763c', deck: '#dcae6c', trim: '#cf4a2c', crew: true });
+    scene.add(skiff.group);
+    const mast = new T.Group();
+    {
+      const pole = new T.Mesh(new T.CylinderGeometry(.9, 1.1, 46, 8), new T.MeshLambertMaterial({ color: '#8a6a44' }));
+      pole.position.set(4, 30, 0);
+      const sailShape = new T.BufferGeometry();
+      sailShape.setAttribute('position', new T.Float32BufferAttribute([4, 52, 0, 4, 12, 0, -26, 13, 6], 3));
+      sailShape.computeVertexNormals();
+      const sail = new T.Mesh(sailShape, new T.MeshLambertMaterial({ color: '#f1e6c2', side: T.DoubleSide }));
+      pole.castShadow = sail.castShadow = true;
+      mast.add(pole, sail);
+      mast.visible = false;
+      skiff.group.add(mast);
+    }
+    const launcher = new T.Mesh(new T.BoxGeometry(14, 3, 4), new T.MeshLambertMaterial({ color: '#46565a' }));
+    launcher.position.set(27, 13, 0);
+    launcher.visible = false;
+    skiff.group.add(launcher);
+
+    const lineMaterial = new T.LineBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9 });
+    const strand = () => {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(16 * 3), 3));
+      const line = new T.Line(geometry, lineMaterial);
+      line.frustumCulled = false;
+      line.visible = false;
+      scene.add(line);
+      return line;
+    };
+    const fishingStrand = strand(), towStrand = strand(), harpoonStrand = strand();
+    function hang(line, ax, ay, az, bx, by, bz, sag) {
+      const at = line.geometry.attributes.position;
+      for (let i = 0; i < 16; i++) {
+        const t = i / 15;
+        at.setXYZ(i, ax + (bx - ax) * t, ay + (by - ay) * t - Math.sin(Math.PI * t) * sag, az + (bz - az) * t);
+      }
+      at.needsUpdate = true;
+      line.visible = true;
+    }
+    const rod = new T.Mesh(new T.CylinderGeometry(.35, .7, 44, 6), new T.MeshLambertMaterial({ color: '#7a5632' }));
+    rod.geometry.translate(0, 22, 0);
+    rod.position.set(-21, 17, 0);
+    rod.rotation.z = -1.05;
+    rod.visible = false;
+    skiff.group.add(rod);
+    const float = new T.Group();
+    {
+      const top = new T.Mesh(new T.SphereGeometry(3, 12, 8, 0, TAU, 0, Math.PI / 2), new T.MeshLambertMaterial({ color: '#e8452e' }));
+      const bottom = new T.Mesh(new T.SphereGeometry(3, 12, 8, 0, TAU, Math.PI / 2, Math.PI / 2), aquatic(new T.MeshLambertMaterial({ color: '#fffaf0' })));
+      float.add(top, bottom);
+      float.visible = false;
+      scene.add(float);
+    }
+
+    // Painted creatures swim as flat cut-outs beneath the surface.
+    const art = {};
+    const pending = new Set();
+    function requestArt(id) {
+      for (const key of [id]) {
+        if (art[key] || pending.has(key) || !sourceArt[key]) continue;
+        pending.add(key);
+        loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {});
+      }
+    }
+    const habits = {
+      fish: { thick: .80, bend: .060, flap: .12 }, newt: { thick: .70, bend: .075, flap: .18 },
+      ray: { thick: .34, bend: .012, flap: .95 }, jelly: { thick: 1.0, bend: .020, flap: .40 },
+      shell: { thick: .95, bend: .010, flap: .34 }, coil: { thick: .80, bend: .105, flap: .08 },
+      leviathan: { thick: .60, bend: .034, flap: .30 },
+    };
+    const habitOf = id => {
+      const data = speciesInfo()[id] || {};
+      return data.motion || (id === 'cairnback' || id === 'drowncoil' ? 'leviathan' : id === 'lilyray' ? 'ray'
+        : id === 'mossback' ? 'shell' : id === 'lanternnewt' ? 'newt' : id === 'ribbonscale' ? 'coil' : 'fish');
+    };
+    // The painting becomes a body: the silhouette is swollen into a relief (thickest along the middle, thin at fins and tail),
+    // so it has a back that catches the sun, a belly in shadow, and a shape that changes as the camera's angle to it changes.
+    const bodies = {};
+    function bodyFor(species) {
+      if (bodies[species]) return bodies[species];
+      const image = art[species];
+      if (!image) return null;
+      const W = 80, H = Math.max(10, Math.round(80 * image.height / image.width));
+      const scratch = document.createElement('canvas');
+      scratch.width = W; scratch.height = H;
+      const cx = scratch.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(image, 0, 0, W, H);
+      const alpha = cx.getImageData(0, 0, W, H).data;
+      const dist = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) dist[i] = alpha[i * 4 + 3] > 110 ? 1e4 : 0;
+      const relax = (i, j, di, dj, cost) => {
+        const a = i + di, b = j + dj;
+        const other = a < 0 || b < 0 || a >= W || b >= H ? 0 : dist[b * W + a];
+        if (other + cost < dist[j * W + i]) dist[j * W + i] = other + cost;
+      };
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.414); relax(i, j, 1, -1, 1.414); }
+      for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.414); relax(i, j, -1, 1, 1.414); }
+      let most = 1;
+      for (let i = 0; i < W * H; i++) most = Math.max(most, dist[i]);
+      const habit = habits[habitOf(species)] || habits.fish;
+      const cell = image.width / W;
+      const geometry = new T.PlaneGeometry(image.width, image.height, W - 1, H - 1);
+      geometry.rotateX(-Math.PI / 2);
+      const at = geometry.attributes.position;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        at.setY(j * W + i, Math.pow(dist[j * W + i] / most, .55) * most * cell * habit.thick);
+      }
+      geometry.computeVertexNormals();
+      const texture = textureFrom(image);
+      bodies[species] = { geometry, texture, width: image.width, habit };
+      return bodies[species];
+    }
+    const swimmers = new Map();
+    function swimmerFor(entity) {
+      let item = swimmers.get(entity.id);
+      if (item && item.species !== entity.species) {
+        scene.remove(item.group);
+        item.material.dispose();
+        swimmers.delete(entity.id);
+        item = null;
+      }
+      if (item) return item;
+      const body = bodyFor(entity.species);
+      if (!body) return null;
+      const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
+      const size = entity.size || 40;
+      material.userData.swim = { value: new T.Vector4((entity.phase || 0) * 3, clamp(46 / Math.sqrt(size), 1.1, 7), body.width * body.habit.bend, body.width) };
+      material.userData.flap = { value: body.habit.flap };
+      aquatic(material, { swim: true });
+      const mesh = new T.Mesh(body.geometry, material);
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      const group = new T.Group();
+      group.add(mesh);
+      scene.add(group);
+      item = { group, mesh, material, bodyWidth: body.width, species: entity.species, habit: habitOf(entity.species), stir: 0, depth: 99 };
+      swimmers.set(entity.id, item);
+      return item;
+    }
+
+    const koiGeometry = (() => {
+      const body = new T.SphereGeometry(1, 10, 6);
+      body.scale(1, .34, .42);
+      const tail = new T.ConeGeometry(.42, .8, 4);
+      tail.rotateZ(-Math.PI / 2);
+      tail.scale(1, .2, 1);
+      tail.translate(-1.25, 0, 0);
+      const merged = new T.BufferGeometry();
+      const a = body.toNonIndexed(), b = tail.toNonIndexed();
+      const position = new Float32Array(a.attributes.position.count * 3 + b.attributes.position.count * 3);
+      position.set(a.attributes.position.array, 0);
+      position.set(b.attributes.position.array, a.attributes.position.count * 3);
+      merged.setAttribute('position', new T.BufferAttribute(position, 3));
+      merged.computeVertexNormals();
+      return merged;
+    })();
+    reefFish.geometry = koiGeometry;
+    scene.add(reefFish);
+    const koiColors = ['#f07a2a', '#f5933a', '#fff1e2', '#e5552a'].map(color => aquatic(new T.MeshLambertMaterial({ color })));
+    const schools = new Map();
+    function schoolFor(entity) {
+      let group = schools.get(entity.id);
+      if (group) return group;
+      group = new T.Group();
+      for (let i = 0; i < 9; i++) {
+        const fish = new T.Mesh(koiGeometry, koiColors[i % 4]);
+        fish.castShadow = true;
+        group.add(fish);
+      }
+      scene.add(group);
+      schools.set(entity.id, group);
+      return group;
+    }
+    const raiders = new Map();
+
+    // Every frame is repainted: each spot takes the colour of the calmest patch beside it (a Kuwahara filter), which lays the
+    // picture down in flat loaded strokes; the stroke direction wanders across the canvas, and a little impasto grain sits on top.
+    const easel = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
+    const paint = new T.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
+        uAspect: { value: 1 }, uTime: shared.uTime },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime;
+        varying vec2 vUv;
+        ${noiseGLSL}
+        void main() {
+          vec2 canvasAt = vUv*vec2(uAspect,1.);
+          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
+            vec2 o = vec2(float(i)*1.8,float(j)*1.0);
+            vec3 c = texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb; m0 += c; s0 += c*c;
+            c = texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb; m1 += c; s1 += c*c;
+            c = texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb; m2 += c; s2 += c*c;
+            c = texture2D(tScene,vUv+turn*o*uTexel).rgb; m3 += c; s3 += c*c;
+          }
+          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
+          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
+          vec3 color = m0; float least = v0;
+          if(v1 < least) { least = v1; color = m1; }
+          if(v2 < least) { least = v2; color = m2; }
+          if(v3 < least) { color = m3; }
+          // Pull every colour a little toward the water's own hue, so the frame reads as shades of one colour.
+          float value = dot(color,vec3(.25,.60,.15));
+          float warm = smoothstep(.0,.10,color.r-max(color.g,color.b)*.9);
+          color = mix(color,uHue*(value/max(.001,dot(uHue,vec3(.25,.60,.15)))),.16*(1.-smoothstep(.55,.95,value))*(1.-warm));
+          color = mix(vec3(value),color,1.14);
+          // Bristle grain along the stroke, and the tooth of the canvas.
+          vec2 along = turn*canvasAt*vec2(46.,330.);
+          float bristle = vnoise(along)*.6 + vnoise(along*2.3)*.4;
+          color *= .955 + bristle*.09;
+          color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
+          // The edges of the frame fall away into the dark: you only ever see the water around you.
+          float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
+          color = mix(color,uHue*.05,rim*.46);
+          gl_FragColor = vec4(color,1.);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const paintScene = new T.Scene();
+    const paintCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const paintQuad = new T.Mesh(new T.PlaneGeometry(2, 2), paint);
+    paintQuad.frustumCulled = false;
+    paintScene.add(paintQuad);
+    const hueNow = new T.Vector3(.1, .5, .55), hueGoal = new T.Vector3();
+
+    let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
+    let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
+    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, streakAt = 0, driftAt = 0;
+    let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
+    // The surface the hull rides: the same long swell the water is drawn with.
+    const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
+      + smooth(x * .030 + time * .30, z * .030 + time * .17) * .62 + smooth(x * .083 - time * .42, z * .083 + time * .26) * .30;
+    // Foam: short white wavelets shed from the hull. They slide outward at a third of the boat's speed, which is what
+    // draws the narrow V every boat leaves (Kelvin's wake), and they lie feathered across it.
+    const STREAKS = 170;
+    const streaks = Array.from({ length: STREAKS }, () => ({ life: 0, age: 0 }));
+    let streakCursor = 0;
+    const streakFade = new T.InstancedBufferAttribute(new Float32Array(STREAKS), 1);
+    const streakGeometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    streakGeometry.setAttribute('aFade', streakFade);
+    const streakMesh = new T.InstancedMesh(streakGeometry, new T.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `attribute float aFade; varying float vFade; varying vec2 vUv;
+        void main() { vFade = aFade; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.); }`,
+      fragmentShader: `varying float vFade; varying vec2 vUv;
+        void main() {
+          float body = smoothstep(0.,.25,vUv.x)*smoothstep(1.,.75,vUv.x) * smoothstep(0.,.35,vUv.y)*smoothstep(1.,.65,vUv.y);
+          gl_FragColor = vec4(vec3(1.),body*vFade);
+          #include <colorspace_fragment>
+        }`,
+    }), STREAKS);
+    streakMesh.frustumCulled = false;
+    streakMesh.renderOrder = 6;
+    scene.add(streakMesh);
+    function shed(x, z, vx, vz, turn, length, life, strength) {
+      Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
+      streakCursor = (streakCursor + 1) % STREAKS;
+    }
+    const pendingEvents = [];
+    const labels = [];
+    const projector = new T.Vector3();
+    const ray = new T.Raycaster();
+    const surface = new T.Plane(new T.Vector3(0, 1, 0), 0);
+    const hit = new T.Vector3();
+
+    const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil'];
+    const ready = Promise.all(immediate.filter(key => sourceArt[key])
+      .map(key => loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {})));
+
+    function resize() {
+      const bounds = canvas.getBoundingClientRect();
+      view.width = Math.max(bounds.width, 1);
+      view.height = Math.max(bounds.height, 1);
+      view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
+      renderer.setSize(view.width, view.height, false);
+      const strokes = (flat ? .5 : .82) * renderer.getPixelRatio();
+      easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
+      const brush = clamp(view.height * strokes / 760, .75, 2.2);
+      paint.uniforms.uTexel.value.set(brush / easel.width, brush / easel.height);
+      paint.uniforms.uAspect.value = view.width / view.height;
+      water.style.imageRendering = flat ? 'pixelated' : 'auto';
+      camera.aspect = view.width / view.height;
+      camera.fov = clamp(34 * 1.6 / Math.max(.9, Math.min(camera.aspect, 1.9)) * .95, 28, 46);
+      camera.updateProjectionMatrix();
+      const width = Math.round(view.width * view.dpr), height = Math.round(view.height * view.dpr);
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    }
+
+    function point(x, y) {
+      const bounds = canvas.getBoundingClientRect();
+      ray.setFromCamera(new T.Vector2((x - bounds.left) / bounds.width * 2 - 1, -(y - bounds.top) / bounds.height * 2 + 1), camera);
+      if (!ray.ray.intersectPlane(surface, hit)) return { x: anchorX, y: anchorZ };
+      return { x: hit.x, y: hit.z };
+    }
+
+    function event(e) {
+      if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
+      if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
+      if (e.type === 'wreck') flashDark = .34;
+    }
+
+    // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
+    function swimDepth(entity, state, floor) {
+      const size = entity.size || 16;
+      const seed = randomAt((entity.phase || 1) * 3.1, size);
+      const period = 15 + seed * 16 + Math.min(14, size * .02);
+      const turn = (time / period + seed * 7) % 1;
+      const showing = size > 300 ? .30 : .34;
+      const t = clamp((turn - (1 - showing)) / showing, 0, 1);
+      let up = Math.sin(Math.PI * t) ** .8;
+      if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
+      if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
+      if (entity === state.tow || entity.id === 'tamed') up = Math.max(up, .8);
+      // Where it keeps itself: shell-backs and newts rest on the bottom among the rock, rays skim just above it,
+      // jellies hang near the light, and the giants stay far down where the water closes over them.
+      const habit = habitOf(entity.species);
+      let shallow = 5 + size * .022, hidden = Math.min(floor - 5, 40 + size * .10);
+      if (habit === 'shell' || habit === 'newt') { hidden = floor - 3 - size * .02; shallow = Math.max(6, floor * .45); }
+      else if (habit === 'ray') { hidden = floor - 5; shallow = Math.max(6, floor * .35); }
+      else if (habit === 'jelly') { hidden = Math.min(floor - 4, 44); shallow = 4; }
+      if (size > 300) { hidden = 100 + size * .05; shallow = 15 + size * .02; }
+      hidden = Math.max(shallow + 4, hidden);
+      return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
+    }
+
+    function draw(world, dt) {
+      time += dt;
+      shared.uTime.value = time;
+      shared.uBoat.value.set(world.state.boat.x, world.state.boat.y, world.state.boat.angle);
+      const state = world.state;
+      const b = state.boat;
+      const speed = Math.hypot(b.vx, b.vy);
+      const tx = b.x + b.vx * .22, tz = b.y + b.vy * .22 - 22;
+      if (world !== lastWorld || Math.hypot(tx - anchorX, tz - anchorZ) > 760) {
+        anchorX = tx; anchorZ = tz; lastWorld = world;
+        rings.forEach(r => { r.life = 0; });
+        castFlight = harpoon = null;
+      }
+      const follow = 1 - Math.exp(-4.4 * dt);
+      anchorX += (tx - anchorX) * follow;
+      anchorZ += (tz - anchorZ) * follow;
+      shake *= Math.exp(-8 * dt);
+      const jx = Math.sin(time * 58) * shake, jz = Math.cos(time * 45) * shake * .8;
+      const reach = 520, pitch = .93;
+      camera.position.set(anchorX + jx, Math.sin(pitch) * reach, anchorZ + Math.cos(pitch) * reach + jz);
+      camera.lookAt(anchorX + jx, 0, anchorZ + jz);
+      view.x = anchorX; view.y = anchorZ;
+      sun.target.position.set(anchorX, 0, anchorZ - 60);
+      sun.position.copy(sun.target.position).addScaledVector(SUN, 900);
+      sea.position.set(anchorX, 0, anchorZ);
+      skirt.position.x = anchorX; skirt.position.z = anchorZ;
+
+      const islandKey = state.islands.map(i => i.id).join();
+      const snapX = Math.round(anchorX / 160) * 160, snapZ = Math.round((anchorZ - 120) / 160) * 160;
+      if (world !== bedWorld || islandKey !== bedIslands || Math.abs(snapX - bedX) > 200 || Math.abs(snapZ - bedZ) > 200) {
+        rebuildBed(world, state, snapX, snapZ);
+      }
+      const live = new Set(state.islands.map(i => i.id));
+      for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); islandGroups.delete(id); }
+      for (const island of state.islands) if (!islandGroups.has(island.id)) islandGroups.set(island.id, buildIsland(island));
+      dock.position.set(state.port.x, 0, state.port.y);
+
+      // The skiff.
+      const moving = state.time !== lastVoyageTime;
+      lastVoyageTime = state.time;
+      const cos = Math.cos(b.angle), sin = Math.sin(b.angle);
+      // The hull floats on the swell: it rises with it, pitches along it and rolls across it; it heels into a turn and
+      // lifts its bow when it gathers way.
+      const rise = swellAt(b.x, b.y);
+      const pitchNow = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60;
+      const rollNow = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26;
+      let swing = b.angle - lastAngle;
+      swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+      lastAngle = b.angle;
+      const settle = 1 - Math.exp(-5 * Math.max(dt, .001));
+      lean += (clamp(swing / Math.max(dt, .001) * .05, -.22, .22) * clamp(speed / 120, 0, 1) - lean) * settle;
+      squat += (clamp((speed - lastSpeed) / Math.max(dt, .001) * .0009, -.07, .09) + clamp(speed / 146, 0, 1) * .025 - squat) * settle;
+      lastSpeed = speed;
+      skiff.group.rotation.order = 'YXZ';
+      skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
+      skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
+      mast.visible = Boolean(state.gear.sail);
+      launcher.visible = Boolean(state.gear.harpoon);
+      const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
+      const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
+      rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
+      const before = rowPhase;
+      rowPhase += dt * (3.4 + speed * .016) * Math.min(1, rowPower * 3);
+      const crew = skiff.crew;
+      const sweep = Math.sin(rowPhase) * .55 * rowPower;
+      crew.scull.rotation.set(Math.cos(rowPhase) * .5 * rowPower, sweep, 0);
+      crew.figure.rotation.set(0, sweep * .35, -.08 - rowPower * .10 + Math.cos(rowPhase) * .05 * rowPower);
+      crew.lantern.rotation.set(-(rollNow + lean) * 1.6 + Math.sin(time * 1.7) * .08, 0, -(pitchNow + squat) * 1.6 + Math.sin(time * 1.3) * .06);
+      crew.birdHead.rotation.y = Math.sin(time * .6) * .9 + Math.sin(time * 2.3) * .15;
+      {
+        // The scarf streams behind on the wind of the boat's own way, and hangs when it stops.
+        const at = crew.scarf.geometry.attributes.position;
+        const way = clamp(speed / 120, 0, 1);
+        for (let k = 0; k <= 9; k++) {
+          const flutter = Math.sin(time * (4 + way * 5) - k * .85) * k * (.18 + way * .45);
+          const x = -23 - 3 - k * (.9 + way * 3.4);
+          const y = 22 - k * (2.0 - way * 1.7) + Math.cos(time * 3.1 - k * .7) * k * .12;
+          const row = (9 - k) * 2;
+          at.setXYZ(row, x, y + .6, flutter + 2.6);
+          at.setXYZ(row + 1, x, y - .6, flutter - 2.6);
+        }
+        at.needsUpdate = true;
+        crew.scarf.geometry.computeVertexNormals();
+      }
+      if (rowPower > .2 && Math.floor(rowPhase / Math.PI) > Math.floor(before / Math.PI)) {
+        const lx = -62, lz = Math.sin(rowPhase) > 0 ? 10 : -10;
+        ripple(b.x + cos * lx - sin * lz, b.y + sin * lx + cos * lz, 22, 1.4, .7);
+      }
+      if (moving && speed > 14 && time > streakAt) {
+        streakAt = time + clamp(9 / speed, .05, .16);
+        const slide = speed * .354;
+        for (const side of [-1, 1]) {
+          const nx = -sin * side, nz = cos * side;
+          shed(b.x - cos * 12 + nx * 13, b.y - sin * 12 + nz * 13, nx * slide + cos * speed * .08, nz * slide + sin * speed * .08,
+            b.angle + side * .93, 9 + speed * .05, 2.3, clamp(speed / 110, .3, .95));
+          shed(b.x + cos * 30 + nx * 5, b.y + sin * 30 + nz * 5, nx * slide * .8 + cos * speed * .25, nz * slide * .8 + sin * speed * .25,
+            b.angle + side * .5, 7 + speed * .03, .9, clamp(speed / 100, .35, 1));
+        }
+      }
+      // A current shows itself: streaks of foam slide past on it.
+      const drift = state.drift || { x: 0, y: 0 };
+      const flowing = Math.hypot(drift.x, drift.y);
+      if (flowing > 10 && time > driftAt) {
+        driftAt = time + clamp(5 / flowing, .03, .2);
+        const a = randomAt(time * 31, 7) * TAU, d = 40 + randomAt(time * 17, 3) * 300;
+        shed(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d * .8, drift.x * 1.5, drift.y * 1.5, Math.atan2(drift.y, drift.x),
+          16 + flowing * .16, 1.8, clamp(flowing / 110, .25, .8));
+      }
+      {
+        let n = 0;
+        for (const streak of streaks) {
+          streak.age += dt;
+          const t = streak.life ? streak.age / streak.life : 1;
+          if (t >= 1) { streakFade.array[n] = 0; dummy.scale.setScalar(0); dummy.position.set(0, -50, 0); }
+          else {
+            const slow = Math.exp(-streak.age * .9);
+            streak.x += streak.vx * slow * dt;
+            streak.z += streak.vz * slow * dt;
+            dummy.position.set(streak.x, .32, streak.z);
+            dummy.rotation.set(0, -streak.turn, 0);
+            dummy.scale.set(streak.length * (1 + t * 1.1), 1, 3.2 + t * 2.4);
+            streakFade.array[n] = streak.strength * Math.sin(Math.PI * Math.min(1, t * 6) * .5) * (1 - t) ** 1.4;
+          }
+          dummy.updateMatrix();
+          streakMesh.setMatrixAt(n++, dummy.matrix);
+        }
+        dummy.scale.setScalar(1);
+        streakMesh.instanceMatrix.needsUpdate = true;
+        streakFade.needsUpdate = true;
+      }
+      if (moving && speed > 12 && time > wakeAt) {
+        wakeAt = time + clamp(52 / speed, .3, .9);
+        ripple(b.x - cos * 40, b.y - sin * 40, 26 + speed * .16, 1.6, clamp(speed / 200, .15, .45), 8);
+      }
+
+      // Water events.
+      for (const e of pendingEvents) {
+        if (e.type === 'cast' && state.line) {
+          castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
+        } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
+          harpoon = { ...e, at: time };
+        } else {
+          const big = e.type === 'catch' || e.type === 'boss' || e.type === 'wreck';
+          ripple(e.x, e.y, big ? 70 : 36, big ? 2 : 1.4, .9);
+          if (big || e.type === 'bite') ripple(e.x, e.y, big ? 44 : 22, 1.1, .9);
+        }
+      }
+      pendingEvents.length = 0;
+      for (const ring of rings) ring.age += dt;
+      const ringUniform = sea.material.uniforms.uRings.value;
+      rings.forEach((ring, i) => {
+        const t = ring.life ? ring.age / ring.life : 1;
+        if (t >= 1) ringUniform[i].set(0, 0, 0, 0);
+        else ringUniform[i].set(ring.x, ring.z, (ring.start || 0) + ring.reach * (1 - (1 - t) ** 2), ring.strength * (1 - t) ** 1.3);
+      });
+
+      // Line, rod and float.
+      const line = state.line;
+      fishingStrand.visible = float.visible = rod.visible = false;
+      if (castFlight && castFlight.line !== line) castFlight = null;
+      if (line) {
+        rod.visible = true;
+        const tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
+        const flight = castFlight ? clamp((time - castFlight.at) / castFlight.duration, 0, 1) : 1;
+        if (castFlight && flight >= 1) { ripple(line.x, line.y, 30, 1.3, .95); ripple(line.x, line.y, 16, .9, .9); castFlight = null; }
+        const biting = line.phase === 'bite', towing = line.phase === 'towing';
+        const jig = Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
+        const fx = tipX + (line.x - tipX) * flight, fz = tipZ + (line.y - tipZ) * flight;
+        const fy = castFlight ? tipY * (1 - flight) + Math.sin(Math.PI * flight) * 30 : jig * .5 - (biting ? 1.2 : 0);
+        float.position.set(fx, fy, fz);
+        float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
+        float.visible = true;
+        hang(fishingStrand, tipX, tipY, tipZ, fx, fy + 2.6, fz, towing || castFlight ? 1 : biting ? 3 : 10);
+        if (!castFlight && time > floatAt) {
+          floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
+          ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);
+        }
+      }
+      towStrand.visible = false;
+      if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);
+      harpoonStrand.visible = false;
+      if (harpoon) {
+        const age = time - harpoon.at;
+        if (age > .64) harpoon = null;
+        else {
+          const t = Math.min(1, age / .2);
+          hang(harpoonStrand, harpoon.fromX, 12, harpoon.fromY, harpoon.fromX + (harpoon.x - harpoon.fromX) * t, 2,
+            harpoon.fromY + (harpoon.y - harpoon.fromY) * t, Math.max(0, age - .2) * 18);
+          if (harpoon.hit && !harpoon.splashed && age >= .2) { ripple(harpoon.x, harpoon.y, 40, 1.4, .95); harpoon.splashed = true; }
+        }
+      }
+
+      // Life in the water.
+      const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set();
+      const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
+      const all = [...state.creatures, ...state.schools];
+      if (state.tow) all.push(state.tow);
+      for (const e of all) {
+        if (e.visible === false || e.spent || !near(e)) continue;
+        if (e.species === 'raider') {
+          seenRaiders.add(e.id);
+          let craft = raiders.get(e.id);
+          if (!craft) {
+            craft = buildBoat(parts, { hull: '#4a4038', deck: '#6b5a48', trim: '#2c2c30', crew: false }).group;
+            const sailShape = new T.BufferGeometry();
+            sailShape.setAttribute('position', new T.Float32BufferAttribute([4, 46, 0, 4, 12, 0, -24, 13, 5], 3));
+            sailShape.computeVertexNormals();
+            craft.add(new T.Mesh(sailShape, new T.MeshLambertMaterial({ color: '#3e454d', side: T.DoubleSide })));
+            scene.add(craft);
+            raiders.set(e.id, craft);
+          }
+          const scale = e.size / 77;
+          craft.scale.setScalar(scale);
+          craft.position.set(e.x, 0, e.y);
+          craft.rotation.y = -e.angle;
+          continue;
+        }
+        const floor = bedAt(e.x, e.y);
+        const depth = swimDepth(e, state, floor);
+        if (e.species === 'reeffry') {
+          seenSchools.add(e.id);
+          const group = schoolFor(e);
+          group.position.set(e.x, -2.5 - depth * .55, e.y);
+          group.children.forEach((fish, i) => {
+            const a = i * 2.39 + time * .32 + (e.phase || 0);
+            const radius = 5 + i * 3 + Math.sin(time * .9 + i * 1.4) * 3;
+            const scale = (e.size || 16) * (.34 + randomAt(i, 71) * .26);
+            fish.position.set(Math.cos(a) * radius, Math.sin(time + i) * 1.5, Math.sin(a) * radius * .75);
+            fish.rotation.y = -(a + Math.PI / 2) + Math.sin(time * 5 + i) * .25;
+            fish.scale.setScalar(scale);
+          });
+          continue;
+        }
+        requestArt(e.species);
+        const item = swimmerFor(e);
+        if (!item) continue;
+        seen.add(e.id);
+        const factor = e.size / item.bodyWidth;
+        item.group.position.set(e.x, -depth, e.y);
+        item.depth = depth;
+        item.group.rotation.y = -(e.angle || 0);
+        item.mesh.scale.setScalar(factor);
+        if (depth < 16 && time > item.stir) {
+          item.stir = time + 2.2 + randomAt(e.phase || 1, e.size) * 1.6;
+          ripple(e.x, e.y, Math.min(34, 10 + e.size * .2), 1.5, .5);
+        }
+      }
+      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.material.dispose(); swimmers.delete(id); }
+      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); schools.delete(id); }
+      for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); raiders.delete(id); }
+
+      {
+        const [chl, silt, abyss] = watersAt(b.x, b.y);
+        hueGoal.set(.10 + chl * .22 + silt * .12, .62 + silt * .12 - abyss * .22, .68 - chl * .46 - silt * .04 + abyss * .2);
+        hueNow.lerp(hueGoal, 1 - Math.exp(-.6 * dt));
+        paint.uniforms.uHue.value.copy(hueNow);
+      }
+      renderer.setRenderTarget(easel);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(paintScene, paintCamera);
+
+      // Names and notices drawn over the scene.
+      overlay.setTransform(1, 0, 0, 1, 0, 0);
+      overlay.clearRect(0, 0, canvas.width, canvas.height);
+      overlay.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      labels.length = 0;
+      labels.push([state.port.x, 20, state.port.y + 30, state.port.name || 'Reedhaven', 'rgba(228,219,178,.92)']);
+      if (hover && !state.line) {
+        const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
+        if (target) {
+          const known = state.known?.[target.species];
+          const name = target.species === 'raider' ? 'Raider' : known ? speciesInfo()[target.species]?.name : '?';
+          if (name) labels.push([target.x, 30, target.y - Math.min(60, target.size * .2), name, '#eae4c5']);
+        }
+      }
+      projector.set(state.port.x, 8, state.port.y).project(camera);
+      if (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02) {
+        const k = 1 / Math.max(Math.abs(projector.x), Math.abs(projector.y));
+        const hx = (projector.x * k * .93 * .5 + .5) * view.width, hy = (-projector.y * k * .90 * .5 + .5) * view.height;
+        overlay.globalAlpha = .55 + Math.sin(time * 1.6) * .15;
+        overlay.strokeStyle = '#f1e2b0';
+        overlay.lineWidth = 1.6;
+        overlay.beginPath();
+        overlay.arc(hx, hy - 6, 2.6, 0, TAU);
+        overlay.moveTo(hx, hy - 3.4); overlay.lineTo(hx, hy + 7);
+        overlay.moveTo(hx - 4, hy); overlay.lineTo(hx + 4, hy);
+        overlay.moveTo(hx - 6, hy + 3); overlay.quadraticCurveTo(hx, hy + 10, hx + 6, hy + 3);
+        overlay.stroke();
+        overlay.globalAlpha = 1;
+      }
+      overlay.font = '600 11px system-ui';
+      overlay.textAlign = 'center';
+      overlay.textBaseline = 'middle';
+      for (const [x, y, z, copy, color] of labels) {
+        projector.set(x, y, z).project(camera);
+        if (projector.z > 1) continue;
+        const sx = (projector.x * .5 + .5) * view.width, sy = (-projector.y * .5 + .5) * view.height;
+        const width = overlay.measureText(copy).width + 20;
+        overlay.fillStyle = 'rgba(12,36,43,.78)';
+        overlay.beginPath();
+        overlay.roundRect(sx - width / 2, sy - 10, width, 20, 5);
+        overlay.fill();
+        overlay.fillStyle = color;
+        overlay.fillText(copy, sx, sy);
+      }
+      if (flashDark > .004) {
+        flashDark *= Math.exp(-2.2 * dt);
+        overlay.fillStyle = `rgba(11,27,40,${flashDark})`;
+        overlay.fillRect(0, 0, view.width, view.height);
+      }
+    }
+
+    return { ready, resize, draw, point, event, view, touchesIsland,
+      style: mode => { flat = mode === 'flat'; resize(); },
+      hover: position => { hover = position; }, scene };
+  }
+
+  globalThis.HushRender = { create };
+})();
