@@ -68,7 +68,9 @@ git push -u origin 3d-rebuild
   seconds at a time.
 - Every frame is rendered to a target and repainted with a Kuwahara filter (`paint` material) for the oil-paint look.
 - Boat: lofted hull, the Lamplighter character, single sculling oar, scarf, lantern, bird. It rides the swell and
-  sheds a Kelvin-style wake of foam streaks.
+  leaves a wake of long brushed strands (`layWake`) that follow the path it took.
+- Rocks are worn boulders (`boulderGeometry`); moss and coral are clumped domes (`tuftGeometry`). Stone and moss are
+  coloured in `aquatic()` by its `rock` and `moss` options. Sun glitter is `touches()` in `waterMaterial`.
 
 ## World-rule changes on this branch
 
@@ -90,9 +92,9 @@ git push -u origin 3d-rebuild
 
 ## Known gaps and next steps
 
-- Frame rate on a real GPU has never been measured. The paint filter (64 taps per pixel) and shadows are the
-  likely costs; add a quality setting if it stutters.
-- Rocks are angular low-poly; the reference has smoother, more varied boulders and a richer bottom.
+- Frame rate has only been measured on a Radeon VII (steady 60 fps). Weaker GPUs are untested. The paint filter (64 taps
+  per pixel) and shadows are the likely costs; add a quality setting if it stutters.
+- The seabed between the boulders is still plainer than the reference.
 - Creature bodies are reliefs: flat underneath, and limbs do not articulate.
 - You can still hook a creature while it is hidden. Tying the catch to the moment it surfaces is a rules change
   that has not been made (`chooseTarget` / `cast` in `world.js`).

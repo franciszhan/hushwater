@@ -5578,8 +5578,8 @@ three/build/three.module.js:
     }`;
 
   // Anything that can sit below the waterline is tinted by the water above it and lit by moving light nets.
-  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false } = {}) {
-    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}`;
+  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false } = {}) {
+    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}`;
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uZones = shared.uZones;
@@ -5639,7 +5639,26 @@ three/build/three.module.js:
             vec3 mossTone = vec3(.05,.30,.20);
             vec3 siltTone = vec3(.04,.15,.13);
             diffuseColor.rgb = mix(mix(sandTone,mossTone,smoothstep(.34,.58,patchA)),siltTone,smoothstep(.50,.74,patchB)*.65);
-            diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}`)
+            diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}
+          ${rock ? `{
+            // Worn stone: mottled, seamed, furred with algae where it faces up underwater, sun-bleached above, dark where it is wet.
+            vec3 facing = inverseTransformDirection(normalize(vNormal),viewMatrix);
+            vec2 across = vWp.xz + vWp.y*vec2(.8,-.6);
+            float mottle = fbm2(across*.055), fleck = vnoise(across*.21+5.);
+            float seam = smoothstep(.055,0.,abs(vnoise(across*.047+31.)-.5));
+            float up = smoothstep(.30,.88,facing.y), dry = smoothstep(-1.,5.,vWp.y);
+            diffuseColor.rgb *= (.66+mottle*.62)*(1.-seam*.30);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.09,.29,.16)*(.65+fleck*.8),up*smoothstep(.28,.68,mottle)*.72*(1.-dry));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.60,.43,.22)*(.8+mottle*.4),up*smoothstep(.50,.78,fbm2(across*.034+60.))*.34);
+            diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.28,1.16,.98),dry);
+            diffuseColor.rgb *= 1. - .48*smoothstep(4.5,1.,vWp.y+fleck*2.)*smoothstep(-4.,-.5,vWp.y);
+          }` : ''}
+          ${moss ? `{
+            float clump = fbm2(vWp.xz*.075+vWp.y*.05), leaf = vnoise(vWp.xz*.42+vWp.y*.3);
+            vec3 facing = inverseTransformDirection(normalize(vNormal),viewMatrix);
+            diffuseColor.rgb = mix(vec3(.035,.125,.060),diffuseColor.rgb,smoothstep(.25,.62,clump*.7+facing.y*.25));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.42,.58,.13),smoothstep(.58,.82,leaf)*smoothstep(.4,.95,facing.y)*.6);
+          }` : ''}`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>
           float below = max(0.,-vWp.y);
           if(below > 0.) {
@@ -5713,21 +5732,66 @@ three/build/three.module.js:
     return texture;
   }
 
-  // Faceted boulders, three shapes shared by every rock in the world.
+  // Worn boulders: a sphere cut by a few random planes whose edges have been rubbed round, so each has broad faces and soft shoulders.
   function boulderGeometry(seed) {
-    const geometry = new T.IcosahedronGeometry(1, 2);
+    const geometry = new T.IcosahedronGeometry(1, 4);
     const at = geometry.attributes.position;
     const v = new T.Vector3();
+    const cuts = Array.from({ length: 8 }, (_, i) => {
+      const turn = (i + randomAt(seed, i) * .8) / 8 * TAU * 1.6, rise = randomAt(i, seed * 3) * 1.25 - .25;
+      return { n: new T.Vector3(Math.cos(turn), rise, Math.sin(turn)).normalize(), d: .60 + randomAt(seed * 7, i + 2) * .34 };
+    });
+    const keys = [];
     for (let i = 0; i < at.count; i++) {
-      v.fromBufferAttribute(at, i);
-      const lump = 1 + (randomAt(Math.round(v.x * 5) + seed * 13, Math.round(v.y * 5 + v.z * 9)) - .5) * .34
-        + Math.sin(v.x * 2.3 + seed) * Math.cos(v.z * 2.7 - seed) * .16;
-      v.multiplyScalar(lump);
-      v.y = Math.max(v.y, -.25) * .72;
-      at.setXYZ(i, v.x, v.y, v.z);
+      v.fromBufferAttribute(at, i).normalize();
+      keys.push(`${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`);
+      let sum = Math.exp(-11 * 1.08);
+      for (const cut of cuts) { const facing = v.dot(cut.n); if (facing > .1) sum += Math.exp(-11 * cut.d / facing); }
+      const lump = 1 + Math.sin(v.x * 4.1 + seed) * Math.cos(v.z * 3.7 - seed * 2) * .045 + Math.sin(v.y * 5.3 + v.x * 2.9 + seed * 5) * .03;
+      v.multiplyScalar(-Math.log(sum) / 11 * lump * 1.12);
+      at.setXYZ(i, v.x, Math.max(v.y, -.25) * .72, v.z);
     }
-    geometry.computeVertexNormals();
+    return smoothed(geometry, keys);
+  }
+
+  // The icosahedron keeps its triangles separate; share normals between touching corners or every face shows.
+  function smoothed(geometry, keys) {
+    const at = geometry.attributes.position;
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    const shared = new Map();
+    for (let i = 0; i < at.count; i += 3) {
+      a.fromBufferAttribute(at, i); b.fromBufferAttribute(at, i + 1); c.fromBufferAttribute(at, i + 2);
+      const face = b.sub(a).cross(c.sub(a));
+      for (let k = 0; k < 3; k++) {
+        const key = keys[i + k];
+        if (!shared.has(key)) shared.set(key, new T.Vector3());
+        shared.get(key).add(face);
+      }
+    }
+    for (const normal of shared.values()) normal.normalize();
+    keys.forEach((key, i) => { const n = shared.get(key); geometry.attributes.normal.setXYZ(i, n.x, n.y, n.z); });
     return geometry;
+  }
+
+  // Growth: a dome of rounded clumps, used for moss cushions on land and for coral heads below.
+  function tuftGeometry(seed) {
+    const geometry = new T.IcosahedronGeometry(1, 6);
+    const at = geometry.attributes.position;
+    const v = new T.Vector3();
+    const clumps = Array.from({ length: 34 }, (_, i) => {
+      const y = 1 - (i + .5) / 34 * 1.5, turn = i * 2.39996 + randomAt(i, seed) * .9, r = Math.sqrt(Math.max(0, 1 - y * y));
+      return new T.Vector3(Math.cos(turn) * r, y, Math.sin(turn) * r);
+    });
+    const keys = [];
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).normalize();
+      keys.push(`${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`);
+      let near = 9;
+      for (const clump of clumps) near = Math.min(near, v.distanceTo(clump));
+      v.multiplyScalar(.84 + .20 * Math.sqrt(Math.max(0, 1 - (near / .46) ** 2)));
+      at.setXYZ(i, v.x, Math.max(v.y, -.3), v.z);
+    }
+    return smoothed(geometry, keys);
   }
 
   function hullParts() {
@@ -5916,6 +5980,17 @@ three/build/three.module.js:
           return vnoise(p*.030+vec2(uTime*.30,uTime*.17))*.62 + vnoise(p*.083-vec2(uTime*.42,-uTime*.26))*.30
             + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22;
         }
+        // One touch of a loaded brush per cell: a small soft-ended oval that swells, holds and is gone.
+        float touches(vec2 p, vec2 size, float density, float salt) {
+          vec2 q = p/size;
+          q.x += hash21(vec2(floor(q.y),salt))*9.;
+          vec2 cell = floor(q);
+          float a = hash21(cell+salt), b = hash21(cell+salt+31.7), c = hash21(cell-salt+67.3);
+          float life = smoothstep(.05,.75,sin(uTime*(.8+b*1.3)+c*6.2831));
+          float r = (.15+.19*b)*life;
+          float d = length((fract(q)-.5-(vec2(b,c)-.5)*.30)*vec2(1.,1.2));
+          return step(a,density)*smoothstep(r+.03,r-.05,d)*step(.02,life);
+        }
         void main() {
           vec2 p = vWp.xz;
           float h = swell(p);
@@ -5923,28 +5998,28 @@ three/build/three.module.js:
           vec3 N = normalize(vec3(-g.x*15.,1.,-g.y*15.));
           vec3 V = normalize(cameraPosition-vWp);
           vec3 H = normalize(V+uSun);
-          float shine = pow(max(dot(N,H),0.),150.);
-          float flash = smoothstep(.66,.72,shine) * smoothstep(.42,.66,vnoise(p*.0065+vec2(uTime*.03,-uTime*.02)));
-          vec2 cell = floor(p/5.);
-          float glint = step(.965,hash21(cell)) * pow(max(0.,sin(hash21(cell+7.)*40.+uTime*3.)),6.)
-            * smoothstep(.9,.25,length(fract(p/5.)-.5)*2.) * smoothstep(.02,.2,shine);
           float fresnel = pow(1.-max(dot(N,V),0.),2.6);
-          float ring = 0.;
+          float ring = 0., waver = (vnoise(p*.07+uTime*.2)-.5)*5., broken = smoothstep(.22,.58,vnoise(p*.09-uTime*.15));
           for(int i = 0; i < 24; i++) {
             vec4 r = uRings[i];
-            if(r.w > 0.) ring += (1.-smoothstep(0.,1.0+r.z*.018,abs(length(p-r.xy)-r.z))) * r.w;
+            if(r.w > 0.) ring += (1.-smoothstep(0.,1.0+r.z*.018,abs(length(p-r.xy)+waver*min(1.,r.z*.04)-r.z))) * r.w;
           }
-          ring = clamp(ring,0.,1.);
-          // The sun's road: a broad patch facing the light, broken into short flat dabs that wink on and off.
-          float road = pow(max(dot(vec3(0.,1.,0.),H),0.),14.);
-          float streak = vnoise(vec2(p.x*.070,p.y*.23)+vec2(uTime*.20,-uTime*.46))*.6
-            + vnoise(vec2(p.x*.150,p.y*.52)-vec2(uTime*.31,uTime*.66))*.4;
-          float dab = smoothstep(0.,.03,streak-(1.0-road*.41)) * smoothstep(.05,.3,road);
-          float white = clamp(flash + glint + ring + dab,0.,1.);
+          ring = clamp(ring*broken,0.,1.);
+          // The sun's road: loose cream touches, thick where the light comes straight back and thinning to a few strays.
+          // They gather on the backs of the swells, so there is always open water between them to see down through.
+          float road = pow(max(dot(vec3(0.,1.,0.),H),0.),13.);
+          float gather = smoothstep(.34,.72,vnoise(p*vec2(.013,.030)+vec2(uTime*.05,-uTime*.09)));
+          float density = road*road*gather*.80 + road*.035 + .004;
+          float dab = max(touches(p,vec2(14.,6.6),density,3.),touches(p,vec2(8.,4.2),density,11.));
+          // Pale lines wander along the swells where they tilt to the sky.
+          float slope = max(.004,length(g));
+          float contour = smoothstep(1.5,.3,abs(fract(h*3.2+vnoise(p*.02)*1.5)-.5)/(slope*3.2)) * smoothstep(.42,.75,vnoise(p*.017-uTime*.03));
+          float white = clamp(max(ring,dab),0.,1.);
           vec3 sky = mix(vec3(.10,.46,.56),vec3(.55,.84,.90),fresnel);
           float trough = smoothstep(.15,-.25,dot(N.xz,uSun.xz)*3.);
-          vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(1.),white);
-          float alpha = max(clamp(.02+fresnel*.34+trough*.07,0.,.5),white*.96);
+          vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(.42,.80,.78),contour*.6);
+          color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white);
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16),0.,.5),white*.90);
           gl_FragColor = vec4(color,alpha);
           #include <colorspace_fragment>
         }`,
@@ -6056,9 +6131,9 @@ three/build/three.module.js:
     }
 
     // Scenery scattered over the bed and the surface.
-    const rockMaterial = aquatic(new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }));
-    const rockShapes = [1, 2, 3].map(seed => {
-      const mesh = new T.InstancedMesh(boulderGeometry(seed), rockMaterial, 520);
+    const rockMaterial = aquatic(new T.MeshLambertMaterial({ color: '#ffffff' }), { rock: true });
+    const rockShapes = [1, 2, 3, 7, 8].map(seed => {
+      const mesh = new T.InstancedMesh(boulderGeometry(seed), rockMaterial, 420);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       scene.add(mesh);
@@ -6074,8 +6149,8 @@ three/build/three.module.js:
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide }), { sway: true }), 3200);
     const tubes = new T.InstancedMesh(new T.CylinderGeometry(2.2, 1.7, 14, 8, 1, true),
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 900);
-    const corals = new T.InstancedMesh(new T.DodecahedronGeometry(1, 1),
-      aquatic(new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true })), 520);
+    const corals = new T.InstancedMesh(tuftGeometry(4),
+      aquatic(new T.MeshLambertMaterial({ color: '#ffffff' })), 520);
     const padGeometry = new T.CircleGeometry(1, 22, .32, TAU - .64);
     padGeometry.rotateX(-Math.PI / 2);
     const pads = new T.InstancedMesh(padGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 1900);
@@ -6130,10 +6205,10 @@ three/build/three.module.js:
         const grove = clamp((smooth(x * .005 - 20, z * .005 + 31) - .50) / .28, 0, 1);
         if (r < (.07 + reef * .62 + silt * .10) * (1 - deepness * .75) && !blocked(x, z, 18)) {
           const big = r2 > .72;
-          const size = big ? 20 + r3 * 26 : 7 + r3 * 12;
+          const size = big ? 21 + r3 * r3 * 40 : 7 + r3 * 12;
           // Loose rocks stay under the keel: only islands break the surface, because only islands stop the boat.
           const tall = Math.min(size * (.55 + r2 * .5), Math.max(3, (-floor - 5) / .98));
-          place(rockShapes[Math.floor(r3 * 2.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
+          place(rockShapes[Math.floor(randomAt(i + 9, j - 4) * 4.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
           if (big && floor > -75) {
             const shoalSize = 4 + Math.floor(r * 6);
             for (let k = 0; k < shoalSize; k++) {
@@ -6144,7 +6219,7 @@ three/build/three.module.js:
           for (let k = 0; k < (big ? 3 : 1); k++) {
             const a = randomAt(i + k, j * 3) * TAU, d = size * (1.1 + randomAt(k, i + j) * .9);
             const s = 4 + randomAt(i * 2 + k, j) * 7;
-            place(rockShapes[k % 3], x + Math.cos(a) * d, -bedAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + s * .1, z + Math.sin(a) * d, s * 1.2, s * .7, s, a, greys[k % 4]);
+            place(rockShapes[Math.abs(i + j + k) % 5], x + Math.cos(a) * d, -bedAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + s * .1, z + Math.sin(a) * d, s * 1.2, s * .7, s, a, greys[k % 4]);
           }
         }
         if (deep) continue;
@@ -6231,38 +6306,101 @@ three/build/three.module.js:
 
     // Islands: piles of big boulders with moss on top.
     const islandGroups = new Map();
-    const islandRock = aquatic(new T.MeshLambertMaterial({ color: '#b3b1a4', flatShading: true }));
-    const islandMoss = new T.MeshLambertMaterial({ color: '#7fb04a', flatShading: true });
-    const islandSand = aquatic(new T.MeshLambertMaterial({ color: '#cdbb84' }));
+    const islandRock = aquatic(new T.MeshLambertMaterial({ color: '#b3aa98' }), { rock: true });
+    const islandMoss = aquatic(new T.MeshLambertMaterial({ color: '#6f9f42' }), { moss: true });
+    const mossShapes = [2, 5, 9].map(tuftGeometry);
+    const islandSand = aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
     const islandShapes = [4, 5, 6].map(boulderGeometry);
+    // Where the sea meets the island: a broken line of foam that creeps up the sand and slides back.
+    const surf = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: shared.uTime },
+      vertexShader: `varying vec2 vUv; varying vec2 vAt;
+        void main() { vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec2 vAt;
+        ${noiseGLSL}
+        void main() {
+          float lap = .34 + .10*sin(uTime*.75+vnoise(vAt*.022)*7.) + (vnoise(vAt*.085)-.5)*.30;
+          float gap = smoothstep(.28,.55,vnoise(vAt*.11+uTime*.06));
+          float first = smoothstep(.12,.03,abs(vUv.y-lap))*gap;
+          float second = smoothstep(.06,.01,abs(vUv.y-lap-.30))*smoothstep(.50,.72,vnoise(vAt*.07-uTime*.05+9.))*.55;
+          gl_FragColor = vec4(vec3(.88,.97,.93),max(first,second)*.82);
+          #include <colorspace_fragment>
+        }`,
+    });
     function buildIsland(island) {
       const group = new T.Group();
-      const reach = island.size * .36;
-      const sand = new T.Mesh(new T.CylinderGeometry(reach * .95, reach * 1.5, 14, 22), islandSand);
-      sand.position.y = -6.5;
-      sand.receiveShadow = true;
-      group.add(sand);
+      const reach = island.size * .36, own = [];
+      const lean = randomAt(island.x, island.y) * TAU;
+      const shoreAt = a => reach * (1.02 + .13 * Math.sin(a * 2 + lean) + .07 * Math.sin(a * 3 - lean * 2) + .045 * Math.sin(a * 7 + lean * 5));
+      {
+        // Sand: dry in the middle, wet at the edge, then sloping away under the water with no rim.
+        const around = 56, stops = [0, .45, .75, .9, 1, 1.12, 1.35, 1.7, 2.1];
+        const positions = [], colors = [], index = [];
+        const pale = new T.Color('#d3c393'), wet = new T.Color('#96875f'), under = new T.Color().setRGB(.24, .40, .30), shade = new T.Color();
+        stops.forEach((q, r) => {
+          for (let k = 0; k <= around; k++) {
+            const a = k / around * TAU, far = shoreAt(a) * q;
+            const y = q <= 1 ? 2.8 * (1 - q * q) : -(q - 1) * reach * .55 - (q - 1) * 5;
+            positions.push(Math.cos(a) * far, y, Math.sin(a) * far);
+            shade.copy(pale).lerp(wet, clamp((q - .72) / .28, 0, 1)).lerp(under, clamp((q - 1.02) / .4, 0, 1));
+            colors.push(shade.r, shade.g, shade.b);
+            if (r && k) { const n = r * (around + 1) + k, m = n - around - 1; index.push(m - 1, m, n - 1, n - 1, m, n); }
+          }
+        });
+        const beach = new T.BufferGeometry();
+        beach.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+        beach.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+        beach.setIndex(index);
+        beach.computeVertexNormals();
+        const sand = new T.Mesh(beach, islandSand);
+        sand.receiveShadow = true;
+        const edge = [], edgeUv = [], edgeIndex = [];
+        for (let k = 0; k <= around; k++) {
+          const a = k / around * TAU, far = shoreAt(a);
+          for (const side of [0, 1]) {
+            const d = side ? far + 15 + reach * .10 : far - 6;
+            edge.push(Math.cos(a) * d, .45, Math.sin(a) * d);
+            edgeUv.push(k / around, side);
+          }
+          if (k) { const n = k * 2; edgeIndex.push(n - 2, n - 1, n, n, n - 1, n + 1); }
+        }
+        const foamLine = new T.BufferGeometry();
+        foamLine.setAttribute('position', new T.Float32BufferAttribute(edge, 3));
+        foamLine.setAttribute('uv', new T.Float32BufferAttribute(edgeUv, 2));
+        foamLine.setIndex(edgeIndex);
+        const foam = new T.Mesh(foamLine, surf);
+        foam.renderOrder = 6;
+        own.push(beach, foamLine);
+        group.add(sand, foam);
+      }
+      const stone = (shape, x, y, z, sx, sy, sz, turn, material) => {
+        const mesh = new T.Mesh((material === islandMoss ? mossShapes : islandShapes)[shape % 3], material);
+        mesh.position.set(x, y, z);
+        mesh.scale.set(sx, sy, sz);
+        mesh.rotation.y = turn;
+        mesh.castShadow = mesh.receiveShadow = true;
+        group.add(mesh);
+      };
       const count = 5 + Math.floor(island.size / 38);
       for (let k = 0; k < count; k++) {
         const r1 = randomAt(island.x + k * 7, island.y - k), r2 = randomAt(island.y + k, island.x * .5 + k * 3);
-        const a = k / count * TAU + r1, d = k ? reach * (.25 + r2 * .55) : 0;
+        const a = k / count * TAU + r1, d = k ? reach * (.25 + r2 * .50) : 0;
         const size = reach * (k ? .30 + r1 * .32 : .62);
-        const tall = size * (.55 + r2 * .55);
-        const rock = new T.Mesh(islandShapes[k % 3], islandRock);
-        rock.position.set(Math.cos(a) * d, tall * .1, Math.sin(a) * d);
-        rock.scale.set(size * 1.1, tall, size);
-        rock.rotation.y = r1 * TAU;
-        rock.castShadow = rock.receiveShadow = true;
-        group.add(rock);
-        if (r2 > .3 || !k) {
-          const moss = new T.Mesh(islandShapes[(k + 1) % 3], islandMoss);
-          moss.position.set(rock.position.x, tall * .62, rock.position.z);
-          moss.scale.set(size * .78, tall * .22, size * .72);
-          moss.rotation.y = r2 * TAU;
-          moss.castShadow = moss.receiveShadow = true;
-          group.add(moss);
+        const tall = size * (.60 + r2 * .60);
+        const x = Math.cos(a) * d, z = Math.sin(a) * d;
+        stone(k, x, tall * .1, z, size * 1.1, tall, size, r1 * TAU, islandRock);
+        if (r2 > .3 || !k) for (let j = 0; j < 3; j++) {
+          const b = r1 * TAU + j * 2.2, off = j ? size * .42 : 0, s = size * (j ? .34 : .52);
+          stone(k + j, x + Math.cos(b) * off, tall * (j ? .50 : .62), z + Math.sin(b) * off, s, s * .52, s * .9, r2 * TAU + j, islandMoss);
         }
       }
+      // Stones that have rolled down to the waterline break up the shore.
+      for (let k = 0; k < 9; k++) {
+        const r1 = randomAt(island.y - k * 3, island.x + k), r2 = randomAt(island.x - k, island.y + k * 5);
+        const a = k / 9 * TAU + r1 * 1.3, size = 3 + reach * (.05 + r2 * r2 * .15), d = shoreAt(a) * (.90 + r1 * .12);
+        stone(k, Math.cos(a) * d, -size * .1, Math.sin(a) * d, size * 1.25, size * (.7 + r1 * .4), size, r2 * TAU, islandRock);
+      }
+      group.userData.own = own;
       group.position.set(island.x, 0, island.y);
       scene.add(group);
       return group;
@@ -6530,13 +6668,12 @@ three/build/three.module.js:
 
     let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
-    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, streakAt = 0, driftAt = 0;
+    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
     const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
       + smooth(x * .030 + time * .30, z * .030 + time * .17) * .62 + smooth(x * .083 - time * .42, z * .083 + time * .26) * .30;
-    // Foam: short white wavelets shed from the hull. They slide outward at a third of the boat's speed, which is what
-    // draws the narrow V every boat leaves (Kelvin's wake), and they lie feathered across it.
+    // Flecks of foam carried on a current.
     const STREAKS = 170;
     const streaks = Array.from({ length: STREAKS }, () => ({ life: 0, age: 0 }));
     let streakCursor = 0;
@@ -6560,6 +6697,80 @@ three/build/three.module.js:
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
       streakCursor = (streakCursor + 1) % STREAKS;
+    }
+    // The wake: long strands drawn from the bow and the stern, following the path the hull took. They ease apart at a third of
+    // the boat's speed, wander, and fray into broken brush lines before they sink.
+    const TRAIL = 150, WAKE_LIFE = 4.6;
+    const strands = [-1, 1].flatMap(side => [
+      { ahead: 31, base: 4, spread: 1, width: 1.45, power: 1 }, { ahead: 29, base: 5, spread: .84, width: .8, power: .7 },
+      { ahead: 16, base: 11, spread: .60, width: 1.0, power: .55 }, { ahead: -30, base: 10, spread: .36, width: 1.1, power: .75 },
+      { ahead: -36, base: 6, spread: .20, width: .75, power: .6 }, { ahead: -38, base: 2, spread: .07, width: .7, power: .4 },
+    ].map(strandShape => ({ ...strandShape, side })));
+    const trail = [];
+    let trailRun = 0, trailX = 0, trailZ = 0;
+    const wakeGeometry = new T.BufferGeometry();
+    const wakeAtlas = new T.BufferAttribute(new Float32Array(strands.length * TRAIL * 2 * 3), 3);
+    const wakeInk = new T.BufferAttribute(new Float32Array(strands.length * TRAIL * 2 * 4), 4);
+    wakeGeometry.setAttribute('position', wakeAtlas);
+    wakeGeometry.setAttribute('aInk', wakeInk);
+    {
+      const index = [];
+      strands.forEach((_, k) => {
+        for (let i = 1; i < TRAIL; i++) { const n = (k * TRAIL + i) * 2; index.push(n - 2, n - 1, n, n, n - 1, n + 1); }
+      });
+      wakeGeometry.setIndex(index);
+    }
+    const wakeMesh = new T.Mesh(wakeGeometry, new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: `attribute vec4 aInk; varying vec4 vInk;
+        void main() { vInk = aInk; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `varying vec4 vInk;
+        ${noiseGLSL}
+        void main() {
+          float strandId = floor(vInk.w), old = fract(vInk.w);
+          float dry = vnoise(vec2(vInk.z*.040,strandId*7.3))*.65 + vnoise(vec2(vInk.z*.17,strandId*3.1+vInk.y*.8))*.35;
+          float ink = smoothstep(.16+old*.42,.40+old*.42,dry);
+          float body = 1.-smoothstep(.35,1.,abs(vInk.y)+(vnoise(vec2(vInk.z*.30,vInk.y*3.+strandId))-.5)*.7);
+          gl_FragColor = vec4(vec3(.86,.97,.94),ink*body*vInk.x);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    wakeMesh.frustumCulled = false;
+    wakeMesh.renderOrder = 6;
+    scene.add(wakeMesh);
+    function layWake(b, cos, sin, speed, dt) {
+      const step = Math.hypot(b.x - trailX, b.y - trailZ);
+      if (step > 60) trail.length = 0;
+      else trailRun += step;
+      trailX = b.x; trailZ = b.y;
+      for (const mark of trail) mark.age += dt;
+      while (trail.length && trail[0].age >= WAKE_LIFE) trail.shift();
+      const here = { x: b.x, z: b.y, cos, sin, speed, run: trailRun, age: 0 };
+      const last = trail[trail.length - 1];
+      if (speed > 8 && (!last || trailRun - last.run > 7)) {
+        trail.push(here);
+        if (trail.length > TRAIL - 1) trail.shift();
+      }
+      const marks = trail.length;
+      strands.forEach((strandShape, k) => {
+        const { side, ahead, base, spread, width, power } = strandShape;
+        for (let i = 0; i < TRAIL; i++) {
+          const mark = i < marks ? trail[i] : here;
+          const t = mark.age, old = Math.min(.99, t / WAKE_LIFE);
+          const wander = (smooth(mark.run * .017 + k * 9.7, k * 3.1) - .5) * Math.min(t, 2.6) * 10 * (.35 + spread);
+          const out = side * (base + spread * mark.speed * .354 * (1 - Math.exp(-.75 * t)) / .75) + wander;
+          const half = width * (.7 + t * .55) * (.6 + smooth(mark.run * .05 + k * 5, k) * .8);
+          const x = mark.x + mark.cos * ahead - mark.sin * out, z = mark.z + mark.sin * ahead + mark.cos * out;
+          const fade = i > marks ? 0 : power * clamp((mark.speed - 8) / 95, 0, 1) * Math.min(1, .35 + t * 5) * (1 - old) ** 1.4 * .9;
+          const n = (k * TRAIL + i) * 2;
+          wakeAtlas.setXYZ(n, x + mark.sin * half, .36, z - mark.cos * half);
+          wakeAtlas.setXYZ(n + 1, x - mark.sin * half, .36, z + mark.cos * half);
+          wakeInk.setXYZW(n, fade, -1, mark.run, k + old);
+          wakeInk.setXYZW(n + 1, fade, 1, mark.run, k + old);
+        }
+      });
+      wakeAtlas.needsUpdate = true;
+      wakeInk.needsUpdate = true;
     }
     const pendingEvents = [];
     const labels = [];
@@ -6640,6 +6851,7 @@ three/build/three.module.js:
       if (world !== lastWorld || Math.hypot(tx - anchorX, tz - anchorZ) > 760) {
         anchorX = tx; anchorZ = tz; lastWorld = world;
         rings.forEach(r => { r.life = 0; });
+        trail.length = 0;
         castFlight = harpoon = null;
       }
       const follow = 1 - Math.exp(-4.4 * dt);
@@ -6662,7 +6874,7 @@ three/build/three.module.js:
         rebuildBed(world, state, snapX, snapZ);
       }
       const live = new Set(state.islands.map(i => i.id));
-      for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); islandGroups.delete(id); }
+      for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); group.userData.own.forEach(geometry => geometry.dispose()); islandGroups.delete(id); }
       for (const island of state.islands) if (!islandGroups.has(island.id)) islandGroups.set(island.id, buildIsland(island));
       dock.position.set(state.port.x, 0, state.port.y);
 
@@ -6717,17 +6929,7 @@ three/build/three.module.js:
         const lx = -62, lz = Math.sin(rowPhase) > 0 ? 10 : -10;
         ripple(b.x + cos * lx - sin * lz, b.y + sin * lx + cos * lz, 22, 1.4, .7);
       }
-      if (moving && speed > 14 && time > streakAt) {
-        streakAt = time + clamp(9 / speed, .05, .16);
-        const slide = speed * .354;
-        for (const side of [-1, 1]) {
-          const nx = -sin * side, nz = cos * side;
-          shed(b.x - cos * 12 + nx * 13, b.y - sin * 12 + nz * 13, nx * slide + cos * speed * .08, nz * slide + sin * speed * .08,
-            b.angle + side * .93, 9 + speed * .05, 2.3, clamp(speed / 110, .3, .95));
-          shed(b.x + cos * 30 + nx * 5, b.y + sin * 30 + nz * 5, nx * slide * .8 + cos * speed * .25, nz * slide * .8 + sin * speed * .25,
-            b.angle + side * .5, 7 + speed * .03, .9, clamp(speed / 100, .35, 1));
-        }
-      }
+      layWake(b, cos, sin, moving ? speed : 0, dt);
       // A current shows itself: streaks of foam slide past on it.
       const drift = state.drift || { x: 0, y: 0 };
       const flowing = Math.hypot(drift.x, drift.y);
