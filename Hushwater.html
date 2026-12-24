@@ -22109,14 +22109,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (glowMat) glowMat.color.setScalar(lerp(spec.dim ?? .74, 1.35, e.lit) + .05 * Math.sin(t * 2.3 + seed) * (.4 + e.lit));
     }
     function dispose() { for (const m of made) m.dispose && m.dispose(); made.length = 0; clothAttr = null; ready = false; if (group.parent) group.parent.remove(group); }
-    const info = () => { let meshes = 0; rock.traverse(o => { if (o.isMesh) meshes++; }); return { meshes, triangles: Math.round(S.triangles() + D.triangles() + G.triangles() + cloths.reduce((n, c) => n + c.cols.length, 0)), moving: Math.round(D.triangles() + G.triangles() + cloths.reduce((n, c) => n + c.cols.length, 0)), parts: parts.length, length }; };
+    const info = () => { let meshes = 0; rock.traverse(o => { if (o.isMesh) meshes++; }); const who = spec.who; return { person: who ? [who.x, who.y + (who.hip + who.th + 4.5) * who.s, who.z] : null, meshes,triangles: Math.round(S.triangles() + D.triangles() + G.triangles() + cloths.reduce((n, c) => n + c.cols.length, 0)), moving: Math.round(D.triangles() + G.triangles() + cloths.reduce((n, c) => n + c.cols.length, 0)), parts: parts.length, length }; };
     return { T, seed, rnd, group, rock, S, D, G, on, at, part, root, aim, span, cloth, flag, strip, sheet, plume, env, hull, barrel, crate, lantern, roof, person, act, blend, finish, update, dispose, info, mix, rgb, getLength: () => length };
   }
 
   // ---- the rival angler: a racing skiff with a peacock's tail of rods ------------------------------------------------------
   function rival(K) {
     const { S, D, G, part, root, on, rnd, mix, aim, span } = K;
-    const [main, pale, accent] = pick(rnd, [['#d8342a', '#f4ead2', '#243a6b'], ['#f0a61e', '#fbf3dc', '#c62f55'], ['#e8557a', '#fbf3dc', '#2b2a4a'], ['#f4ead2', '#e2572c', '#243a6b']]);
+    const [main, pale, accent] = pick(rnd, [['#ea3f2e', '#f4ead2', '#243a6b'], ['#f5b21c', '#fbf3dc', '#c62f55'], ['#f0628f', '#fbf3dc', '#2b2a4a'], ['#ff7d26', '#fbf3dc', '#243a6b']]);
     const loud = pick(rnd, [['#ff4f9a', '#ffe14a'], ['#ff7a1a', '#3fe0d0'], ['#b45cff', '#ffe14a']]);
     const hair = pick(rnd, ['#22252e', '#7a2e1a', '#ece4cf']), L = 60;
     const half = t => 7.2 * (t < .4 ? lerp(.6, 1, ease(t / .4)) : 1 - Math.pow((t - .4) / .6, 2.4));
@@ -22134,14 +22134,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     K.sheet({ c: [[-3, 10.6, 0], [-22.6, 12.4, 0], [-4.9, 42.4, 0], [-14.6, 38.8, 0]], nu: 7, nv: 8, belly: 5.5, flap: .5,
       tone: (u, v) => (u - .4) * (u - .4) * 1.3 + (v - .5) * (v - .5) < .03 ? accent : u > .58 && u < .86 && v > .14 && v < .36 ? mix(pale, '#7a6a4a', .45) : Math.floor(v * 4.99) % 2 ? pale : main });
     // The trophy: a fat fish hung by the tail, turning on its cord.
-    const fish = part().pose(7.2, 49.4, 0), back = pick(rnd, ['#2f4f9a', '#7a3fa8', '#3a3f4a']), fin = '#ff8a24';
+    const fish = part().pose(7.2, 49.4, 0), back = pick(rnd, ['#2f4f9a', '#7a3fa8', '#1f8a6a']), fin = '#ff8a24';
     on(fish, () => {
       D.rod([0, 0, 0], [0, -3.6, 0], .3, C.rope, 4);
       D.tri([0, -4.4, 0], [4.6, .4, 0], [0, -1.8, 0], fin); D.tri([0, -4.4, 0], [-4.6, .4, 0], [0, -1.8, 0], fin);
-      const rings = [[-3.6, .5, .4], [-6.6, 2.6, 1.3], [-10.5, 4.6, 2.1], [-14.5, 4.4, 2], [-18, 2.9, 1.4], [-20.4, .7, .5]].map(([y, dx, tz]) => [[dx, y, 0], [dx * .45, y, tz], [-dx * .5, y, tz], [-dx, y, 0], [-dx * .5, y, -tz], [dx * .45, y, -tz]]);
-      D.skin(rings, (i, j) => j === 0 || j === 5 ? (i % 2 ? back : mix(back, '#ffffff', .25)) : j === 1 || j === 4 ? '#b9d2d6' : C.bone);
+      const rings = [[-3.6, .5, .5], [-6.6, 2.6, 2], [-10.5, 4.6, 3.2], [-14.5, 4.4, 3.1], [-18, 2.9, 2.1], [-20.4, .7, .6]].map(([y, dx, tz]) => [[dx, y, 0], [dx * .45, y, tz], [-dx * .5, y, tz], [-dx, y, 0], [-dx * .5, y, -tz], [dx * .45, y, -tz]]);
+      D.skin(rings, (i, j) => j === 0 || j === 5 ? mix(back, '#000000', .25) : j === 1 || j === 4 ? (i % 2 ? back : mix(back, '#ffffff', .45)) : C.bone);
       D.tri([3.4, -7.4, 0], [4.6, -14, 0], [8.4, -9.4, 0], fin); D.tri([-3.6, -11, 0], [-3.8, -14.6, 0], [-6.6, -11.4, 0], fin);
-      for (const k of [-1, 1]) { D.orb(.8, C.paper, 1, -17.6, k * 1.5); D.orb(.45, C.ink, 1.1, -17.7, k * 2); D.tri([0, -14, k * 2], [.4, -16.2, k * 2.2], [-2.6, -13.2, k * 4], fin); }
+      for (const k of [-1, 1]) { D.orb(.8, C.paper, 1, -17.6, k * 2.1); D.orb(.45, C.ink, 1.1, -17.7, k * 2.6); D.tri([0, -14, k * 3], [.4, -16.2, k * 3.1], [-2.6, -13.2, k * 5.2], fin); }
     });
     // The rods: seven, fanned out over the stern, each with its float.
     S.box(3.2, 2.6, 10, C.wood, -27.5, 6.8, 0); S.box(3.6, .6, 10.6, accent, -27.5, 8.2, 0);
@@ -22172,7 +22172,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       },
       extra(b, g, f) { b.cyl(1.05, 1.3, 1, 7, loud[0], 0, f.th - .05, 0); b.box(.5, 1.6, 1.8, pale, .95, 1.9, 0); },
       face(b, g, r, cy) {
-        b.cyl(r * 1.05, r * 1.05, .55, 7, loud[1], 0, cy + .45, 0); b.cone(.4, .9, 4, C.tan, r + .1, cy - .1, 0, 0, 0, -PI / 2);
+        b.cyl(r * 1.05, r * 1.05, .55, 7, loud[1], 0, cy + .45, 0); b.cone(.4, .9, 4, C.tan, r + .1, cy - .1, 0, 0, 0, -PI / 2); b.box(.3, .42, 1.5, C.paper, r * .9, cy - .7, 0);
         for (let k = 0; k < 5; k++) b.cone(.75, 2.3 + (k % 2) * .5, 4, hair, -.5 - k * .22, cy + r * .75 + .5 - k * .12, (k - 2) * .55, (k - 2) * .16, 0, .5 + k * .12);
         b.rod([-r, cy + .45, .3], [-r - 1.6, cy - .5, .9], .28, loud[1], 4, .1); b.rod([-r, cy + .45, -.2], [-r - 1.9, cy + .1, -.6], .28, loud[1], 4, .1);
       },
@@ -22180,7 +22180,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     });
     K.flag({ on: fig.torso, a: [-.95, fig.th + .5, .4], b: [-.95, fig.th - 1.1, .4], len: 27, nu: 9, nv: 2, wave: 1.25, taper: .3, tone: (u, v, i) => i % 2 ? loud[0] : loud[1] });
     const tip = [0, 0, 0], end = [0, 0, 0], d3 = [0, 0, 0];
-    K.finish({ roll: .05, pitch: .022, bob: .45, heel: .4, radius: 80, tick(e, t) {
+    K.finish({ who: fig, roll: .05, pitch: .022, bob: .45, heel: .4, radius: 80, tick(e, t) {
       const h = ease(e.hail), joy = e.happy;
       for (const r of rods) {
         const wob = Math.sin(t * 1.3 + r.ph) * .035 + joy * Math.sin(t * 11 + r.ph) * .03;
@@ -22190,7 +22190,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         end[0] = tip[0] - 2.5 - Math.min(9, e.speed * .08); end[1] = .5 + Math.sin(t * 2 + r.ph) * .35; end[2] = tip[2] + Math.sin(r.a) * 2.5;
         span(r.line, tip, end); r.bob.pose(end[0], end[1], end[2], Math.sin(t * 1.7 + r.ph) * .2, 0, -.2 - Math.min(.5, e.speed * .006));
       }
-      fish.pose(7.2, 49.4, 0, Math.sin(t * 1.3) * .09 + e.turn * .3, Math.sin(t * .45) * .5 + joy * Math.sin(t * 6), Math.sin(t * 1.05 + 1) * .07 - Math.min(.3, e.speed * .003));
+      fish.pose(7.2, 49.4, 0, Math.sin(t * 1.3) * .09 + e.turn * .3, Math.sin(t * .45) * 1.3 + joy * Math.sin(t * 6), Math.sin(t * 1.05 + 1) * .07 - Math.min(.3, e.speed * .003));
       const tw = clamp(wrap(e.face), -2.3, 2.3) * h, pump = Math.sin(t * 8);
       K.act(fig, {
         hop: Math.abs(Math.sin(t * 9)) * 1.4 * joy, twist: tw * .68, look: tw * .32 + (1 - h) * Math.sin(t * .4) * .35, lean: .12 + .05 * Math.sin(t * 1.4), nod: -.1 * h,
@@ -22290,11 +22290,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       left(b, g, hy) { b.cyl(.6, .6, 4, 5, cream, .3, hy, 0, 0, 0, PI / 2); b.cyl(.68, .68, .7, 5, ribbon, .3, hy, 0, 0, 0, PI / 2); },
     });
     const from = [0, 0, 0], to = [0, 0, 0];
-    K.finish({ roll: .04, pitch: .02, bob: .4, heel: .2, radius: 150, high: 45, tick(e, t) {
+    K.finish({ who: fig, roll: .04, pitch: .02, bob: .4, heel: .2, radius: 150, high: 45, tick(e, t) {
       const h = ease(e.hail), joy = e.happy, bl = Math.min(1, e.blow);
       scope.pose(16.4, 18.6, 0, 0, lerp(Math.sin(t * .23) * .75 + .2 * Math.sin(t * .61), wrap(e.face), h), lerp(.3 + .1 * Math.sin(t * .4), .03, h));
       vane.pose(-23, 54, 0, 0, Math.atan2(-e.az, e.ax) + Math.sin(t * 1.3) * .08, 0);
-      const bx = -23 + e.ax * (12 + 12 * bl) + Math.sin(t * .4) * 2.5, by = 96 - 8 * bl + Math.sin(t * .5) * 2 + joy * 4, bz = e.az * (12 + 12 * bl) + Math.cos(t * .33) * 2.5;
+      const bx = -23 + e.ax * (12 + 12 * bl) + Math.sin(t * .4) * 2.5, by = 86 - 7 * bl + Math.sin(t * .5) * 2 + joy * 4, bz = e.az * (12 + 12 * bl) + Math.cos(t * .33) * 2.5;
       balloon.pose(bx, by, bz, e.az * .16 * bl + Math.sin(t * .7) * .03, t * .12, -e.ax * .16 * bl);
       from[0] = -23; from[1] = 52.6; from[2] = 0; to[0] = bx; to[1] = by - 20; to[2] = bz; span(tether, from, to);
       for (const k of kites) {
@@ -22316,7 +22316,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   function ferryman(K) {
     const { S, D, G, part, on, rnd, mix, span } = K;
     const tiles = pick(rnd, ['#2f3f5a', '#4b5a7a', '#5d6b3c', '#6a4a6e']), red = pick(rnd, ['#c8372d', '#d2502a', '#b82f4a']), mantle = pick(rnd, [C.indigo, '#3a2f4a', '#6e1c1a']), bronze = '#a8873e', L = 70;
-    const half = t => 13.5 * (.8 + .2 * Math.sin(PI * t));
+    const half = t => 14 * (.66 + .34 * Math.sin(PI * t));
     const H = K.hull(S, { L, n: 12, bunch: .2, half, keel: 1.7, rail: t => 5.2 + 4 * Math.pow(step(.84, 1, t), 1.5) + 4 * Math.pow(step(.16, 0, t), 1.5), deck: 3.4, rakeBow: 1.1, rakeStern: 1.1, rakeFrom: .8, rakeAft: .2, flare: 1.04,
       cols: { bottom: C.tar, side: C.timber, wale: C.bone, upper: C.timber, cap: red, inner: '#6a4a34', deck: i => i % 2 ? C.deck : C.pale, transom: mix(red, '#000000', .25) } });
     // The shrine: stone steps, four red posts, a tiled roof with turned-up corners, a closed altar that glows at the seams.
@@ -22368,7 +22368,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     on(pole, () => { D.cyl(.5, .58, 1, 5, '#b9a25a', 0, .5, 0); for (let k = 1; k < 6; k++) D.cyl(.68, .68, .012, 5, '#7a6a34', 0, k / 6, 0); });
     const foot = [0, 0, 0], grip = [0, 0, 0], top = [0, 0, 0];
     let stroke = 0, rung = 0;
-    K.finish({ roll: .022, pitch: .012, bob: .3, heel: .12, radius: 90, tick(e, t) {
+    K.finish({ who: fig, roll: .022, pitch: .012, bob: .3, heel: .12, radius: 90, tick(e, t) {
       const h = ease(e.hail), joy = e.happy, go = step(2, 9, e.speed) * (1 - h);
       stroke += e.dt * clamp(e.speed * .04, 0, 2.4) * (go > .02 ? 1 : 0);
       const c = stroke % TAU, push = c < PI, a = push ? c / PI : (c - PI) / PI;
@@ -22464,7 +22464,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       left(b, g, hy) { b.box(4.8, .75, .45, C.steel, 1.9, hy, 0); b.box(1.2, 2.2, .45, C.steel, 4.4, hy, 0); b.box(1.5, .7, .45, C.steel, 5, hy + .9, 0); b.box(1.5, .7, .45, C.steel, 5, hy - .9, 0); },
     });
     let spin = 0;
-    K.finish({ roll: .028, pitch: .014, bob: .3, heel: .14, radius: 95, tick(e, t) {
+    K.finish({ who: fig, roll: .028, pitch: .014, bob: .3, heel: .14, radius: 95, tick(e, t) {
       const h = ease(e.hail), joy = e.happy;
       spin -= e.dt * e.speed / (R - 1.5); wheel.pose(AX, AY, 0, 0, 0, spin);
       for (const k of tools) k.p.pose(k.x, 20.2, 12.8, Math.sin(t * 1.6 + k.ph) * .12 + e.turn * .35, 0, Math.sin(t * 1.25 + k.ph * 2) * .08 - Math.min(.3, e.speed * .003) + joy * Math.sin(t * 10 + k.ph) * .2);
@@ -22494,14 +22494,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     S.rod([3, 1.6, .5], [4.6, 13, 1.1], .9, C.drift, 5, .75); S.rod([4.6, 13, 1.1], [3.4, 27, -.2], .75, C.drift, 5, .5); S.rod([3.8, 23.4, -9.6], [4.2, 24.3, 9.6], .5, C.drift, 5, .4);
     for (const kz of [-1, 1]) S.rod([3.5, 26, -.2], [-13, 1.8, kz * 9], .16, C.rope, 3);
     const holes = new Set(['2,4', '5,2', '3,6', '6,6', '0,6', '4,5']);
-    K.sheet({ c: [[4.1, 23.3, -8.8], [4.3, 23.9, 8.8], [3.6, 8, -8], [4, 9, 7.6]], nu: 7, nv: 7, belly: 3.4, flap: .7, skip: (u, v, i, j) => holes.has(i + ',' + j),
+    for (const kz of [-1, 1]) S.rod([13.2, 7, kz * 7.8], [15.4, 1.8, kz * 9.4], .16, C.rope, 3);
+    K.sheet({ c: [[4.1, 23.3, -8.8], [4.3, 23.9, 8.8], [13, 6.5, -8], [13.4, 7.5, 7.6]], nu: 7, nv: 7, belly: 3, flap: .7, skip: (u, v, i, j) => holes.has(i + ',' + j),
       tone: (u, v, i, j) => i < 3 && j > 0 && j < 4 ? (j % 2 ? '#5a7fa8' : '#e8e2d0') : i > 3 && j > 3 && j < 6 ? '#b5483a' : (i + j) % 3 ? '#d8caa4' : '#c9b88e' });
     K.flag({ a: [3.4, 27, -.2], b: [3.4, 25.6, -.2], len: 7, nu: 4, nv: 1, taper: .7, tone: () => rag });
     // A gull that has decided this is its raft.
     S.orb(1.5, C.paper, 3.4, 28.4, -.2, 1.5, 1, 1); S.orb(.9, C.paper, 5.2, 29.4, -.2); S.cone(.4, 1.5, 4, '#f2a53a', 6.6, 29.3, -.2, 0, 0, -PI / 2); S.tri([3.6, 29, .9], [1, 28.4, 1.2], [2.6, 27.8, 1.3], '#8f98a4'); S.tri([3.6, 29, -1.3], [1, 28.4, -1.6], [2.6, 27.8, -1.7], '#8f98a4');
     // Fish drying on a line.
-    S.rod([14, 1.6, -9], [14.6, 10.4, -9.4], .4, C.drift, 4); S.rod([4.4, 17, .7], [14.6, 10.2, -9.4], .14, C.rope, 3);
-    for (const k of [.35, .6, .82]) { const x = lerp(4.4, 14.6, k), y = lerp(17, 10.2, k), z = lerp(.7, -9.4, k); S.tri([x, y, z], [x - .9, y - 3.4, z + .4], [x + .9, y - 3.2, z - .4], '#a9c6cc'); S.tri([x, y - 2.8, z], [x - .9, y - 4.6, z], [x + .9, y - 4.6, z], '#8fb0b8'); }
+    S.rod([-13, 1.6, -9.4], [-13.6, 10.4, -9.8], .4, C.drift, 4); S.rod([4.4, 17, .7], [-13.6, 10.2, -9.8], .14, C.rope, 3);
+    for (const k of [.4, .62, .84]) { const x = lerp(4.4, -13.6, k), y = lerp(17, 10.2, k), z = lerp(.7, -9.8, k); S.tri([x, y, z], [x - .9, y - 3.4, z + .4], [x + .9, y - 3.2, z - .4], '#a9c6cc'); S.tri([x, y - 2.8, z], [x - .9, y - 4.6, z], [x + .9, y - 4.6, z], '#8fb0b8'); }
     // The pot, always on.
     for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; S.orb(1.2, C.stone, -2 + Math.cos(a) * 1.9, 2.2, -6 + Math.sin(a) * 1.9, 1, .8, 1); S.rod([-2 + Math.cos(a + 1) * 3.4, 1.6, -6 + Math.sin(a + 1) * 3.4], [-2, 10, -6], .25, C.drift, 3); }
     G.orb(1.1, C.ember, -2, 2.3, -6, 1, .7, 1); S.cyl(2.4, 1.9, 2.5, 7, '#2e2a2a', -2, 4.6, -6); S.cyl(2.1, 2.1, .2, 7, '#c9c27a', -2, 5.8, -6); S.rod([-1, 5.6, -6], [1.4, 8.4, -5.4], .22, C.drift, 3);
@@ -22520,8 +22521,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       },
       right(b, g, hy) { b.rod([0, hy + .8, 0], [0, hy - 9.4, 0], .32, C.drift, 4, .28); b.box(.35, 3.6, 1.7, C.pale, 0, hy - 10.8, 0); },
     });
-    K.flag({ on: fig.foreR, a: [0, -12.6, .3], b: [0, -9.2, .3], len: 9.5, nu: 5, nv: 2, wave: 1.3, tone: (u, v, i, j) => i === 2 && j === 0 ? '#f6ecd0' : rag });
-    K.finish({ roll: .075, pitch: .05, bob: .9, heel: .1, radius: 60, dim: .8, tick(e, t) {
+    K.flag({ on: fig.foreR, a: [0, -12.8, .3], b: [0, -8.6, .3], len: 14, nu: 6, nv: 2, wave: 1.3, tone: (u, v, i, j) => i === 2 && j === 0 ? '#f6ecd0' : rag });
+    K.finish({ who: fig, roll: .075, pitch: .05, bob: .9, heel: .1, radius: 60, dim: .8, tick(e, t) {
       const h = ease(e.hail), joy = e.happy, big = Math.max(h, joy), slow = Math.sin(t * 2.1), fast = Math.sin(t * 9.5);
       const scan = fig.yaw + Math.sin(t * .23) * 1.3;
       K.act(fig, {
@@ -24619,11 +24620,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const FINE_FILTER = `float grain = 1., roll = 0.;
           float d0 = texture2D(tDepth, vUv).r;
           vec3 W = worldAt(vUv, d0);
-          // The same brush everywhere, only smaller, so the same picture is made of more strokes: about half size on the water
-          // and what lies under it, a third on what stands in the air. Nothing is left unpainted.
+          // The same brush, much smaller, on a canvas half as fine again: the picture is made of several times as many strokes.
+          // A quarter size on what stands in the air, under half on the water and what lies in it.
           float above = smoothstep(-.5, .6, W.y);
-          float r = mix(mix(.5, .7, smoothstep(8., 40., -W.y)), .36, above);
-          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          float r = mix(mix(.42, .62, smoothstep(8., 44., -W.y)), .25, above);
+          // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
+          float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
           vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
@@ -24637,10 +24639,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
           float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
           float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
-          // The calmest patch wins, as before; only a near tie is shared, which is what used to flicker.
+          // The calmest patch wins outright, so a stroke has a hard edge; only a dead heat is shared (that is what flickered).
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
-          float w0 = pow(least/(v0+1e-7),8.), w1 = pow(least/(v1+1e-7),8.), w2 = pow(least/(v2+1e-7),8.), w3 = pow(least/(v3+1e-7),8.);
+          float w0 = pow(least/(v0+1e-7),20.), w1 = pow(least/(v1+1e-7),20.), w2 = pow(least/(v2+1e-7),20.), w3 = pow(least/(v3+1e-7),20.);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
+          // What the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
+          vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
+          color = max(color + (sharp-soft)*mix(.42,.62,above), vec3(0.));
+          // A glint or a fleck of foam is never painted away.
+          color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7);
 `;
     const GLADE_FILTER = `float grain = .4, roll = 1.;
           float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
@@ -24876,7 +24883,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
       renderer.setSize(view.width, view.height, false);
-      const strokes = (flat ? .5 : look === 'old' ? .82 : 1) * renderer.getPixelRatio();
+      // The fine look paints on a canvas up to half as fine again as the screen (never more than about 1600 lines), so models keep their drawing.
+      const strokes = (flat ? .5 : look === 'old' ? .82 : look === 'fine' ? clamp(1600 / Math.max(1, view.height * renderer.getPixelRatio()), 1, 1.5) : 1) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
       bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
       { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }

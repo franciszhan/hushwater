@@ -2075,11 +2075,12 @@
     const FINE_FILTER = `float grain = 1., roll = 0.;
           float d0 = texture2D(tDepth, vUv).r;
           vec3 W = worldAt(vUv, d0);
-          // The same brush everywhere, only smaller, so the same picture is made of more strokes: about half size on the water
-          // and what lies under it, a third on what stands in the air. Nothing is left unpainted.
+          // The same brush, much smaller, on a canvas half as fine again: the picture is made of several times as many strokes.
+          // A quarter size on what stands in the air, under half on the water and what lies in it.
           float above = smoothstep(-.5, .6, W.y);
-          float r = mix(mix(.5, .7, smoothstep(8., 40., -W.y)), .36, above);
-          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          float r = mix(mix(.42, .62, smoothstep(8., 44., -W.y)), .25, above);
+          // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
+          float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
           vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
@@ -2093,10 +2094,15 @@
           m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
           float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
           float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
-          // The calmest patch wins, as before; only a near tie is shared, which is what used to flicker.
+          // The calmest patch wins outright, so a stroke has a hard edge; only a dead heat is shared (that is what flickered).
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
-          float w0 = pow(least/(v0+1e-7),8.), w1 = pow(least/(v1+1e-7),8.), w2 = pow(least/(v2+1e-7),8.), w3 = pow(least/(v3+1e-7),8.);
+          float w0 = pow(least/(v0+1e-7),20.), w1 = pow(least/(v1+1e-7),20.), w2 = pow(least/(v2+1e-7),20.), w3 = pow(least/(v3+1e-7),20.);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
+          // What the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
+          vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
+          color = max(color + (sharp-soft)*mix(.42,.62,above), vec3(0.));
+          // A glint or a fleck of foam is never painted away.
+          color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7);
 `;
     const GLADE_FILTER = `float grain = .4, roll = 1.;
           float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
@@ -2332,7 +2338,8 @@
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
       renderer.setSize(view.width, view.height, false);
-      const strokes = (flat ? .5 : look === 'old' ? .82 : 1) * renderer.getPixelRatio();
+      // The fine look paints on a canvas up to half as fine again as the screen (never more than about 1600 lines), so models keep their drawing.
+      const strokes = (flat ? .5 : look === 'old' ? .82 : look === 'fine' ? clamp(1600 / Math.max(1, view.height * renderer.getPixelRatio()), 1, 1.5) : 1) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
       bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
       { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }
