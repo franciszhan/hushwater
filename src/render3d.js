@@ -48,8 +48,8 @@
     }`;
 
   // Anything that can sit below the waterline is tinted by the water above it and lit by moving light nets.
-  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false } = {}) {
-    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}`;
+  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false, extra = null } = {}) {
+    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}-${extra?.key || ''}`;
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uZones = shared.uZones;
@@ -57,7 +57,7 @@
       shader.uniforms.uBoat = shared.uBoat;
       if (swim) { shader.uniforms.uSwim = material.userData.swim; shader.uniforms.uFlap = material.userData.flap; }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uBoat;\nuniform vec4 uSwim;\nuniform float uFlap;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uBoat;' + (swim ? '\nuniform vec4 uSwim;\nuniform float uFlap;' : ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           ${swim ? `{
             // A travelling wave down the spine drives the body; anything wide of the spine beats like a fin or wing.
@@ -174,6 +174,7 @@
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
           }`);
+      extra?.apply(shader);
     };
     return material;
   }
@@ -663,7 +664,27 @@
     dummy.rotation.order = 'YXZ';
     const tint = new T.Color();
 
+    const rockCells = new Map();
+    const noteRock = (x, z, reach, top) => {
+      const key = Math.floor(x / 64) + ',' + Math.floor(z / 64);
+      if (!rockCells.has(key)) rockCells.set(key, []);
+      rockCells.get(key).push([x, z, reach, top]);
+    };
+    // The highest thing standing on the bed within `reach` of a spot (as a height, negative below the surface), or null.
+    function standingAt(x, z, reach) {
+      let top = null;
+      const cx = Math.floor(x / 64), cz = Math.floor(z / 64);
+      for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+        const list = rockCells.get(i + ',' + j);
+        if (list) for (const r of list) {
+          const d = Math.hypot(x - r[0], z - r[1]);
+          if (d < r[2] + reach) { const h = r[3] - Math.max(0, d - reach) / r[2] * 6; if (top === null || h > top) top = h; }
+        }
+      }
+      return top;
+    }
     function scatter(world, islands, port) {
+      rockCells.clear();
       const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish].map(mesh => [mesh, 0]));
       const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
       const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
@@ -703,6 +724,7 @@
           // Loose rocks stay under the keel: only islands break the surface, because only islands stop the boat.
           const tall = Math.min(size * (.55 + r2 * .5), Math.max(3, (-floor - 5) / .98));
           place(rockShapes[Math.floor(randomAt(i + 9, j - 4) * 4.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
+          noteRock(x, z, size * (1 + r * .3), floor + tall * 1.1);
           if (big && floor > -75) {
             const shoalSize = r2 > .88 ? 2 + Math.floor(r * 3) : 0;
             for (let k = 0; k < shoalSize; k++) {
@@ -747,6 +769,7 @@
           if (!blocked(cx, cz, 6)) {
             const s = 6 + r * 9;
             place(corals, cx, -bedAt(cx, cz) + s * .35, cz, s * 1.25, s * .6, s * 1.1, r * TAU, r > .5 ? '#4fb08a' : '#6bbf6f');
+            noteRock(cx, cz, s * 1.3, -bedAt(cx, cz) + s * .95);
             place(corals, cx + s, -bedAt(cx + s, cz + 3) + s * .25, cz + 3, s * .8, s * .45, s * .75, r3 * TAU, '#3f9c7e');
           }
         }
@@ -1001,8 +1024,7 @@
       const look = globalThis.HushBoats?.byId[state.boatId]?.look || {};
       let body = null;
       if (look.mount) {
-        requestArt(look.mount);
-        body = bodyFor(look.mount);
+        body = bodyOf({ species: look.mount, phase: 1 });
         if (!body) return;
       }
       dressed = key;
@@ -1035,21 +1057,13 @@
       let seat = 6;
       if (body) {
         // Not a hull at all: the painted animal itself, swimming, with a blanket for a saddle.
-        const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
-        material.userData.swim = { value: new T.Vector4(0, 0, look.still ? 0 : body.width * .045, body.width) };
-        material.userData.flap = { value: look.still ? 0 : .22 };
-        aquatic(material, { swim: true });
-        const mesh = new T.Mesh(body.geometry, material);
-        const scale = look.mountSize / body.width;
-        body.geometry.computeBoundingBox();
-        const top = body.geometry.boundingBox.max.y * scale;
-        mesh.scale.setScalar(scale);
-        mesh.position.y = -top * .5;
-        mesh.castShadow = true;
-        mesh.frustumCulled = false;
-        dressing.add(mesh);
-        mountSwim = material.userData.swim;
-        seat = top * .5 - .5;
+        body.group.scale.setScalar(look.mountSize);
+        body.mesh.geometry.computeBoundingBox();
+        const top = body.mesh.geometry.boundingBox.max.y * look.mountSize * (look.still ? 1 : .8);
+        body.group.position.y = -top * .55;
+        dressing.add(body.group);
+        mountSwim = body;
+        seat = top * .45 - .5;
         if (!look.still) piece(kit3.box, matte('#c8402a'), -6, seat - .6, 0, 17, 1.4, 15);
       }
       const crew = skiff.crew;
@@ -1194,86 +1208,44 @@
         loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {});
       }
     }
-    const habits = {
-      fish: { thick: .80, bend: .060, flap: .12 }, newt: { thick: .70, bend: .075, flap: .18 },
-      ray: { thick: .34, bend: .012, flap: .95 }, jelly: { thick: 1.0, bend: .020, flap: .40 },
-      shell: { thick: .95, bend: .010, flap: .34 }, coil: { thick: .80, bend: .105, flap: .08 },
-      leviathan: { thick: .60, bend: .034, flap: .30 },
-      crab: { thick: .55, bend: 0, flap: .30 }, turtle: { thick: .70, bend: .004, flap: .75 },
-      whale: { thick: .75, bend: .050, flap: -1 }, croc: { thick: .50, bend: .095, flap: .04 },
-    };
     const habitOf = id => {
       const data = speciesInfo()[id] || {};
       return data.motion || (id === 'cairnback' || id === 'drowncoil' ? 'leviathan' : id === 'lilyray' ? 'ray'
         : id === 'mossback' ? 'shell' : id === 'lanternnewt' ? 'newt' : id === 'ribbonscale' ? 'coil' : 'fish');
     };
-    // The painting becomes a body: the silhouette is swollen into a relief (thickest along the middle, thin at fins and tail),
-    // so it has a back that catches the sun, a belly in shadow, and a shape that changes as the camera's angle to it changes.
-    const bodies = {};
-    function bodyFor(species) {
-      if (bodies[species]) return bodies[species];
-      const image = art[species];
-      if (!image) return null;
-      const W = 80, H = Math.max(10, Math.round(80 * image.height / image.width));
-      const scratch = document.createElement('canvas');
-      scratch.width = W; scratch.height = H;
-      const cx = scratch.getContext('2d', { willReadFrequently: true });
-      cx.drawImage(image, 0, 0, W, H);
-      const alpha = cx.getImageData(0, 0, W, H).data;
-      const dist = new Float32Array(W * H);
-      for (let i = 0; i < W * H; i++) dist[i] = alpha[i * 4 + 3] > 110 ? 1e4 : 0;
-      const relax = (i, j, di, dj, cost) => {
-        const a = i + di, b = j + dj;
-        const other = a < 0 || b < 0 || a >= W || b >= H ? 0 : dist[b * W + a];
-        if (other + cost < dist[j * W + i]) dist[j * W + i] = other + cost;
-      };
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.414); relax(i, j, 1, -1, 1.414); }
-      for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.414); relax(i, j, -1, 1, 1.414); }
-      let most = 1;
-      for (let i = 0; i < W * H; i++) most = Math.max(most, dist[i]);
-      const habit = habits[habitOf(species)] || habits.fish;
-      const cell = image.width / W;
-      const geometry = new T.PlaneGeometry(image.width, image.height, W - 1, H - 1);
-      geometry.rotateX(-Math.PI / 2);
-      const at = geometry.attributes.position;
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-        at.setY(j * W + i, Math.pow(dist[j * W + i] / most, .55) * most * cell * habit.thick);
+    // Things ridden rather than caught have no entry in the world's species list.
+    const mounts = {
+      koimount: { name: 'koi', palette: ['#f6f0e6', '#e2562a', '#ffffff', '#f2902e'], look: { mark: 'koi' } },
+      lilyraft: { name: 'lily pad', plan: 'pad', palette: ['#6fc24c', '#2f7a3c', '#b6ea62', '#f6a9c8'] },
+    };
+    const lifeOf = id => speciesInfo()[id] || mounts[id] || {};
+    const menagerie = globalThis.HushCreatures.create(T, { aquatic });
+    const palettes = {};
+    // A model for this animal, or null while its painting (the source of its colours) is still loading.
+    function bodyOf(entity) {
+      const data = lifeOf(entity.species);
+      if (menagerie.needsArt(data) && sourceArt[entity.species]) {
+        requestArt(entity.species);
+        if (!art[entity.species]) return null;
+        palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
       }
-      geometry.computeVertexNormals();
-      const texture = textureFrom(image);
-      bodies[species] = { geometry, texture, width: image.width, habit };
-      return bodies[species];
+      return menagerie.make(entity, data, palettes[entity.species]);
     }
     const swimmers = new Map();
     function swimmerFor(entity) {
       let item = swimmers.get(entity.id);
       if (item && (item.species !== entity.species || item.shiny !== Boolean(entity.shiny))) {
         scene.remove(item.group);
-        item.material.dispose();
+        item.model.dispose();
         swimmers.delete(entity.id);
         item = null;
       }
       if (item) return item;
-      const body = bodyFor(entity.species);
-      if (!body) return null;
-      const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
-      const size = entity.size || 40;
-      material.userData.swim = { value: new T.Vector4((entity.phase || 0) * 3, 0, body.width * body.habit.bend, body.width) };
-      if (entity.shiny) {
-        const hue = ((entity.phase || 0) * 2.7) % 1;
-        material.color.setHSL(hue, 1, .7);
-        material.emissive.setHSL(hue, 1, .13);
-      }
-      material.userData.flap = { value: body.habit.flap };
-      aquatic(material, { swim: true });
-      const mesh = new T.Mesh(body.geometry, material);
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      const group = new T.Group();
-      group.add(mesh);
-      scene.add(group);
-      item = { group, mesh, material, bodyWidth: body.width, species: entity.species, habit: habitOf(entity.species), stir: 0, depth: 99,
-        shiny: Boolean(entity.shiny), rate: clamp(46 / Math.sqrt(size), 1.1, 7), bank: 0, nose: 0 };
+      const model = bodyOf(entity);
+      if (!model) return null;
+      scene.add(model.group);
+      item = { model, group: model.group, mesh: model.mesh, species: entity.species, habit: habitOf(entity.species), plan: model.plan, stir: 0, puff: 0, depth: 99,
+        shiny: Boolean(entity.shiny), bank: 0, nose: 0, y: null };
       swimmers.set(entity.id, item);
       return item;
     }
@@ -1306,10 +1278,11 @@
       const palette = speciesInfo()[entity.species]?.shoal;
       if (palette && !shoalTints.has(entity.species)) shoalTints.set(entity.species, palette.map(color => aquatic(new T.MeshLambertMaterial({ color }))));
       const tints = shoalTints.get(entity.species) || koiColors;
+      group.userData.fish = [];
       for (let i = 0; i < 9; i++) {
-        const fish = new T.Mesh(koiGeometry, tints[i % 4]);
-        fish.castShadow = true;
-        group.add(fish);
+        const model = menagerie.make({ species: entity.species, phase: i * 1.37 + (entity.phase || 0) }, lifeOf(entity.species), palettes[entity.species]);
+        group.userData.fish.push(model);
+        group.add(model.group);
       }
       scene.add(group);
       schools.set(entity.id, group);
@@ -1401,6 +1374,34 @@
     streakMesh.frustumCulled = false;
     streakMesh.renderOrder = 6;
     scene.add(streakMesh);
+    const PUFFS = 70;
+    const puffs = Array.from({ length: PUFFS }, () => ({ life: 0, age: 9 }));
+    let puffCursor = 0;
+    const puffMesh = new T.InstancedMesh(new T.SphereGeometry(1, 7, 5), aquatic(new T.MeshLambertMaterial({ color: '#d9cfa6', transparent: true, opacity: .5, depthWrite: false })), PUFFS);
+    puffMesh.frustumCulled = false;
+    puffMesh.count = 0;
+    scene.add(puffMesh);
+    function sandPuff(x, y, z, size, life) {
+      Object.assign(puffs[puffCursor], { x, y, z, size, life, age: 0, spin: randomAt(x, z) * TAU });
+      puffCursor = (puffCursor + 1) % PUFFS;
+    }
+    function drawPuffs(dt) {
+      let n = 0;
+      for (const puff of puffs) {
+        puff.age += dt;
+        if (puff.age >= puff.life) continue;
+        const t = puff.age / puff.life, grow = 1 - (1 - t) ** 2;
+        dummy.position.set(puff.x + Math.cos(puff.spin) * grow * puff.size * .4, puff.y + grow * puff.size * .45, puff.z + Math.sin(puff.spin) * grow * puff.size * .4);
+        dummy.rotation.set(0, puff.spin, 0);
+        const s = puff.size * (.35 + grow * .9) * (1 - t * t * .5);
+        dummy.scale.set(s, s * .55 * (1 - t * .5), s);
+        dummy.updateMatrix();
+        puffMesh.setMatrixAt(n++, dummy.matrix);
+      }
+      dummy.scale.setScalar(1);
+      puffMesh.count = n;
+      puffMesh.instanceMatrix.needsUpdate = true;
+    }
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
       streakCursor = (streakCursor + 1) % STREAKS;
@@ -1525,6 +1526,9 @@
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') shake = 7;
+      // The gun kicks, and a hit is felt.
+      if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
+      if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);
     }
 
@@ -1539,7 +1543,7 @@
       let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
-      if (entity === state.tow || entity.id === 'tamed') up = Math.max(up, .8);
+      if (entity === state.tow || entity.id === 'tamed') return 3.5 + size * .03 + Math.sin(time * .79) * .8;
       // Where it keeps itself: shell-backs and newts rest on the bottom among the rock, rays skim just above it,
       // jellies hang near the light, and the giants stay far down where the water closes over them.
       const habit = habitOf(entity.species);
@@ -1617,7 +1621,7 @@
       dressBoat(state);
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
-      if (mountSwim) mountSwim.value.x += dt * (1.3 + speed * .03);
+      if (mountSwim) { const riding = globalThis.HushBoats?.byId[state.boatId]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
       if (stacks.length && time > smokeAt) {
         smokeAt = time + .26;
         const puff = smoke.find(item => item.age >= item.life);
@@ -1732,7 +1736,7 @@
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
           harpoon = { ...e, at: time };
-        } else {
+        } else if (!['fire', 'splash', 'net', 'dig', 'excavate'].includes(e.type)) {
           const big = e.type === 'catch' || e.type === 'boss' || e.type === 'wreck';
           ripple(e.x, e.y, big ? 70 : 36, big ? 2 : 1.4, .9);
           if (big || e.type === 'bite') ripple(e.x, e.y, big ? 44 : 22, 1.1, .9);
@@ -1828,53 +1832,86 @@
           // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
           const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
           const ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
-          group.children.forEach((fish, i) => {
+          const schoolPace = dt > 0 ? Math.hypot(e.x - (group.userData.x ?? e.x), e.y - (group.userData.y ?? e.y)) / dt : 0;
+          group.userData.x = e.x; group.userData.y = e.y;
+          group.userData.fish.forEach((model, i) => {
+            const fish = model.group;
             const lane = (randomAt(i, 3) - .5) * 2, back = randomAt(i, 9);
             const weave = Math.sin(time * (1.6 + back) + i * 1.7);
             const along = (back - .5) * 40 * (1 + fright), side = lane * 15 * (1 + fright * 2.4) + weave * 3;
             fish.position.set(ca * along - sa * side, Math.sin(time + i) * 1.5, sa * along + ca * side);
             fish.rotation.y = -((e.angle || 0) + weave * .25 + lane * fright * .9);
-            fish.scale.setScalar(clamp((e.size || 16) * .3, 4.5, 8) * (.8 + randomAt(i, 71) * .5));
+            const long = clamp((e.size || 16) * .75, 11, 20) * (.8 + randomAt(i, 71) * .5);
+            fish.scale.setScalar(long);
+            model.update(dt, { pace: Math.min(160, schoolPace) + 14 + fright * 60 + Math.abs(weave) * 6, turn: Math.cos(time * (1.6 + back) + i * 1.7) * .6, size: long, time });
           });
           continue;
         }
-        requestArt(e.species);
         const item = swimmerFor(e);
         if (!item) continue;
         seen.add(e.id);
-        const factor = e.size / item.bodyWidth;
-        // How it moves through the water: the beat follows its speed, it banks into a turn, and it noses down to dive.
-        const heading = e.angle || 0;
-        const pace = dt > 0 ? Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt : 0;
+        const heading = e.angle || 0, long = e.size;
+        const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt) : 0;
         let swing = heading - (item.lastAngle ?? heading);
         swing = Math.atan2(Math.sin(swing), Math.cos(swing));
-        const sink = dt > 0 ? (depth - (item.lastDepth ?? depth)) / dt : 0;
-        item.lastX = e.x; item.lastY = e.y; item.lastAngle = heading; item.lastDepth = depth;
+        const turnRate = swing / Math.max(dt, .001);
+        item.lastX = e.x; item.lastY = e.y; item.lastAngle = heading;
+        // Nothing swims through the ground. The body is kept above the bed under its nose, middle and tail, and above any rock
+        // or coral in its way: it rises over them, and animals that live on the bottom walk up and over.
+        const ch = Math.cos(heading), sh = Math.sin(heading), half = long * .42;
+        const bottomLiver = item.plan === 'crab' || item.plan === 'star' || item.plan === 'urchin' || item.plan === 'slug' || item.plan === 'clam';
+        const girth = long * (bottomLiver ? .05 : item.plan === 'jelly' ? .34 : item.plan === 'turtle' || item.plan === 'ray' ? .09 : .13) + 1.2;
+        let ground = -Math.min(floor, bedAt(e.x + ch * half, e.y + sh * half), bedAt(e.x - ch * half, e.y - sh * half));
+        const rock = standingAt(e.x, e.y, half * .8);
+        if (rock !== null) ground = Math.max(ground, rock);
+        const buried = clamp(e.buried || 0, 0, 1);
+        const ceiling = -(item.plan === 'jelly' ? 2 : 1) - long * .04;
+        // A giant in water too shallow for it lies low: the body is pressed flatter instead of breaking the surface or the bed.
+        const tall = long * (item.plan === 'turtle' ? .2 : item.plan === 'jelly' ? .36 : .13);
+        const squash = clamp((ceiling - ground) / (girth + tall), .3, 1);
+        let wantY = bottomLiver ? ground + girth : Math.max(-depth, ground + girth * squash);
+        wantY = Math.min(wantY, ceiling - tall * squash) - buried * girth * 1.5;
+        item.y = item.y === null ? wantY : item.y + (wantY - item.y) * (1 - Math.exp(-dt * (bottomLiver ? 9 : 3.5)));
+        if (!buried && squash === 1) item.y = Math.max(item.y, ground + girth * .8);
+        const sink = dt > 0 ? ((item.lastY3 ?? item.y) - item.y) / dt : 0;
+        item.lastY3 = item.y;
         const ease = 1 - Math.exp(-6 * Math.max(dt, .001));
-        item.bank += (clamp(swing / Math.max(dt, .001) * .22, -.5, .5) - item.bank) * ease;
-        item.nose += (clamp(-sink * .03, -.55, .55) - item.nose) * ease;
-        item.material.userData.swim.value.x += dt * item.rate * clamp(.4 + pace / 38, .4, 3.2);
-        const flat = item.habit === 'crab' || item.habit === 'shell';
-        item.group.position.set(e.x, -depth, e.y);
+        const still = bottomLiver || item.plan === 'jelly' || item.plan === 'nautilus';
+        item.bank += ((still ? 0 : clamp(turnRate * .22, -.5, .5)) - item.bank) * ease;
+        item.nose += ((still ? 0 : clamp(-sink * .03, -.55, .55)) - item.nose) * ease;
+        item.group.position.set(e.x, item.y, e.y);
         item.group.rotation.order = 'YZX';
-        item.group.rotation.set(flat ? 0 : item.bank, -(heading + (item.habit === 'crab' ? Math.PI / 2 : 0)), flat ? 0 : item.nose);
-        const pulse = item.habit === 'jelly' ? 1 + Math.sin(time * 2.2 + (e.phase || 0)) * .07 : 1;
-        item.mesh.scale.set(factor * (2 - pulse), factor, factor * pulse);
+        item.group.rotation.set(item.bank, -(heading + (item.plan === 'crab' ? Math.PI / 2 : 0)), item.nose);
+        item.group.scale.set(long, long * squash, long);
+        item.model.update(dt, { pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
+        // Close to the bottom it stirs the sand: a puff when it darts, digs in or lands, a trail when it crawls.
+        const off = item.y - ground;
+        if (off < girth * 2.4 + 5 && ground > -70 && time > item.puff) {
+          const digging = Math.abs(buried - (item.lastBuried ?? buried)) > .001;
+          if (digging || pace > 60 || (bottomLiver && pace > 6)) {
+            item.puff = time + (digging ? .12 : pace > 60 ? .16 : .5);
+            sandPuff(e.x - ch * half * .6 + (randomAt(time * 9, e.size) - .5) * long * .4, ground + 1, e.y - sh * half * .6 + (randomAt(e.size, time * 7) - .5) * long * .4,
+              clamp(long * (digging ? .34 : .2), 4, 30), digging ? 1.6 : 1.1);
+          }
+        }
+        item.lastBuried = buried;
+        const depthNow = -item.y;
         // It breaks the surface coming up, and leaves a ring where it went down.
-        const up = depth < 14;
+        const up = depthNow < 14;
         if (item.wasUp !== undefined && up !== item.wasUp) {
           ripple(e.x, e.y, Math.min(60, 16 + e.size * .3), 1.6, .9);
           if (up) ripple(e.x, e.y, Math.min(34, 8 + e.size * .16), 1.0, .9);
         }
         item.wasUp = up;
-        item.depth = depth;
-        if (depth < 16 && time > item.stir) {
+        item.depth = depthNow;
+        if (depthNow < 16 && time > item.stir) {
           item.stir = time + (e.shiny ? .7 : 2.2 + randomAt(e.phase || 1, e.size) * 1.6);
           ripple(e.x + (e.shiny ? (randomAt(time, 3) - .5) * e.size * .5 : 0), e.y, Math.min(34, 10 + e.size * .2), 1.5, e.shiny ? .95 : .5);
         }
       }
-      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.material.dispose(); swimmers.delete(id); }
-      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); schools.delete(id); }
+      drawPuffs(dt);
+      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
+      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); raiders.delete(id); }
 
       {

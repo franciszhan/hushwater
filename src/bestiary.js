@@ -252,6 +252,7 @@
       amount: 1 + rod + (rare ? 2 : 0), value, salvage: Math.round(value * .5), companion: null, requiredRod: rod,
       size, chance: chance - (rod - 1) * .02, depth: plan === 'crab' || plan === 'star' ? .7 : .5, rare,
       tug: size > 90 ? 2.2 + rod * .6 : undefined, motion: motions[plan], plan, fierce: o.fierce || 0, shoal: o.shoal,
+      palette, look: o,
     };
     paint(id, c => plans[plan](c, palette, o), 40 + index);
   });

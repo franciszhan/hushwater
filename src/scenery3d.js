@@ -309,7 +309,20 @@
     const basic = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
     const warnings = pool(14, () => { const m = new T.Mesh(ringShape, basic('#ffe2a8')); m.renderOrder = 7; return m; });
     const shadows = pool(10, () => { const m = new T.Mesh(discShape, basic('#020b10')); m.renderOrder = 5; return m; });
-    const spouts = pool(12, () => new T.Mesh(unit.spire, basic('#f4fffb')));
+    const spouts = pool(30, () => new T.Mesh(unit.spire, basic('#f4fffb')));
+    // The ship's own shot: a bright bolt low over the water with a streak of light behind it, and powder smoke at the hull.
+    const glow = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending });
+    const bolt = { warm: new T.MeshBasicMaterial({ color: '#fff3c8' }), cold: new T.MeshBasicMaterial({ color: '#d6f6ff' }), warmTail: glow('#ffb860', .6), coldTail: glow('#8fdcff', .6) };
+    const tracers = Array.from({ length: 12 }, () => {
+      const head = new T.Mesh(unit.ball, bolt.warm), tail = new T.Mesh(unit.box, bolt.warmTail);
+      head.visible = tail.visible = false;
+      tail.renderOrder = 6;
+      scene.add(head, tail);
+      return { head, tail };
+    });
+    const smokes = pool(12, () => new T.Mesh(unit.ball, basic('#e9e3d6')));
+    const puffs = [];
+    let skipAt = 0, ringAt = 0, clock = 0;
     const flashes = pool(6, () => new T.Mesh(unit.ball, basic('#ffc070')));
     const plank = new T.MeshLambertMaterial({ color: '#8a6540' });
     const planks = pool(16, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
@@ -336,9 +349,12 @@
     let bubbleAt = 0;
 
     const take = (list, busy) => list.find(mesh => !busy.some(item => item.mesh === mesh));
-    function splash(x, z, radius, tall) {
+    function spout(x, z, radius, tall) {
       const mesh = take(spouts, splashes);
       if (mesh) splashes.push({ mesh, x, z, radius, tall, age: 0 });
+    }
+    function splash(x, z, radius, tall) {
+      spout(x, z, radius, tall);
       ripple(x, z, radius * 2.6, 1.5, .95);
       ripple(x, z, radius * 1.4, 1.0, .9);
     }
@@ -351,16 +367,57 @@
       }
     }
 
+    // A ring of small jets thrown up around a point: shot bursting, a net landing.
+    function spray(x, z, reach, count, tall) {
+      for (let k = 0; k < count; k++) {
+        const mesh = take(spouts, splashes);
+        if (!mesh) return;
+        const a = k / count * TAU + x * .13, d = reach * (.75 + (k * .37 % 1) * .4);
+        splashes.push({ mesh, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, radius: 3 + (k % 3), tall: tall * (.6 + (k * .53 % 1) * .6), age: -(k % 3) * .03 });
+      }
+    }
+    function smoke(x, z, angle, count) {
+      for (let k = 0; k < count; k++) {
+        const mesh = take(smokes, puffs);
+        if (!mesh) return;
+        const a = angle + (k - (count - 1) / 2) * .34, speed = 34 + k * 17;
+        puffs.push({ mesh, x: x + Math.cos(a) * 6, z: z + Math.sin(a) * 6, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, age: 0, life: .7 + k * .14, size: 6 + k * 2 });
+      }
+    }
+
     function event(e) {
       if (e.type === 'splash') {
         if (e.kind === 'limb') {
           const mesh = take(limbs, strikes);
           if (mesh) { mesh.material = flesh[e.species] || flesh.knotmother; strikes.push({ mesh, x: e.x, z: e.y, age: 0, turn: (e.x * .37 + e.y * .11) % TAU }); }
           splash(e.x, e.y, 20, 34);
+        } else if (e.blast) {
+          // The ship's shot bursting: a column in the middle, a crown of spray round it, and a wide ring going out.
+          // The water only has so many rings to give: a broadside landing together shares one set between its shots.
+          if (!e.through) spout(e.x, e.y, e.struck ? 14 : 10, e.struck ? 46 : 36);
+          spray(e.x, e.y, e.blast * .42, e.through ? 4 : e.struck ? 8 : 6, e.struck ? 26 : 18);
+          if (clock >= ringAt) {
+            ringAt = clock + .12;
+            ripple(e.x, e.y, e.blast * 1.7, 1.1, .95);
+            ripple(e.x, e.y, e.blast * .8, .8, .9);
+          }
+          if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
         } else {
           splash(e.x, e.y, e.struck ? 15 : 9, e.struck ? 44 : 30);
           if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
         }
+      } else if (e.type === 'fire' && Number.isFinite(e.angle)) {
+        // Muzzle flash, powder smoke blown forward, and the water pushed flat under the gun.
+        const mesh = take(flashes, bursts);
+        if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true, size: 11 + Math.min(4, e.guns || 1) * 2 });
+        smoke(e.x, e.y, e.angle, Math.min(5, 2 + (e.guns || 1)));
+        ripple(e.x, e.y, 44, .7, .85);
+      } else if (e.type === 'net') {
+        landNet(e);
+      } else if (e.type === 'dig') {
+        splash(e.x, e.y, 5, 14);
+      } else if (e.type === 'excavate') {
+        liftFind(e);
       } else if (e.type === 'fire' || e.type === 'volley') {
         const mesh = take(flashes, bursts);
         if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true });
@@ -376,8 +433,26 @@
     }
 
     function keepShots(state, time, dt) {
-      let nBall = 0, nWarn = 0, nShadow = 0;
+      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
       for (const shot of state.shots || []) {
+        if (shot.flat) {
+          // Straight and low. The streak behind it is as long as the ground it has covered, up to a point.
+          const tracer = shot.age > 0 && tracers[nTracer++];
+          if (!tracer) continue;
+          const turn = -Math.atan2(shot.dy, shot.dx), tail = Math.min(shot.gone, 92) + .01;
+          tracer.head.visible = tracer.tail.visible = true;
+          tracer.head.material = shot.pierce ? bolt.cold : bolt.warm;
+          tracer.tail.material = shot.pierce ? bolt.coldTail : bolt.warmTail;
+          tracer.head.position.set(shot.x, 7.5, shot.y);
+          tracer.head.rotation.y = turn;
+          tracer.head.scale.set(shot.pierce ? 22 : 15, 3.4, 3.4);
+          tracer.tail.position.set(shot.x - shot.dx * tail * .5, 6.2, shot.y - shot.dy * tail * .5);
+          tracer.tail.rotation.y = turn;
+          tracer.tail.scale.set(tail, 2, 2.6);
+          // It skips a row of small rings along the water under its path.
+          if (time > skipAt && shot.gone > 40) { skipAt = time + .12; ripple(shot.x, shot.y, 12, .5, .6); }
+          continue;
+        }
         const t = clamp(shot.age / shot.life, 0, 1);
         if (shot.kind === 'limb') {
           const mesh = shadows[nShadow++];
@@ -406,6 +481,20 @@
         }
       }
       if (time > bubbleAt) bubbleAt = time + .16;
+      for (let i = nTracer; i < tracers.length; i++) tracers[i].head.visible = tracers[i].tail.visible = false;
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const puff = puffs[i];
+        puff.age += dt;
+        const t = puff.age / puff.life;
+        if (t >= 1) { puff.mesh.visible = false; puffs.splice(i, 1); continue; }
+        const slow = Math.exp(-puff.age * 3.2);
+        puff.x += puff.vx * slow * dt;
+        puff.z += puff.vz * slow * dt;
+        puff.mesh.visible = true;
+        puff.mesh.position.set(puff.x, 11 + t * 15, puff.z);
+        puff.mesh.scale.setScalar(puff.size * (.6 + t * 1.5));
+        puff.mesh.material.opacity = .62 * (1 - t) ** 1.4;
+      }
       for (let i = nBall; i < balls.length; i++) balls[i].visible = false;
       for (let i = nWarn; i < warnings.length; i++) warnings[i].visible = false;
       for (let i = nShadow; i < shadows.length; i++) shadows[i].visible = false;
@@ -426,7 +515,7 @@
         const s = splashes[i];
         s.age += dt;
         const t = s.age / .75;
-        if (t >= 1) { s.mesh.visible = false; splashes.splice(i, 1); continue; }
+        if (t >= 1 || t < 0) { s.mesh.visible = false; if (t >= 1) splashes.splice(i, 1); continue; }
         s.mesh.visible = true;
         s.mesh.position.set(s.x, 0, s.z);
         s.mesh.scale.set(s.radius * (.6 + t * .9), s.tall * Math.sin(Math.PI * Math.min(1, t * 1.25)) + .01, s.radius * (.6 + t * .9));
@@ -439,7 +528,7 @@
         if (t >= 1) { burst.mesh.visible = false; bursts.splice(i, 1); continue; }
         burst.mesh.visible = true;
         burst.mesh.position.set(burst.x, burst.small ? 14 : 10, burst.z);
-        burst.mesh.scale.setScalar((burst.small ? 9 : 22) * (.5 + t));
+        burst.mesh.scale.setScalar((burst.size || (burst.small ? 9 : 22)) * (.5 + t));
         burst.mesh.material.opacity = (1 - t) * .95;
       }
       for (let i = debris.length - 1; i >= 0; i--) {
@@ -457,6 +546,274 @@
       }
     }
 
+    // ---- the net ---------------------------------------------------------------------------------------------------------
+    // A round net with lead weights on its rim. Thrown, it opens in the air, lands flat in a ring of small splashes,
+    // sinks a little way and is drawn back to the boat on its cord, closing as it comes.
+    const cord = new T.MeshLambertMaterial({ color: '#f1e8cc', emissive: '#4f4a38' });
+    const leadGrey = new T.MeshLambertMaterial({ color: '#3a3d42' });
+    const netMesh = new T.Group();
+    [[.34, .16], [.67, .09], [1, 0]].forEach(([r, lift]) => {
+      const ring = new T.Mesh(new T.TorusGeometry(r, .024, 5, 30).rotateX(Math.PI / 2), cord);
+      ring.position.y = lift;
+      netMesh.add(ring);
+    });
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * TAU, spoke = new T.Mesh(unit.box, cord), weight = new T.Mesh(unit.ball, leadGrey);
+      spoke.scale.set(1, .034, .034);
+      spoke.position.set(Math.cos(a) * .5, .06, Math.sin(a) * .5);
+      spoke.rotation.set(0, -a, -.17);
+      weight.scale.setScalar(.085);
+      weight.position.set(Math.cos(a), 0, Math.sin(a));
+      netMesh.add(spoke, weight);
+    }
+    netMesh.traverse(part => { part.castShadow = true; });
+    netMesh.visible = false;
+    scene.add(netMesh);
+    const rope = () => { const m = new T.Mesh(unit.column, cord); m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
+    const netRope = rope(), winchRope = rope();
+    const upward = new T.Vector3(0, 1, 0), along = new T.Vector3();
+    function span(mesh, ax, ay, az, bx, by, bz, wide) {
+      along.set(bx - ax, by - ay, bz - az);
+      const length = along.length() || 1;
+      mesh.position.set(ax, ay, az);
+      mesh.quaternion.setFromUnitVectors(upward, along.divideScalar(length));
+      mesh.scale.set(wide, length, wide);
+      mesh.visible = true;
+    }
+    let hauling = null;
+    function landNet(e) {
+      hauling = { x: e.x, z: e.y, age: 0, radius: 55, full: e.count > 0 };
+      spray(e.x, e.y, 50, 10, 11);
+      ripple(e.x, e.y, 84, 1.3, .8);
+    }
+    function keepNet(state, time, dt) {
+      const boat = state.boat, cast = state.net;
+      if (cast) {
+        const t = clamp(cast.age / cast.life, 0, 1), open = .14 + .86 * Math.sin(t * Math.PI / 2) ** 1.4;
+        const x = cast.fromX + (cast.x - cast.fromX) * t, z = cast.fromY + (cast.y - cast.fromY) * t;
+        const y = 15 * (1 - t) + Math.sin(Math.PI * t) * 30 + 1;
+        netMesh.visible = true;
+        netMesh.position.set(x, y, z);
+        netMesh.scale.set(cast.radius * open, cast.radius * open * (1.5 - t), cast.radius * open);
+        netMesh.rotation.set(Math.sin(t * 6) * .3 * (1 - t), time * 6 % TAU, (1 - t) * .55);
+        span(netRope, boat.x, 13, boat.y, x, y, z, .7);
+        hauling = null;
+        return;
+      }
+      if (!hauling) { netMesh.visible = netRope.visible = false; return; }
+      hauling.age += dt;
+      const sink = clamp(hauling.age / .45, 0, 1), pull = clamp((hauling.age - .45) / .95, 0, 1), ease = pull * pull * (3 - 2 * pull);
+      if (pull >= 1) { hauling = null; netMesh.visible = netRope.visible = false; ripple(boat.x, boat.y, 30, .9, .6); return; }
+      const x = hauling.x + (boat.x - hauling.x) * ease, z = hauling.z + (boat.y - hauling.z) * ease;
+      const y = 1 - sink * 13 + ease * 19, wide = hauling.radius * (1 - ease * .82);
+      netMesh.visible = true;
+      netMesh.position.set(x, y, z);
+      // Closing, it stops being a disc and becomes a bag, deeper when there is something in it.
+      netMesh.scale.set(wide, hauling.radius * (.6 + ease * (hauling.full ? 1.5 : .8)), wide);
+      netMesh.rotation.set(Math.PI, time * 1.5 % TAU, 0);
+      span(netRope, boat.x, 13, boat.y, x, y, z, .7);
+      if (pull > 0 && pull < .9 && time > skipAt) { skipAt = time + .16; ripple(x, z, 14, .7, .5); }
+    }
+
+    // ---- things to raise from the sea floor ---------------------------------------------------------------------------
+    const sand = aquatic(lambert('#d8ceac'), { rock: true });
+    const brass = aquatic(new T.MeshLambertMaterial({ color: '#e8c04a', emissive: '#5a3c06' }));
+    const clay = aquatic(lambert('#b9683f'));
+    const verdigris = aquatic(lambert('#6f9c88'));
+    const glintGold = aquatic(new T.MeshLambertMaterial({ color: '#fff0b0', emissive: '#f0c040' }));
+    const silt = aquatic(new T.MeshLambertMaterial({ color: '#b7a680', transparent: true, opacity: .5, depthWrite: false }));
+    const air = aquatic(new T.MeshLambertMaterial({ color: '#f4fffb', emissive: '#9fc8c0' }));
+    const strongbox = (p, x, y, z, s, turn, tilt = 0) => {
+      p.put(unit.box, timber, x, y, z, 13 * s, 7 * s, 9 * s, tilt, turn);
+      p.put(unit.box, brass, x, y + .2, z, 3 * s, 7.3 * s, 9.5 * s, tilt, turn);
+      p.put(unit.box, timber, x, y + 7 * s, z, 13.5 * s, 2.6 * s, 9.5 * s, tilt, turn);
+      p.put(unit.ball, brass, x, y + 7 * s, z, 2.2 * s, 2.2 * s, 10 * s, tilt, turn);
+    };
+    const amphora = (p, x, y, z, s, turn, lean) => {
+      p.put(unit.ball, clay, x, y + 5 * s, z, 7 * s, 11 * s, 7 * s, lean, turn);
+      p.put(unit.column, clay, x, y + 5 * s, z, 3 * s, 9.5 * s, 3 * s, lean, turn);
+    };
+    // Each returns what stays on the bottom (`base`), what the winch brings up (`prize`), and how high the prize stands.
+    const finds = {
+      // A small hull on its side: keel, a row of ribs, a snapped mast, sand drifted over one end. The strongbox is in the hold.
+      wreck(r) {
+        const base = plan(), prize = plan();
+        base.put(unit.box, timber, 0, 1, 0, 76, 3, 4);
+        for (let k = 0; k < 7; k++) {
+          const u = k / 6, R = 6 + Math.sin(Math.PI * u) * 11, x = -33 + u * 66;
+          if (r() < .16) continue;
+          base.put(unit.arch, timber, x, R + 1, 0, R, R, R, 0, Math.PI / 2, Math.PI);
+          if (r() < .6) base.put(unit.box, timber, x + 5, R * .55, (k % 2 ? 1 : -1) * R * .8, 19, 3, 1, k % 2 ? .5 : -.5);
+        }
+        base.put(unit.column, timber, -9, 1, 0, 2.8, 46, 2.8, .42, 0, .28);
+        base.put(unit.column, timber, 15, 3, 13, 2, 28, 2, 0, .4, Math.PI / 2);
+        base.put(unit.rocks[0], sand, 20, -3, 2, 30, 6, 20, 0, r() * TAU);
+        for (let k = 0; k < 4; k++) base.sprout(r, -30 + r() * 60, 2 + r() * 8, (r() - .5) * 20, 3 + r() * 3);
+        strongbox(prize, -2, 2, 1, .8, r() * TAU);
+        return { base: base.finish([.24, 0, .04]), prize: prize.finish(), top: 12 };
+      },
+      // A chest half under the sand among jars that broke open long ago.
+      cache(r) {
+        const base = plan(), prize = plan();
+        base.put(unit.rocks[1], sand, 0, -4, 0, 26, 7, 21, 0, r() * TAU);
+        amphora(base, 13, 0, 5, 1, r() * TAU, 1.2);
+        amphora(base, -12, 0, -8, .85, r() * TAU, .5);
+        amphora(base, -6, -1, 12, .7, r() * TAU, 1.45);
+        base.put(unit.rocks[2], stone, 14, 0, -11, 6, 4, 5, 0, r() * TAU);
+        for (let k = 0; k < 5; k++) base.put(unit.ball, brass, (r() - .5) * 22, 2.4, (r() - .5) * 18, 1.5, .5, 1.5);
+        for (let k = 0; k < 3; k++) base.sprout(r, (r() - .5) * 36, 0, (r() - .5) * 30, 3 + r() * 3);
+        strongbox(prize, 0, -.5, 0, 1, r() * TAU, .22);
+        return { base: base.finish(), prize: prize.finish(), top: 11 };
+      },
+      // Something made to be looked at: a statue's head, a ship's bell, an anchor grown green.
+      relic(r) {
+        const base = plan(), prize = plan(), sort = Math.floor(r() * 3);
+        base.put(unit.rocks[0], sand, 0, -4, 0, 24, 7, 22, 0, r() * TAU);
+        base.put(unit.box, stone, -10, 0, 8, 12, 5, 12, .1, r() * TAU);
+        base.put(unit.column, stone, 12, 1, -9, 6, 15, 6, 0, r() * TAU, 1.35);
+        for (let k = 0; k < 4; k++) base.sprout(r, (r() - .5) * 34, 0, (r() - .5) * 30, 3 + r() * 4);
+        let lean = [0, 0, 0], top = 14;
+        if (sort === 0) {
+          prize.put(unit.rocks[1], stone, 0, 11, 0, 9, 13, 10);
+          prize.put(unit.box, stone, 0, 13, 7, 15, 3, 5);
+          prize.put(unit.box, stone, 0, 5, 8, 3.4, 9, 5, -.14);
+          prize.put(unit.box, hollow, -4, 10.5, 8.4, 3.6, 2.2, 2.4);
+          prize.put(unit.box, hollow, 4, 10.5, 8.4, 3.6, 2.2, 2.4);
+          prize.put(unit.column, stone, 0, -3, 0, 9, 6, 9);
+          prize.sprout(r, 0, 23, 0, 5);
+          lean = [-.55, r() * TAU, .22];
+          top = 20;
+        } else if (sort === 1) {
+          prize.put(unit.spire, verdigris, 0, 0, 0, 17, 15, 17);
+          prize.put(unit.column, verdigris, 0, 0, 0, 18, 2.4, 18);
+          prize.put(unit.ball, verdigris, 0, 14, 0, 6, 5, 6);
+          prize.put(unit.box, timber, 0, 16, 0, 22, 3, 4);
+          lean = [.5, r() * TAU, .3];
+          top = 16;
+        } else {
+          prize.put(unit.column, verdigris, 0, 0, 0, 2.6, 30, 2.6);
+          prize.put(unit.arch, verdigris, 0, 11, 0, 11, 11, 11, 0, 0, Math.PI);
+          prize.put(unit.box, verdigris, 0, 26, 0, 3, 2.4, 17);
+          prize.put(unit.arch, verdigris, 0, 31, 0, 2.6, 2.6, 2.6, 0, Math.PI / 2);
+          lean = [1.15, r() * TAU, .1];
+          top = 12;
+        }
+        return { base: base.finish(), prize: prize.finish(lean), top };
+      },
+    };
+
+    const sites = new Map();
+    const bubbles = pool(18, () => new T.Mesh(unit.ball, air));
+    const flotsam = pool(12, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
+    const mud = pool(6, () => new T.Mesh(unit.ball, silt));
+    const hook = new T.Mesh(unit.ball, leadGrey);
+    hook.visible = false;
+    scene.add(hook);
+    let tellAt = 0, work = 0;
+    function liftFind(e) {
+      const site = sites.get(e.id);
+      if (site) site.lift = 0;
+    }
+    function keepDigs(state, time, dt, ax, az) {
+      const live = new Set(), boat = state.boat;
+      let nBubble = 0, nPlank = 0, busy = null, pulse = false;
+      if (time > tellAt) { tellAt = time + 1.2; pulse = true; }
+      for (const dig of state.digs || []) {
+        if (Math.hypot(dig.x - ax, dig.y - az) > 1000 || !finds[dig.kind]) continue;
+        live.add(dig.id);
+        let site = sites.get(dig.id);
+        if (!site) {
+          const built = finds[dig.kind](seeded(dig.x + 17, dig.y - 5));
+          const group = new T.Group(), glint = new T.Mesh(unit.ball, glintGold);
+          group.add(built.base, built.prize, glint);
+          group.rotation.y = -dig.angle;
+          group.scale.setScalar(.9 + dig.tier * .12);
+          built.prize.visible = glint.visible = !dig.done;
+          scene.add(group);
+          site = { group, prize: built.prize, glint, top: built.top, own: [...built.base.userData.own, ...built.prize.userData.own], phase: (dig.x * .013 + dig.y * .007) % TAU };
+          sites.set(dig.id, site);
+        }
+        // The bed is rebuilt as the boat moves, so the site is set down on it again every frame.
+        const floor = bedAt(dig.x, dig.y), size = site.group.scale.x, tell = dig.tell || 0;
+        site.group.position.set(dig.x, -floor, dig.y);
+        const raising = site.lift !== undefined;
+        if (dig.working) busy = { dig, site, floor };
+        // Worked loose by the winch it shivers; raised, it comes up the line to the surface and is taken aboard.
+        if (raising) {
+          site.lift += dt;
+          const u = clamp(site.lift / 1.7, 0, 1), rise = (floor - 3) * (1 - (1 - u) ** 2);
+          site.prize.position.set(0, rise / size, 0);
+          site.prize.rotation.y = u * 2.2;
+          site.glint.visible = false;
+          span(winchRope, boat.x, 12, boat.y, dig.x, Math.min(8, -floor + rise + site.top * size), dig.y, .7);
+          if (u >= 1) {
+            site.lift = undefined;
+            site.prize.visible = false;
+            winchRope.visible = false;
+            splash(dig.x, dig.y, 13, 30);
+            spray(dig.x, dig.y, 16, 6, 12);
+          }
+        } else if (!dig.done) {
+          site.prize.position.set(0, dig.progress * 3 / size, 0);
+          site.prize.rotation.z = dig.working ? Math.sin(time * 15) * .035 : 0;
+          site.glint.visible = true;
+          site.glint.position.set(0, site.top + 2, 0);
+          site.glint.scale.setScalar((1.6 + 1.1 * Math.sin(time * 2.3 + site.phase) ** 2) * (.45 + .55 * tell));
+        } else {
+          site.prize.visible = site.glint.visible = false;
+        }
+        if (tell < .03 || dig.done) continue;
+        // What gives it away from above: air coming up in a thin column, rings where it breaks the surface,
+        // and over a wreck a few planks that never quite drift off.
+        for (let k = 0; k < 6; k++) {
+          const mesh = bubbles[nBubble++];
+          if (!mesh) break;
+          const u = (time * .3 + k / 6 + site.phase) % 1;
+          mesh.visible = true;
+          mesh.position.set(dig.x + Math.sin(time * 1.9 + k * 2.1) * (2 + u * 5), -floor + site.top + (floor - site.top - 1) * u, dig.y + Math.cos(time * 1.6 + k * 1.3) * (2 + u * 5));
+          mesh.scale.setScalar((1 + u * 1.7) * tell);
+        }
+        if (pulse) ripple(dig.x + Math.sin(time * 3.1 + site.phase) * 7, dig.y + Math.cos(time * 2.7 + site.phase) * 7, 10, 1.6, .5 * tell);
+        if (dig.kind === 'wreck') for (let k = 0; k < 4; k++) {
+          const mesh = flotsam[nPlank++];
+          if (!mesh) break;
+          const a = site.phase + k * 1.7 + time * .05, d = 22 + k * 6;
+          mesh.visible = true;
+          mesh.position.set(dig.x + Math.cos(a) * d, .35 + Math.sin(time * 1.8 + k) * .45, dig.y + Math.sin(a) * d);
+          mesh.rotation.set(Math.sin(time * 1.2 + k) * .12, a * 2 + k, 0);
+          mesh.scale.set((8 + k * 3) * tell, 1.1, 2.8 * tell);
+        }
+      }
+      for (let i = nBubble; i < bubbles.length; i++) bubbles[i].visible = false;
+      for (let i = nPlank; i < flotsam.length; i++) flotsam[i].visible = false;
+      for (const [id, site] of sites) {
+        if (live.has(id)) continue;
+        scene.remove(site.group);
+        site.own.forEach(geometry => geometry.dispose());
+        sites.delete(id);
+      }
+      // The winch: a line lowered from the boat to the find, and the bottom stirred up around it.
+      work += ((busy ? 1 : 0) - work) * (1 - Math.exp(-dt * (busy ? 2.4 : 5)));
+      const lifting = [...sites.values()].some(site => site.lift !== undefined);
+      hook.visible = false;
+      if (busy) {
+        const { dig, site, floor } = busy, endY = 12 + (-floor + site.top * site.group.scale.x - 12) * Math.min(1, work * 1.25);
+        span(winchRope, boat.x, 12, boat.y, dig.x, endY, dig.y, .7);
+        hook.visible = true;
+        hook.position.set(dig.x, endY, dig.y);
+        hook.scale.setScalar(2.4);
+        if (pulse) ripple(boat.x + (dig.x - boat.x) * .5, boat.y + (dig.y - boat.y) * .5, 9, .9, .5);
+        mud.forEach((mesh, k) => {
+          const u = (time * .45 + k / mud.length) % 1, a = k * 2.4 + site.phase;
+          mesh.visible = work > .08;
+          mesh.position.set(dig.x + Math.cos(a) * (5 + u * 24), -floor + 3 + u * 13, dig.y + Math.sin(a) * (5 + u * 24));
+          mesh.scale.setScalar((5 + u * 15) * work * Math.sin(Math.PI * u) ** .4 + .01);
+        });
+      } else {
+        if (!lifting) winchRope.visible = false;
+        mud.forEach(mesh => { mesh.visible = false; });
+      }
+    }
     // ---- what is under the boat ---------------------------------------------------------------------------------------
     // Awake, it keeps a ring of arms standing in the water around itself. Asleep, all it gives away is a few bubbles.
     const arms = pool(7, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
@@ -646,11 +1003,14 @@
     }
 
     function update(state, speciesInfo, time, dt, ax, az, world) {
+      clock = time;
       keepWaters(world, state.boat.x, state.boat.y);
       keepIslands(state, time, dt);
       keepLandmarks(state, ax, az);
       keepBirds(time, dt, ax, az);
       keepShots(state, time, dt);
+      keepNet(state, time, dt);
+      keepDigs(state, time, dt, ax, az);
       keepSleepers(state, speciesInfo, time, dt, ax, az);
     }
 

@@ -21,6 +21,7 @@
   let ready = false;
   let saveRequested = false;
   let rightDown = false;
+  let winching = false;
   let currentPoint = null;
   let audioContext;
   let audioGain;
@@ -103,9 +104,13 @@
       treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
+      throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
+      dig:[[98,70,.5,.12],[147,110,.6,.07]], excavate:[[330,330,.12,.12],[440,440,.12,.12],[554,554,.12,.12],[659,659,.14,.13],[880,880,.7,.14]],
     };
     const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
-    const notes = palettes[event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
+    if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
+    const notes = palettes[event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * .09;
@@ -123,11 +128,43 @@
     }
   }
 
+  // The gun's report: a crack of filtered noise over a falling thump. Broadsides ripple, one report a gun.
+  let crack;
+  function thump(strength, guns) {
+    const rate = audioContext.sampleRate;
+    if (!crack) {
+      crack = audioContext.createBuffer(1, rate * .3, rate);
+      const samples = crack.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (rate * .05));
+    }
+    for (let k = 0; k < Math.min(guns, 5); k++) {
+      const at = audioContext.currentTime + k * .03, level = strength * (k ? .5 : 1);
+      const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), fader = audioContext.createGain();
+      noise.buffer = crack;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, at);
+      filter.frequency.exponentialRampToValueAtTime(260, at + .2);
+      fader.gain.setValueAtTime(level * .55, at);
+      fader.gain.exponentialRampToValueAtTime(.0001, at + .26);
+      noise.connect(filter).connect(fader).connect(audioGain);
+      noise.start(at);
+      const body = audioContext.createOscillator(), swell = audioContext.createGain();
+      body.frequency.setValueAtTime(150, at);
+      body.frequency.exponentialRampToValueAtTime(38, at + .22);
+      swell.gain.setValueAtTime(.0001, at);
+      swell.gain.exponentialRampToValueAtTime(level * .6, at + .008);
+      swell.gain.exponentialRampToValueAtTime(.0001, at + .3);
+      body.connect(swell).connect(audioGain);
+      body.start(at);
+      body.stop(at + .33);
+    }
+  }
+
   function onEvent(event) {
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -145,6 +182,7 @@
 
   function resetInput() {
     held.clear();
+    winching = false;
     rightDown = false;
     if (hud?.radialActive()) hud.setRadial(false);
   }
@@ -152,13 +190,16 @@
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
+    else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.line) world.fish();
     else world.cast(at.x, at.y);
   }
 
-  function switchTool() {
-    const next = world.state.tool === 'gun' ? 'rod' : 'gun';
-    if (next === 'gun' && world.state.line) world.interact('cancelLine', '');
+  // Scroll down goes rod, net, gun and round again; scroll up goes the other way. The net is not in the cycle until level 3.
+  function switchTool(step = 1) {
+    const tools = world.state.level >= globalThis.HushWorld.NET_LEVEL ? ['rod', 'net', 'gun'] : ['rod', 'gun'];
+    const next = tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length];
+    if (next !== 'rod' && world.state.line) world.interact('cancelLine', '');
     world.interact('setTool', next);
     playSound({type: next === 'gun' ? 'gun' : 'tool'});
   }
@@ -211,7 +252,7 @@
     event.preventDefault();
     if (performance.now() < wheelAt) return;
     wheelAt = performance.now() + 220;
-    switchTool();
+    switchTool(event.deltaY);
   }, {passive:false});
 
   window.addEventListener('keydown', event => {
@@ -222,6 +263,8 @@
       event.preventDefault();
       held.add(event.code);
     }
+    // E works the winch for as long as it is held (see maintainDigs in world.js).
+    if (event.code === 'KeyE') { event.preventDefault(); winching = true; }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
       event.preventDefault();
       const {x, y, angle} = world.state.boat;
@@ -232,9 +275,9 @@
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
     const {x, y, angle} = world.state.boat;
-    act(world.state.tool === 'gun' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
+    act(world.state.tool !== 'rod' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
-  window.addEventListener('keyup', event => { held.delete(event.code); });
+  window.addEventListener('keyup', event => { held.delete(event.code); if (event.code === 'KeyE') winching = false; });
 
   let previousTime;
   let autosave = 0;
@@ -245,7 +288,7 @@
       let x = 0;
       let y = 0;
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
-      const axes = {x:Math.sign(x), y:Math.sign(y)};
+      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching};
       const steps = Math.max(1, Math.ceil(dt / .054));
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }

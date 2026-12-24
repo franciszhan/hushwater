@@ -77,15 +77,10 @@
   outline: 2px solid var(--h-brass); outline-offset: 3px;
 }
 #hush-hud .hud-icon-control, .hud-dialog .hud-icon-control { display: grid; place-items: center; padding: 0; min-width: 39px; }
-.hud-vitals, .hud-boss { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 9px; border: 1px solid #d3e4ce30; border-radius: 3px; background: #132e32be; }
-.hud-vitals > svg, .hud-boss > div > svg { color: var(--h-sage); }
-.hud-vital { flex: 1; }
-.hud-vital > div:first-child { display: flex; align-items: center; justify-content: space-between; color: #e3ead2; text-transform: uppercase; font: 9px/1.4 var(--h-mono); letter-spacing: .13em; }
-#hud-hull-count { font: 9px/1.2 var(--h-mono); letter-spacing: .01em; color: #cfe6d4; }
+.hud-boss { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 9px; border: 1px solid #d3e4ce30; border-radius: 3px; background: #132e32be; }
+.hud-boss > div > svg { color: var(--h-sage); }
 .hud-meter { height: 3px; margin: 4px 0 1px; background: #bacb9d26; position: relative; }
 .hud-meter i { position: absolute; inset: 0; display: block; background: var(--h-sage); box-shadow: 0 0 6px #acd9bb5c; transform: scaleX(1); transform-origin: left; transition: transform .2s ease, background .2s ease; }
-.hud-vitals.hud-hull-low { border-color: #df8c744f; }
-.hud-vitals.hud-hull-low .hud-meter i { background: var(--h-coral); }
 .hud-boss { display: grid; gap: 0; border-color: #e693705e; }
 .hud-boss > div:first-child { display: flex; align-items: center; gap: 5px; color: var(--h-coral); font: 11px var(--h-mono); letter-spacing: .08em; }
 #hush-hud .hud-boss svg { width: 15px; height: 15px; color: var(--h-coral); }
@@ -322,13 +317,11 @@
 .hud-chart-label > :not(#hud-chart-depth) { display: none !important; }
 
 /* Level, tool in hand, the result card and the boat yard */
-.hud-rank { align-items: center; gap: 8px; }
-.hud-rank b { color: var(--h-brass); font: 600 11px/1 var(--h-mono); letter-spacing: .06em; white-space: nowrap; }
-.hud-rank .hud-meter i { background: var(--h-brass); }
 .hud-tool { display: flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid #d4dfa341; border-radius: 99px; background: #10282bd9; color: #f7edcf; font: 600 12px/1.2 var(--h-sans); }
 .hud-tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .hud-tool kbd { color: var(--h-muted); font: 10px/1 var(--h-mono); }
 .hud-tool[data-tool="gun"] { border-color: #e69370a8; color: #ffd9c6; }
+.hud-tool[data-tool="net"] { border-color: #8fd8c8a8; color: #d6f5ec; }
 .hud-result {
   position: absolute; left: 50%; top: 21%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
   max-width: min(520px, 88vw); padding: 12px 18px 12px 12px; border: 1px solid #e9c58590; border-radius: 4px;
@@ -355,3 +348,54 @@
 .hud-boat > b { color: var(--h-brass); font: 11px/1 var(--h-mono); }
 .hud-boat-locked { opacity: .55; }
 .hud-boat-current .hud-row-name { color: var(--h-brass); }
+
+/* Hull and level, top left: two thin bars that sit on the painting without boxing it in. */
+.hud-gauge { display: grid; gap: 5px; width: clamp(150px, 15vw, 210px); padding: 7px 10px 8px; border-radius: 4px; background: linear-gradient(90deg,#0d2529a6,#0d252940); text-shadow: 0 1px 4px #021c25d0; }
+.hud-bar { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 7px; color: #dcebd9; font: 10px/1 var(--h-mono); }
+#hush-hud .hud-bar > svg { width: 15px; height: 15px; color: var(--h-sage); opacity: .9; }
+.hud-bar > b { color: var(--h-brass); font: 600 10px/1 var(--h-mono); letter-spacing: .04em; white-space: nowrap; grid-column: 1 / 2; }
+.hud-bar-level { grid-template-columns: auto 1fr auto; }
+.hud-bar output { font-variant-numeric: tabular-nums; opacity: .86; }
+.hud-bar .hud-meter { height: 4px; margin: 0; border-radius: 3px; overflow: hidden; background: #d8e6cf2e; }
+.hud-bar-level .hud-meter { height: 3px; }
+.hud-bar .hud-meter i { border-radius: 3px; box-shadow: none; opacity: .92; }
+.hud-bar-level .hud-meter i { background: var(--h-brass); }
+.hud-bar-level output { color: #e0d3aa; }
+.hud-gauge.hud-hull-low .hud-bar-hull .hud-meter i { background: var(--h-coral); }
+.hud-gauge.hud-hull-low .hud-bar-hull > svg { color: var(--h-coral); }
+.hud-gauge.hud-hit .hud-bar-hull { animation: hud-hull-hit .5s ease-out; }
+.hud-gauge.hud-hit .hud-bar-hull .hud-meter { animation: hud-hull-glow .5s ease-out; }
+@keyframes hud-hull-hit { 0% { transform: translateX(0); } 20% { transform: translateX(-4px); } 45% { transform: translateX(3px); } 70% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+@keyframes hud-hull-glow { 0% { background: #ffd0bcd9; box-shadow: 0 0 12px #f2a78cc0; } 100% { background: #d8e6cf2e; box-shadow: 0 0 0 #f2a78c00; } }
+
+/* The winch, while something is being raised. */
+.hud-dig { display: grid; grid-template-columns: auto auto minmax(90px,150px) auto; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid #e5c78a70; border-radius: 99px; background: #10282bd9; color: #f4e6bd; font: 600 12px/1.2 var(--h-sans); }
+#hush-hud .hud-dig > svg { width: 15px; height: 15px; color: var(--h-brass); }
+.hud-dig .hud-meter { height: 4px; margin: 0; border-radius: 3px; overflow: hidden; }
+.hud-dig .hud-meter i { background: var(--h-brass); border-radius: 3px; transition: transform .12s linear; }
+.hud-dig output { color: var(--h-muted); font: 10px/1 var(--h-mono); min-width: 28px; text-align: right; }
+.hud-dig.hud-dig-idle { border-color: #d4dfa341; color: var(--h-muted); }
+
+/* What a thing costs and when it opens: each part is its own chip, dimmed while it is still out of reach. */
+.hud-cost-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.hud-cost { padding: 1px 6px; border: 1px solid #e5c78a55; border-radius: 99px; color: #ecdcae; font: 10px/1.5 var(--h-mono); white-space: nowrap; }
+.hud-cost.hud-cost-short { border-color: #b9cec32e; color: #9fb3a9; opacity: .75; }
+.hud-cost.hud-cost-level { border-color: #a8d7be70; color: #c9ecd8; }
+.hud-cost.hud-cost-level.hud-cost-short { border-color: #e6937066; color: #e5ab95; opacity: 1; }
+.hud-row.hud-locked .hud-row-name, .hud-row.hud-locked .hud-row-sub { opacity: .55; }
+.hud-result-list { margin: 2px 0 0; padding: 0; list-style: none; color: var(--h-muted); font-size: 12px; }
+.hud-result-list b { color: #f5edcf; font-weight: 600; }
+.hud-result-list em { color: #ffe08a; font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.hud-result-find { flex: none; width: 74px; height: 74px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(#5a6d4a,#173c3c); color: #ffe08a; }
+#hush-hud .hud-result-find svg { width: 36px; height: 36px; stroke-width: 1.2; }
+.hud-curio { display: grid; gap: 1px; padding: 6px 0; border-bottom: 1px solid #a4c0ab34; }
+.hud-curio:last-child { border-bottom: none; }
+.hud-curio b { color: #f5edcf; font-size: 13px; }
+.hud-curio span { color: var(--h-muted); font-size: 11px; }
+.hud-curio.hud-curio-missing b { color: #9fb3a9; font-weight: 400; }
+@media (max-width: 700px) {
+  .hud-gauge { width: 132px; padding: 5px 7px; }
+  .hud-bar output { display: none; }
+  .hud-bar { grid-template-columns: 18px 1fr; }
+  .hud-bar-level { grid-template-columns: auto 1fr; }
+}

@@ -36,9 +36,10 @@
   const button = (name, action, id, { primary = false, disabled = false } = {}) =>
     '<button type="button" class="hud-action' + (primary ? ' hud-primary' : '') + '" data-hud-action="' + action +
     '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + attr(name) + '</button>';
-  const row = (title, subtitle, actions = "") =>
-    '<div class="hud-row hud-row-choices"><div><div class="hud-row-name">' + attr(title) + '</div>' +
-    (subtitle ? '<span class="hud-row-sub">' + attr(subtitle) + '</span>' : '') +
+  // `extra` is ready-made HTML that goes under the subtitle (cost chips); `tone` adds a class to the row.
+  const row = (title, subtitle, actions = "", extra = "", tone = "") =>
+    '<div class="hud-row hud-row-choices' + (tone ? ' ' + tone : '') + '"><div><div class="hud-row-name">' + attr(title) + '</div>' +
+    (subtitle ? '<span class="hud-row-sub">' + attr(subtitle) + '</span>' : '') + extra +
     '</div>' + (actions ? '<div class="hud-row-actions">' + actions + '</div>' : '') + '</div>';
   const definition = (label, value) => value ? '<dt>' + attr(label) + '</dt><dd>' + attr(value) + '</dd>' : "";
 
@@ -159,8 +160,57 @@
       showResult('<div class="hud-result-info"><div class="hud-eyebrow">No catch</div><strong>' + attr(title) + '</strong><p>' + attr(tip) + '</p></div>', "fail", 2.6);
     }
 
+    // One card for the whole haul: the first kind pictured, the rest listed under it.
+    function haul(e) {
+      const { species, materials } = catalog();
+      if (!e.count) {
+        const torn = e.torn?.[0];
+        showResult('<div class="hud-result-info"><div class="hud-eyebrow">Fishing net</div><strong>' + (torn ? "Tore through" : "Nothing in the net") + '</strong><p>' +
+          attr(torn ? "The " + torn + " is too big or too strong for a net. It needs a rod." : "Throw it over small fish that have come up near the surface.") + '</p></div>', "fail", 2.4);
+        return;
+      }
+      const lead = e.caught[0];
+      const total = {};
+      for (const got of e.caught) for (const [id, n] of got.gained) total[id] = (total[id] || 0) + n;
+      const gains = Object.entries(total).map(([id, n]) => '<span class="hud-mat"><strong>+' + n + '</strong>' + attr(fieldName(materials[id], id)) + '</span>').join("") +
+        '<span class="hud-mat"><strong>+' + (e.xp || 0) + '</strong>experience</span>';
+      const lines = e.caught.slice(0, 4).map((got) => '<li><b>' + attr(species[got.species]?.name || got.species) + '</b> ×' + got.count +
+        (got.first ? ' <em>new</em>' : '') + (got.shiny ? ' <em>shiny</em>' : '') + '</li>').join("") +
+        (e.caught.length > 4 ? '<li>and ' + (e.caught.length - 4) + ' more kinds</li>' : '');
+      const fresh = e.caught.some((got) => got.first || got.shiny);
+      showResult('<div class="hud-result-art">' + picture(lead.species) + '</div><div class="hud-result-info"><div class="hud-eyebrow">In the net · ' + e.count + ' caught</div>' +
+        '<strong>' + attr(species[lead.species]?.name || "") + (e.count > lead.count ? ' +' + (e.count - lead.count) + ' more' : lead.count > 1 ? ' ×' + lead.count : '') + '</strong>' +
+        (e.caught.length > 1 ? '<ul class="hud-result-list">' + lines + '</ul>' : '') + '<div class="hud-mat-list">' + gains + '</div>' +
+        (e.torn?.length ? '<p>The ' + attr(e.torn[0]) + ' tore through. It needs a rod.</p>' : '') + '</div>', fresh ? "first" : "catch", fresh ? 4.4 : 3.2);
+      const pet = e.caught.find((got) => species[got.species]?.companion && !getWorld().state.tamed[got.species]);
+      if (pet) takeCatch(pet.species);
+    }
+
+    // What the winch brought up.
+    function unearth(e) {
+      const { materials, curios, digKinds } = catalog();
+      const curio = curios?.[e.curio];
+      const gains = '<span class="hud-mat"><strong>+' + e.crowns + '</strong>crowns</span>' +
+        (e.gained || []).map(([id, n]) => '<span class="hud-mat"><strong>+' + n + '</strong>' + attr(fieldName(materials[id], id)) + '</span>').join("") +
+        '<span class="hud-mat"><strong>+' + (e.xp || 0) + '</strong>experience</span>';
+      showResult('<div class="hud-result-find">' + icons(curio ? "spark" : "winch") + '</div><div class="hud-result-info">' +
+        (curio ? '<span class="hud-result-tag">Curio · kept in the boat yard</span>' : '') +
+        '<div class="hud-eyebrow">' + attr(digKinds?.[e.kind]?.name || "From the sea floor") + ' · raised</div>' +
+        '<strong>' + attr(curio ? curio.name : "Brought up from the bottom") + '</strong>' + (curio ? '<p>' + attr(curio.description) + '</p>' : '') +
+        '<div class="hud-mat-list">' + gains + '</div></div>', curio ? "first" : "catch", curio ? 5.2 : 3.6);
+    }
+
     function event(e) {
       if (!e) return;
+      if (e.type === "damage") {
+        // The hull bar jolts when the hull is hit.
+        const gauge = el("hud-vitals");
+        gauge.classList.remove("hud-hit");
+        void gauge.offsetWidth;
+        gauge.classList.add("hud-hit");
+      }
+      if (e.type === "net") return haul(e);
+      if (e.type === "excavate") return unearth(e);
       if (e.type === "catch") {
         celebrate(e);
         const fish = catalog().species?.[e.species];
@@ -172,6 +222,7 @@
       } else if (e.message && !["cast", "bite", "tug", "passive"].includes(e.type)) {
         const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
         const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain", "treasure"].includes(e.type);
+        if (e.type === "dig") return;
         toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
       }
     }
@@ -206,16 +257,34 @@
       const hullLabel = Math.ceil(b.hull) + " / " + b.maxHull;
       if (el("hud-hull-count").textContent !== hullLabel) el("hud-hull-count").textContent = hullLabel;
       el("hud-hull-meter").style.transform = "scaleX(" + hull + ")";
-      el("hud-hull-meter").closest(".hud-vitals").classList.toggle("hud-hull-low", hull < 0.4);
+      el("hud-vitals").classList.toggle("hud-hull-low", hull < 0.4);
       dockButton.classList.toggle("hud-at-port", w.atPort());
-      const floor = (s.level - 1) ** 2 * 25, next = s.level ** 2 * 25;
+      const { xpForLevel, MAX_LEVEL, NET_LEVEL } = catalog();
+      const top = s.level >= MAX_LEVEL, floor = xpForLevel(s.level), next = xpForLevel(s.level + 1);
       if (el("hud-level").textContent !== String(s.level)) el("hud-level").textContent = s.level;
-      el("hud-xp-meter").style.transform = "scaleX(" + (s.level >= 30 ? 1 : clamp((s.xp - floor) / (next - floor), 0, 1)) + ")";
+      el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / (next - floor), 0, 1)) + ")";
+      const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor);
+      if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       const tool = el("hud-tool");
       if (tool.dataset.tool !== s.tool) {
         tool.dataset.tool = s.tool;
-        el("hud-tool-icon").setAttribute("href", "#h-icon-" + (s.tool === "gun" ? "harpoon" : "hook"));
-        el("hud-tool-name").textContent = s.tool === "gun" ? "Ship's gun" : "Fishing rod";
+        el("hud-tool-icon").setAttribute("href", "#h-icon-" + (s.tool === "gun" ? "harpoon" : s.tool === "net" ? "net" : "hook"));
+        el("hud-tool-name").textContent = s.tool === "gun" ? "Ship's gun" : s.tool === "net" ? "Fishing net" : "Fishing rod";
+      }
+      const hasNet = s.level >= NET_LEVEL;
+      if (root.dataset.net !== String(hasNet)) {
+        root.dataset.net = hasNet;
+        el("hud-guide-tools").innerHTML = "<kbd>Scroll</kbd> " + (hasNet ? "Rod / net / gun" : "Rod / gun");
+      }
+      // The winch: a bar while something is under the hull, filling while E is held.
+      const site = s.digging || s.digSite;
+      el("hud-dig").hidden = !site;
+      if (site) {
+        el("hud-dig").classList.toggle("hud-dig-idle", !s.digging);
+        const digName = (catalog().digKinds?.[site.kind]?.name || "Something below") + (s.digging ? " · raising" : site.progress > 0 ? " · paused" : "");
+        if (el("hud-dig-name").textContent !== digName) el("hud-dig-name").textContent = digName;
+        el("hud-dig-meter").style.transform = "scaleX(" + clamp(site.progress, 0, 1) + ")";
+        el("hud-dig-count").textContent = Math.round(site.progress * 100) + "%";
       }
       el("hud-boss").hidden = !s.boss?.active;
       if (s.boss?.active) {
@@ -226,8 +295,11 @@
       if (s.line?.phase === "bite") showPrompt("A bite! Click to hook", "spark", "hud-biting");
       else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
       else if (s.sinking) showPrompt("The boat is going down", "wave", "hud-danger");
-      else if (s.tool === "gun") showPrompt(s.reload > 0 ? "Reloading…" : "Click to fire · scroll for the rod", "harpoon", s.boss?.active ? "hud-danger" : "");
+      else if (s.tool === "gun") showPrompt(s.reload < 1 ? "Reloading…" : "Click to fire · scroll for the rod", "harpoon", s.boss?.active ? "hud-danger" : "");
       else if (s.boss?.active || s.shots?.some((shot) => shot.enemy)) showPrompt("Under fire · scroll to the gun and click to shoot", "harpoon", "hud-danger");
+      else if (s.digging) showPrompt("Raising it · keep holding E and keep the boat still", "winch");
+      else if (s.digSite && !s.line) showPrompt(s.digSite.progress > 0 ? "Hold E to go on raising it" : "Something lies on the bottom here · hold E to raise it", "winch");
+      else if (s.tool === "net") showPrompt(s.net ? "The net is out…" : s.netReady < 1 ? "Hauling the net back in…" : "Click to throw the net over small fish", "net");
       else if (s.line) showPrompt("Wait for the splash, then click", "hook");
       else if (s.blocked) showPrompt("The current here is too strong for this hull", "lock");
       else if (w.atPort()) showPrompt("Outfitter O · Boat yard B", "anchor");
@@ -377,6 +449,17 @@
       ).join(" · ");
     }
 
+    // The same price as chips: the level it needs first, then each material, each dimmed while the player is short of it.
+    function costs(cost, s, level) {
+      const chips = Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) => {
+        const have = id === "credits" ? s.credits : s.materials[id] || 0;
+        return '<span class="hud-cost' + (have >= count ? '' : ' hud-cost-short') + '" title="You have ' + have + '">' + count + ' ' +
+          attr(id === "credits" ? (count === 1 ? "crown" : "crowns") : fieldName(catalog().materials[id], id)) + '</span>';
+      });
+      if (level > 1) chips.unshift('<span class="hud-cost hud-cost-level' + (s.level >= level ? '' : ' hud-cost-short') + '">' + (s.level >= level ? 'Level ' : 'Needs level ') + level + '</span>');
+      return chips.length ? '<div class="hud-cost-list">' + chips.join("") + '</div>' : "";
+    }
+
     function affordability(cost, s) {
       return Object.entries(cost || {}).every(([id, count]) =>
         (id === "credits" ? s.credits : s.materials[id] || 0) >= count
@@ -454,9 +537,12 @@
         const next = item.levels[level];
         const label = next?.name || item.levels[Math.max(0, level - 1)]?.name || item.name;
         const description = next?.description || item.description;
-        return row(label, [description, next && price(next.cost)].filter(Boolean).join(" · "),
-          button(next ? "Fit" : "Fitted", "buyGear", id,
-            { disabled: !next || !atPort || !affordability(next.cost, s) }));
+        const locked = next && s.level < (next.level || 1);
+        const fitted = level > 0 && next ? " · now: " + item.levels[level - 1].name : "";
+        return row(label + (item.levels.length > 1 ? " · " + (next ? level + 1 : level) + " of " + item.levels.length : ""), description + fitted,
+          button(!next ? "Fitted" : locked ? "Level " + next.level : "Fit", "buyGear", id,
+            { primary: Boolean(next) && !locked && atPort && affordability(next.cost, s), disabled: !next || locked || !atPort || !affordability(next.cost, s) }),
+          next ? costs(next.cost, s, next.level) : "", locked ? "hud-locked" : "");
       }).join("");
       return html;
     }
@@ -465,11 +551,12 @@
       const s = w.state;
       const { boats } = catalog();
       const atPort = w.atPort();
-      const floor = (s.level - 1) ** 2 * 25, next = s.level ** 2 * 25;
+      const { xpForLevel, MAX_LEVEL, curios } = catalog();
+      const floor = xpForLevel(s.level), next = xpForLevel(s.level + 1);
       const traits = (b) => [b.speed !== 1 && "speed ×" + b.speed, b.hull && "hull +" + b.hull, b.luck && "catch +" + Math.round(b.luck * 100) + "%",
         b.guns > 1 && b.guns + " guns", b.power && "shot +" + b.power, b.quiet && "quiet"].filter(Boolean).join(" · ");
       let html = money(s) + '<div class="hud-level-card"><strong>Level ' + s.level + '</strong><span>' +
-        (s.level >= 30 ? "Every hull is open to you." : (s.xp - floor) + " / " + (next - floor) + " to level " + (s.level + 1) + " · catch, discover and sink things to level up") +
+        (s.level >= MAX_LEVEL ? "Every hull and every gun is open to you." : Math.floor(s.xp - floor) + " / " + (next - floor) + " to level " + (s.level + 1) + " · catch, discover, raise and sink things to level up") +
         '</span></div>';
       if (!atPort) html += '<div class="hud-port-tip">' + icons("anchor") + '<span>Boats are built and launched at the mooring or at a trader\'s landing.</span></div>';
       html += '<h2>Hulls</h2>' + boats.list.map((b) => {
@@ -479,11 +566,16 @@
           : locked ? button("Level " + b.level, "buyBoat", b.id, { disabled: true })
           : button("Build", "buyBoat", b.id, { primary: true, disabled: !atPort || !affordability(b.cost, s) });
         return '<div class="hud-boat' + (current ? ' hud-boat-current' : locked ? ' hud-boat-locked' : '') + '"><b>' + b.level + '</b>' +
-          row(b.name, [b.blurb, traits(b), !owned && price(b.cost)].filter(Boolean).join(" · "), control) + '</div>';
+          row(b.name, [b.blurb, traits(b)].filter(Boolean).join(" · "), control, owned ? "" : costs(b.cost, s, b.level)) + '</div>';
       }).join("");
       html += '<h2>Decorations · ' + (s.materials.glimmer || 0) + ' glimmer</h2><p class="hud-dim">Glimmer comes only from shiny creatures: the bright, wrong-coloured ones.</p>' +
         Object.entries(boats.decos).map(([id, d]) => row(d.name, d.blurb + (s.decos[id] ? "" : " · " + price(d.cost)),
           s.decos[id] ? button(s.wearing[id] ? "Take off" : "Put on", "wearDeco", id) : button("Craft", "buyDeco", id, { primary: true, disabled: !affordability(d.cost, s) }))).join("");
+      // What the winch has brought up. The ones not found yet are only counted.
+      const kept = Object.keys(curios || {}).filter((id) => s.curios?.[id]);
+      html += '<h2>Curios · ' + kept.length + ' of ' + Object.keys(curios || {}).length + '</h2>' +
+        (kept.length ? kept.map((id) => '<div class="hud-curio"><b>' + attr(curios[id].name) + '</b><span>' + attr(curios[id].description) + '</span></div>').join("")
+          : '<p class="hud-dim">Wrecks, caches and relics lie on the sea floor. Bubbles on the surface give them away: stop over one and hold E.</p>');
       return html;
     }
 
@@ -621,7 +713,7 @@
           audioEnabled ? "on" : "off", "audio", "Sound");
       }
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
-        definition("Click / Space", "Rod: cast, then click again when the float goes under. Gun: fire at the cursor") + definition("Scroll", "Switch between rod and gun") +
+        definition("Click / Space", "Rod: cast, then click again when the float goes under. Net: throw it over small fish. Gun: fire at the cursor") + definition("Scroll", "Switch between rod, net (from level 3) and gun") + definition("Hold E", "Work the winch over something on the sea floor") +
         definition("Hold RMB / Q", "Quick tackle / open tackle") + definition("I / O", "Cargo hold / outfitter") +
         definition("J / B", "Field journal / boat yard") + definition("F", "Fire the ship's gun whatever is in hand") +
         definition("V", "Switch art style") + definition("Esc", "Close a panel or reel in") + '</dl>';
@@ -660,10 +752,10 @@
     function signature(w) {
       const s = w.state;
       if (openPanel === "hold") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.companion]);
-      if (openPanel === "dock") return JSON.stringify([w.atPort(), s.inventory, s.materials, s.credits, s.gear, s.bait, Math.ceil(s.boat.hull)]);
+      if (openPanel === "dock") return JSON.stringify([w.atPort(), s.inventory, s.materials, s.credits, s.gear, s.bait, Math.ceil(s.boat.hull), s.level]);
       if (openPanel === "tackle") return JSON.stringify([s.bait, s.equippedBait, s.gear.rod, s.equippedRod]);
       if (openPanel === "journal") return JSON.stringify([s.known, s.seen, s.gear.sounder]);
-      if (openPanel === "boat") return JSON.stringify([w.atPort(), s.materials, s.credits, s.level, s.boatId, s.boats, s.decos, s.wearing]);
+      if (openPanel === "boat") return JSON.stringify([w.atPort(), s.materials, s.credits, s.level, s.boatId, s.boats, s.decos, s.wearing, s.curios]);
       return "";
     }
 

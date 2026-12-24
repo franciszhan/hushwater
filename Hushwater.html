@@ -93,15 +93,10 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   outline: 2px solid var(--h-brass); outline-offset: 3px;
 }
 #hush-hud .hud-icon-control, .hud-dialog .hud-icon-control { display: grid; place-items: center; padding: 0; min-width: 39px; }
-.hud-vitals, .hud-boss { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 9px; border: 1px solid #d3e4ce30; border-radius: 3px; background: #132e32be; }
-.hud-vitals > svg, .hud-boss > div > svg { color: var(--h-sage); }
-.hud-vital { flex: 1; }
-.hud-vital > div:first-child { display: flex; align-items: center; justify-content: space-between; color: #e3ead2; text-transform: uppercase; font: 9px/1.4 var(--h-mono); letter-spacing: .13em; }
-#hud-hull-count { font: 9px/1.2 var(--h-mono); letter-spacing: .01em; color: #cfe6d4; }
+.hud-boss { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 9px; border: 1px solid #d3e4ce30; border-radius: 3px; background: #132e32be; }
+.hud-boss > div > svg { color: var(--h-sage); }
 .hud-meter { height: 3px; margin: 4px 0 1px; background: #bacb9d26; position: relative; }
 .hud-meter i { position: absolute; inset: 0; display: block; background: var(--h-sage); box-shadow: 0 0 6px #acd9bb5c; transform: scaleX(1); transform-origin: left; transition: transform .2s ease, background .2s ease; }
-.hud-vitals.hud-hull-low { border-color: #df8c744f; }
-.hud-vitals.hud-hull-low .hud-meter i { background: var(--h-coral); }
 .hud-boss { display: grid; gap: 0; border-color: #e693705e; }
 .hud-boss > div:first-child { display: flex; align-items: center; gap: 5px; color: var(--h-coral); font: 11px var(--h-mono); letter-spacing: .08em; }
 #hush-hud .hud-boss svg { width: 15px; height: 15px; color: var(--h-coral); }
@@ -338,13 +333,11 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-chart-label > :not(#hud-chart-depth) { display: none !important; }
 
 /* Level, tool in hand, the result card and the boat yard */
-.hud-rank { align-items: center; gap: 8px; }
-.hud-rank b { color: var(--h-brass); font: 600 11px/1 var(--h-mono); letter-spacing: .06em; white-space: nowrap; }
-.hud-rank .hud-meter i { background: var(--h-brass); }
 .hud-tool { display: flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid #d4dfa341; border-radius: 99px; background: #10282bd9; color: #f7edcf; font: 600 12px/1.2 var(--h-sans); }
 .hud-tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .hud-tool kbd { color: var(--h-muted); font: 10px/1 var(--h-mono); }
 .hud-tool[data-tool="gun"] { border-color: #e69370a8; color: #ffd9c6; }
+.hud-tool[data-tool="net"] { border-color: #8fd8c8a8; color: #d6f5ec; }
 .hud-result {
   position: absolute; left: 50%; top: 21%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
   max-width: min(520px, 88vw); padding: 12px 18px 12px 12px; border: 1px solid #e9c58590; border-radius: 4px;
@@ -372,6 +365,56 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-boat-locked { opacity: .55; }
 .hud-boat-current .hud-row-name { color: var(--h-brass); }
 
+/* Hull and level, top left: two thin bars that sit on the painting without boxing it in. */
+.hud-gauge { display: grid; gap: 5px; width: clamp(150px, 15vw, 210px); padding: 7px 10px 8px; border-radius: 4px; background: linear-gradient(90deg,#0d2529a6,#0d252940); text-shadow: 0 1px 4px #021c25d0; }
+.hud-bar { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 7px; color: #dcebd9; font: 10px/1 var(--h-mono); }
+#hush-hud .hud-bar > svg { width: 15px; height: 15px; color: var(--h-sage); opacity: .9; }
+.hud-bar > b { color: var(--h-brass); font: 600 10px/1 var(--h-mono); letter-spacing: .04em; white-space: nowrap; grid-column: 1 / 2; }
+.hud-bar-level { grid-template-columns: auto 1fr auto; }
+.hud-bar output { font-variant-numeric: tabular-nums; opacity: .86; }
+.hud-bar .hud-meter { height: 4px; margin: 0; border-radius: 3px; overflow: hidden; background: #d8e6cf2e; }
+.hud-bar-level .hud-meter { height: 3px; }
+.hud-bar .hud-meter i { border-radius: 3px; box-shadow: none; opacity: .92; }
+.hud-bar-level .hud-meter i { background: var(--h-brass); }
+.hud-bar-level output { color: #e0d3aa; }
+.hud-gauge.hud-hull-low .hud-bar-hull .hud-meter i { background: var(--h-coral); }
+.hud-gauge.hud-hull-low .hud-bar-hull > svg { color: var(--h-coral); }
+.hud-gauge.hud-hit .hud-bar-hull { animation: hud-hull-hit .5s ease-out; }
+.hud-gauge.hud-hit .hud-bar-hull .hud-meter { animation: hud-hull-glow .5s ease-out; }
+@keyframes hud-hull-hit { 0% { transform: translateX(0); } 20% { transform: translateX(-4px); } 45% { transform: translateX(3px); } 70% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+@keyframes hud-hull-glow { 0% { background: #ffd0bcd9; box-shadow: 0 0 12px #f2a78cc0; } 100% { background: #d8e6cf2e; box-shadow: 0 0 0 #f2a78c00; } }
+
+/* The winch, while something is being raised. */
+.hud-dig { display: grid; grid-template-columns: auto auto minmax(90px,150px) auto; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid #e5c78a70; border-radius: 99px; background: #10282bd9; color: #f4e6bd; font: 600 12px/1.2 var(--h-sans); }
+#hush-hud .hud-dig > svg { width: 15px; height: 15px; color: var(--h-brass); }
+.hud-dig .hud-meter { height: 4px; margin: 0; border-radius: 3px; overflow: hidden; }
+.hud-dig .hud-meter i { background: var(--h-brass); border-radius: 3px; transition: transform .12s linear; }
+.hud-dig output { color: var(--h-muted); font: 10px/1 var(--h-mono); min-width: 28px; text-align: right; }
+.hud-dig.hud-dig-idle { border-color: #d4dfa341; color: var(--h-muted); }
+
+/* What a thing costs and when it opens: each part is its own chip, dimmed while it is still out of reach. */
+.hud-cost-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.hud-cost { padding: 1px 6px; border: 1px solid #e5c78a55; border-radius: 99px; color: #ecdcae; font: 10px/1.5 var(--h-mono); white-space: nowrap; }
+.hud-cost.hud-cost-short { border-color: #b9cec32e; color: #9fb3a9; opacity: .75; }
+.hud-cost.hud-cost-level { border-color: #a8d7be70; color: #c9ecd8; }
+.hud-cost.hud-cost-level.hud-cost-short { border-color: #e6937066; color: #e5ab95; opacity: 1; }
+.hud-row.hud-locked .hud-row-name, .hud-row.hud-locked .hud-row-sub { opacity: .55; }
+.hud-result-list { margin: 2px 0 0; padding: 0; list-style: none; color: var(--h-muted); font-size: 12px; }
+.hud-result-list b { color: #f5edcf; font-weight: 600; }
+.hud-result-list em { color: #ffe08a; font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.hud-result-find { flex: none; width: 74px; height: 74px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(#5a6d4a,#173c3c); color: #ffe08a; }
+#hush-hud .hud-result-find svg { width: 36px; height: 36px; stroke-width: 1.2; }
+.hud-curio { display: grid; gap: 1px; padding: 6px 0; border-bottom: 1px solid #a4c0ab34; }
+.hud-curio:last-child { border-bottom: none; }
+.hud-curio b { color: #f5edcf; font-size: 13px; }
+.hud-curio span { color: var(--h-muted); font-size: 11px; }
+.hud-curio.hud-curio-missing b { color: #9fb3a9; font-weight: 400; }
+@media (max-width: 700px) {
+  .hud-gauge { width: 132px; padding: 5px 7px; }
+  .hud-bar output { display: none; }
+  .hud-bar { grid-template-columns: 18px 1fr; }
+  .hud-bar-level { grid-template-columns: auto 1fr; }
+}
 </style>
 </head>
 <body>
@@ -398,11 +441,25 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   <symbol id="h-icon-chevron" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
   <symbol id="h-icon-lock" viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0 1 10 0v4m-12 0h14v10H5Zm7 4v2"/></symbol>
   <symbol id="h-icon-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m12 6 4 6-4 6-4-6 4-6Z"/></symbol>
+  <symbol id="h-icon-net" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 4.5v17M3.5 13h17M6 7l12 12M18 7 6 19M12 4.5 9 1m3 3.5L15 1"/></symbol>
+  <symbol id="h-icon-winch" viewBox="0 0 24 24"><path d="M4 21V5l12-2v4M12 4v6m0 0a2.5 2.5 0 1 0 2.5 2.5M7 15l5 5 5-5H7Zm-3 6h16"/></symbol>
   <symbol id="h-icon-spark" viewBox="0 0 24 24"><path d="M12 2c.7 6.3 3.7 9.3 10 10-6.3.7-9.3 3.7-10 10-.7-6.3-3.7-9.3-10-10 6.3-.7 9.3-3.7 10-10Z"/></symbol>
 </svg>
 <div id="hush-hud" role="region" aria-label="Voyage controls" hidden>
   <div class="hud-shade" aria-hidden="true"></div>
   <div class="hud-navigation">
+    <div id="hud-vitals" class="hud-gauge" role="group" aria-label="Hull and level">
+      <div class="hud-bar hud-bar-hull" title="Hull">
+        <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
+        <div class="hud-meter"><i id="hud-hull-meter"></i></div>
+        <output id="hud-hull-count" aria-label="Hull"></output>
+      </div>
+      <div class="hud-bar hud-bar-level" title="Level and experience to the next one">
+        <b>Lv <output id="hud-level">1</output></b>
+        <div class="hud-meter"><i id="hud-xp-meter"></i></div>
+        <output id="hud-xp-count" aria-label="Experience"></output>
+      </div>
+    </div>
     <div id="hud-radar-wrap" class="hud-radar-wrap" title="Radar. Dots mark shoals, diamonds mark larger creatures, and the anchor marks home.">
       <canvas id="hud-radar" width="168" height="168" role="img" aria-label="Radar showing nearby shoals, creatures and the home dock"></canvas>
       <span class="hud-radar-n" aria-hidden="true">N</span>
@@ -421,17 +478,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       <button class="hud-control" data-hud-panel="journal" aria-keyshortcuts="J" title="Open field journal (J)"><svg><use href="#h-icon-book"/></svg><span>Journal</span><kbd>J</kbd></button>
       <button class="hud-control hud-icon-control" data-hud-panel="settings" aria-label="Options" title="Options"><svg><use href="#h-icon-settings"/></svg></button>
     </div>
-    <div class="hud-vitals">
-      <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
-      <div class="hud-vital">
-        <div><span>Hull</span><output id="hud-hull-count"></output></div>
-        <div class="hud-meter"><i id="hud-hull-meter"></i></div>
-      </div>
-    </div>
-    <div class="hud-vitals hud-rank">
-      <b>Lv <output id="hud-level">1</output></b>
-      <div class="hud-vital"><div class="hud-meter"><i id="hud-xp-meter"></i></div></div>
-    </div>
+
     <div id="hud-boss" class="hud-boss" hidden>
       <div><svg aria-hidden="true"><use href="#h-icon-spark"/></svg><span id="hud-boss-name">Drowncoil</span></div>
       <div class="hud-meter"><i id="hud-boss-meter"></i></div>
@@ -451,12 +498,14 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   </aside>
   <div class="hud-status">
     <div id="hud-toast-list" class="hud-toast-list" aria-live="polite" aria-atomic="false"></div>
+    <div id="hud-dig" class="hud-dig" role="status" hidden><svg aria-hidden="true"><use href="#h-icon-winch"/></svg><span id="hud-dig-name">Winch</span><div class="hud-meter"><i id="hud-dig-meter"></i></div><output id="hud-dig-count"></output></div>
     <div id="hud-prompt" class="hud-prompt" role="status"><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-text">Cast near a shoal</span></div>
     <div id="hud-tool" class="hud-tool"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><span id="hud-tool-name">Fishing rod</span><kbd>Scroll</kbd></div>
     <div class="hud-key-guide" aria-label="Game controls">
       <span><kbd>WASD</kbd> Sail</span><i></i>
-      <span><kbd>Click</kbd> Cast, hook or fire</span><i></i>
-      <span><kbd>Scroll</kbd> Rod / gun</span><i></i>
+      <span><kbd>Click</kbd> Cast, net or fire</span><i></i>
+      <span id="hud-guide-tools"><kbd>Scroll</kbd> Rod / gun</span><i></i>
+      <span><kbd>Hold E</kbd> Raise a find</span><i></i>
       <span><kbd>Hold RMB</kbd> Bait</span>
     </div>
   </div>
@@ -5163,6 +5212,7 @@ three/build/three.module.js:
       amount: 1 + rod + (rare ? 2 : 0), value, salvage: Math.round(value * .5), companion: null, requiredRod: rod,
       size, chance: chance - (rod - 1) * .02, depth: plan === 'crab' || plan === 'star' ? .7 : .5, rare,
       tug: size > 90 ? 2.2 + rod * .6 : undefined, motion: motions[plan], plan, fierce: o.fierce || 0, shoal: o.shoal,
+      palette, look: o,
     };
     paint(id, c => plans[plan](c, palette, o), 40 + index);
   });
@@ -5184,13 +5234,15 @@ three/build/three.module.js:
 })();
 
 // PROTOTYPE - NOT FOR PRODUCTION
-// Thirty hulls, one for each level, and the decorations that shiny catches pay for.
+// Thirty hulls spread over levels 1 to 50, and the decorations that shiny catches pay for.
 // The rules read the numbers; the renderer reads `look`.
 (() => {
   'use strict';
   // speed: multiplier · hull: extra hull points · luck: added to every hooking chance · guns: balls per shot
   // power: added to each ball's damage · quiet: wary creatures let it this much closer (0..1)
   const B = (id, name, blurb, stats, cost, look) => ({ id, name, blurb, speed: 1, hull: 0, luck: 0, guns: 1, power: 0, quiet: 0, ...stats, cost, look });
+  // The level each hull opens at, cheapest first: one a level to begin with, then further apart up to the cap of 50.
+  const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 37, 40, 43, 46, 50];
   const list = [
     B('skiff', 'Reed Skiff', 'The boat you were given. It floats.', {}, {}, {}),
     B('tarred', 'Tarred Skiff', 'The same boat, with the leaks stopped.', { hull: 20 }, { credits: 20, scale: 4 }, { hull: '#6a4a30', trim: '#d9b24a' }),
@@ -5222,7 +5274,7 @@ three/build/three.module.js:
     B('diver', 'Abyss Bell', 'A brass diving bell on a barge. It fishes where the light stops.', { speed: 1.2, hull: 380, luck: .3 }, { credits: 2150, ink: 30, salvage: 40, pearl: 10 }, { long: 1.7, beam: 1.5, hull: '#3a2a20', deck: '#6a5a40', trim: '#d9a83a', bell: true, funnels: 1 }),
     B('dragon', 'Dragon Barque', 'Scaled, gilded, and loud.', { speed: 1.7, hull: 460, guns: 4, power: 3, luck: .1 }, { credits: 2400, scale: 60, pearl: 14, salvage: 40 }, { long: 2.1, beam: 1.3, hull: '#1e6a4a', deck: '#e6c88a', trim: '#f0c03a', sails: 2, cloth: '#e8432a', cannons: 4, dragon: true }),
     B('hushwater', 'The Hushwater', 'The boat the sea is named after. Or the other way round.', { speed: 1.9, hull: 600, guns: 5, power: 4, luck: .3, quiet: .8 }, { credits: 3000, pearl: 24, frost: 20, ink: 30, glimmer: 6 }, { long: 2.2, beam: 1.4, hull: '#12283a', deck: '#d8e8e8', trim: '#7affd8', sails: 3, cloth: '#e8fff8', cannons: 4, lamps: 6, glow: true }),
-  ].map((boat, index) => ({ ...boat, level: index + 1 }));
+  ].map((boat, index) => ({ ...boat, level: LEVELS[index] }));
 
   // Decorations are bought with glimmer, which only shiny catches give.
   const decos = {
@@ -5275,44 +5327,59 @@ three/build/three.module.js:
     glow: { name: "Glow Slug", description: "A faint light for unusual newts and creatures of the deep.", price: 6 },
   };
 
+  // Every gear level names the player level it opens at (`level`) and what it is built from.
   const gear = {
     rod: {
       name: "Fishing rods", description: "A better rod improves your odds and holds a heavier catch.",
       levels: [
-        { name: "Reed Rod", description: "Bread-and-butter tackle for the shelf.", cost: {} },
-        { name: "Spinetip Rod", description: "A stronger line for Mossbacks and Ribbonscales.", cost: { credits: 14, scale: 4 } },
-        { name: "Glassline Rod", description: "A weighted line that can hold a Cairnback.", cost: { credits: 22, scale: 6, fiber: 2 } },
-        { name: "Stormwire Rod", description: "Braided hide and chitin. Holds sharks and crocodiles.", cost: { credits: 70, hide: 5, chitin: 6 } },
-        { name: "Abyssal Rod", description: "For the colossal things: whales, the Ribbon King, the Deep Arm.", cost: { credits: 160, ink: 8, frost: 5, pearl: 4 } },
+        { name: "Reed Rod", level: 1, description: "Bread-and-butter tackle for the shelf.", cost: {} },
+        { name: "Spinetip Rod", level: 2, description: "A stronger line for Mossbacks and Ribbonscales.", cost: { credits: 14, scale: 4 } },
+        { name: "Glassline Rod", level: 6, description: "A weighted line that can hold a Cairnback.", cost: { credits: 22, scale: 6, fiber: 2 } },
+        { name: "Stormwire Rod", level: 14, description: "Braided hide and chitin. Holds sharks and crocodiles.", cost: { credits: 70, hide: 5, chitin: 6 } },
+        { name: "Abyssal Rod", level: 24, description: "For the colossal things: whales, the Ribbon King, the Deep Arm.", cost: { credits: 160, ink: 8, frost: 5, pearl: 4 } },
       ],
     },
     sail: {
       name: "Sail", description: "Adds speed and lets the boat cross the running current.",
-      levels: [{ name: "Windcloth Sail", description: "Cross the Ravel Current and sail faster everywhere.", cost: { credits: 13, scale: 4 } }],
+      levels: [
+        { name: "Windcloth Sail", level: 3, description: "Cross the Ravel Current and sail faster everywhere.", cost: { credits: 13, scale: 4 } },
+        { name: "Stormcloth Sail", level: 12, description: "Hide-edged cloth that holds a harder wind. Faster again.", cost: { credits: 150, fiber: 14, hide: 6 } },
+        { name: "Skysilk Sail", level: 28, description: "Woven from deep-water thread. The fastest cloth there is.", cost: { credits: 500, fiber: 30, ink: 10, frost: 6 } },
+      ],
     },
     draft: {
       name: "Shallow hull", description: "Ride high enough to make it over limestone shelves.",
-      levels: [{ name: "Shallow Hull", description: "Enter Chalk Shoals and gain a little hull strength.", cost: { credits: 12, scale: 4 } }],
+      levels: [{ name: "Shallow Hull", level: 4, description: "Enter Chalk Shoals and gain a little hull strength.", cost: { credits: 12, scale: 4 } }],
     },
     keel: {
       name: "Keel", description: "Braces the little boat for the darkest water.",
-      levels: [{ name: "Braced Keel", description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 20, scale: 4, fiber: 2 } }],
+      levels: [
+        { name: "Braced Keel", level: 6, description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 20, scale: 4, fiber: 2 } },
+        { name: "Ironbound Keel", level: 16, description: "Shell plate over salvage iron. A much stronger hull.", cost: { credits: 220, plate: 14, salvage: 10 } },
+        { name: "Leviathan Keel", level: 32, description: "Ribbed with hide and frost glass. Very little breaks it.", cost: { credits: 600, hide: 20, plate: 24, frost: 8 } },
+      ],
     },
     cannon: {
-      name: "Ship's gun", description: "Hold the right mouse button and click to fire. Built from rare catches and pirate salvage.",
+      name: "Ship's gun", description: "Scroll to the gun and click to fire. Built from catches and pirate salvage.",
       levels: [
-        { name: "Swivel Gun", description: "A small bow gun. Enough to answer a raider.", cost: {} },
-        { name: "Deck Cannon", description: "Hits twice as hard and reaches further.", cost: { credits: 26, plate: 3, salvage: 2 } },
-        { name: "Long Nine", description: "A heavy gun for flagships and for what sleeps in the trench.", cost: { credits: 48, pearl: 2, salvage: 6 } },
-        { name: "Clockwork Loader", description: "Loads and fires by itself at any enemy in range.", cost: { credits: 80, pearl: 4, plate: 6, salvage: 12 } },
+        { name: "Swivel Gun", level: 1, description: "A small bow gun. Enough to answer a raider.", cost: {} },
+        { name: "Deck Cannon", level: 4, description: "Hits twice as hard and reaches further.", cost: { credits: 26, scale: 6, plate: 3 } },
+        { name: "Long Nine", level: 8, description: "A long barrel bound in chitin. For cutters and forts.", cost: { credits: 60, chitin: 6, plate: 4, salvage: 4 } },
+        { name: "Chain Battery", level: 13, description: "Hide-wrapped breech, quick to load, heavy shot.", cost: { credits: 120, hide: 6, fiber: 8, salvage: 8 } },
+        { name: "Clockwork Loader", level: 19, description: "Loads and fires by itself at any enemy in range.", cost: { credits: 220, pearl: 4, plate: 10, salvage: 12 } },
+        { name: "Seafire Culverin", level: 26, description: "Ink-charged shot that bursts wide. Fires by itself.", cost: { credits: 380, ink: 12, chitin: 12, salvage: 18 } },
+        { name: "Frostglass Lance", level: 35, description: "A cold bolt that goes straight through one hull and into the next.", cost: { credits: 620, frost: 12, pearl: 8, salvage: 26 } },
+        { name: "Leviathan's Voice", level: 45, description: "The last gun. It pierces, it bursts, and it does not wait to be asked.", cost: { credits: 1000, ink: 20, frost: 16, pearl: 14, hide: 20, salvage: 40 } },
       ],
     },
     sounder: {
       name: "Field lens", description: "Identify nearby creatures and fill out the field journal.",
-      levels: [{ name: "Field Lens", description: "Records silhouettes, favorite bait, and habitat.", cost: { credits: 8, scale: 2 } }],
+      levels: [{ name: "Field Lens", level: 2, description: "Records silhouettes, favorite bait and habitat, and shows what lies on the sea floor from further off.", cost: { credits: 8, scale: 2 } }],
     },
   };
-
+  // What each sail and keel level adds (index = levels owned).
+  const sailSpeed = [0, 65, 95, 120];
+  const keelHull = [0, 34, 94, 204];
   const legacySpecies = {
     reeffry: {
       name: "Reef Fry", rarity: "Common",
@@ -5416,21 +5483,62 @@ three/build/three.module.js:
     },
   };
 
-  // What each level of the ship's gun does.
+  // What each level of the ship's gun does. Shot flies flat and fast (`speed`) out to `range`, then bursts over `blast`.
+  // `auto` fires by itself; `pierce` goes on through whatever it hits.
   const weapon = [
-    { damage: 1, reload: 1.15, range: 330, blast: 44 },
-    { damage: 2, reload: 0.95, range: 380, blast: 50 },
-    { damage: 3, reload: 0.75, range: 430, blast: 58 },
-    { damage: 3, reload: 0.5, range: 470, blast: 60, auto: true },
+    { damage: 1, reload: 0.7, range: 360, blast: 40, speed: 920 },
+    { damage: 2, reload: 0.65, range: 400, blast: 46, speed: 950 },
+    { damage: 3, reload: 0.6, range: 460, blast: 52, speed: 980 },
+    { damage: 4, reload: 0.5, range: 490, blast: 58, speed: 1000 },
+    { damage: 4, reload: 0.42, range: 520, blast: 60, speed: 1020, auto: true },
+    { damage: 6, reload: 0.4, range: 560, blast: 74, speed: 1040, auto: true },
+    { damage: 8, reload: 0.36, range: 620, blast: 70, speed: 1080, auto: true, pierce: true },
+    { damage: 11, reload: 0.3, range: 680, blast: 86, speed: 1100, auto: true, pierce: true },
   ];
+
+  // Things that come up from the sea floor and are kept for their own sake.
+  const curios = {
+    bell: { name: "Drowned Bell", description: "It still rings, once, when the boat turns for home." },
+    compass: { name: "Sleeping Compass", description: "The needle points down." },
+    mask: { name: "Tide Mask", description: "A face of green bronze with shells for eyes." },
+    astrolabe: { name: "Salt Astrolabe", description: "Set for stars that are not in this sky." },
+    figure: { name: "Cut Figurehead", description: "A woman with a fish's patience, sawn off at the waist." },
+    amphora: { name: "Sealed Amphora", description: "Something inside moves when it is tilted. Nobody has opened it." },
+    coin: { name: "Moon Coin", description: "Silver on one side. The other side has never been struck." },
+    lantern: { name: "Wreck Lantern", description: "It was found lit." },
+    idol: { name: "Knot Idol", description: "Eight arms in black stone, and room in the middle for an eye." },
+    chart: { name: "Wax Chart", description: "A map of this sea with the islands in other places." },
+    hook: { name: "Bone Hook", description: "As long as an oar. Made for something, by someone." },
+    crown: { name: "Kelp Crown", description: "Gold wire grown through with weed that will not die." },
+    glass: { name: "Captain's Glass", description: "Looking through it, the water is always calm." },
+    horn: { name: "Fog Horn", description: "Blow it and the birds come down to look." },
+  };
+
+  // What lies on the sea floor to be raised: what it is called, what it mostly gives (the first always, one of the
+  // rest as well), and how likely a curio is to come up with it.
+  const digKinds = {
+    wreck: { name: "Sunken wreck", gives: ["salvage", "plate", "fiber", "hide"], curio: 0.3 },
+    cache: { name: "Buried cache", gives: ["pearl", "scale", "chitin", "fiber"], curio: 0.4 },
+    relic: { name: "Drowned relic", gives: ["ink", "pearl", "frost", "plate"], curio: 0.65 },
+  };
 
   const fauna = { ...(globalThis.HushCreatureCatalog || {}), ...(globalThis.HushBestiary?.catalog || {}) };
   const boats = globalThis.HushBoats;
-  const levelFor = (xp) => Math.max(1, Math.min(30, 1 + Math.floor(Math.sqrt(xp / 25))));
+  // Experience needed to stand at a level: 14(L-1)^2 + 0.6(L-1)^3. Level 2 is two catches (15), level 5 is 262,
+  // level 10 is 1571, level 30 is 26,407 and level 50, the cap, is 104,203: quick at first, a long goal at the end.
+  const MAX_LEVEL = 50;
+  const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
+  const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
+  const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
   const species = { ...legacySpecies, ...fauna, ...legends };
 
+  // Animals that live on the bottom: when alarmed they settle and bury themselves instead of running.
+  function bottomOf(data) {
+    if (data.boss || data.hostile || data.shoal || data.size > 160) return false;
+    return ["crab", "shell", "ray", "newt"].includes(data.motion) || ["crab", "star", "slug", "ray", "shrimp"].includes(data.plan);
+  }
   // How a creature takes the boat: calm ones ignore it, skittish ones dart off a little way,
   // elusive ones dive and outrun a hull that comes at them fast.
   function temperOf(data) {
@@ -5530,11 +5638,13 @@ three/build/three.module.js:
       return rng / 4294967296;
     };
     const ranks = counts(gear, { rod: 1, cannon: 1 }, save?.gear);
+    // Saves from before the gun had eight levels: the old fourth gun was the one that fires by itself.
+    if (save && !save.rev && ranks.cannon >= 4) ranks.cannon = 5;
     for (const id of Object.keys(gear)) ranks[id] = clamp(ranks[id], id === "rod" || id === "cannon" ? 1 : 0, gear[id].levels.length);
     const owned = { skiff: true };
     for (const id of Array.isArray(save?.boats) ? save.boats : []) if (boats.byId[id]) owned[id] = true;
     const boatId = owned[save?.boatId] ? save.boatId : "skiff";
-    const maxHull = 100 + ranks.keel * 34 + ranks.draft * 12 + boats.byId[boatId].hull;
+    const maxHull = 100 + keelHull[ranks.keel] + ranks.draft * 12 + boats.byId[boatId].hull;
     const flags = (catalog, list) => Object.fromEntries((Array.isArray(list) ? list : []).filter((id) => catalog[id]).map((id) => [id, true]));
     const startXp = Math.max(0, coordinate(save?.xp));
     const marks = new Set(Array.isArray(save?.marks) ? save.marks.filter((id) => typeof id === "string") : []);
@@ -5560,6 +5670,10 @@ three/build/three.module.js:
       caught: save?.caught && typeof save.caught === "object" ? Object.fromEntries(Object.entries(save.caught).filter(([id, n]) => species[id] && Number.isFinite(n))) : {},
       line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
+      // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
+      net: null, netReady: 1,
+      // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
+      digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
     };
 
     const chunks = new Map();
@@ -5570,8 +5684,11 @@ three/build/three.module.js:
     let gateNoticeAt = -10;
     const openWater = { x: 0, y: 0 };
     let fireAt = -10;
+    let netAt = -10;
     let shotId = 0;
     let stillHint = -100;
+    let digHint = -100;
+    let towFresh = true;
 
     const rotation = hash(11, -9, seed) * TAU;
     const outlets = ["kelp", "shoal", "current", "trench"].map((id, index) => {
@@ -5609,6 +5726,14 @@ three/build/three.module.js:
       { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
     ];
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
+    // One small cache a short sail from the mooring, in water any hull can reach, so the winch is learned early.
+    const fixedDigs = [];
+    for (let k = 0; k < 16 && !fixedDigs.length; k++) {
+      const a = rotation + 0.9 + k * 0.39, x = Math.cos(a) * 455, y = Math.sin(a) * 455;
+      if (biomes[biomeAt(x, y)].gear || distance({ x, y }, PORT) < 330 || distance({ x, y }, fixedLandmarks[0]) < 190) continue;
+      if (ISLANDS.some((island) => distance(island, { x, y }) < island.radius + 90)) continue;
+      fixedDigs.push({ id: "home-cache", kind: "cache", tier: 1, x, y, angle: a, progress: 0, done: false, tell: 0 });
+    }
 
     refreshNeighborhood();
     if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
@@ -5625,8 +5750,16 @@ three/build/three.module.js:
       state.xp += amount;
       const level = levelFor(state.xp);
       if (level > state.level) {
+        // Everything that opened between the old level and the new one: hulls, gear, and the net at level 3.
+        const opened = [];
+        const within = (n) => n > state.level && n <= level;
+        for (const boat of boats.list) if (within(boat.level)) opened.push("the " + boat.name);
+        for (const kit of Object.values(gear)) for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
+        const net = within(NET_LEVEL);
         state.level = level;
-        signal("levelup", "Level " + level + " · the " + boats.list[level - 1].name + " can now be built", { level, x: state.boat.x, y: state.boat.y });
+        signal("levelup", "Level " + level + (net ? " · You have a fishing net. Scroll to it and click to throw it over small fish" : "") +
+          (opened.length ? " · " + opened.slice(0, 3).join(", ") + (opened.length > 3 ? " and more" : "") + " can now be built" : ""),
+          { level, net, opened, x: state.boat.x, y: state.boat.y });
       }
       return amount;
     }
@@ -5688,6 +5821,8 @@ three/build/three.module.js:
         id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase,
         goalX: x, goalY: y, wanderIn: 0, alarm: 0, shown: 0, rs: ((phase * 683565275) >>> 0) || 1,
         temper: temperOf(data),
+        // For the renderer: how far it has dug itself into the bottom (0..1), and what it is doing.
+        buried: 0, act: "cruise", v: 0, bottom: bottomOf(data),
         // The share of its time it spends up where it can be seen and hooked.
         showing: data.rare ? 0.3 : data.size <= 40 ? 0.72 : 0.45,
         period: 12 + (phase / TAU) * 14 + Math.min(12, data.size * 0.02),
@@ -5700,7 +5835,7 @@ three/build/three.module.js:
     }
 
     function generateChunk(cx, cy) {
-      const cells = { schools: [], creatures: [], islands: [], landmarks: [] };
+      const cells = { schools: [], creatures: [], islands: [], landmarks: [], digs: [] };
       const room = (index, salt) => hash(cx * 93 + index * 113, cy * 77 + index * 357, seed ^ salt);
       for (let i = 0; i < 5; i++) {
         const x = (cx + 0.10 + room(i, 2168) * 0.80) * CHUNK;
@@ -5776,6 +5911,23 @@ three/build/three.module.js:
           }
         }
       }
+      // Something worth raising lies under about two chunks in five (three in five are dealt one, some land on rock or too near home): a wreck, a buried cache, a relic.
+      // The further from home, the better it is and the longer it takes to bring up.
+      if (room(50, 3391) < 0.6) {
+        const x = (cx + 0.15 + room(51, 71) * 0.7) * CHUNK;
+        const y = (cy + 0.15 + room(51, 83) * 0.7) * CHUNK;
+        const far = Math.hypot(x, y);
+        const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 110) &&
+          !ISLANDS.some((island) => distance(island, { x, y }) < island.radius + 110) &&
+          !cells.landmarks.some((mark) => distance(mark, { x, y }) < 210);
+        if (clear && far > 720) {
+          const pick = room(52, 19);
+          const deep = ["current", "trench"].includes(biomeAt(x, y));
+          const kind = pick < (deep ? 0.55 : 0.36) ? "wreck" : pick < 0.74 ? "cache" : "relic";
+          const tier = clamp(1 + Math.floor(far / 3200 + room(53, 7) * 0.8), 1, 4);
+          cells.digs.push({ id: cx + "/" + cy + "/dig", kind, tier, x, y, angle: room(54, 5) * TAU, progress: 0, done: false, tell: 0 });
+        }
+      }
       addFauna(cells, cx, cy, room);
       return cells;
     }
@@ -5820,6 +5972,7 @@ three/build/three.module.js:
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
       state.landmarks = [...fixedLandmarks];
+      state.digs = [...fixedDigs];
       for (let y = cy - 2; y <= cy + 2; y++) {
         for (let x = cx - 2; x <= cx + 2; x++) {
           const key = x + "," + y;
@@ -5829,8 +5982,10 @@ three/build/three.module.js:
           state.creatures.push(...cells.creatures);
           state.islands.push(...cells.islands);
           state.landmarks.push(...cells.landmarks);
+          state.digs.push(...cells.digs);
         }
       }
+      for (const dig of state.digs) if (marks.has("dig:" + dig.id)) { dig.done = true; dig.progress = 1; }
       if (chunks.size > 190) {
         for (const key of chunks.keys()) {
           const [x, y] = key.split(",").map(Number);
@@ -5839,6 +5994,16 @@ three/build/three.module.js:
       }
       entities.clear();
       for (const item of [...state.schools, ...state.creatures]) {
+        // Anything whose patch was dealt onto rock is put in the water beside it, once, while it is still far out of view.
+        if (!item.placed && species[item.species].speed !== 0) {
+          item.placed = true;
+          for (const island of state.islands) {
+            const dx = item.baseX - island.x, dy = item.baseY - island.y, d = Math.hypot(dx, dy) || 1, clear = island.radius + 60;
+            if (d >= clear) continue;
+            item.x = item.goalX = item.baseX = island.x + dx / d * clear;
+            item.y = item.goalY = item.baseY = island.y + dy / d * clear;
+          }
+        }
         item.visible = visible(item);
         item.spent = marks.has(item.id);
         entities.set(item.id, item);
@@ -5850,17 +6015,54 @@ three/build/three.module.js:
       return item.rs / 4294967296;
     }
 
+    // Nothing in the water ever jumps: a body moves by its speed and turns by a bounded rate, and that is all.
+    // Rock in the way bends its course along the shore; it slides past instead of stopping to spin.
     function advance(item, aim, speed, dt, agility) {
-      turn(item, aim, dt, agility);
-      const x = item.x + Math.cos(item.angle) * speed * dt;
-      const y = item.y + Math.sin(item.angle) * speed * dt;
-      if (state.islands.some((island) => Math.hypot(x - island.x, y - island.y) < island.radius + 26)) {
-        item.wanderIn = 0;
-        item.angle += dt * 2.4;
-        return;
+      const look = 34 + speed * 0.5;
+      let beside = false;
+      for (const island of state.islands) {
+        const clear = island.radius + 26;
+        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
+        if (d > clear + look) continue;
+        const out = Math.atan2(dy, dx);
+        if (Math.cos(aim - out) > 0.25 && d > clear) continue;
+        // It keeps to the side it first chose, so it does not dither in front of the rock.
+        if (item.dodgeAt !== island.id) { item.dodge = Math.sin(aim - out) >= 0 ? 1 : -1; item.dodgeAt = island.id; }
+        aim = out + item.dodge * (Math.PI / 2) * (1 - clamp((clear - d) / 24, 0, 1) * 0.85);
+        beside = true;
+        break;
       }
-      item.x = x;
-      item.y = y;
+      if (!beside) item.dodgeAt = null;
+      turn(item, aim, dt, agility, (1.3 + agility * 0.9) * (item.size > 300 ? 0.5 : 1));
+      let stepX = Math.cos(item.angle) * speed * dt, stepY = Math.sin(item.angle) * speed * dt;
+      for (const island of state.islands) {
+        const clear = island.radius + 26;
+        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
+        const next = Math.hypot(dx + stepX, dy + stepY);
+        if (next >= clear || next >= d) continue;
+        // Take out the part of the step that goes into the rock. What is left runs along it.
+        const inward = (stepX * dx + stepY * dy) / d;
+        stepX -= dx / d * inward;
+        stepY -= dy / d * inward;
+      }
+      item.x += stepX;
+      item.y += stepY;
+    }
+
+    // Speed is eased as well, so a start, a stop or a dart is a change of pace and never a skip.
+    function swim(item, aim, pace, dt, agility, snap = 4) {
+      item.v += (pace - item.v) * (1 - Math.exp(-dt * snap));
+      advance(item, aim, item.v, dt, agility);
+    }
+
+    // Something frightened it: a hull coming fast, or shot landing close. Bottom animals dig in; the rest run.
+    function scare(item, seconds) {
+      if (item.bottom) {
+        if ((item.hide ?? 0) < 1) item.hide = 3 + chance(item) * 3;
+      } else if (item.temper !== "calm") {
+        if (item.alarm <= 0) item.dart = 0;
+        item.alarm = Math.max(item.alarm, seconds);
+      }
     }
 
     // Life wanders its own patch of water. It notices a hull bearing down on it.
@@ -5868,45 +6070,66 @@ three/build/three.module.js:
       const data = species[item.species];
       if (data.hostile) return prowl(item, data, dt);
       if (data.boss) return lurk(item, data, dt);
-      const swim = swimProfiles[data.motion];
-      const cruise = 14 + (swim?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
+      const profile = swimProfiles[data.motion];
+      const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
-      if (!hooked && item.temper !== "calm" && state.wrecked <= 0) {
-        const wary = (item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
-        if (distance(item, boat) < wary && Math.hypot(boat.vx, boat.vy) > 58) item.alarm = item.temper === "elusive" ? 3.2 : 1.4;
+      if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
+        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
+        if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
       }
       item.alarm = Math.max(0, item.alarm - dt);
+      item.hide = Math.max(0, (item.hide ?? 0) - dt);
+      item.nap = Math.max(0, (item.nap ?? 0) - dt);
+      let dug = 0;
       if (hooked) {
-        advance(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
-        return;
-      }
-      if (item.alarm > 0) {
+        item.hide = item.nap = 0;
+        item.act = "flee";
+        swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
+      } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
+        // Down on the bottom and still: under the sand until whatever it was has gone by, or simply resting there.
+        item.act = item.hide > 0 ? "hide" : "rest";
+        dug = 1;
+        swim(item, item.angle, 0, dt, 1, 7);
+        item.wanderIn = 0;
+      } else if (item.alarm > 0 || item.leaving) {
+        item.act = "flee";
         const away = Math.atan2(item.y - boat.y, item.x - boat.x) + Math.sin(state.time * 1.7 + item.phase) * 0.5;
-        advance(item, away, item.temper === "elusive" ? Math.max(168, cruise * 3) : cruise * 2.1 + 30, dt, 4.6);
+        if (item.temper === "elusive" || item.leaving) {
+          swim(item, away, Math.max(168, cruise * 3), dt, 4.6, 5);
+        } else {
+          // Burst and coast: a few hard tail beats, a glide on what they gave, and another kick while it is still afraid.
+          item.dart = (item.dart ?? 0) - dt;
+          if (item.dart <= 0) item.dart = item.dartLen = 0.65 + chance(item) * 0.5;
+          const kick = item.dart > item.dartLen - 0.2;
+          swim(item, away, kick ? cruise * 3.4 + 60 : cruise * 0.8, dt, kick ? 4.6 : 1.2, kick ? 16 : 2.4);
+        }
         item.baseX += (item.x - item.baseX) * (1 - Math.exp(-dt * 0.5));
         item.baseY += (item.y - item.baseY) * (1 - Math.exp(-dt * 0.5));
         item.wanderIn = 0;
-        return;
+      } else {
+        item.act = "cruise";
+        item.wanderIn -= dt;
+        if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
+          const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
+          const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
+          item.goalX = item.baseX + Math.cos(angle) * reach;
+          item.goalY = item.baseY + Math.sin(angle) * reach;
+          item.wanderIn = 4 + chance(item) * 7;
+          // Bottom animals stop now and then and let the sand settle over them.
+          if (item.bottom && item.buried <= 0 && chance(item) < 0.28) item.nap = 4 + chance(item) * 6;
+        }
+        // Crabs go in short runs and stop; everything else eases along. Nothing swims while it is still half in the sand.
+        const glide = data.motion === "crab" ? (Math.sin(state.time * 1.7 + item.phase) > 0.2 ? 1.5 : 0) : 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
+        swim(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide * (1 - item.buried), dt, 0.8 + (profile?.turn ?? 0.15) * 4);
       }
-      item.wanderIn -= dt;
-      if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
-        const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
-        const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
-        item.goalX = item.baseX + Math.cos(angle) * reach;
-        item.goalY = item.baseY + Math.sin(angle) * reach;
-        item.wanderIn = 4 + chance(item) * 7;
-      }
-      // Crabs go in short runs and stop; everything else eases along.
-      const glide = data.motion === "crab" ? (Math.sin(state.time * 1.7 + item.phase) > 0.2 ? 1.5 : 0) : 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
-      advance(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide, dt, 0.8 + (swim?.turn ?? 0.15) * 4);
+      item.buried = clamp(item.buried + clamp(dug - item.buried, -dt / 0.8, dt / 0.8), 0, 1);
     }
 
     function steer(item, x, y, speed, dt) {
       if (Math.hypot(x - item.x, y - item.y) < 10) return;
-      advance(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2);
+      swim(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2, 3);
     }
-
     // Raiders ram. Boats with guns hold off, circle and shell the water where the hull is heading.
     function prowl(item, data, dt) {
       const boat = state.boat;
@@ -5957,7 +6180,9 @@ three/build/three.module.js:
     // A sleeper lies still on the floor until a hook wakes it. Awake, it keeps under the boat and strikes up through the water.
     function lurk(item, data, dt) {
       if (item.asleep) {
-        item.angle = item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25;
+        // Eased, so one that has just gone back to sleep turns to its resting place instead of snapping to it.
+        turn(item, item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25, dt, 1.2, 0.6);
+        item.v = 0;
         return;
       }
       const boat = state.boat, range = distance(item, boat);
@@ -5977,35 +6202,74 @@ three/build/three.module.js:
     }
 
     function maintainShots(dt) {
-      for (let i = state.shots.length - 1; i >= 0; i--) {
-        const shot = state.shots[i];
+      // A hit can empty or replace the list (a wreck, a boss going down), so this walks a copy.
+      for (const shot of [...state.shots]) {
+        if (!state.shots.includes(shot)) continue;
         shot.age += dt;
-        if (shot.age < shot.life) continue;
-        state.shots.splice(i, 1);
-        if (shot.enemy) {
-          const struck = distance(shot, state.boat) < shot.radius;
-          signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
-          if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
-          continue;
-        }
-        let struck = false;
-        for (const item of entities.values()) {
-          const data = species[item.species];
-          if (!item.visible) continue;
-          const range = distance(shot, item);
-          if (!data.hostile && !data.boss) {
-            if (range < 220 && item.temper !== "calm") item.alarm = 2.4;
-            continue;
-          }
-          if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
-          if (data.boss && item.asleep) continue;
-          struck = true;
-          wound(item, data, shot.damage);
-        }
-        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck });
+        if (shot.flat ? !flyShot(shot, dt) : shot.age < shot.life) continue;
+        const at = state.shots.indexOf(shot);
+        if (at >= 0) state.shots.splice(at, 1);
+        if (shot.flat) continue;
+        const struck = distance(shot, state.boat) < shot.radius;
+        signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
+        if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
       }
     }
 
+    // The ship's own shot: flat, fast and straight. Each step is tested as a segment against every enemy's body,
+    // so however fast it goes it cannot pass through one between two frames. Returns true when it is spent.
+    function flyShot(shot, dt) {
+      if (shot.age <= 0) return false;
+      let step = Math.min(shot.speed * Math.min(dt, shot.age), shot.range - shot.gone);
+      while (step > 0) {
+        let first = null, reach = step;
+        for (const item of entities.values()) {
+          const data = species[item.species];
+          if (!item.visible || !(data.hostile || (data.boss && !item.asleep)) || shot.hit?.includes(item.id)) continue;
+          const body = item.size * (data.boss ? 0.34 : 0.3) + 12;
+          const ox = item.x - shot.x, oy = item.y - shot.y;
+          const along = ox * shot.dx + oy * shot.dy;
+          const aside = ox * ox + oy * oy - along * along;
+          if (aside > body * body) continue;
+          const half = Math.sqrt(body * body - aside);
+          if (along + half < 0 || along - half > reach) continue;
+          first = item;
+          reach = Math.max(0, along - half);
+        }
+        shot.x += shot.dx * reach;
+        shot.y += shot.dy * reach;
+        shot.gone += reach;
+        step -= reach;
+        if (!first) break;
+        wound(first, species[first.species], shot.damage);
+        if (!shot.pierce) { burst(shot, first); return true; }
+        (shot.hit ||= []).push(first.id);
+        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck: true, through: true, blast: shot.radius * 0.5 });
+      }
+      if (shot.gone < shot.range - 0.01) return false;
+      burst(shot, null);
+      return true;
+    }
+
+    // Where the shot ends it bursts. The blast is weaker than the ball (half, never less than one), and it frightens
+    // whatever is living nearby.
+    function burst(shot, direct) {
+      let struck = Boolean(direct);
+      for (const item of [...entities.values()]) {
+        const data = species[item.species];
+        if (!item.visible || item === direct) continue;
+        const range = distance(shot, item);
+        if (!data.hostile && !data.boss) {
+          if (range < 220) scare(item, 2.4);
+          continue;
+        }
+        if ((data.boss && item.asleep) || shot.hit?.includes(item.id)) continue;
+        if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
+        struck = true;
+        wound(item, data, Math.max(1, Math.ceil(shot.damage / 2)));
+      }
+      signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck, blast: shot.radius });
+    }
     function wound(item, data, amount) {
       item.hp = Math.max(0, item.hp - amount);
       item.alert = true;
@@ -6035,23 +6299,28 @@ three/build/three.module.js:
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
       const stats = weapon[state.gear.cannon - 1];
       const boat = state.boat;
-      const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(range, stats.range);
+      let dx = x - boat.x, dy = y - boat.y;
+      const range = Math.hypot(dx, dy);
+      if (range < 1) { dx = Math.cos(boat.angle); dy = Math.sin(boat.angle); } else { dx /= range; dy /= range; }
       fireAt = state.time + stats.reload;
-      const toX = boat.x + dx / range * reach, toY = boat.y + dy / range * reach;
+      // The shot does not stop at the cursor: it carries on to the end of the gun's range unless something is in the way.
+      const fromX = boat.x + dx * 16, fromY = boat.y + dy * 16;
       const guns = rig().guns;
       for (let k = 0; k < guns; k++) {
-        const off = (k - (guns - 1) / 2) * 30;
-        lob({ kind: "ball", fromX: boat.x, fromY: boat.y, x: toX - dy / range * off, y: toY + dx / range * off, life: 0.26 + reach / 780 + k * 0.05,
-          radius: stats.blast, damage: stats.damage + rig().power, enemy: false });
+        // A broadside is a tight row of parallel shots, each a blink after the last.
+        const off = (k - (guns - 1) / 2) * 11;
+        const sx = fromX - dy * off, sy = fromY + dx * off;
+        lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
+          radius: stats.blast, damage: stats.damage + rig().power, pierce: Boolean(stats.pierce), life: stats.range / stats.speed, age: -k * 0.03 });
       }
-      signal("fire", "", { x: boat.x, y: boat.y, toX, toY });
+      signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
       return true;
     }
 
     function maintainWeapon() {
       const stats = weapon[state.gear.cannon - 1];
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
+      state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
       if (!stats.auto || state.time < fireAt || state.wrecked > 0) return;
       let best = null, nearest = stats.range;
       for (const item of state.creatures) {
@@ -6060,9 +6329,12 @@ three/build/three.module.js:
         const range = distance(item, state.boat);
         if (range < nearest) { best = item; nearest = range; }
       }
-      if (best) fire(best.x, best.y);
+      // It aims where the target will be when the shot gets there.
+      if (best) {
+        const lead = nearest / stats.speed * (best.v || 0);
+        fire(best.x + Math.cos(best.angle) * lead, best.y + Math.sin(best.angle) * lead);
+      }
     }
-
     function visible(item) {
       return !!item && !marks.has(item.id) && !marks.has("legend:" + item.species) && state.time >= (item.starts ?? 0);
     }
@@ -6072,25 +6344,16 @@ three/build/three.module.js:
       if (data.hostile) goal = 1;
       else if (data.boss) goal = item.asleep ? 0.06 : 1;
       else if (state.line?.targetId === item.id) goal = 1;
+      else if (item.leaving || item.hide > 0 || item.nap > 0) goal = 0;
       else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
       else goal = (state.time / item.period + item.phase) % 1 > 1 - item.showing ? 1 : 0;
+      // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
-      if (item.shown > 0.8) item.wasUp = true;
-      // Once it has gone under and out of sight, it comes up next somewhere else in its patch.
-      if (item.wasUp && item.shown < 0.04 && !data.boss && !data.hostile) {
-        item.wasUp = false;
-        const angle = chance(item) * TAU, reach = 60 + chance(item) * 200;
-        const x = item.baseX + Math.cos(angle) * reach, y = item.baseY + Math.sin(angle) * reach;
-        if (!state.islands.some((island) => Math.hypot(x - island.x, y - island.y) < island.radius + 30)) {
-          item.x = x;
-          item.y = y;
-          item.wanderIn = 0;
-        }
-      }
     }
 
+    // Up where a hook can reach it, and not dug into the bottom.
     function catchable(item) {
-      return species[item.species].boss ? true : item.shown > 0.3;
+      return species[item.species].boss ? true : item.shown > 0.3 && item.buried < 0.5;
     }
 
     function maintainEncounters(dt) {
@@ -6099,15 +6362,25 @@ three/build/three.module.js:
         item.spent = marks.has(item.id);
         if (!item.visible) continue;
         const data = species[item.species];
+        const fromX = item.x, fromY = item.y;
         moveEntity(item, dt);
+        // A last guard against any jump: nothing here covers more than this in one step.
+        const moved = Math.hypot(item.x - fromX, item.y - fromY), most = 420 * dt + 0.01;
+        if (moved > most) {
+          item.x = fromX + (item.x - fromX) / moved * most;
+          item.y = fromY + (item.y - fromY) / moved * most;
+        }
         surface(item, data, dt);
         const range = distance(item, state.boat);
         if (data.rare && item.species !== "cairnback") {
           if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 75);
           if (state.time >= (rareClock.get(item.id) ?? Infinity) && state.line?.targetId !== item.id) {
-            mark(item);
-            if (range < 425) signal("escape", "The rare shape slipped below", { x: item.x, y: item.y, species: item.species });
-            continue;
+            // Its time is up: it turns away and dives, and is gone only once it is out of sight.
+            if (!item.leaving) {
+              item.leaving = true;
+              if (range < 425) signal("escape", "The rare shape slipped below", { x: item.x, y: item.y, species: item.species });
+            }
+            if (item.shown < 0.05) { mark(item); continue; }
           }
         }
         if (data.boss && item.asleep && range < 250 && state.time - stillHint > 45 && state.wrecked <= 0) {
@@ -6124,7 +6397,6 @@ three/build/three.module.js:
       }
       maintainBoss();
     }
-
     function mark(item) {
       if (!item) return;
       marks.add(item.id);
@@ -6133,10 +6405,11 @@ three/build/three.module.js:
       item.spent = true;
     }
 
-    function turn(body, angle, dt, speed) {
+    // `cap` is the most it may turn in a second (radians), so a heading can never flip in one step.
+    function turn(body, angle, dt, speed, cap = Infinity) {
       let delta = (angle - (body.angle % TAU) + Math.PI * 3) % TAU - Math.PI;
       if (delta < -Math.PI) delta += TAU;
-      body.angle += delta * (1 - Math.exp(-dt * speed));
+      body.angle += clamp(delta * (1 - Math.exp(-dt * speed)), -cap * dt, cap * dt);
     }
 
     // The fight on the boss bar: a woken sleeper, or the nearest raider captain that has seen the boat.
@@ -6214,6 +6487,8 @@ three/build/three.module.js:
       openWater.x = boat.x;
       openWater.y = boat.y;
       state.sinking = false;
+      state.net = null;
+      towFresh = true;
       state.biome = biomeAt(boat.x, boat.y);
       signal("adrift", "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y });
     }
@@ -6223,7 +6498,7 @@ three/build/three.module.js:
       const dx = clamp(Number(axes.x) || 0, -1, 1);
       const dy = clamp(Number(axes.y) || 0, -1, 1);
       const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + state.gear.sail * 65) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
+      let speed = (146 + sailSpeed[state.gear.sail]) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.line.phase === "towing" ? 0.17 : 0.43;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
@@ -6298,7 +6573,9 @@ three/build/three.module.js:
       maintainEncounters(dt);
       maintainShots(dt);
       maintainWeapon();
+      maintainNet(dt);
       maintainIslands();
+      maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
       const docked = atPort();
       if (docked && !state.nearPort) signal("dock", distance(state.boat, state.port) <= state.port.radius ? "Mosslight Mooring" : "A trader's landing. Trade, repair and build here.", { x: state.boat.x, y: state.boat.y });
@@ -6325,10 +6602,148 @@ three/build/three.module.js:
       }
     }
 
+    // ---- the net -------------------------------------------------------------------------------------------------
+    // Small plain animals need no hook: anything a Reed Rod would hold, under about 70 across, and not rare.
+    function netable(item) {
+      const data = species[item.species];
+      return data.requiredRod === 1 && !data.rare && !data.boss && !data.hostile && !data.legend && item.size < 70;
+    }
+
+    function net(x, y) {
+      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (state.level < NET_LEVEL) return refuse("The fishing net comes at level " + NET_LEVEL);
+      if (state.net || state.time < netAt) return false;
+      const boat = state.boat;
+      const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
+      const reach = Math.min(range, NET_REACH);
+      netAt = state.time + NET_COOLDOWN;
+      state.net = { fromX: boat.x, fromY: boat.y, x: boat.x + dx / range * reach, y: boat.y + dy / range * reach, age: 0, life: 0.34 + reach / 520, radius: NET_RADIUS };
+      return true;
+    }
+
+    function maintainNet(dt) {
+      const cast = state.net;
+      if (!cast) return;
+      cast.age += dt;
+      if (cast.age < cast.life) return;
+      state.net = null;
+      const caught = [], torn = [];
+      let count = 0, xp = 0;
+      for (const item of [...entities.values()]) {
+        const data = species[item.species];
+        if (!item.visible || data.hostile || data.boss) continue;
+        const range = distance(item, cast);
+        if (range > cast.radius + Math.min(30, item.size * 0.3)) {
+          if (range < 190) scare(item, 1.6);
+          continue;
+        }
+        // What is still down deep or dug in is under the net's reach, and stays there.
+        if (!catchable(item) || state.time < (item.restUntil ?? 0)) continue;
+        if (!netable(item)) {
+          if (!torn.includes(data.name)) torn.push(data.name);
+          scare(item, 2.4);
+          continue;
+        }
+        // A shoal fills the net with several; anything else is one animal.
+        const many = data.shoal || item.species === "reeffry" ? 2 + Math.floor(chance(item) * 3) : 1;
+        let entry = caught.find((had) => had.species === item.species);
+        for (let k = 0; k < many; k++) {
+          const got = land(item, 0.6, true);
+          if (!entry) caught.push(entry = { ...got, count: 0, xp: 0, gained: [] });
+          entry.count++;
+          entry.xp += got.xp;
+          entry.total = got.total;
+          entry.shiny = entry.shiny || got.shiny;
+          for (const [id, n] of got.gained) {
+            const had = entry.gained.find((pair) => pair[0] === id);
+            if (had) had[1] += n; else entry.gained.push([id, n]);
+          }
+          count++;
+          xp += got.xp;
+        }
+        item.restUntil = state.time + 9;
+      }
+      const message = count ? count + " in the net" : torn.length ? "The " + torn[0] + " tore through the net. It needs a rod." : "Nothing in the net";
+      signal("net", message, { x: cast.x, y: cast.y, fromX: state.boat.x, fromY: state.boat.y, caught, torn, count, xp });
+    }
+
+    // ---- things on the sea floor -----------------------------------------------------------------------------------
+    // A site gives itself away from 260 off (twice that with the lens). Stopped over it, holding the winch key raises
+    // it; drifting off or letting go only pauses the work.
+    function maintainDigs(dt, held) {
+      const boat = state.boat;
+      const see = state.gear.sounder ? 520 : 260;
+      let site = null, nearest = 60;
+      for (const dig of state.digs) {
+        const range = distance(dig, boat);
+        const want = !dig.done && range < see ? 1 : 0;
+        dig.tell = clamp(dig.tell + clamp(want - dig.tell, -dt / 1.5, dt / 1.5), 0, 1);
+        dig.working = false;
+        if (dig.done) continue;
+        if (want && !dig.found) {
+          dig.found = true;
+          if (state.time - digHint > 25 && state.wrecked <= 0) {
+            digHint = state.time;
+            signal("notice", "Bubbles are rising nearby. Something lies on the bottom there.", { x: dig.x, y: dig.y });
+          }
+        }
+        if (range < nearest) { site = dig; nearest = range; }
+      }
+      state.digSite = site;
+      state.digging = null;
+      if (!site || !held || state.wrecked > 0) return;
+      const threat = state.boss?.active || state.shots.some((shot) => shot.enemy) ||
+        state.creatures.some((item) => item.visible && species[item.species].hostile && item.alert && distance(item, boat) < 420);
+      if (threat || Math.hypot(boat.vx, boat.vy) > 45) {
+        if (state.time - digHint > 4) {
+          digHint = state.time;
+          refuse(threat ? "No working the winch under fire. See them off first." : "Hold the boat still over it to work the winch.", { x: site.x, y: site.y });
+        }
+        return;
+      }
+      if (!site.progress) signal("dig", "", { x: site.x, y: site.y, kind: site.kind, tier: site.tier });
+      site.progress = Math.min(1, site.progress + dt / (2.6 + site.tier * 0.9));
+      site.working = true;
+      state.digging = site;
+      if (site.progress >= 1) raise(site);
+    }
+
+    function raise(site) {
+      site.done = true;
+      site.working = false;
+      marks.add("dig:" + site.id);
+      state.digging = state.digSite = null;
+      state.raised++;
+      const tier = site.tier;
+      const crowns = 25 * tier + Math.floor(random() * 35 * tier);
+      const gained = [];
+      const give = (id, n) => {
+        state.materials[id] += n;
+        const had = gained.find((pair) => pair[0] === id);
+        if (had) had[1] += n; else gained.push([id, n]);
+      };
+      const pool = digKinds[site.kind].gives;
+      give(pool[0], 2 + tier + Math.floor(random() * 3));
+      give(pool[1 + Math.floor(random() * (pool.length - 1))], 1 + tier + Math.floor(random() * 2));
+      if (random() < 0.1 + tier * 0.08) give("glimmer", 1);
+      // Now and then something comes up that is worth keeping for itself. Each can be found once.
+      let curio = null;
+      if (random() < digKinds[site.kind].curio) {
+        const missing = Object.keys(curios).filter((id) => !state.curios[id]);
+        if (missing.length) {
+          curio = missing[Math.floor(random() * missing.length)];
+          state.curios[curio] = true;
+        }
+      }
+      state.credits += crowns;
+      const xp = gainXp(20 + tier * 18);
+      signal("excavate", digKinds[site.kind].name + " raised", { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp });
+    }
     function maintainCompanion(dt) {
       const data = species[state.companion];
       if (!data) {
         state.tow = null;
+        towFresh = false;
         return;
       }
       const boat = state.boat;
@@ -6336,17 +6751,27 @@ three/build/three.module.js:
       const forward = state.companion === "cairnback" ? 172 : Math.max(65, data.size * 0.32 + 26);
       const x = boat.x + Math.cos(boat.angle) * forward - Math.sin(boat.angle) * lateral;
       const y = boat.y + Math.sin(boat.angle) * forward + Math.cos(boat.angle) * lateral;
-      if (state.tow?.species !== state.companion) {
+      if (state.tow?.species !== state.companion || towFresh) {
+        // At the start of a session and after washing up it is simply there. Brought aboard in the middle of a voyage,
+        // it starts well astern, out of the view, and swims up to its place.
+        const back = towFresh ? 0 : 520;
         state.tow = {
           id: "tamed", species: state.companion, size: data.size * 0.78,
-          x, y, angle: boat.angle, depth: Math.max(0.26, data.depth * 0.68), visible: true,
+          x: x - Math.cos(boat.angle) * back, y: y - Math.sin(boat.angle) * back, angle: boat.angle,
+          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise",
         };
+        towFresh = false;
       }
+      // It eases to its station and never covers more ground in a step than a strong swimmer could.
       const tow = state.tow;
       const follow = 1 - Math.exp(-dt * 2.7);
-      tow.x += (x - tow.x) * follow;
-      tow.y += (y - tow.y) * follow;
-      turn(tow, boat.angle, dt, 3);
+      let stepX = (x - tow.x) * follow, stepY = (y - tow.y) * follow;
+      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+      if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
+      tow.x += stepX;
+      tow.y += stepY;
+      // Far astern it faces the way it is swimming; in its place it faces the way the boat does.
+      turn(tow, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle, dt, 3, 4);
       if (!data.passive) return;
       state.passiveIn += dt;
       if (state.passiveIn < data.passive) return;
@@ -6410,7 +6835,7 @@ three/build/three.module.js:
       const maxRange = 250 + state.equippedRod * 29;
       const point = { x, y };
       if (target && species[target.species].boss) {
-        if (!target.asleep) return refuse("A line will not hold it. Hold the right mouse button and click to fire.", { x: target.x, y: target.y });
+        if (!target.asleep) return refuse("A line will not hold it. Scroll to the gun and click to fire.", { x: target.x, y: target.y });
         signal("cast", "", { x: target.x, y: target.y, species: target.species });
         return provoke(target);
       }
@@ -6520,11 +6945,12 @@ three/build/three.module.js:
       return true;
     }
 
-    function land(target, quality) {
+    // `quiet` is for the net: the catch is counted the same way, but the caller reports it (one card for the whole haul).
+    function land(target, quality, quiet = false) {
       const data = species[target.species];
       if (data.rare || data.boss) mark(target);
       else target.restUntil = state.time + 2.6;
-      state.line = null;
+      if (!quiet) state.line = null;
       state.catches++;
       state.inventory[target.species]++;
       state.seen[target.species] = true;
@@ -6545,7 +6971,9 @@ three/build/three.module.js:
       }
       if (data.legend) marks.add("legend:" + target.species);
       const xp = gainXp(4 + data.requiredRod * 3 + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0));
-      signal("catch", data.name + " caught", { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp });
+      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp };
+      if (quiet) return result;
+      signal("catch", data.name + " caught", result);
       return true;
     }
 
@@ -6611,7 +7039,7 @@ three/build/three.module.js:
       }
       switch (action) {
         case "setTool":
-          state.tool = id === "gun" ? "gun" : "rod";
+          state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : "rod";
           return true;
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
@@ -6660,11 +7088,12 @@ three/build/three.module.js:
         case "buyGear": {
           const level = Object.hasOwn(gear, id) ? gear[id].levels[state.gear[id]] : null;
           if (!level) return false;
+          if (state.level < (level.level || 1)) return refuse("Needs level " + level.level);
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
           if (id === "rod") state.equippedRod = state.gear.rod;
           if (id === "keel" || id === "draft") {
-            const increased = id === "keel" ? 34 : 12;
+            const increased = id === "keel" ? keelHull[state.gear.keel] - keelHull[state.gear.keel - 1] : 12;
             state.boat.hull += increased;
             state.boat.maxHull += increased;
           }
@@ -6685,7 +7114,7 @@ three/build/three.module.js:
 
     function serialize() {
       return {
-        version: 1, seed, rng, time: state.time, boat: { ...state.boat },
+        version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -6694,13 +7123,14 @@ three/build/three.module.js:
         marks: [...marks], rareClock: [...rareClock], line: state.line && { ...state.line },
         sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
+        curios: Object.keys(state.curios), raised: state.raised,
       };
     }
 
-    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, adjustLine, interact, serialize };
+    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon, boats, levelFor };
+  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());
 
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -7014,7 +7444,20 @@ three/build/three.module.js:
     const basic = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
     const warnings = pool(14, () => { const m = new T.Mesh(ringShape, basic('#ffe2a8')); m.renderOrder = 7; return m; });
     const shadows = pool(10, () => { const m = new T.Mesh(discShape, basic('#020b10')); m.renderOrder = 5; return m; });
-    const spouts = pool(12, () => new T.Mesh(unit.spire, basic('#f4fffb')));
+    const spouts = pool(30, () => new T.Mesh(unit.spire, basic('#f4fffb')));
+    // The ship's own shot: a bright bolt low over the water with a streak of light behind it, and powder smoke at the hull.
+    const glow = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending });
+    const bolt = { warm: new T.MeshBasicMaterial({ color: '#fff3c8' }), cold: new T.MeshBasicMaterial({ color: '#d6f6ff' }), warmTail: glow('#ffb860', .6), coldTail: glow('#8fdcff', .6) };
+    const tracers = Array.from({ length: 12 }, () => {
+      const head = new T.Mesh(unit.ball, bolt.warm), tail = new T.Mesh(unit.box, bolt.warmTail);
+      head.visible = tail.visible = false;
+      tail.renderOrder = 6;
+      scene.add(head, tail);
+      return { head, tail };
+    });
+    const smokes = pool(12, () => new T.Mesh(unit.ball, basic('#e9e3d6')));
+    const puffs = [];
+    let skipAt = 0, ringAt = 0, clock = 0;
     const flashes = pool(6, () => new T.Mesh(unit.ball, basic('#ffc070')));
     const plank = new T.MeshLambertMaterial({ color: '#8a6540' });
     const planks = pool(16, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
@@ -7041,9 +7484,12 @@ three/build/three.module.js:
     let bubbleAt = 0;
 
     const take = (list, busy) => list.find(mesh => !busy.some(item => item.mesh === mesh));
-    function splash(x, z, radius, tall) {
+    function spout(x, z, radius, tall) {
       const mesh = take(spouts, splashes);
       if (mesh) splashes.push({ mesh, x, z, radius, tall, age: 0 });
+    }
+    function splash(x, z, radius, tall) {
+      spout(x, z, radius, tall);
       ripple(x, z, radius * 2.6, 1.5, .95);
       ripple(x, z, radius * 1.4, 1.0, .9);
     }
@@ -7056,16 +7502,57 @@ three/build/three.module.js:
       }
     }
 
+    // A ring of small jets thrown up around a point: shot bursting, a net landing.
+    function spray(x, z, reach, count, tall) {
+      for (let k = 0; k < count; k++) {
+        const mesh = take(spouts, splashes);
+        if (!mesh) return;
+        const a = k / count * TAU + x * .13, d = reach * (.75 + (k * .37 % 1) * .4);
+        splashes.push({ mesh, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, radius: 3 + (k % 3), tall: tall * (.6 + (k * .53 % 1) * .6), age: -(k % 3) * .03 });
+      }
+    }
+    function smoke(x, z, angle, count) {
+      for (let k = 0; k < count; k++) {
+        const mesh = take(smokes, puffs);
+        if (!mesh) return;
+        const a = angle + (k - (count - 1) / 2) * .34, speed = 34 + k * 17;
+        puffs.push({ mesh, x: x + Math.cos(a) * 6, z: z + Math.sin(a) * 6, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, age: 0, life: .7 + k * .14, size: 6 + k * 2 });
+      }
+    }
+
     function event(e) {
       if (e.type === 'splash') {
         if (e.kind === 'limb') {
           const mesh = take(limbs, strikes);
           if (mesh) { mesh.material = flesh[e.species] || flesh.knotmother; strikes.push({ mesh, x: e.x, z: e.y, age: 0, turn: (e.x * .37 + e.y * .11) % TAU }); }
           splash(e.x, e.y, 20, 34);
+        } else if (e.blast) {
+          // The ship's shot bursting: a column in the middle, a crown of spray round it, and a wide ring going out.
+          // The water only has so many rings to give: a broadside landing together shares one set between its shots.
+          if (!e.through) spout(e.x, e.y, e.struck ? 14 : 10, e.struck ? 46 : 36);
+          spray(e.x, e.y, e.blast * .42, e.through ? 4 : e.struck ? 8 : 6, e.struck ? 26 : 18);
+          if (clock >= ringAt) {
+            ringAt = clock + .12;
+            ripple(e.x, e.y, e.blast * 1.7, 1.1, .95);
+            ripple(e.x, e.y, e.blast * .8, .8, .9);
+          }
+          if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
         } else {
           splash(e.x, e.y, e.struck ? 15 : 9, e.struck ? 44 : 30);
           if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
         }
+      } else if (e.type === 'fire' && Number.isFinite(e.angle)) {
+        // Muzzle flash, powder smoke blown forward, and the water pushed flat under the gun.
+        const mesh = take(flashes, bursts);
+        if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true, size: 11 + Math.min(4, e.guns || 1) * 2 });
+        smoke(e.x, e.y, e.angle, Math.min(5, 2 + (e.guns || 1)));
+        ripple(e.x, e.y, 44, .7, .85);
+      } else if (e.type === 'net') {
+        landNet(e);
+      } else if (e.type === 'dig') {
+        splash(e.x, e.y, 5, 14);
+      } else if (e.type === 'excavate') {
+        liftFind(e);
       } else if (e.type === 'fire' || e.type === 'volley') {
         const mesh = take(flashes, bursts);
         if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true });
@@ -7081,8 +7568,26 @@ three/build/three.module.js:
     }
 
     function keepShots(state, time, dt) {
-      let nBall = 0, nWarn = 0, nShadow = 0;
+      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
       for (const shot of state.shots || []) {
+        if (shot.flat) {
+          // Straight and low. The streak behind it is as long as the ground it has covered, up to a point.
+          const tracer = shot.age > 0 && tracers[nTracer++];
+          if (!tracer) continue;
+          const turn = -Math.atan2(shot.dy, shot.dx), tail = Math.min(shot.gone, 92) + .01;
+          tracer.head.visible = tracer.tail.visible = true;
+          tracer.head.material = shot.pierce ? bolt.cold : bolt.warm;
+          tracer.tail.material = shot.pierce ? bolt.coldTail : bolt.warmTail;
+          tracer.head.position.set(shot.x, 7.5, shot.y);
+          tracer.head.rotation.y = turn;
+          tracer.head.scale.set(shot.pierce ? 22 : 15, 3.4, 3.4);
+          tracer.tail.position.set(shot.x - shot.dx * tail * .5, 6.2, shot.y - shot.dy * tail * .5);
+          tracer.tail.rotation.y = turn;
+          tracer.tail.scale.set(tail, 2, 2.6);
+          // It skips a row of small rings along the water under its path.
+          if (time > skipAt && shot.gone > 40) { skipAt = time + .12; ripple(shot.x, shot.y, 12, .5, .6); }
+          continue;
+        }
         const t = clamp(shot.age / shot.life, 0, 1);
         if (shot.kind === 'limb') {
           const mesh = shadows[nShadow++];
@@ -7111,6 +7616,20 @@ three/build/three.module.js:
         }
       }
       if (time > bubbleAt) bubbleAt = time + .16;
+      for (let i = nTracer; i < tracers.length; i++) tracers[i].head.visible = tracers[i].tail.visible = false;
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const puff = puffs[i];
+        puff.age += dt;
+        const t = puff.age / puff.life;
+        if (t >= 1) { puff.mesh.visible = false; puffs.splice(i, 1); continue; }
+        const slow = Math.exp(-puff.age * 3.2);
+        puff.x += puff.vx * slow * dt;
+        puff.z += puff.vz * slow * dt;
+        puff.mesh.visible = true;
+        puff.mesh.position.set(puff.x, 11 + t * 15, puff.z);
+        puff.mesh.scale.setScalar(puff.size * (.6 + t * 1.5));
+        puff.mesh.material.opacity = .62 * (1 - t) ** 1.4;
+      }
       for (let i = nBall; i < balls.length; i++) balls[i].visible = false;
       for (let i = nWarn; i < warnings.length; i++) warnings[i].visible = false;
       for (let i = nShadow; i < shadows.length; i++) shadows[i].visible = false;
@@ -7131,7 +7650,7 @@ three/build/three.module.js:
         const s = splashes[i];
         s.age += dt;
         const t = s.age / .75;
-        if (t >= 1) { s.mesh.visible = false; splashes.splice(i, 1); continue; }
+        if (t >= 1 || t < 0) { s.mesh.visible = false; if (t >= 1) splashes.splice(i, 1); continue; }
         s.mesh.visible = true;
         s.mesh.position.set(s.x, 0, s.z);
         s.mesh.scale.set(s.radius * (.6 + t * .9), s.tall * Math.sin(Math.PI * Math.min(1, t * 1.25)) + .01, s.radius * (.6 + t * .9));
@@ -7144,7 +7663,7 @@ three/build/three.module.js:
         if (t >= 1) { burst.mesh.visible = false; bursts.splice(i, 1); continue; }
         burst.mesh.visible = true;
         burst.mesh.position.set(burst.x, burst.small ? 14 : 10, burst.z);
-        burst.mesh.scale.setScalar((burst.small ? 9 : 22) * (.5 + t));
+        burst.mesh.scale.setScalar((burst.size || (burst.small ? 9 : 22)) * (.5 + t));
         burst.mesh.material.opacity = (1 - t) * .95;
       }
       for (let i = debris.length - 1; i >= 0; i--) {
@@ -7162,6 +7681,274 @@ three/build/three.module.js:
       }
     }
 
+    // ---- the net ---------------------------------------------------------------------------------------------------------
+    // A round net with lead weights on its rim. Thrown, it opens in the air, lands flat in a ring of small splashes,
+    // sinks a little way and is drawn back to the boat on its cord, closing as it comes.
+    const cord = new T.MeshLambertMaterial({ color: '#f1e8cc', emissive: '#4f4a38' });
+    const leadGrey = new T.MeshLambertMaterial({ color: '#3a3d42' });
+    const netMesh = new T.Group();
+    [[.34, .16], [.67, .09], [1, 0]].forEach(([r, lift]) => {
+      const ring = new T.Mesh(new T.TorusGeometry(r, .024, 5, 30).rotateX(Math.PI / 2), cord);
+      ring.position.y = lift;
+      netMesh.add(ring);
+    });
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * TAU, spoke = new T.Mesh(unit.box, cord), weight = new T.Mesh(unit.ball, leadGrey);
+      spoke.scale.set(1, .034, .034);
+      spoke.position.set(Math.cos(a) * .5, .06, Math.sin(a) * .5);
+      spoke.rotation.set(0, -a, -.17);
+      weight.scale.setScalar(.085);
+      weight.position.set(Math.cos(a), 0, Math.sin(a));
+      netMesh.add(spoke, weight);
+    }
+    netMesh.traverse(part => { part.castShadow = true; });
+    netMesh.visible = false;
+    scene.add(netMesh);
+    const rope = () => { const m = new T.Mesh(unit.column, cord); m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
+    const netRope = rope(), winchRope = rope();
+    const upward = new T.Vector3(0, 1, 0), along = new T.Vector3();
+    function span(mesh, ax, ay, az, bx, by, bz, wide) {
+      along.set(bx - ax, by - ay, bz - az);
+      const length = along.length() || 1;
+      mesh.position.set(ax, ay, az);
+      mesh.quaternion.setFromUnitVectors(upward, along.divideScalar(length));
+      mesh.scale.set(wide, length, wide);
+      mesh.visible = true;
+    }
+    let hauling = null;
+    function landNet(e) {
+      hauling = { x: e.x, z: e.y, age: 0, radius: 55, full: e.count > 0 };
+      spray(e.x, e.y, 50, 10, 11);
+      ripple(e.x, e.y, 84, 1.3, .8);
+    }
+    function keepNet(state, time, dt) {
+      const boat = state.boat, cast = state.net;
+      if (cast) {
+        const t = clamp(cast.age / cast.life, 0, 1), open = .14 + .86 * Math.sin(t * Math.PI / 2) ** 1.4;
+        const x = cast.fromX + (cast.x - cast.fromX) * t, z = cast.fromY + (cast.y - cast.fromY) * t;
+        const y = 15 * (1 - t) + Math.sin(Math.PI * t) * 30 + 1;
+        netMesh.visible = true;
+        netMesh.position.set(x, y, z);
+        netMesh.scale.set(cast.radius * open, cast.radius * open * (1.5 - t), cast.radius * open);
+        netMesh.rotation.set(Math.sin(t * 6) * .3 * (1 - t), time * 6 % TAU, (1 - t) * .55);
+        span(netRope, boat.x, 13, boat.y, x, y, z, .7);
+        hauling = null;
+        return;
+      }
+      if (!hauling) { netMesh.visible = netRope.visible = false; return; }
+      hauling.age += dt;
+      const sink = clamp(hauling.age / .45, 0, 1), pull = clamp((hauling.age - .45) / .95, 0, 1), ease = pull * pull * (3 - 2 * pull);
+      if (pull >= 1) { hauling = null; netMesh.visible = netRope.visible = false; ripple(boat.x, boat.y, 30, .9, .6); return; }
+      const x = hauling.x + (boat.x - hauling.x) * ease, z = hauling.z + (boat.y - hauling.z) * ease;
+      const y = 1 - sink * 13 + ease * 19, wide = hauling.radius * (1 - ease * .82);
+      netMesh.visible = true;
+      netMesh.position.set(x, y, z);
+      // Closing, it stops being a disc and becomes a bag, deeper when there is something in it.
+      netMesh.scale.set(wide, hauling.radius * (.6 + ease * (hauling.full ? 1.5 : .8)), wide);
+      netMesh.rotation.set(Math.PI, time * 1.5 % TAU, 0);
+      span(netRope, boat.x, 13, boat.y, x, y, z, .7);
+      if (pull > 0 && pull < .9 && time > skipAt) { skipAt = time + .16; ripple(x, z, 14, .7, .5); }
+    }
+
+    // ---- things to raise from the sea floor ---------------------------------------------------------------------------
+    const sand = aquatic(lambert('#d8ceac'), { rock: true });
+    const brass = aquatic(new T.MeshLambertMaterial({ color: '#e8c04a', emissive: '#5a3c06' }));
+    const clay = aquatic(lambert('#b9683f'));
+    const verdigris = aquatic(lambert('#6f9c88'));
+    const glintGold = aquatic(new T.MeshLambertMaterial({ color: '#fff0b0', emissive: '#f0c040' }));
+    const silt = aquatic(new T.MeshLambertMaterial({ color: '#b7a680', transparent: true, opacity: .5, depthWrite: false }));
+    const air = aquatic(new T.MeshLambertMaterial({ color: '#f4fffb', emissive: '#9fc8c0' }));
+    const strongbox = (p, x, y, z, s, turn, tilt = 0) => {
+      p.put(unit.box, timber, x, y, z, 13 * s, 7 * s, 9 * s, tilt, turn);
+      p.put(unit.box, brass, x, y + .2, z, 3 * s, 7.3 * s, 9.5 * s, tilt, turn);
+      p.put(unit.box, timber, x, y + 7 * s, z, 13.5 * s, 2.6 * s, 9.5 * s, tilt, turn);
+      p.put(unit.ball, brass, x, y + 7 * s, z, 2.2 * s, 2.2 * s, 10 * s, tilt, turn);
+    };
+    const amphora = (p, x, y, z, s, turn, lean) => {
+      p.put(unit.ball, clay, x, y + 5 * s, z, 7 * s, 11 * s, 7 * s, lean, turn);
+      p.put(unit.column, clay, x, y + 5 * s, z, 3 * s, 9.5 * s, 3 * s, lean, turn);
+    };
+    // Each returns what stays on the bottom (`base`), what the winch brings up (`prize`), and how high the prize stands.
+    const finds = {
+      // A small hull on its side: keel, a row of ribs, a snapped mast, sand drifted over one end. The strongbox is in the hold.
+      wreck(r) {
+        const base = plan(), prize = plan();
+        base.put(unit.box, timber, 0, 1, 0, 76, 3, 4);
+        for (let k = 0; k < 7; k++) {
+          const u = k / 6, R = 6 + Math.sin(Math.PI * u) * 11, x = -33 + u * 66;
+          if (r() < .16) continue;
+          base.put(unit.arch, timber, x, R + 1, 0, R, R, R, 0, Math.PI / 2, Math.PI);
+          if (r() < .6) base.put(unit.box, timber, x + 5, R * .55, (k % 2 ? 1 : -1) * R * .8, 19, 3, 1, k % 2 ? .5 : -.5);
+        }
+        base.put(unit.column, timber, -9, 1, 0, 2.8, 46, 2.8, .42, 0, .28);
+        base.put(unit.column, timber, 15, 3, 13, 2, 28, 2, 0, .4, Math.PI / 2);
+        base.put(unit.rocks[0], sand, 20, -3, 2, 30, 6, 20, 0, r() * TAU);
+        for (let k = 0; k < 4; k++) base.sprout(r, -30 + r() * 60, 2 + r() * 8, (r() - .5) * 20, 3 + r() * 3);
+        strongbox(prize, -2, 2, 1, .8, r() * TAU);
+        return { base: base.finish([.24, 0, .04]), prize: prize.finish(), top: 12 };
+      },
+      // A chest half under the sand among jars that broke open long ago.
+      cache(r) {
+        const base = plan(), prize = plan();
+        base.put(unit.rocks[1], sand, 0, -4, 0, 26, 7, 21, 0, r() * TAU);
+        amphora(base, 13, 0, 5, 1, r() * TAU, 1.2);
+        amphora(base, -12, 0, -8, .85, r() * TAU, .5);
+        amphora(base, -6, -1, 12, .7, r() * TAU, 1.45);
+        base.put(unit.rocks[2], stone, 14, 0, -11, 6, 4, 5, 0, r() * TAU);
+        for (let k = 0; k < 5; k++) base.put(unit.ball, brass, (r() - .5) * 22, 2.4, (r() - .5) * 18, 1.5, .5, 1.5);
+        for (let k = 0; k < 3; k++) base.sprout(r, (r() - .5) * 36, 0, (r() - .5) * 30, 3 + r() * 3);
+        strongbox(prize, 0, -.5, 0, 1, r() * TAU, .22);
+        return { base: base.finish(), prize: prize.finish(), top: 11 };
+      },
+      // Something made to be looked at: a statue's head, a ship's bell, an anchor grown green.
+      relic(r) {
+        const base = plan(), prize = plan(), sort = Math.floor(r() * 3);
+        base.put(unit.rocks[0], sand, 0, -4, 0, 24, 7, 22, 0, r() * TAU);
+        base.put(unit.box, stone, -10, 0, 8, 12, 5, 12, .1, r() * TAU);
+        base.put(unit.column, stone, 12, 1, -9, 6, 15, 6, 0, r() * TAU, 1.35);
+        for (let k = 0; k < 4; k++) base.sprout(r, (r() - .5) * 34, 0, (r() - .5) * 30, 3 + r() * 4);
+        let lean = [0, 0, 0], top = 14;
+        if (sort === 0) {
+          prize.put(unit.rocks[1], stone, 0, 11, 0, 9, 13, 10);
+          prize.put(unit.box, stone, 0, 13, 7, 15, 3, 5);
+          prize.put(unit.box, stone, 0, 5, 8, 3.4, 9, 5, -.14);
+          prize.put(unit.box, hollow, -4, 10.5, 8.4, 3.6, 2.2, 2.4);
+          prize.put(unit.box, hollow, 4, 10.5, 8.4, 3.6, 2.2, 2.4);
+          prize.put(unit.column, stone, 0, -3, 0, 9, 6, 9);
+          prize.sprout(r, 0, 23, 0, 5);
+          lean = [-.55, r() * TAU, .22];
+          top = 20;
+        } else if (sort === 1) {
+          prize.put(unit.spire, verdigris, 0, 0, 0, 17, 15, 17);
+          prize.put(unit.column, verdigris, 0, 0, 0, 18, 2.4, 18);
+          prize.put(unit.ball, verdigris, 0, 14, 0, 6, 5, 6);
+          prize.put(unit.box, timber, 0, 16, 0, 22, 3, 4);
+          lean = [.5, r() * TAU, .3];
+          top = 16;
+        } else {
+          prize.put(unit.column, verdigris, 0, 0, 0, 2.6, 30, 2.6);
+          prize.put(unit.arch, verdigris, 0, 11, 0, 11, 11, 11, 0, 0, Math.PI);
+          prize.put(unit.box, verdigris, 0, 26, 0, 3, 2.4, 17);
+          prize.put(unit.arch, verdigris, 0, 31, 0, 2.6, 2.6, 2.6, 0, Math.PI / 2);
+          lean = [1.15, r() * TAU, .1];
+          top = 12;
+        }
+        return { base: base.finish(), prize: prize.finish(lean), top };
+      },
+    };
+
+    const sites = new Map();
+    const bubbles = pool(18, () => new T.Mesh(unit.ball, air));
+    const flotsam = pool(12, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
+    const mud = pool(6, () => new T.Mesh(unit.ball, silt));
+    const hook = new T.Mesh(unit.ball, leadGrey);
+    hook.visible = false;
+    scene.add(hook);
+    let tellAt = 0, work = 0;
+    function liftFind(e) {
+      const site = sites.get(e.id);
+      if (site) site.lift = 0;
+    }
+    function keepDigs(state, time, dt, ax, az) {
+      const live = new Set(), boat = state.boat;
+      let nBubble = 0, nPlank = 0, busy = null, pulse = false;
+      if (time > tellAt) { tellAt = time + 1.2; pulse = true; }
+      for (const dig of state.digs || []) {
+        if (Math.hypot(dig.x - ax, dig.y - az) > 1000 || !finds[dig.kind]) continue;
+        live.add(dig.id);
+        let site = sites.get(dig.id);
+        if (!site) {
+          const built = finds[dig.kind](seeded(dig.x + 17, dig.y - 5));
+          const group = new T.Group(), glint = new T.Mesh(unit.ball, glintGold);
+          group.add(built.base, built.prize, glint);
+          group.rotation.y = -dig.angle;
+          group.scale.setScalar(.9 + dig.tier * .12);
+          built.prize.visible = glint.visible = !dig.done;
+          scene.add(group);
+          site = { group, prize: built.prize, glint, top: built.top, own: [...built.base.userData.own, ...built.prize.userData.own], phase: (dig.x * .013 + dig.y * .007) % TAU };
+          sites.set(dig.id, site);
+        }
+        // The bed is rebuilt as the boat moves, so the site is set down on it again every frame.
+        const floor = bedAt(dig.x, dig.y), size = site.group.scale.x, tell = dig.tell || 0;
+        site.group.position.set(dig.x, -floor, dig.y);
+        const raising = site.lift !== undefined;
+        if (dig.working) busy = { dig, site, floor };
+        // Worked loose by the winch it shivers; raised, it comes up the line to the surface and is taken aboard.
+        if (raising) {
+          site.lift += dt;
+          const u = clamp(site.lift / 1.7, 0, 1), rise = (floor - 3) * (1 - (1 - u) ** 2);
+          site.prize.position.set(0, rise / size, 0);
+          site.prize.rotation.y = u * 2.2;
+          site.glint.visible = false;
+          span(winchRope, boat.x, 12, boat.y, dig.x, Math.min(8, -floor + rise + site.top * size), dig.y, .7);
+          if (u >= 1) {
+            site.lift = undefined;
+            site.prize.visible = false;
+            winchRope.visible = false;
+            splash(dig.x, dig.y, 13, 30);
+            spray(dig.x, dig.y, 16, 6, 12);
+          }
+        } else if (!dig.done) {
+          site.prize.position.set(0, dig.progress * 3 / size, 0);
+          site.prize.rotation.z = dig.working ? Math.sin(time * 15) * .035 : 0;
+          site.glint.visible = true;
+          site.glint.position.set(0, site.top + 2, 0);
+          site.glint.scale.setScalar((1.6 + 1.1 * Math.sin(time * 2.3 + site.phase) ** 2) * (.45 + .55 * tell));
+        } else {
+          site.prize.visible = site.glint.visible = false;
+        }
+        if (tell < .03 || dig.done) continue;
+        // What gives it away from above: air coming up in a thin column, rings where it breaks the surface,
+        // and over a wreck a few planks that never quite drift off.
+        for (let k = 0; k < 6; k++) {
+          const mesh = bubbles[nBubble++];
+          if (!mesh) break;
+          const u = (time * .3 + k / 6 + site.phase) % 1;
+          mesh.visible = true;
+          mesh.position.set(dig.x + Math.sin(time * 1.9 + k * 2.1) * (2 + u * 5), -floor + site.top + (floor - site.top - 1) * u, dig.y + Math.cos(time * 1.6 + k * 1.3) * (2 + u * 5));
+          mesh.scale.setScalar((1 + u * 1.7) * tell);
+        }
+        if (pulse) ripple(dig.x + Math.sin(time * 3.1 + site.phase) * 7, dig.y + Math.cos(time * 2.7 + site.phase) * 7, 10, 1.6, .5 * tell);
+        if (dig.kind === 'wreck') for (let k = 0; k < 4; k++) {
+          const mesh = flotsam[nPlank++];
+          if (!mesh) break;
+          const a = site.phase + k * 1.7 + time * .05, d = 22 + k * 6;
+          mesh.visible = true;
+          mesh.position.set(dig.x + Math.cos(a) * d, .35 + Math.sin(time * 1.8 + k) * .45, dig.y + Math.sin(a) * d);
+          mesh.rotation.set(Math.sin(time * 1.2 + k) * .12, a * 2 + k, 0);
+          mesh.scale.set((8 + k * 3) * tell, 1.1, 2.8 * tell);
+        }
+      }
+      for (let i = nBubble; i < bubbles.length; i++) bubbles[i].visible = false;
+      for (let i = nPlank; i < flotsam.length; i++) flotsam[i].visible = false;
+      for (const [id, site] of sites) {
+        if (live.has(id)) continue;
+        scene.remove(site.group);
+        site.own.forEach(geometry => geometry.dispose());
+        sites.delete(id);
+      }
+      // The winch: a line lowered from the boat to the find, and the bottom stirred up around it.
+      work += ((busy ? 1 : 0) - work) * (1 - Math.exp(-dt * (busy ? 2.4 : 5)));
+      const lifting = [...sites.values()].some(site => site.lift !== undefined);
+      hook.visible = false;
+      if (busy) {
+        const { dig, site, floor } = busy, endY = 12 + (-floor + site.top * site.group.scale.x - 12) * Math.min(1, work * 1.25);
+        span(winchRope, boat.x, 12, boat.y, dig.x, endY, dig.y, .7);
+        hook.visible = true;
+        hook.position.set(dig.x, endY, dig.y);
+        hook.scale.setScalar(2.4);
+        if (pulse) ripple(boat.x + (dig.x - boat.x) * .5, boat.y + (dig.y - boat.y) * .5, 9, .9, .5);
+        mud.forEach((mesh, k) => {
+          const u = (time * .45 + k / mud.length) % 1, a = k * 2.4 + site.phase;
+          mesh.visible = work > .08;
+          mesh.position.set(dig.x + Math.cos(a) * (5 + u * 24), -floor + 3 + u * 13, dig.y + Math.sin(a) * (5 + u * 24));
+          mesh.scale.setScalar((5 + u * 15) * work * Math.sin(Math.PI * u) ** .4 + .01);
+        });
+      } else {
+        if (!lifting) winchRope.visible = false;
+        mud.forEach(mesh => { mesh.visible = false; });
+      }
+    }
     // ---- what is under the boat ---------------------------------------------------------------------------------------
     // Awake, it keeps a ring of arms standing in the water around itself. Asleep, all it gives away is a few bubbles.
     const arms = pool(7, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
@@ -7351,11 +8138,14 @@ three/build/three.module.js:
     }
 
     function update(state, speciesInfo, time, dt, ax, az, world) {
+      clock = time;
       keepWaters(world, state.boat.x, state.boat.y);
       keepIslands(state, time, dt);
       keepLandmarks(state, ax, az);
       keepBirds(time, dt, ax, az);
       keepShots(state, time, dt);
+      keepNet(state, time, dt);
+      keepDigs(state, time, dt, ax, az);
       keepSleepers(state, speciesInfo, time, dt, ax, az);
     }
 
@@ -7363,6 +8153,697 @@ three/build/three.module.js:
   }
 
   globalThis.HushScenery = { create };
+})();
+
+// Creature bodies. Every animal is a real three-dimensional model built here from a body plan (fish, shark, whale, eel, ray,
+// turtle, crab, crocodile, jelly, squid, shrimp, star, frog, newt, slug, nautilus, clam, urchin) and the species' own colours.
+// One geometry holds the whole animal. Each vertex knows which joint it hangs from (aHinge, aAxis, aBeat), so fins, flippers,
+// legs, claws and tentacles move in the vertex shader while a travelling wave bends the spine:
+//   fish and sharks swing the back half of the body and the tail fin follows a quarter beat late (carangiform);
+//   eels and crocodiles send the wave down the whole body (anguilliform); whales beat up and down;
+//   rays pass a wave out along the wings; turtles row with both front flippers together; crabs step in two alternating sets;
+//   frogs kick and glide; jellies shut the bell fast and open it slowly while the tentacles trail the motion.
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const hashOf = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
+  const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const cell = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), u = sm(0, 1, x - i), v = sm(0, 1, y - j);
+    return lerp(lerp(cell(i, j), cell(i + 1, j), u), lerp(cell(i, j + 1), cell(i + 1, j + 1), u), v);
+  };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  // Which plan the older species use: they only say how they move, so names decide the rest.
+  const BY_ID = {
+    reeffry: 'fish', lilyray: 'ray', lanternnewt: 'newt', mossback: 'turtle', ribbonscale: 'eel', cairnback: 'turtle', drowncoil: 'eel',
+    knotmother: 'squid', palechoir: 'jelly', crownclam: 'clam', drifturchin: 'urchin', chalkstrider: 'crab', pearltoad: 'frog',
+    gloamtoad: 'frog', seaglasshopper: 'frog', moonmason: 'whale', kun: 'whale', velvetmaw: 'shark', xuangui: 'turtle',
+    koimount: 'fish', lilyraft: 'ray',
+  };
+  const BY_MOTION = { fish: 'fish', newt: 'newt', ray: 'ray', jelly: 'jelly', shell: 'turtle', coil: 'eel', leviathan: 'whale', crab: 'crab', turtle: 'turtle', whale: 'whale', croc: 'croc' };
+  // How each plan swims. wave: [waves along the body, sway at the head, sway at the tail, 0 sideways / 1 up-down / 2 none].
+  // stride: body lengths gained per beat. idle: beats per second when hanging still.
+  const GAITS = {
+    fish: { wave: [5.6, .012, .125, 0], stride: .62, idle: .55 }, shark: { wave: [5.0, .015, .135, 0], stride: .8, idle: .4 },
+    whale: { wave: [4.4, .008, .11, 1], stride: .9, idle: .22 }, eel: { wave: [10.5, .03, .105, 0], stride: .42, idle: .5 },
+    ray: { wave: [0, 0, 0, 2], wing: [5.2, .30, 2.4], stride: .9, idle: .35 }, turtle: { wave: [0, 0, 0, 2], stride: .8, idle: .28, limbs: 1 },
+    crab: { wave: [0, 0, 0, 2], stride: .35, idle: 0, limbs: 1, walker: true }, croc: { wave: [8.0, .006, .13, 0], stride: .6, idle: .25 },
+    jelly: { wave: [0, 0, 0, 2], stride: .5, idle: .45, pulse: .24 }, squid: { wave: [0, 0, 0, 2], wing: [9, .22, 5], stride: .9, idle: .6, pulse: .12 },
+    shrimp: { wave: [3, 0, .03, 1], stride: .3, idle: 1.4, limbs: 1 }, star: { wave: [0, 0, 0, 2], stride: .2, idle: .12, limbs: 1, walker: true },
+    frog: { wave: [0, 0, 0, 2], stride: 1.1, idle: .3, limbs: 1 }, newt: { wave: [7.5, .02, .12, 0], stride: .55, idle: .45 },
+    slug: { wave: [9, .01, .02, 1], wing: [16, .12, 9], stride: .25, idle: .5, walker: true }, nautilus: { wave: [0, 0, 0, 2], stride: .6, idle: .5, pulse: .05 },
+    clam: { wave: [0, 0, 0, 2], stride: .45, idle: .15, limbs: 1 }, pad: { wave: [0, 0, 0, 2], stride: 1, idle: 0 },
+urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
+  };
+
+  function create(T, kit) {
+    const linear = hex => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
+    const hsl = (h, s, l) => { const c = new T.Color().setHSL(((h % 1) + 1) % 1, s, l); return [c.r, c.g, c.b]; };
+
+    // ---- geometry writer ----
+    function writer() {
+      const pos = [], col = [], hinge = [], axis = [], beat = [], glow = [], flex = [], index = [];
+      let joint = { hinge: [0, 0, 0], axis: [0, 0, 0], beat: [0, 1, 0, 0] };
+      const v = (p, c, g = 0, f = 0) => {
+        pos.push(p[0], p[1], p[2]); col.push(c[0], c[1], c[2]); glow.push(c[3] || g); flex.push(f);
+        hinge.push(...joint.hinge); axis.push(...joint.axis); beat.push(...joint.beat);
+        return pos.length / 3 - 1;
+      };
+      const quad = (a, b, c, d) => index.push(a, b, c, a, c, d);
+      // Everything written inside turns about `hinge` on `axis` (its length is the swing in radians).
+      // beat: [phase, beats per stroke, lag per unit length (makes soft parts trail), how far it folds when tucked].
+      const part = (hingeAt, axisBy, beatBy, fn) => { const old = joint; joint = { hinge: hingeAt, axis: axisBy, beat: beatBy }; fn(); joint = old; };
+      // A body lofted through stations [x, y, half width, height above, height below].
+      const loft = (stations, paint, ring = 14, flexAt) => {
+        const rows = stations.map((s, i) => {
+          const u = i / (stations.length - 1), row = [];
+          for (let j = 0; j <= ring; j++) {
+            const th = j / ring * TAU, cy = Math.cos(th);
+            const p = [s[0], s[1] + (cy > 0 ? s[3] : (s[4] ?? s[3])) * cy, s[2] * Math.sin(th)];
+            row.push(v(p, paint(u, th, p), 0, flexAt ? flexAt(u) : 0));
+          }
+          return row;
+        });
+        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < ring; j++) quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]);
+      };
+      const surf = (fn, ns, nt, paint, flexAt) => {
+        const rows = [];
+        for (let i = 0; i <= ns; i++) {
+          const row = [];
+          for (let j = 0; j <= nt; j++) { const s = i / ns, t = j / nt, p = fn(s, t); row.push(v(p, paint(s, t, p), 0, flexAt ? flexAt(s, t) : 0)); }
+          rows.push(row);
+        }
+        for (let i = 0; i < ns; i++) for (let j = 0; j < nt; j++) quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]);
+      };
+      const tube = (points, radius, paint, ring = 5, flat = 1) => {
+        const rows = points.map((p, i) => {
+          const t = i / (points.length - 1);
+          const dir = unit(sub(points[Math.min(points.length - 1, i + 1)], points[Math.max(0, i - 1)]));
+          const side = unit(cross(dir, Math.abs(dir[1]) > .9 ? [0, 0, 1] : [0, 1, 0])), up = cross(side, dir);
+          const r = radius(t), row = [];
+          for (let j = 0; j <= ring; j++) {
+            const a = j / ring * TAU;
+            row.push(v(add(p, add(mul(side, Math.cos(a) * r), mul(up, Math.sin(a) * r * flat))), paint(t, a)));
+          }
+          return row;
+        });
+        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < ring; j++) quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]);
+      };
+      const ball = (c, r, colour, g = 0, n = 6) => surf((s, t) => {
+        const a = s * TAU, b = t * Math.PI;
+        return [c[0] + Math.cos(a) * Math.sin(b) * r[0], c[1] + Math.cos(b) * r[1], c[2] + Math.sin(a) * Math.sin(b) * r[2]];
+      }, n + 2, n, () => [colour[0], colour[1], colour[2], g]);
+      const finish = () => {
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+        g.setAttribute('aHinge', new T.Float32BufferAttribute(hinge, 3));
+        g.setAttribute('aAxis', new T.Float32BufferAttribute(axis, 3));
+        g.setAttribute('aBeat', new T.Float32BufferAttribute(beat, 4));
+        g.setAttribute('aGlow', new T.Float32BufferAttribute(glow, 1));
+        g.setAttribute('aFlex', new T.Float32BufferAttribute(flex, 1));
+        g.setIndex(index);
+        g.computeVertexNormals();
+        return g;
+      };
+      return { v, quad, part, loft, surf, tube, ball, finish };
+    }
+    // Smooth stations through a few control rows.
+    function spline(rows, count) {
+      rows = rows.map(r => [r[0], r[1], r[2], r[3], r[4] ?? r[3]]);
+      const out = [];
+      for (let k = 0; k < count; k++) {
+        const f = k / (count - 1) * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(f)), t = f - i;
+        const p0 = rows[Math.max(0, i - 1)], p1 = rows[i], p2 = rows[i + 1], p3 = rows[Math.min(rows.length - 1, i + 2)];
+        out.push(p1.map((_, n) => {
+          const value = .5 * (2 * p1[n] + (p2[n] - p0[n]) * t + (2 * p0[n] - 5 * p1[n] + 4 * p2[n] - p3[n]) * t * t + (3 * p1[n] - p0[n] - 3 * p2[n] + p3[n]) * t * t * t);
+          return n >= 2 ? Math.max(.0015, value) : value;
+        }));
+      }
+      return out;
+    }
+
+    // ---- skin ----
+    function skin(P, o, rnd) {
+      const kind = o.mark || ['plain', 'stripes', 'spots', 'saddle', 'mottle', 'koi', 'bands', 'lines'][Math.floor(rnd() * 8)];
+      const tone = rnd() < .5 ? P.dark : P.accent, freq = 4 + Math.floor(rnd() * 5), shift = rnd() * 40;
+      const mask = (u, th) => {
+        if (kind === 'stripes') return sm(.25, .6, Math.sin(u * freq * TAU));
+        if (kind === 'bands') return sm(.55, .7, Math.sin(u * TAU * 2.5 + 1));
+        if (kind === 'spots') return sm(.66, .74, noise(u * 16 + shift, th * 3.2));
+        if (kind === 'saddle') return sm(.2, .5, Math.cos(th)) * sm(.1, .4, Math.sin(u * TAU * 3 + shift));
+        if (kind === 'mottle') return noise(u * 8 + shift, th * 2.4) * .8;
+        if (kind === 'koi') return sm(.5, .56, noise(u * 3.4 + shift, th * 1.2 + shift));
+        if (kind === 'lines') return sm(.75, .9, Math.abs(Math.sin(th * 3)));
+        return 0;
+      };
+      const lights = o.glowspots ? (u, th) => sm(.86, .95, Math.sin(u * TAU * 7)) * sm(.5, .75, Math.abs(Math.sin(th))) * sm(.2, .0, Math.abs(Math.cos(th))) : () => 0;
+      return (u, th) => {
+        const top = .5 + .5 * Math.cos(th);
+        let c = mix(P.light, P.base, sm(.16, .52, top));
+        c = mix(c, tone, mask(u, th) * sm(.12, .4, top) * .9);
+        c = mix(c, P.dark, sm(.8, 1, top) * .3);
+        const g = lights(u, th);
+        return g > .02 ? [...mix(c, P.accent, g), g * 1.6] : c;
+      };
+    }
+    const flat = colour => () => colour;
+
+    // ---- shared parts ----
+    function eyes(w, P, x, y, z, r) {
+      for (const s of [1, -1]) { w.ball([x, y, z * s], [r, r, r], [.02, .02, .025]); w.ball([x + r * .35, y + r * .35, z * s + r * .3 * s], [r * .4, r * .4, r * .4], [.9, .9, .85], .3, 4); }
+    }
+    // A fin: a sheet from a root chord outward, hinged at the root.
+    function fin(w, a, b, out, len, paint, { sweep = 0, axis, beat = [0, 1, 4, 0], shape = s => Math.sin(Math.PI * Math.min(1, s * 1.15)) ** .7, ns = 6, nt = 4 } = {}) {
+      const mid = mul(add(a, b), .5);
+      w.part(mid, axis || [0, 0, 0], beat, () => w.surf((s, t) => {
+        const root = add(a, mul(sub(b, a), s)), reach = len * shape(s) * t;
+        return add(add(root, mul(out, reach)), mul(unit(sub(a, b)), sweep * t * t * len));
+      }, ns, nt, paint));
+    }
+    function lure(w, P, from, to, r) {
+      const midp = add(mul(add(from, to), .5), [0, r * 2, 0]);
+      w.part(from, [0, 0, .25], [0, .5, 6, 0], () => {
+        w.tube([from, midp, to], () => r * .22, flat(P.dark), 4);
+        w.ball(to, [r, r, r], P.accent, 2.4);
+      });
+    }
+    function whiskers(w, P, x, z, len, n = 2) {
+      for (const s of [1, -1]) for (let k = 0; k < n; k++) {
+        const a = [x, -.01, z * s], out = .5 + k * .5;
+        w.part(a, [0, .3 * s, 0], [k, .5, 9, 0], () => w.tube([a, add(a, [-len * .3, -.01, s * len * out * .5]), add(a, [-len * .75, -.02, s * len * out * .8]), add(a, [-len, -.01, s * len * out])],
+          t => .006 * (1 - t * .8), flat(P.light), 4));
+      }
+    }
+
+    const plans = {};
+    // Fish, and the sharks built on the same frame.
+    plans.fish = (w, P, o, rnd) => {
+      const shark = o.shark, needle = o.needle, puffer = o.puffer;
+      const hw = puffer ? .2 : needle ? .035 : shark ? .085 : .075 + rnd() * .055;
+      const hh = puffer ? .2 : needle ? .04 : shark ? .09 : (o.disc ? .22 : .1 + rnd() * .09);
+      const paint = skin(P, o, rnd);
+      const snout = needle ? .14 : 0;
+      w.loft(spline([[.5 + snout, 0, .004, .004], [.47, 0, hw * (shark ? .42 : .5) * (needle ? .5 : 1), hh * .45], [.34, 0, hw * .86, hh * .82], [.16, .005, hw, hh, hh * .95],
+        [-.06, .005, hw * .86, hh * .9, hh * .8], [-.26, 0, hw * .42, hh * .5, hh * .42], [-.41, 0, Math.max(.014, hw * .13), hh * .2], [-.45, 0, .008, hh * .16]], 22), paint, 14);
+      eyes(w, P, .4, hh * .22, hw * (shark ? .55 : .62), puffer ? .03 : .02 + hw * .08);
+      const finTone = (s, t) => mix(mix(P.base, P.accent, .55), P.light, t * .5);
+      // Tail fin: follows the body a quarter beat late and bends along its own length.
+      const th = (o.tailTall || (shark ? .2 : .13 + rnd() * .08)), lean = shark ? .12 : .45, fork = o.tail === 'fan' ? 0 : shark ? .6 : .2 + rnd() * .5;
+      const tl = o.tail === 'veil' ? .36 : shark ? .2 : .17 + rnd() * .07;
+      w.part([-.41, 0, 0], [0, .42, 0], [-1.5, 1, 5, 0], () => w.surf((s, t) => {
+        const k = s * 2 - 1, up = k > 0 && shark ? 1.35 : 1;
+        return [-.41 - t * tl * (1 - fork * (1 - Math.abs(k)) * .8) * up, k * t * th * up, k * t * th * lean];
+      }, 8, 4, finTone));
+      // Back fin.
+      if (o.dorsal !== 'none') {
+        const tall = o.dorsal === 'sail' ? hh * 1.5 : shark ? hh * 1.25 : hh * (.35 + rnd() * .5), a = shark ? [.12, hh * .95, 0] : [.24, hh * .9, 0], b = shark ? [-.06, hh * .9, 0] : [-.2, hh * .75, 0];
+        if (o.dorsal === 'spines') for (let k = 0; k < 7; k++) { const x = lerp(a[0], b[0], k / 6); w.tube([[x, hh * .8, 0], [x - .04, hh * .8 + tall * 1.6, (k % 2 - .5) * .05]], t => .008 * (1 - t), flat(P.accent), 4); }
+        else fin(w, a, b, unit([-.35, 1, .12]), tall, finTone, { sweep: shark ? .5 : .2, shape: shark ? s => (1 - s) ** .6 : undefined, axis: [.12, 0, 0], beat: [1, 1, 3, 0] });
+      }
+      // Breast fins scull; the big ones of gliders are held out like wings.
+      const pl = o.wings ? .46 : shark ? .26 : puffer ? .1 : .13 + rnd() * .09;
+      for (const s of [1, -1]) {
+        fin(w, [.26, -hh * .25, hw * .8 * s], [.15, -hh * .3, hw * .92 * s], unit([-.45, shark || o.wings ? -.08 : -.25, s]), pl, finTone,
+          { sweep: .25, axis: [-s * (o.wings ? .16 : shark ? .1 : .5), 0, 0], beat: [0, o.wings ? .5 : 1, 4, .8] });
+        if (!shark && !needle) fin(w, [-.02, -hh * .7, hw * .4 * s], [-.1, -hh * .7, hw * .4 * s], unit([-.5, -.7, s * .6]), pl * .55, finTone, { axis: [-s * .3, 0, 0], beat: [2, 1, 4, .8] });
+      }
+      if (o.hammer) w.loft(spline([[.5, 0, .004, .01], [.47, 0, .2, .018], [.42, 0, .2, .02], [.38, 0, .05, .02]], 6), paint, 10);
+      if (o.lure) lure(w, P, [.38, hh * .5, 0], [.62, hh * .9, 0], .028);
+      if (o.whisk) whiskers(w, P, .46, hw * .3, .22, 2);
+      if (puffer) for (let k = 0; k < 26; k++) {
+        const a = rnd() * TAU, b = rnd() * Math.PI, d = [Math.cos(b) * .9, Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a)];
+        w.tube([[.05 + d[0] * .19, d[1] * .18, d[2] * .18], [.05 + d[0] * .27, d[1] * .26, d[2] * .26]], t => .01 * (1 - t), flat(P.light), 3);
+      }
+      if (o.horn) w.tube([[.46, hh * .2, 0], [.62, hh * .5, 0]], t => .014 * (1 - t), flat(P.light), 4);
+    };
+    plans.shark = (w, P, o, rnd) => plans.fish(w, P, { ...o, shark: true, mark: o.mark || 'plain' }, rnd);
+
+    plans.whale = (w, P, o, rnd) => {
+      const seal = o.seal, hw = seal ? .13 : .1 + rnd() * .03, hh = hw * (seal ? .8 : .95);
+      const paint = skin(P, { mark: 'mottle', ...o }, rnd);
+      w.loft(spline([[.5, -.01, .01, .01], [.46, 0, hw * .62, hh * .6], [.3, .005, hw * .98, hh], [.08, .01, hw, hh, hh * 1.05], [-.16, .005, hw * .7, hh * .78],
+        [-.34, 0, hw * .3, hh * .36], [-.44, 0, hw * .13, hh * .14], [-.47, 0, .01, .008]], 24), paint, 16);
+      eyes(w, P, .36, -hh * .1, hw * .78, .013);
+      const tone = (s, t) => mix(P.base, P.dark, .3 + t * .3);
+      // Flukes lie flat and beat up and down behind the body's own wave.
+      for (const s of [1, -1]) w.part([-.44, 0, 0], [0, 0, .45], [-1.5, 1, 4, 0], () => w.surf((a, t) => {
+        const span = a * (seal ? .12 : .23);
+        return [-.44 - t * (.1 + .05 * Math.sin(a * Math.PI)) - a * a * .05, 0, span * s * (0.15 + t * .85)];
+      }, 6, 3, tone));
+      const fl = o.wings ? .5 : seal ? .16 : .2 + rnd() * .1;
+      for (const s of [1, -1]) fin(w, [.26, -hh * .45, hw * .8 * s], [.14, -hh * .45, hw * .9 * s], unit([-.5, -.12, s]), fl, tone, { sweep: .3, axis: [-s * (o.wings ? .4 : .22), 0, 0], beat: [.6, o.wings ? 1 : .5, 3, .6] });
+      if (!seal && !o.smooth) fin(w, [-.08, hh * .95, 0], [-.18, hh * .85, 0], unit([-.6, 1, 0]), hh * .5, tone, { shape: s => (1 - s) ** .7 });
+      if (o.horn) w.tube([[.48, 0, .02], [.86, .01, .03]], t => .012 * (1 - t * .85), (t, a) => mix(P.light, P.dark, .5 + .5 * Math.sin(t * 60 + a)), 5);
+      if (o.stones) for (let k = 0; k < 9; k++) { const x = .28 - rnd() * .5, z = (rnd() - .5) * hw * 1.2, r = .02 + rnd() * .03; w.ball([x, hh * .95, z], [r, r * .8, r], mix(P.dark, [.4, .42, .4], .6), 0, 4); }
+    };
+
+    plans.eel = (w, P, o, rnd) => {
+      const r = o.fatness || (.022 + rnd() * .014), head = o.bighead ? 2.6 : 1.35, paint = skin(P, { mark: o.rings ? 'stripes' : undefined, ...o }, rnd);
+      w.loft(spline([[.5, 0, .004, .004], [.47, 0, r * head, r * head * .8], [.4, 0, r * head, r * head * .9], [.3, 0, r, r * 1.1], [0, 0, r, r * 1.15], [-.3, 0, r * .7, r], [-.48, 0, r * .25, r * .6], [-.5, 0, .003, .01]], 44), paint, 10);
+      eyes(w, P, .45, r * head * .45, r * head * .7, .008 + r * .2);
+      const tone = (s, t) => mix(P.accent, P.light, t * .6);
+      // A ribbon fin down the whole back.
+      w.surf((s, t) => [.34 - s * .84, r * 1.05 + t * r * (o.crest || 1.8) * Math.sin(Math.PI * Math.min(1, s * 1.1 + .05)), 0], 40, 1, tone);
+      if (o.leafy) for (let k = 0; k < 9; k++) for (const s of [1, -1]) {
+        const x = .34 - k * .09 - rnd() * .03, a = [x, 0, r * s];
+        fin(w, add(a, [.025, 0, 0]), add(a, [-.025, 0, 0]), unit([-.4, .25, s]), .07 + rnd() * .05, (q, t) => mix(P.accent, P.light, t), { axis: [-s * .5, 0, 0], beat: [k * .9, .5, 6, 0], ns: 3, nt: 2 });
+      }
+      if (o.spines) for (let k = 0; k < 16; k++) { const x = .32 - k * .05; w.tube([[x, r, 0], [x - .03, r + .05, 0]], t => .007 * (1 - t), flat(P.light), 3); }
+      if (o.lure) lure(w, P, [.44, r * head, 0], [.6, r * head + .04, 0], .02);
+      if (o.whisk) whiskers(w, P, .48, r * .6, .12, 2);
+    };
+
+    plans.ray = (w, P, o, rnd) => {
+      const span = o.span || (.34 + rnd() * .12), thick = .045, paint = skin(P, { mark: 'spots', ...o }, rnd);
+      w.loft(spline([[.5, 0, .006, .004], [.44, 0, .07, thick * .5], [.3, 0, span * .62, thick * .9], [.12, 0, span, thick, thick * .7], [-.06, 0, span * .78, thick * .8],
+        [-.2, 0, span * .3, thick * .5], [-.28, 0, .03, thick * .3], [-.3, 0, .004, .004]], 20), paint, 22);
+      eyes(w, P, .34, thick * .7, .055, .014);
+      w.part([-.26, 0, 0], [0, .22, 0], [0, .5, 7, 0], () => w.tube([[-.26, 0, 0], [-.42, 0, 0], [-.6, 0, 0], [-.8, 0, 0]], t => .012 * (1 - t * .9), flat(P.dark), 4));
+      if (o.horns) for (const s of [1, -1]) w.tube([[.42, 0, .05 * s], [.56, -.01, .08 * s]], t => .016 * (1 - t * .6), flat(P.dark), 4, .5);
+      if (o.lure) lure(w, P, [.3, thick, 0], [.5, thick + .08, 0], .022);
+    };
+
+    plans.turtle = (w, P, o, rnd) => {
+      const hw = .27, hh = o.flatshell ? .07 : .13;
+      // Scutes: a row of plates down the middle, a row each side, and a pale rim.
+      const shell = (u, th) => {
+        const top = Math.cos(th), sx = Math.abs(Math.sin(u * Math.PI * 4.5)), sy = Math.abs(Math.sin(th * 2.5));
+        let c = top > 0 ? mix(P.base, P.accent, noise(u * 9, th * 3) * .5) : P.light;
+        if (top > 0) c = mix(c, P.dark, Math.max(sm(.3, .08, sx), sm(.3, .08, sy)));
+        return mix(c, P.light, sm(.3, 0, Math.abs(top)) * .6);
+      };
+      w.loft(spline([[.3, 0, .01, .01], [.26, 0, hw * .62, hh * .5, .03], [.1, 0, hw * .98, hh, .05], [-.1, 0, hw, hh * .95, .05], [-.28, 0, hw * .6, hh * .5, .03], [-.34, 0, .01, .01]], 18), shell, 18);
+      const hide = (t, a) => mix(P.light, mix(P.base, P.dark, .5), .5 + .5 * Math.sin(a) * .8 + noise(t * 9, a * 2) * .3);
+      w.part([.26, 0, 0], [0, 0, .2], [0, .5, 0, 1], () => {
+        w.tube([[.24, -.01, 0], [.34, 0, 0], [.42, .01, 0], [.5, 0, 0]], t => [.045, .05, .062, .012][Math.round(t * 3)], hide, 8);
+        eyes(w, P, .44, .03, .045, .012);
+      });
+      const blade = (s, t) => mix(mix(P.base, P.dark, .4), P.light, sm(.6, 1, Math.abs(s - .5) * 2) * .5);
+      for (const s of [1, -1]) {
+        // Front flippers row together: down and back hard, then feathered forward.
+        const paddle = (t, a) => mix(mix(P.base, P.dark, .35 + noise(t * 9, a * 2) * .4), P.light, sm(.3, 1, Math.abs(Math.cos(a))) * .45);
+        const sh = [.19, -.02, hw * .72 * s];
+        w.part(sh, [-s * .62, .3 * s, 0], [0, 1, 1.6, .9], () => w.tube([sh, [.2, -.02, hw * 1.25 * s], [.1, -.03, hw * 1.75 * s], [-.08, -.04, hw * 2.05 * s]],
+          t => .012 + .058 * Math.sin(Math.PI * Math.min(1, t * .9 + .12)) ** .7, paddle, 8, .22));
+        const hip = [-.24, -.02, hw * .5 * s];
+        w.part(hip, [0, .3 * s, 0], [1.6, 1, 1, .9], () => w.tube([hip, [-.33, -.03, hw * .8 * s], [-.44, -.03, hw * .9 * s]], t => .01 + .04 * Math.sin(Math.PI * Math.min(1, t * .9 + .15)), paddle, 7, .22));
+      }
+      w.tube([[-.32, -.01, 0], [-.42, -.01, 0]], t => .018 * (1 - t), hide, 4);
+      if (o.moss) for (let k = 0; k < 9; k++) { const x = (rnd() - .5) * .4, z = (rnd() - .5) * .3, r = .03 + rnd() * .035; w.ball([x, hh * .9 - Math.abs(z) * .25, z], [r, r * .7, r], mix([.06, .2, .08], [.2, .34, .1], rnd()), 0, 4); }
+      if (o.stones) for (let k = 0; k < 7; k++) { const x = (rnd() - .5) * .4, z = (rnd() - .5) * .3, r = .04 + rnd() * .05; w.ball([x, hh * .95 - Math.abs(z) * .25, z], [r, r * 1.2, r], mix([.36, .38, .36], [.6, .6, .56], rnd()), 0, 4); }
+      if (o.lure) w.ball([0, hh * 1.25, 0], [.035, .035, .035], P.accent, 2);
+    };
+
+    plans.crab = (w, P, o, rnd) => {
+      const long = o.long ? 1 : 0, body = long ? .16 : .25, len = .16 * (long ? .7 : 1);
+      const shell = (u, th) => { const top = Math.cos(th); return top > 0 ? mix(mix(P.base, P.dark, noise(u * 6, th * 3) * .6), P.accent, sm(.72, .8, noise(u * 13, th * 5)) * .6) : P.light; };
+      if (o.helmet) {
+        w.loft(spline([[.3, 0, .01, .01], [.24, 0, .2, .07, .01], [.05, 0, .3, .11, .01], [-.1, 0, .26, .08, .01], [-.2, 0, .12, .04, .01], [-.24, 0, .01, .01]], 14), shell, 16);
+        w.part([-.22, 0, 0], [0, .25, 0], [0, .5, 3, 0], () => w.tube([[-.22, .01, 0], [-.5, .01, 0]], t => .016 * (1 - t), flat(P.dark), 4));
+        return;
+      }
+      w.loft(spline([[len, 0, .01, .01], [len * .8, 0, body * .7, .06, .03], [0, 0, body, .09, .04], [-len * .8, 0, body * .75, .06, .03], [-len, 0, .01, .01]], 12), shell, 14);
+      for (const s of [1, -1]) {
+        w.tube([[len * .7, .04, .05 * s], [len * .95, .11, .06 * s]], () => .008, flat(P.dark), 4);
+        w.ball([len * .97, .12, .06 * s], [.016, .016, .016], [.03, .03, .03]);
+        // Four walking legs a side, stepping in two alternating sets.
+        for (let k = 0; k < 4; k++) {
+          const x = len * (.5 - k * .42), root = [x, 0, body * .8 * s], reach = .5 - Math.abs(k - 1.5) * .03, lift = long ? .15 : .08;
+          const step = (k % 2 ? Math.PI : 0) + (s > 0 ? 0 : Math.PI);
+          w.part(root, [.25 * s, .5, 0], [step, 1, 0, .8], () => w.tube([root, [x + (.5 - k * .3) * .1, lift, lerp(body, reach, .55) * s], [x + (.5 - k * .3) * .16, -.1 - long * .05, reach * s]],
+            t => (long ? .016 : .02) * (1 - t * .6), (t, a) => mix(P.base, P.light, t), 5));
+        }
+        // Claws; a fiddler has one far too big.
+        const big = o.fiddler && s > 0 ? 2.1 : o.bigclaw ? 1.4 : 1, a = [len * .7, 0, body * .55 * s], e = [len + .1, .01, body * .75 * s], tip = [len + .17 * big, .02, body * .3 * s];
+        w.part(a, [0, .28 * s, 0], [s, .23, 0, .7], () => {
+          w.tube([a, e], () => .02, flat(P.base), 5);
+          w.tube([e, mul(add(e, tip), .5), tip], t => .034 * big * (1 - t * .75), (t, q) => mix(P.accent, P.light, t), 6, .7);
+          w.tube([e, add(tip, [0, .035 * big, .02 * s])], t => .014 * big * (1 - t * .8), flat(P.light), 4);
+        });
+      }
+      if (o.shell) w.tube(Array.from({ length: 14 }, (_, k) => { const a = k * .75, r = .12 * (1 - k / 15); return [-.08 + Math.cos(a) * r * .5, .1 + k * .014, Math.sin(a) * r * .5]; }), t => .12 * (1 - t * .85), (t, a) => mix(P.light, P.dark, .5 + .5 * Math.sin(t * 40)), 8);
+    };
+
+    plans.croc = (w, P, o, rnd) => {
+      const hw = .062, paint = (u, th) => {
+        const top = Math.cos(th), ridge = sm(.5, .9, Math.sin(u * TAU * 16)) * sm(.6, 1, top);
+        let c = top > -.1 ? mix(P.base, P.dark, sm(.4, .7, Math.sin(u * TAU * 4.5 + 1)) * .7 + noise(u * 20, th * 3) * .25) : P.light;
+        return mix(c, P.accent, ridge * .5);
+      };
+      w.loft(spline([[.5, 0, .012, .008], [.47, 0, .026, .016], [.36, 0, .03, .02], [.3, 0, .05, .032], [.24, 0, .05, .03], [.12, 0, hw, .04], [-.04, 0, hw, .04],
+        [-.14, 0, .04, .038], [-.3, 0, .02, .04], [-.46, 0, .006, .028], [-.5, 0, .002, .004]], 40), paint, 12);
+      eyes(w, P, .31, .034, .03, .01);
+      const leg = (t, a) => mix(P.base, P.dark, .4);
+      // Swimming, a crocodile folds its legs along its sides and lets the tail do the work.
+      for (const s of [1, -1]) for (const x of [.16, -.08]) {
+        const root = [x, -.01, hw * .85 * s];
+        w.part(root, [0, .3 * s, 0], [x * 20, .5, 0, 1], () => w.tube([root, [x - .05, -.02, (hw + .045) * s], [x - .11, -.02, (hw + .03) * s]], t => .015 * (1 - t * .4), leg, 5));
+      }
+      for (let k = 0; k < 18; k++) { const x = .1 - k * .032; w.tube([[x, .036, 0], [x - .012, .036 + .02 + (k > 6 ? .012 : 0), 0]], t => .009 * (1 - t), flat(P.accent), 3); }
+    };
+
+    plans.jelly = (w, P, o, rnd) => {
+      const R = .3, cx = .16, arms = o.arms || 10 + Math.floor(rnd() * 8);
+      const bell = (s, t) => {
+        const a = s * TAU, rim = sm(.75, 1, t), ring = sm(.08, 0, Math.abs(t - .45 - .06 * Math.sin(a * 4)));
+        let c = mix(P.light, P.base, t * .7);
+        c = mix(c, P.accent, ring * .9);
+        c = mix(c, P.dark, rim * .4 * (.5 + .5 * Math.sin(a * arms)));
+        if (o.eye) c = mix(c, [.03, .03, .05], sm(.2, .12, t));
+        return [...c, .05 + ring * .6];
+      };
+      // The bell: its rim is what closes (aFlex), the crown hardly moves.
+      w.surf((s, t) => { const a = s * TAU, b = t * 1.75; return [cx + Math.cos(a) * Math.sin(b) * R, .12 + Math.cos(b) * R * .62, Math.sin(a) * Math.sin(b) * R]; }, 20, 9, bell, (s, t) => t * t);
+      for (let k = 0; k < arms; k++) {
+        const a = k / arms * TAU, root = [cx + Math.cos(a) * R * .95, .1, Math.sin(a) * R * .95], len = .35 + rnd() * .35;
+        w.part(root, [0, 0, .5], [rnd() * 6, 1, 7, 0], () => w.tube([0, 1, 2, 3, 4].map(q => [root[0] - q * len * .25, root[1] - q * .03 - q * q * .005, root[2] * (1 - q * .08)]), t => .008 * (1 - t * .7), t => [...mix(P.accent, P.light, t), .25], 4));
+      }
+      for (let k = 0; k < 4; k++) {
+        const a = k / 4 * TAU + .4, root = [cx + Math.cos(a) * .07, .08, Math.sin(a) * .07];
+        w.part(root, [0, 0, .35], [k, 1, 5, 0], () => w.tube([0, 1, 2, 3].map(q => [root[0] - q * .13, root[1] - q * .035, root[2] * (1 + q * .3)]), t => .03 * (1 - t * .6), t => [...mix(P.base, P.light, .5 + .5 * Math.sin(t * 30)), .2], 5));
+      }
+    };
+
+    plans.squid = (w, P, o, rnd) => {
+      const octo = o.octo, r = octo ? .13 : .075, arms = o.arms || 8, paint = skin(P, { mark: 'mottle', ...o }, rnd), reach = o.kraken ? .75 : octo ? .5 : .42;
+      // It swims mantle first: the pointed end leads and the arms trail.
+      w.loft(spline(octo ? [[.5, .02, .01, .01], [.42, .02, r * .9, r * .9], [.28, .02, r, r], [.12, 0, r * .6, r * .55], [.04, 0, r * .5, r * .45], [-.02, 0, .02, .02]]
+        : [[.5, 0, .004, .004], [.36, 0, r * .6, r * .55], [.16, 0, r, r * .85], [.04, 0, r * .9, r * .8], [-.02, 0, r * .55, r * .5], [-.08, 0, r * .6, r * .5], [-.12, 0, .02, .02]], 18), paint, 12, u => Math.sin(u * Math.PI) * .9);
+      eyes(w, P, octo ? .06 : -.06, r * .2, r * (octo ? .5 : .62), .02 + r * .1);
+      if (!octo) for (const s of [1, -1]) fin(w, [.46, 0, .01 * s], [.24, 0, r * .8 * s], unit([.1, 0, s]), .13, (q, t) => mix(P.base, P.light, t * .6), { ns: 6, nt: 3 });
+      for (let k = 0; k < arms + (octo ? 0 : 2); k++) {
+        const club = k >= arms, a = k / arms * TAU + .2, root = [octo ? .02 : -.1, Math.sin(a) * r * .3, Math.cos(a) * r * .4];
+        const len = club ? reach * 1.5 : reach * (.75 + rnd() * .4), spread = octo ? .55 : .16;
+        w.part(root, [0, Math.cos(a) * .3, Math.sin(a) * .3], [k * 1.3, 1, 6, 1], () => w.tube([0, 1, 2, 3, 4, 5].map(q => {
+          const t = q / 5;
+          return [root[0] - t * len, root[1] + Math.sin(a) * spread * len * Math.sin(t * 2.4) * .4, root[2] + Math.cos(a) * spread * len * Math.sin(t * 2.4)];
+        }), t => (club ? .012 + sm(.75, 1, t) * .02 : r * .22) * (1 - t * (club ? .2 : .85)), (t, q) => mix(P.base, Math.sin(q) < 0 ? P.light : P.dark, .35 + t * .3), 5));
+      }
+      if (o.lure) for (let k = 0; k < 6; k++) w.ball([.3 - k * .06, r * .7, (k % 2 - .5) * r], [.012, .012, .012], P.accent, 2, 4);
+    };
+
+    plans.shrimp = (w, P, o, rnd) => {
+      const louse = o.louse, hw = louse ? .16 : .05, hh = louse ? .06 : .06;
+      const paint = (u, th) => { const top = Math.cos(th), seg = sm(.2, 0, Math.abs(Math.sin(u * Math.PI * 9))); return mix(top > -.2 ? mix(P.base, P.accent, noise(u * 10, th) * .4) : P.light, P.dark, seg * .7); };
+      w.loft(spline([[.42, .01, .008, .008], [.36, .02, hw * .7, hh * .7], [.18, .03, hw, hh], [-.05, .02, hw * .85, hh * .8], [-.25, -.01, hw * .55, hh * .5], [-.36, -.03, hw * .3, hh * .25], [-.4, -.035, .006, .006]], 22), paint, 10);
+      eyes(w, P, .36, .05, hw * .6, .014);
+      if (!louse) w.tube([[.4, .03, 0], [.52, .05, 0]], t => .008 * (1 - t), flat(P.dark), 3);
+      w.part([-.38, -.03, 0], [0, 0, .4], [-1, 1, 4, 0], () => w.surf((s, t) => { const a = (s - .5) * 1.7; return [-.38 - t * .12 * Math.cos(a), -.03, Math.sin(a) * t * .12]; }, 6, 2, (s, t) => mix(P.accent, P.light, t)));
+      for (const s of [1, -1]) {
+        const a = [.38, .03, .02 * s];
+        w.part(a, [0, .2 * s, .1], [s, .3, 7, 0], () => w.tube([a, [.3, .08, .12 * s], [.05, .1, .2 * s], [-.3, .08, .26 * s]], t => .005 * (1 - t * .7), flat(P.light), 3));
+        // Swimmerets beat in a wave from back to front.
+        for (let k = 0; k < (louse ? 7 : 5); k++) {
+          const root = [.2 - k * (louse ? .08 : .09), -hh * .6, hw * .5 * s];
+          w.part(root, [0, 0, .7], [k * .9, 1, 0, 0], () => w.tube([root, [root[0] - .02, root[1] - .06, root[2] + s * (louse ? .06 : .01)]], t => .008 * (1 - t * .5), flat(P.light), 3));
+        }
+      }
+    };
+
+    plans.star = (w, P, o, rnd) => {
+      const n = o.arms || 5, paint = (t, a) => { const top = Math.sin(a) > 0; return top ? mix(mix(P.base, P.dark, t * .3), P.light, sm(.7, .8, noise(t * 14, a * 3)) * .8) : P.light; };
+      w.ball([0, .02, 0], [.14, .05, .14], P.base, 0, 7);
+      for (let k = 0; k < n; k++) {
+        const a = k / n * TAU, d = [Math.cos(a), 0, Math.sin(a)];
+        w.part(mul(d, .1), mul(cross(d, [0, 1, 0]), .28), [k * 1.9, 1, 3, 0], () =>
+          w.tube([mul(d, .06), add(mul(d, .2), [0, .02, 0]), add(mul(d, .36), [0, .01, 0]), add(mul(d, .5), [0, 0, 0])], t => (n > 6 ? .05 : .075) * (1 - t * .8), paint, 6, .5));
+      }
+    };
+    plans.urchin = (w, P, o, rnd) => {
+      w.ball([0, .08, 0], [.2, .16, .2], P.dark, 0, 8);
+      for (let k = 0; k < 46; k++) {
+        const a = rnd() * TAU, b = rnd() * 1.7, d = [Math.cos(a) * Math.sin(b), Math.cos(b) * .8, Math.sin(a) * Math.sin(b)];
+        w.part(add([0, .08, 0], mul(d, .18)), mul(unit(cross(d, [0, 1, .01])), .22), [rnd() * 6, 1, 0, 0], () => w.tube([add([0, .08, 0], mul(d, .17)), add([0, .08, 0], mul(d, .46))], t => .011 * (1 - t), t => mix(P.base, P.accent, t), 3));
+      }
+    };
+
+    plans.frog = (w, P, o, rnd) => {
+      const hw = .15, paint = skin(P, { mark: 'spots', ...o }, rnd);
+      w.loft(spline([[.5, 0, .02, .02], [.44, 0, hw * .8, .07], [.28, .01, hw, .1], [.1, 0, hw * .85, .09], [0, 0, hw * .45, .05], [-.03, 0, .01, .01]], 14), paint, 14);
+      for (const s of [1, -1]) { w.ball([.4, .08, .09 * s], [.04, .04, .04], P.base, 0, 5); w.ball([.42, .1, .1 * s], [.022, .022, .022], [.02, .02, .02], 0, 4); }
+      const leg = (t, a) => mix(P.base, P.light, t * .5);
+      for (const s of [1, -1]) {
+        // The kick: both hind legs sweep back together, then fold slowly for the glide.
+        const hip = [.04, 0, hw * .5 * s], knee = [-.08, 0, hw * 1.25 * s], heel = [-.28, 0, hw * .8 * s], toe = [-.5, 0, hw * 1.3 * s];
+        w.part(hip, [0, -.42 * s, 0], [0, 1, 0, 1], () => {
+          w.tube([hip, knee, heel], t => .035 * (1 - t * .5), leg, 5);
+          w.surf((q, t) => add(heel, add(mul(sub(toe, heel), t), [0, 0, (q - .5) * .14 * t])), 3, 2, (q, t) => mix(P.accent, P.light, t));
+        });
+        const sh = [.3, -.02, hw * .8 * s];
+        w.part(sh, [0, .3 * s, 0], [1.5, 1, 0, 1], () => w.tube([sh, [.36, -.03, (hw + .08) * s], [.42, -.03, (hw + .1) * s]], t => .018 * (1 - t * .4), leg, 4));
+      }
+      if (o.lure) w.ball([.3, .13, 0], [.035, .035, .035], P.accent, 2.2);
+    };
+
+    plans.newt = (w, P, o, rnd) => {
+      const hw = .055 + rnd() * .025, paint = skin(P, o, rnd);
+      w.loft(spline([[.5, 0, .01, .01], [.46, 0, hw * .95, .04], [.38, 0, hw * 1.1, .045], [.3, 0, hw * .8, .04], [.12, 0, hw, .05], [-.06, 0, hw * .8, .045], [-.24, 0, hw * .4, .04], [-.42, 0, hw * .16, .03], [-.5, 0, .003, .006]], 34), paint, 12);
+      eyes(w, P, .44, .03, hw * .8, .013);
+      const frill = (s, t) => [...mix(P.accent, P.light, t * .7), .15];
+      // Feathered gills, three a side, the mark of the family.
+      const gills = o.gills ?? (.08 + rnd() * .08);
+      for (const s of [1, -1]) for (let k = 0; k < 3; k++) {
+        const a = [.36 - k * .012, .01 + k * .012, hw * s];
+        fin(w, add(a, [.012, 0, 0]), add(a, [-.012, 0, 0]), unit([-.55 - k * .1, .25 + k * .3, s]), gills, frill, { axis: [-s * .35, 0, 0], beat: [k, .7, 9, 0], ns: 3, nt: 3 });
+      }
+      w.surf((s, t) => [-.02 - s * .47, .035 + t * (o.crest || .05) * Math.sin(Math.PI * Math.min(1, s + .08)), 0], 16, 1, (s, t) => mix(P.accent, P.light, t));
+      for (const s of [1, -1]) for (const [x, ph] of [[.24, 0], [-.04, Math.PI]]) {
+        const root = [x, -.02, hw * .8 * s];
+        w.part(root, [0, .5, 0], [ph + (s > 0 ? 0 : Math.PI), 1, 0, 1], () => w.tube([root, [x - .01, -.03, (hw + .06) * s], [x - .05, -.05, (hw + .1) * s]], t => .014 * (1 - t * .4), (t, a) => mix(P.base, P.light, t), 4));
+      }
+      if (o.lure) lure(w, P, [.42, .04, 0], [.58, .12, 0], .03);
+    };
+
+    plans.slug = (w, P, o, rnd) => {
+      const paint = (u, th) => { const top = Math.cos(th); return mix(top > 0 ? mix(P.base, P.accent, sm(.6, .7, noise(u * 12, th * 4))) : P.light, P.light, sm(.25, 0, Math.abs(top)) * .8); };
+      w.loft(spline([[.5, 0, .02, .01], [.42, 0, .1, .035], [.2, 0, .15, .05], [-.1, 0, .14, .05], [-.36, 0, .07, .03], [-.5, 0, .004, .006]], 20), paint, 16);
+      for (const s of [1, -1]) w.part([.4, .03, .04 * s], [0, 0, .3], [s, .5, 5, 0], () => w.tube([[.4, .03, .04 * s], [.44, .1, .05 * s]], t => .012 * (1 - t * .5), flat(P.accent), 4));
+      for (let k = 0; k < 14; k++) {
+        const x = .28 - k * .045, s = k % 2 ? 1 : -1, root = [x, .045, .05 * s];
+        w.part(root, [.35 * s, 0, 0], [k * .8, .6, 6, 0], () => w.tube([root, [x - .02, .13, .09 * s]], t => .016 * (1 - t * .7), t => [...mix(P.accent, P.light, t), t * .8], 4));
+      }
+    };
+
+    plans.nautilus = (w, P, o, rnd) => {
+      const tilt = .95, turn = p => [p[0], p[1] * Math.cos(tilt) - p[2] * Math.sin(tilt), p[1] * Math.sin(tilt) + p[2] * Math.cos(tilt)];
+      const coil = Array.from({ length: 30 }, (_, k) => { const a = k * .36 + 1.2, r = .012 * Math.exp(a * .27); return turn([-.05 + Math.cos(a) * r, .12 + Math.sin(a) * r, 0]); });
+      w.tube(coil, t => .02 + t * .13, (t, a) => mix(P.light, P.accent, sm(.1, .5, Math.sin(t * 46 + Math.sin(a) * .8))), 9);
+      const mouth = coil[coil.length - 1];
+      w.ball(add(mouth, [.05, 0, 0]), [.09, .09, .09], P.base, 0, 6);
+      for (let k = 0; k < 12; k++) {
+        const a = k / 12 * TAU, root = add(mouth, [.1, Math.sin(a) * .04, Math.cos(a) * .04]);
+        w.part(root, [0, Math.cos(a) * .3, Math.sin(a) * .3], [k, 1, 8, 0], () => w.tube([root, add(root, [.1, Math.sin(a) * .03, Math.cos(a) * .03]), add(root, [.22, Math.sin(a) * .07, Math.cos(a) * .07])], t => .012 * (1 - t * .7), flat(P.light), 4));
+      }
+      eyes(w, P, mouth[0] + .08, mouth[1] + .05, .075, .016);
+    };
+
+    plans.clam = (w, P, o, rnd) => {
+      const valve = up => (s, t) => { const a = (s - .5) * 2.6, r = .42 * Math.sin(t * 1.5708); return [-.22 + Math.cos(a) * r * 1.1, up * (.02 + Math.sin(t * Math.PI) * .09), Math.sin(a) * r]; };
+      const ribs = (s, t) => mix(mix(P.base, P.dark, sm(.2, .8, Math.sin(s * 60)) * .5), P.accent, sm(.8, 1, t) * .6);
+      w.surf(valve(-1), 16, 6, ribs);
+      // The top shell claps shut to throw the animal forward.
+      w.part([-.22, 0, 0], [0, 0, -.42], [0, 1, 0, 1], () => {
+        w.surf((s, t) => { const p = valve(1)(s, t); return [p[0], p[1] + (p[0] + .22) * .28, p[2]]; }, 16, 6, ribs);
+      });
+      for (let k = 0; k < 15; k++) { const a = (k / 14 - .5) * 2.3; w.ball([-.22 + Math.cos(a) * .42, .03, Math.sin(a) * .38], [.014, .014, .014], [.3, .7, 1], 2.2, 3); }
+    };
+
+    // A lily pad big enough to stand on.
+    plans.pad = (w, P) => {
+      w.surf((s, t) => { const a = .25 + s * (TAU - .5); return [Math.cos(a) * t * .5, .02 + Math.sin(t * 9 + a * 3) * .004, Math.sin(a) * t * .5]; }, 28, 5,
+        (s, t) => mix(mix(P.light, P.base, t), P.dark, sm(.8, 1, Math.abs(Math.sin(s * 40))) * .4));
+      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; w.tube([[.3, .03, .12], [.3 + Math.cos(a) * .07, .09, .12 + Math.sin(a) * .07]], t => .03 * (1 - t * .8), t => mix(P.accent, [1, 1, 1], t), 4); }
+    };
+
+    // ---- which animal gets what ----
+    function design(id, data) {
+      const look = data.look || {}, name = (id + ' ' + (data.name || '')).toLowerCase(), has = pattern => pattern.test(name);
+      let plan = data.plan || BY_ID[id] || BY_MOTION[data.motion] || 'fish';
+      const o = { mark: look.mark };
+      const rnd = rng(hashOf(id));
+      const deep = [].concat(data.water || data.biome || []).some(b => b === 'trench');
+      if (plan === 'fish') {
+        if (has(/puff|kettle|bulb/)) o.puffer = true;
+        if (has(/needle|spear|pipe/)) o.needle = true;
+        if (look.wings || has(/darter|glider|kite|wing|crest/)) o.wings = true;
+        if (has(/sail|crown|lion|frill/)) o.dorsal = has(/lion|thorn|burr/) ? 'spines' : 'sail';
+        if (has(/tang|clown|flake|button|sprig/)) o.disc = true;
+        if (has(/koi|chiru|split/)) { o.tail = 'veil'; o.mark = o.mark || 'koi'; }
+      }
+      if (plan === 'shark' && has(/hammer/)) o.hammer = true;
+      if (plan === 'whale') {
+        if (has(/narwhal/)) o.horn = true;
+        if (has(/seal/)) o.seal = true;
+        if (id === 'kun') o.wings = true;
+        if (id === 'moonmason') o.stones = true;
+      }
+      if (plan === 'eel') {
+        if (has(/dragon|leaf|plume|frond/)) o.leafy = true;
+        if (has(/gulper|maw/)) o.bighead = true;
+        if (has(/spine|chime|drown|king/)) o.spines = true;
+        if (look.rings) o.rings = true;
+        if (id === 'drowncoil' || id === 'ribbonking' || id === 'heluo') o.fatness = .03;
+      }
+      if (plan === 'ray') { if (has(/cloak|manta|storm/)) { o.horns = true; o.span = .5; } if (has(/kite|lace/)) o.span = .46; }
+      if (plan === 'turtle') {
+        if (look.moss || has(/moss|clover|root|hawk/)) o.moss = true;
+        if (has(/cairn|pebble|tomb/)) o.stones = true;
+        if (has(/pancake|leather/)) o.flatshell = true;
+        if (has(/lantern/)) o.lure = true;
+      }
+      if (plan === 'crab') { o.helmet = look.helmet; o.long = look.long || has(/strider|stilt/); o.shell = look.shell; o.fiddler = has(/fiddler/); o.bigclaw = has(/baron|king/); }
+      if (plan === 'jelly') { if (has(/eye/)) o.eye = true; if (id === 'palechoir') o.arms = 22; }
+      if (plan === 'squid') { o.octo = has(/octo/); if (id === 'knotmother' || id === 'deeparm') { o.kraken = true; o.arms = 12; } }
+      if (plan === 'shrimp') o.louse = has(/louse/);
+      if (plan === 'star') o.arms = look.arms || 5;
+      if (has(/lantern|lamp|lure|glow|ember|wisp|dusk/) || (deep && rnd() < .4)) o.lure = o.lure ?? true;
+      if (deep && rnd() < .6) o.glowspots = true;
+      if (has(/whisker|barb|cat|bass/)) o.whisk = true;
+      if (has(/horn|tusk/) && plan === 'fish') o.horn = true;
+      return { plan, o };
+    }
+    function fallbackPalette(id, data) {
+      const rnd = rng(hashOf(id) ^ 91), deep = [].concat(data.water || data.biome || []).some(b => b === 'trench'), h = rnd();
+      return deep ? [hsl(h, .45, .22), hsl(h + .05, .5, .1), hsl(h - .05, .3, .5), hsl(h + .45, .9, .6)]
+        : [hsl(h, .6, .5), hsl(h + .04, .6, .27), hsl(h - .05, .5, .8), hsl(h + .4, .85, .58)];
+    }
+    // Four colours out of a painted poster: its usual colour, its shadow, its light, and whatever is most vivid in it.
+    function paletteFrom(image) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(image, 0, 0, 40, 40);
+      const d = cx.getImageData(0, 0, 40, 40).data, px = [];
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2]]);
+      if (px.length < 20) return null;
+      const lum = p => p[0] * .3 + p[1] * .6 + p[2] * .1, sat = p => Math.max(...p) - Math.min(...p);
+      px.sort((a, b) => lum(a) - lum(b));
+      const avg = list => { const s = [0, 0, 0]; for (const p of list) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; } return '#' + s.map(v => Math.round(v / list.length).toString(16).padStart(2, '0')).join(''); };
+      const n = px.length, vivid = [...px].sort((a, b) => sat(b) - sat(a)).slice(0, Math.max(4, n >> 4));
+      return [avg(px.slice(n * .3 | 0, n * .75 | 0)), avg(px.slice(0, n * .2 | 0)), avg(px.slice(n * .88 | 0)), avg(vivid)];
+    }
+
+    const shapes = new Map();
+    function shapeFor(id, data, palette, hue) {
+      const key = id + (hue === undefined ? '' : '*' + hue);
+      if (shapes.has(key)) return shapes.get(key);
+      const { plan, o } = design(id, data);
+      const raw = (palette || data.palette || []).map(linear);
+      const fall = fallbackPalette(id, data);
+      let P = { base: raw[0] || fall[0], dark: raw[1] || fall[1], light: raw[2] || fall[2], accent: raw[3] || fall[3] };
+      // A shiny is the same animal in a colour it should not be, lit from inside.
+      if (hue !== undefined) { const h = hue / 8; P = { base: hsl(h, .95, .56), dark: hsl(h + .08, .9, .3), light: hsl(h - .07, 1, .86), accent: hsl(h + .5, 1, .62) }; o.glowspots = true; }
+      const w = writer();
+      (plans[plan] || plans.fish)(w, P, o, rng(hashOf(id) ^ 7));
+      const shape = { geometry: w.finish(), plan, gait: GAITS[plan] || GAITS.fish };
+      shapes.set(key, shape);
+      return shape;
+    }
+
+    function deform(material, shape) {
+      const gait = shape.gait, u = material.userData;
+      u.uSwim = { value: new T.Vector4(0, .5, 0, 0) };
+      u.uLimb = { value: new T.Vector4(.5, 0, 0, 0) };
+      u.uBody = { value: new T.Vector4(...gait.wave) };
+      u.uWing = { value: new T.Vector4(...(gait.wing || [0, 0, 0]), shape.plan === 'jelly' ? .16 : 0) };
+      u.uGlow = { value: new T.Vector2(1, 0) };
+      return {
+        key: 'creature',
+        apply(shader) {
+          Object.assign(shader.uniforms, { uSwim: u.uSwim, uLimb: u.uLimb, uBody: u.uBody, uWing: u.uWing, uGlow: u.uGlow });
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>
+              attribute vec3 aHinge; attribute vec3 aAxis; attribute vec4 aBeat; attribute float aGlow; attribute float aFlex;
+              uniform vec4 uSwim; uniform vec4 uLimb; uniform vec4 uBody; uniform vec4 uWing; varying float vGlow;`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+              {
+                vec3 p = transformed;
+                float swing = length(aAxis);
+                if (swing > 0.) {
+                  vec3 ax = aAxis/swing, arm = p - aHinge;
+                  float th = swing*(uLimb.x*sin(uLimb.y*aBeat.y + aBeat.x - length(arm)*aBeat.z) + uLimb.z*aBeat.w);
+                  float c = cos(th), s = sin(th);
+                  p = aHinge + arm*c + cross(ax,arm)*s + ax*dot(ax,arm)*(1.-c);
+                }
+                float along = clamp(p.x + .5, 0., 1.), back = (1.-along)*(1.-along);
+                float sway = sin(uSwim.x - along*uBody.x) * (uBody.y + (uBody.z-uBody.y)*back) * uSwim.y;
+                if (uBody.w < .5) p.z += sway + uSwim.z*back;
+                else if (uBody.w < 1.5) p.y += sway;
+                float reach = abs(p.z);
+                p.y += sin(uSwim.x - reach*uWing.x - along*uWing.z) * pow(reach,1.4) * uWing.y * uSwim.y;
+                float shut = aFlex*uSwim.w;
+                p.z *= 1.-shut;
+                p.x = uWing.w + (p.x-uWing.w)*(1.-shut*step(.01,uWing.w));
+                transformed = p;
+                vGlow = aGlow;
+              }`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow;')
+            .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x + uGlow.y);\n#include <tonemapping_fragment>');
+        },
+      };
+    }
+
+    // One living animal. `palette` (four colours) is only needed for species that do not carry their own.
+    function make(entity, data, palette) {
+      const hue = entity.shiny ? Math.floor((((entity.phase || 0) * 2.7) % 1) * 8) : undefined;
+      const shape = shapeFor(entity.species, data, palette, hue);
+      const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+      kit.aquatic(material, { extra: deform(material, shape) });
+      const mesh = new T.Mesh(shape.geometry, material);
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      const group = new T.Group();
+      group.add(mesh);
+      const u = material.userData, gait = shape.gait;
+      let stroke = (entity.phase || 0) * 3, step = stroke, power = .5, lastPace = 0, curl = 0, coast = 0;
+      if (entity.shiny) u.uGlow.value.y = .1;
+      return {
+        group, mesh, material, plan: shape.plan, gait,
+        // pace: world units a second. turn: radians a second. size: body length in world units.
+        update(dt, { pace, turn, size, time, buried = 0, hooked = false }) {
+          const lengths = pace / Math.max(8, size);                      // body lengths a second
+          const surge = clamp((pace - lastPace) / Math.max(dt, .001) / Math.max(20, size), 0, 2);
+          lastPace = pace;
+          const beats = Math.max(gait.idle, lengths / gait.stride) * (hooked ? 1.8 : 1);
+          stroke += TAU * Math.min(beats, 7) * dt;
+          const want = clamp(.34 + lengths * .9 + surge * .6, .34, 1.5) * (hooked ? 1.5 : 1) * (1 - buried * .9);
+          power += (want - power) * (1 - Math.exp(-dt * 5));
+          curl += (clamp(turn * .11, -.2, .2) - curl) * (1 - Math.exp(-dt * 4));
+          u.uSwim.value.set(stroke, power, curl, 0);
+          if (gait.pulse) {
+            // Shut fast, open slowly: the power stroke is a third of the cycle.
+            const c = (stroke / TAU) % 1, shut = c < .3 ? Math.sin(c / .3 * Math.PI * .5) : Math.cos((c - .3) / .7 * Math.PI * .5);
+            u.uSwim.value.w = shut * gait.pulse * clamp(power * 1.4, .5, 1.3);
+          }
+          if (gait.walker) {
+            step += TAU * clamp(lengths / gait.stride, 0, 5) * dt;
+            u.uLimb.value.set(clamp(lengths * 4, 0, 1), step, buried, 0);
+          } else if (gait.limbs) {
+            // Rowers and kickers stroke, then hold the limbs back and glide.
+            coast = pace > 4 ? 0 : coast + dt;
+            u.uLimb.value.set(clamp(.35 + lengths * 1.2, .35, 1.1) * (1 - buried), stroke, buried, 0);
+          } else u.uLimb.value.set(clamp(power, .4, 1.2), stroke, Math.max(buried, clamp(lengths - 1.2, 0, .8)), 0);
+          u.uGlow.value.x = .75 + .25 * Math.sin(time * 1.7 + stroke * .1);
+        },
+        dispose() { material.dispose(); },
+      };
+    }
+    return { make, paletteFrom, design, needsArt: data => !data.palette };
+  }
+
+  globalThis.HushCreatures = { create };
 })();
 
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -7415,8 +8896,8 @@ three/build/three.module.js:
     }`;
 
   // Anything that can sit below the waterline is tinted by the water above it and lit by moving light nets.
-  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false } = {}) {
-    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}`;
+  function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false, extra = null } = {}) {
+    material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}-${extra?.key || ''}`;
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uZones = shared.uZones;
@@ -7424,7 +8905,7 @@ three/build/three.module.js:
       shader.uniforms.uBoat = shared.uBoat;
       if (swim) { shader.uniforms.uSwim = material.userData.swim; shader.uniforms.uFlap = material.userData.flap; }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uBoat;\nuniform vec4 uSwim;\nuniform float uFlap;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uBoat;' + (swim ? '\nuniform vec4 uSwim;\nuniform float uFlap;' : ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           ${swim ? `{
             // A travelling wave down the spine drives the body; anything wide of the spine beats like a fin or wing.
@@ -7541,6 +9022,7 @@ three/build/three.module.js:
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
           }`);
+      extra?.apply(shader);
     };
     return material;
   }
@@ -8030,7 +9512,27 @@ three/build/three.module.js:
     dummy.rotation.order = 'YXZ';
     const tint = new T.Color();
 
+    const rockCells = new Map();
+    const noteRock = (x, z, reach, top) => {
+      const key = Math.floor(x / 64) + ',' + Math.floor(z / 64);
+      if (!rockCells.has(key)) rockCells.set(key, []);
+      rockCells.get(key).push([x, z, reach, top]);
+    };
+    // The highest thing standing on the bed within `reach` of a spot (as a height, negative below the surface), or null.
+    function standingAt(x, z, reach) {
+      let top = null;
+      const cx = Math.floor(x / 64), cz = Math.floor(z / 64);
+      for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+        const list = rockCells.get(i + ',' + j);
+        if (list) for (const r of list) {
+          const d = Math.hypot(x - r[0], z - r[1]);
+          if (d < r[2] + reach) { const h = r[3] - Math.max(0, d - reach) / r[2] * 6; if (top === null || h > top) top = h; }
+        }
+      }
+      return top;
+    }
     function scatter(world, islands, port) {
+      rockCells.clear();
       const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish].map(mesh => [mesh, 0]));
       const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
       const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
@@ -8070,6 +9572,7 @@ three/build/three.module.js:
           // Loose rocks stay under the keel: only islands break the surface, because only islands stop the boat.
           const tall = Math.min(size * (.55 + r2 * .5), Math.max(3, (-floor - 5) / .98));
           place(rockShapes[Math.floor(randomAt(i + 9, j - 4) * 4.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
+          noteRock(x, z, size * (1 + r * .3), floor + tall * 1.1);
           if (big && floor > -75) {
             const shoalSize = r2 > .88 ? 2 + Math.floor(r * 3) : 0;
             for (let k = 0; k < shoalSize; k++) {
@@ -8114,6 +9617,7 @@ three/build/three.module.js:
           if (!blocked(cx, cz, 6)) {
             const s = 6 + r * 9;
             place(corals, cx, -bedAt(cx, cz) + s * .35, cz, s * 1.25, s * .6, s * 1.1, r * TAU, r > .5 ? '#4fb08a' : '#6bbf6f');
+            noteRock(cx, cz, s * 1.3, -bedAt(cx, cz) + s * .95);
             place(corals, cx + s, -bedAt(cx + s, cz + 3) + s * .25, cz + 3, s * .8, s * .45, s * .75, r3 * TAU, '#3f9c7e');
           }
         }
@@ -8368,8 +9872,7 @@ three/build/three.module.js:
       const look = globalThis.HushBoats?.byId[state.boatId]?.look || {};
       let body = null;
       if (look.mount) {
-        requestArt(look.mount);
-        body = bodyFor(look.mount);
+        body = bodyOf({ species: look.mount, phase: 1 });
         if (!body) return;
       }
       dressed = key;
@@ -8402,21 +9905,13 @@ three/build/three.module.js:
       let seat = 6;
       if (body) {
         // Not a hull at all: the painted animal itself, swimming, with a blanket for a saddle.
-        const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
-        material.userData.swim = { value: new T.Vector4(0, 0, look.still ? 0 : body.width * .045, body.width) };
-        material.userData.flap = { value: look.still ? 0 : .22 };
-        aquatic(material, { swim: true });
-        const mesh = new T.Mesh(body.geometry, material);
-        const scale = look.mountSize / body.width;
-        body.geometry.computeBoundingBox();
-        const top = body.geometry.boundingBox.max.y * scale;
-        mesh.scale.setScalar(scale);
-        mesh.position.y = -top * .5;
-        mesh.castShadow = true;
-        mesh.frustumCulled = false;
-        dressing.add(mesh);
-        mountSwim = material.userData.swim;
-        seat = top * .5 - .5;
+        body.group.scale.setScalar(look.mountSize);
+        body.mesh.geometry.computeBoundingBox();
+        const top = body.mesh.geometry.boundingBox.max.y * look.mountSize * (look.still ? 1 : .8);
+        body.group.position.y = -top * .55;
+        dressing.add(body.group);
+        mountSwim = body;
+        seat = top * .45 - .5;
         if (!look.still) piece(kit3.box, matte('#c8402a'), -6, seat - .6, 0, 17, 1.4, 15);
       }
       const crew = skiff.crew;
@@ -8561,86 +10056,44 @@ three/build/three.module.js:
         loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {});
       }
     }
-    const habits = {
-      fish: { thick: .80, bend: .060, flap: .12 }, newt: { thick: .70, bend: .075, flap: .18 },
-      ray: { thick: .34, bend: .012, flap: .95 }, jelly: { thick: 1.0, bend: .020, flap: .40 },
-      shell: { thick: .95, bend: .010, flap: .34 }, coil: { thick: .80, bend: .105, flap: .08 },
-      leviathan: { thick: .60, bend: .034, flap: .30 },
-      crab: { thick: .55, bend: 0, flap: .30 }, turtle: { thick: .70, bend: .004, flap: .75 },
-      whale: { thick: .75, bend: .050, flap: -1 }, croc: { thick: .50, bend: .095, flap: .04 },
-    };
     const habitOf = id => {
       const data = speciesInfo()[id] || {};
       return data.motion || (id === 'cairnback' || id === 'drowncoil' ? 'leviathan' : id === 'lilyray' ? 'ray'
         : id === 'mossback' ? 'shell' : id === 'lanternnewt' ? 'newt' : id === 'ribbonscale' ? 'coil' : 'fish');
     };
-    // The painting becomes a body: the silhouette is swollen into a relief (thickest along the middle, thin at fins and tail),
-    // so it has a back that catches the sun, a belly in shadow, and a shape that changes as the camera's angle to it changes.
-    const bodies = {};
-    function bodyFor(species) {
-      if (bodies[species]) return bodies[species];
-      const image = art[species];
-      if (!image) return null;
-      const W = 80, H = Math.max(10, Math.round(80 * image.height / image.width));
-      const scratch = document.createElement('canvas');
-      scratch.width = W; scratch.height = H;
-      const cx = scratch.getContext('2d', { willReadFrequently: true });
-      cx.drawImage(image, 0, 0, W, H);
-      const alpha = cx.getImageData(0, 0, W, H).data;
-      const dist = new Float32Array(W * H);
-      for (let i = 0; i < W * H; i++) dist[i] = alpha[i * 4 + 3] > 110 ? 1e4 : 0;
-      const relax = (i, j, di, dj, cost) => {
-        const a = i + di, b = j + dj;
-        const other = a < 0 || b < 0 || a >= W || b >= H ? 0 : dist[b * W + a];
-        if (other + cost < dist[j * W + i]) dist[j * W + i] = other + cost;
-      };
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.414); relax(i, j, 1, -1, 1.414); }
-      for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.414); relax(i, j, -1, 1, 1.414); }
-      let most = 1;
-      for (let i = 0; i < W * H; i++) most = Math.max(most, dist[i]);
-      const habit = habits[habitOf(species)] || habits.fish;
-      const cell = image.width / W;
-      const geometry = new T.PlaneGeometry(image.width, image.height, W - 1, H - 1);
-      geometry.rotateX(-Math.PI / 2);
-      const at = geometry.attributes.position;
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-        at.setY(j * W + i, Math.pow(dist[j * W + i] / most, .55) * most * cell * habit.thick);
+    // Things ridden rather than caught have no entry in the world's species list.
+    const mounts = {
+      koimount: { name: 'koi', palette: ['#f6f0e6', '#e2562a', '#ffffff', '#f2902e'], look: { mark: 'koi' } },
+      lilyraft: { name: 'lily pad', plan: 'pad', palette: ['#6fc24c', '#2f7a3c', '#b6ea62', '#f6a9c8'] },
+    };
+    const lifeOf = id => speciesInfo()[id] || mounts[id] || {};
+    const menagerie = globalThis.HushCreatures.create(T, { aquatic });
+    const palettes = {};
+    // A model for this animal, or null while its painting (the source of its colours) is still loading.
+    function bodyOf(entity) {
+      const data = lifeOf(entity.species);
+      if (menagerie.needsArt(data) && sourceArt[entity.species]) {
+        requestArt(entity.species);
+        if (!art[entity.species]) return null;
+        palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
       }
-      geometry.computeVertexNormals();
-      const texture = textureFrom(image);
-      bodies[species] = { geometry, texture, width: image.width, habit };
-      return bodies[species];
+      return menagerie.make(entity, data, palettes[entity.species]);
     }
     const swimmers = new Map();
     function swimmerFor(entity) {
       let item = swimmers.get(entity.id);
       if (item && (item.species !== entity.species || item.shiny !== Boolean(entity.shiny))) {
         scene.remove(item.group);
-        item.material.dispose();
+        item.model.dispose();
         swimmers.delete(entity.id);
         item = null;
       }
       if (item) return item;
-      const body = bodyFor(entity.species);
-      if (!body) return null;
-      const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
-      const size = entity.size || 40;
-      material.userData.swim = { value: new T.Vector4((entity.phase || 0) * 3, 0, body.width * body.habit.bend, body.width) };
-      if (entity.shiny) {
-        const hue = ((entity.phase || 0) * 2.7) % 1;
-        material.color.setHSL(hue, 1, .7);
-        material.emissive.setHSL(hue, 1, .13);
-      }
-      material.userData.flap = { value: body.habit.flap };
-      aquatic(material, { swim: true });
-      const mesh = new T.Mesh(body.geometry, material);
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      const group = new T.Group();
-      group.add(mesh);
-      scene.add(group);
-      item = { group, mesh, material, bodyWidth: body.width, species: entity.species, habit: habitOf(entity.species), stir: 0, depth: 99,
-        shiny: Boolean(entity.shiny), rate: clamp(46 / Math.sqrt(size), 1.1, 7), bank: 0, nose: 0 };
+      const model = bodyOf(entity);
+      if (!model) return null;
+      scene.add(model.group);
+      item = { model, group: model.group, mesh: model.mesh, species: entity.species, habit: habitOf(entity.species), plan: model.plan, stir: 0, puff: 0, depth: 99,
+        shiny: Boolean(entity.shiny), bank: 0, nose: 0, y: null };
       swimmers.set(entity.id, item);
       return item;
     }
@@ -8673,10 +10126,11 @@ three/build/three.module.js:
       const palette = speciesInfo()[entity.species]?.shoal;
       if (palette && !shoalTints.has(entity.species)) shoalTints.set(entity.species, palette.map(color => aquatic(new T.MeshLambertMaterial({ color }))));
       const tints = shoalTints.get(entity.species) || koiColors;
+      group.userData.fish = [];
       for (let i = 0; i < 9; i++) {
-        const fish = new T.Mesh(koiGeometry, tints[i % 4]);
-        fish.castShadow = true;
-        group.add(fish);
+        const model = menagerie.make({ species: entity.species, phase: i * 1.37 + (entity.phase || 0) }, lifeOf(entity.species), palettes[entity.species]);
+        group.userData.fish.push(model);
+        group.add(model.group);
       }
       scene.add(group);
       schools.set(entity.id, group);
@@ -8768,6 +10222,34 @@ three/build/three.module.js:
     streakMesh.frustumCulled = false;
     streakMesh.renderOrder = 6;
     scene.add(streakMesh);
+    const PUFFS = 70;
+    const puffs = Array.from({ length: PUFFS }, () => ({ life: 0, age: 9 }));
+    let puffCursor = 0;
+    const puffMesh = new T.InstancedMesh(new T.SphereGeometry(1, 7, 5), aquatic(new T.MeshLambertMaterial({ color: '#d9cfa6', transparent: true, opacity: .5, depthWrite: false })), PUFFS);
+    puffMesh.frustumCulled = false;
+    puffMesh.count = 0;
+    scene.add(puffMesh);
+    function sandPuff(x, y, z, size, life) {
+      Object.assign(puffs[puffCursor], { x, y, z, size, life, age: 0, spin: randomAt(x, z) * TAU });
+      puffCursor = (puffCursor + 1) % PUFFS;
+    }
+    function drawPuffs(dt) {
+      let n = 0;
+      for (const puff of puffs) {
+        puff.age += dt;
+        if (puff.age >= puff.life) continue;
+        const t = puff.age / puff.life, grow = 1 - (1 - t) ** 2;
+        dummy.position.set(puff.x + Math.cos(puff.spin) * grow * puff.size * .4, puff.y + grow * puff.size * .45, puff.z + Math.sin(puff.spin) * grow * puff.size * .4);
+        dummy.rotation.set(0, puff.spin, 0);
+        const s = puff.size * (.35 + grow * .9) * (1 - t * t * .5);
+        dummy.scale.set(s, s * .55 * (1 - t * .5), s);
+        dummy.updateMatrix();
+        puffMesh.setMatrixAt(n++, dummy.matrix);
+      }
+      dummy.scale.setScalar(1);
+      puffMesh.count = n;
+      puffMesh.instanceMatrix.needsUpdate = true;
+    }
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
       streakCursor = (streakCursor + 1) % STREAKS;
@@ -8892,6 +10374,9 @@ three/build/three.module.js:
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') shake = 7;
+      // The gun kicks, and a hit is felt.
+      if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
+      if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);
     }
 
@@ -8906,7 +10391,7 @@ three/build/three.module.js:
       let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
-      if (entity === state.tow || entity.id === 'tamed') up = Math.max(up, .8);
+      if (entity === state.tow || entity.id === 'tamed') return 3.5 + size * .03 + Math.sin(time * .79) * .8;
       // Where it keeps itself: shell-backs and newts rest on the bottom among the rock, rays skim just above it,
       // jellies hang near the light, and the giants stay far down where the water closes over them.
       const habit = habitOf(entity.species);
@@ -8984,7 +10469,7 @@ three/build/three.module.js:
       dressBoat(state);
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
-      if (mountSwim) mountSwim.value.x += dt * (1.3 + speed * .03);
+      if (mountSwim) { const riding = globalThis.HushBoats?.byId[state.boatId]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
       if (stacks.length && time > smokeAt) {
         smokeAt = time + .26;
         const puff = smoke.find(item => item.age >= item.life);
@@ -9099,7 +10584,7 @@ three/build/three.module.js:
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
           harpoon = { ...e, at: time };
-        } else {
+        } else if (!['fire', 'splash', 'net', 'dig', 'excavate'].includes(e.type)) {
           const big = e.type === 'catch' || e.type === 'boss' || e.type === 'wreck';
           ripple(e.x, e.y, big ? 70 : 36, big ? 2 : 1.4, .9);
           if (big || e.type === 'bite') ripple(e.x, e.y, big ? 44 : 22, 1.1, .9);
@@ -9195,53 +10680,86 @@ three/build/three.module.js:
           // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
           const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
           const ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
-          group.children.forEach((fish, i) => {
+          const schoolPace = dt > 0 ? Math.hypot(e.x - (group.userData.x ?? e.x), e.y - (group.userData.y ?? e.y)) / dt : 0;
+          group.userData.x = e.x; group.userData.y = e.y;
+          group.userData.fish.forEach((model, i) => {
+            const fish = model.group;
             const lane = (randomAt(i, 3) - .5) * 2, back = randomAt(i, 9);
             const weave = Math.sin(time * (1.6 + back) + i * 1.7);
             const along = (back - .5) * 40 * (1 + fright), side = lane * 15 * (1 + fright * 2.4) + weave * 3;
             fish.position.set(ca * along - sa * side, Math.sin(time + i) * 1.5, sa * along + ca * side);
             fish.rotation.y = -((e.angle || 0) + weave * .25 + lane * fright * .9);
-            fish.scale.setScalar(clamp((e.size || 16) * .3, 4.5, 8) * (.8 + randomAt(i, 71) * .5));
+            const long = clamp((e.size || 16) * .75, 11, 20) * (.8 + randomAt(i, 71) * .5);
+            fish.scale.setScalar(long);
+            model.update(dt, { pace: Math.min(160, schoolPace) + 14 + fright * 60 + Math.abs(weave) * 6, turn: Math.cos(time * (1.6 + back) + i * 1.7) * .6, size: long, time });
           });
           continue;
         }
-        requestArt(e.species);
         const item = swimmerFor(e);
         if (!item) continue;
         seen.add(e.id);
-        const factor = e.size / item.bodyWidth;
-        // How it moves through the water: the beat follows its speed, it banks into a turn, and it noses down to dive.
-        const heading = e.angle || 0;
-        const pace = dt > 0 ? Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt : 0;
+        const heading = e.angle || 0, long = e.size;
+        const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt) : 0;
         let swing = heading - (item.lastAngle ?? heading);
         swing = Math.atan2(Math.sin(swing), Math.cos(swing));
-        const sink = dt > 0 ? (depth - (item.lastDepth ?? depth)) / dt : 0;
-        item.lastX = e.x; item.lastY = e.y; item.lastAngle = heading; item.lastDepth = depth;
+        const turnRate = swing / Math.max(dt, .001);
+        item.lastX = e.x; item.lastY = e.y; item.lastAngle = heading;
+        // Nothing swims through the ground. The body is kept above the bed under its nose, middle and tail, and above any rock
+        // or coral in its way: it rises over them, and animals that live on the bottom walk up and over.
+        const ch = Math.cos(heading), sh = Math.sin(heading), half = long * .42;
+        const bottomLiver = item.plan === 'crab' || item.plan === 'star' || item.plan === 'urchin' || item.plan === 'slug' || item.plan === 'clam';
+        const girth = long * (bottomLiver ? .05 : item.plan === 'jelly' ? .34 : item.plan === 'turtle' || item.plan === 'ray' ? .09 : .13) + 1.2;
+        let ground = -Math.min(floor, bedAt(e.x + ch * half, e.y + sh * half), bedAt(e.x - ch * half, e.y - sh * half));
+        const rock = standingAt(e.x, e.y, half * .8);
+        if (rock !== null) ground = Math.max(ground, rock);
+        const buried = clamp(e.buried || 0, 0, 1);
+        const ceiling = -(item.plan === 'jelly' ? 2 : 1) - long * .04;
+        // A giant in water too shallow for it lies low: the body is pressed flatter instead of breaking the surface or the bed.
+        const tall = long * (item.plan === 'turtle' ? .2 : item.plan === 'jelly' ? .36 : .13);
+        const squash = clamp((ceiling - ground) / (girth + tall), .3, 1);
+        let wantY = bottomLiver ? ground + girth : Math.max(-depth, ground + girth * squash);
+        wantY = Math.min(wantY, ceiling - tall * squash) - buried * girth * 1.5;
+        item.y = item.y === null ? wantY : item.y + (wantY - item.y) * (1 - Math.exp(-dt * (bottomLiver ? 9 : 3.5)));
+        if (!buried && squash === 1) item.y = Math.max(item.y, ground + girth * .8);
+        const sink = dt > 0 ? ((item.lastY3 ?? item.y) - item.y) / dt : 0;
+        item.lastY3 = item.y;
         const ease = 1 - Math.exp(-6 * Math.max(dt, .001));
-        item.bank += (clamp(swing / Math.max(dt, .001) * .22, -.5, .5) - item.bank) * ease;
-        item.nose += (clamp(-sink * .03, -.55, .55) - item.nose) * ease;
-        item.material.userData.swim.value.x += dt * item.rate * clamp(.4 + pace / 38, .4, 3.2);
-        const flat = item.habit === 'crab' || item.habit === 'shell';
-        item.group.position.set(e.x, -depth, e.y);
+        const still = bottomLiver || item.plan === 'jelly' || item.plan === 'nautilus';
+        item.bank += ((still ? 0 : clamp(turnRate * .22, -.5, .5)) - item.bank) * ease;
+        item.nose += ((still ? 0 : clamp(-sink * .03, -.55, .55)) - item.nose) * ease;
+        item.group.position.set(e.x, item.y, e.y);
         item.group.rotation.order = 'YZX';
-        item.group.rotation.set(flat ? 0 : item.bank, -(heading + (item.habit === 'crab' ? Math.PI / 2 : 0)), flat ? 0 : item.nose);
-        const pulse = item.habit === 'jelly' ? 1 + Math.sin(time * 2.2 + (e.phase || 0)) * .07 : 1;
-        item.mesh.scale.set(factor * (2 - pulse), factor, factor * pulse);
+        item.group.rotation.set(item.bank, -(heading + (item.plan === 'crab' ? Math.PI / 2 : 0)), item.nose);
+        item.group.scale.set(long, long * squash, long);
+        item.model.update(dt, { pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
+        // Close to the bottom it stirs the sand: a puff when it darts, digs in or lands, a trail when it crawls.
+        const off = item.y - ground;
+        if (off < girth * 2.4 + 5 && ground > -70 && time > item.puff) {
+          const digging = Math.abs(buried - (item.lastBuried ?? buried)) > .001;
+          if (digging || pace > 60 || (bottomLiver && pace > 6)) {
+            item.puff = time + (digging ? .12 : pace > 60 ? .16 : .5);
+            sandPuff(e.x - ch * half * .6 + (randomAt(time * 9, e.size) - .5) * long * .4, ground + 1, e.y - sh * half * .6 + (randomAt(e.size, time * 7) - .5) * long * .4,
+              clamp(long * (digging ? .34 : .2), 4, 30), digging ? 1.6 : 1.1);
+          }
+        }
+        item.lastBuried = buried;
+        const depthNow = -item.y;
         // It breaks the surface coming up, and leaves a ring where it went down.
-        const up = depth < 14;
+        const up = depthNow < 14;
         if (item.wasUp !== undefined && up !== item.wasUp) {
           ripple(e.x, e.y, Math.min(60, 16 + e.size * .3), 1.6, .9);
           if (up) ripple(e.x, e.y, Math.min(34, 8 + e.size * .16), 1.0, .9);
         }
         item.wasUp = up;
-        item.depth = depth;
-        if (depth < 16 && time > item.stir) {
+        item.depth = depthNow;
+        if (depthNow < 16 && time > item.stir) {
           item.stir = time + (e.shiny ? .7 : 2.2 + randomAt(e.phase || 1, e.size) * 1.6);
           ripple(e.x + (e.shiny ? (randomAt(time, 3) - .5) * e.size * .5 : 0), e.y, Math.min(34, 10 + e.size * .2), 1.5, e.shiny ? .95 : .5);
         }
       }
-      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.material.dispose(); swimmers.delete(id); }
-      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); schools.delete(id); }
+      drawPuffs(dt);
+      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
+      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); raiders.delete(id); }
 
       {
@@ -9352,9 +10870,10 @@ three/build/three.module.js:
   const button = (name, action, id, { primary = false, disabled = false } = {}) =>
     '<button type="button" class="hud-action' + (primary ? ' hud-primary' : '') + '" data-hud-action="' + action +
     '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + attr(name) + '</button>';
-  const row = (title, subtitle, actions = "") =>
-    '<div class="hud-row hud-row-choices"><div><div class="hud-row-name">' + attr(title) + '</div>' +
-    (subtitle ? '<span class="hud-row-sub">' + attr(subtitle) + '</span>' : '') +
+  // `extra` is ready-made HTML that goes under the subtitle (cost chips); `tone` adds a class to the row.
+  const row = (title, subtitle, actions = "", extra = "", tone = "") =>
+    '<div class="hud-row hud-row-choices' + (tone ? ' ' + tone : '') + '"><div><div class="hud-row-name">' + attr(title) + '</div>' +
+    (subtitle ? '<span class="hud-row-sub">' + attr(subtitle) + '</span>' : '') + extra +
     '</div>' + (actions ? '<div class="hud-row-actions">' + actions + '</div>' : '') + '</div>';
   const definition = (label, value) => value ? '<dt>' + attr(label) + '</dt><dd>' + attr(value) + '</dd>' : "";
 
@@ -9475,8 +10994,57 @@ three/build/three.module.js:
       showResult('<div class="hud-result-info"><div class="hud-eyebrow">No catch</div><strong>' + attr(title) + '</strong><p>' + attr(tip) + '</p></div>', "fail", 2.6);
     }
 
+    // One card for the whole haul: the first kind pictured, the rest listed under it.
+    function haul(e) {
+      const { species, materials } = catalog();
+      if (!e.count) {
+        const torn = e.torn?.[0];
+        showResult('<div class="hud-result-info"><div class="hud-eyebrow">Fishing net</div><strong>' + (torn ? "Tore through" : "Nothing in the net") + '</strong><p>' +
+          attr(torn ? "The " + torn + " is too big or too strong for a net. It needs a rod." : "Throw it over small fish that have come up near the surface.") + '</p></div>', "fail", 2.4);
+        return;
+      }
+      const lead = e.caught[0];
+      const total = {};
+      for (const got of e.caught) for (const [id, n] of got.gained) total[id] = (total[id] || 0) + n;
+      const gains = Object.entries(total).map(([id, n]) => '<span class="hud-mat"><strong>+' + n + '</strong>' + attr(fieldName(materials[id], id)) + '</span>').join("") +
+        '<span class="hud-mat"><strong>+' + (e.xp || 0) + '</strong>experience</span>';
+      const lines = e.caught.slice(0, 4).map((got) => '<li><b>' + attr(species[got.species]?.name || got.species) + '</b> ×' + got.count +
+        (got.first ? ' <em>new</em>' : '') + (got.shiny ? ' <em>shiny</em>' : '') + '</li>').join("") +
+        (e.caught.length > 4 ? '<li>and ' + (e.caught.length - 4) + ' more kinds</li>' : '');
+      const fresh = e.caught.some((got) => got.first || got.shiny);
+      showResult('<div class="hud-result-art">' + picture(lead.species) + '</div><div class="hud-result-info"><div class="hud-eyebrow">In the net · ' + e.count + ' caught</div>' +
+        '<strong>' + attr(species[lead.species]?.name || "") + (e.count > lead.count ? ' +' + (e.count - lead.count) + ' more' : lead.count > 1 ? ' ×' + lead.count : '') + '</strong>' +
+        (e.caught.length > 1 ? '<ul class="hud-result-list">' + lines + '</ul>' : '') + '<div class="hud-mat-list">' + gains + '</div>' +
+        (e.torn?.length ? '<p>The ' + attr(e.torn[0]) + ' tore through. It needs a rod.</p>' : '') + '</div>', fresh ? "first" : "catch", fresh ? 4.4 : 3.2);
+      const pet = e.caught.find((got) => species[got.species]?.companion && !getWorld().state.tamed[got.species]);
+      if (pet) takeCatch(pet.species);
+    }
+
+    // What the winch brought up.
+    function unearth(e) {
+      const { materials, curios, digKinds } = catalog();
+      const curio = curios?.[e.curio];
+      const gains = '<span class="hud-mat"><strong>+' + e.crowns + '</strong>crowns</span>' +
+        (e.gained || []).map(([id, n]) => '<span class="hud-mat"><strong>+' + n + '</strong>' + attr(fieldName(materials[id], id)) + '</span>').join("") +
+        '<span class="hud-mat"><strong>+' + (e.xp || 0) + '</strong>experience</span>';
+      showResult('<div class="hud-result-find">' + icons(curio ? "spark" : "winch") + '</div><div class="hud-result-info">' +
+        (curio ? '<span class="hud-result-tag">Curio · kept in the boat yard</span>' : '') +
+        '<div class="hud-eyebrow">' + attr(digKinds?.[e.kind]?.name || "From the sea floor") + ' · raised</div>' +
+        '<strong>' + attr(curio ? curio.name : "Brought up from the bottom") + '</strong>' + (curio ? '<p>' + attr(curio.description) + '</p>' : '') +
+        '<div class="hud-mat-list">' + gains + '</div></div>', curio ? "first" : "catch", curio ? 5.2 : 3.6);
+    }
+
     function event(e) {
       if (!e) return;
+      if (e.type === "damage") {
+        // The hull bar jolts when the hull is hit.
+        const gauge = el("hud-vitals");
+        gauge.classList.remove("hud-hit");
+        void gauge.offsetWidth;
+        gauge.classList.add("hud-hit");
+      }
+      if (e.type === "net") return haul(e);
+      if (e.type === "excavate") return unearth(e);
       if (e.type === "catch") {
         celebrate(e);
         const fish = catalog().species?.[e.species];
@@ -9488,6 +11056,7 @@ three/build/three.module.js:
       } else if (e.message && !["cast", "bite", "tug", "passive"].includes(e.type)) {
         const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
         const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain", "treasure"].includes(e.type);
+        if (e.type === "dig") return;
         toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
       }
     }
@@ -9522,16 +11091,34 @@ three/build/three.module.js:
       const hullLabel = Math.ceil(b.hull) + " / " + b.maxHull;
       if (el("hud-hull-count").textContent !== hullLabel) el("hud-hull-count").textContent = hullLabel;
       el("hud-hull-meter").style.transform = "scaleX(" + hull + ")";
-      el("hud-hull-meter").closest(".hud-vitals").classList.toggle("hud-hull-low", hull < 0.4);
+      el("hud-vitals").classList.toggle("hud-hull-low", hull < 0.4);
       dockButton.classList.toggle("hud-at-port", w.atPort());
-      const floor = (s.level - 1) ** 2 * 25, next = s.level ** 2 * 25;
+      const { xpForLevel, MAX_LEVEL, NET_LEVEL } = catalog();
+      const top = s.level >= MAX_LEVEL, floor = xpForLevel(s.level), next = xpForLevel(s.level + 1);
       if (el("hud-level").textContent !== String(s.level)) el("hud-level").textContent = s.level;
-      el("hud-xp-meter").style.transform = "scaleX(" + (s.level >= 30 ? 1 : clamp((s.xp - floor) / (next - floor), 0, 1)) + ")";
+      el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / (next - floor), 0, 1)) + ")";
+      const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor);
+      if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       const tool = el("hud-tool");
       if (tool.dataset.tool !== s.tool) {
         tool.dataset.tool = s.tool;
-        el("hud-tool-icon").setAttribute("href", "#h-icon-" + (s.tool === "gun" ? "harpoon" : "hook"));
-        el("hud-tool-name").textContent = s.tool === "gun" ? "Ship's gun" : "Fishing rod";
+        el("hud-tool-icon").setAttribute("href", "#h-icon-" + (s.tool === "gun" ? "harpoon" : s.tool === "net" ? "net" : "hook"));
+        el("hud-tool-name").textContent = s.tool === "gun" ? "Ship's gun" : s.tool === "net" ? "Fishing net" : "Fishing rod";
+      }
+      const hasNet = s.level >= NET_LEVEL;
+      if (root.dataset.net !== String(hasNet)) {
+        root.dataset.net = hasNet;
+        el("hud-guide-tools").innerHTML = "<kbd>Scroll</kbd> " + (hasNet ? "Rod / net / gun" : "Rod / gun");
+      }
+      // The winch: a bar while something is under the hull, filling while E is held.
+      const site = s.digging || s.digSite;
+      el("hud-dig").hidden = !site;
+      if (site) {
+        el("hud-dig").classList.toggle("hud-dig-idle", !s.digging);
+        const digName = (catalog().digKinds?.[site.kind]?.name || "Something below") + (s.digging ? " · raising" : site.progress > 0 ? " · paused" : "");
+        if (el("hud-dig-name").textContent !== digName) el("hud-dig-name").textContent = digName;
+        el("hud-dig-meter").style.transform = "scaleX(" + clamp(site.progress, 0, 1) + ")";
+        el("hud-dig-count").textContent = Math.round(site.progress * 100) + "%";
       }
       el("hud-boss").hidden = !s.boss?.active;
       if (s.boss?.active) {
@@ -9542,8 +11129,11 @@ three/build/three.module.js:
       if (s.line?.phase === "bite") showPrompt("A bite! Click to hook", "spark", "hud-biting");
       else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
       else if (s.sinking) showPrompt("The boat is going down", "wave", "hud-danger");
-      else if (s.tool === "gun") showPrompt(s.reload > 0 ? "Reloading…" : "Click to fire · scroll for the rod", "harpoon", s.boss?.active ? "hud-danger" : "");
+      else if (s.tool === "gun") showPrompt(s.reload < 1 ? "Reloading…" : "Click to fire · scroll for the rod", "harpoon", s.boss?.active ? "hud-danger" : "");
       else if (s.boss?.active || s.shots?.some((shot) => shot.enemy)) showPrompt("Under fire · scroll to the gun and click to shoot", "harpoon", "hud-danger");
+      else if (s.digging) showPrompt("Raising it · keep holding E and keep the boat still", "winch");
+      else if (s.digSite && !s.line) showPrompt(s.digSite.progress > 0 ? "Hold E to go on raising it" : "Something lies on the bottom here · hold E to raise it", "winch");
+      else if (s.tool === "net") showPrompt(s.net ? "The net is out…" : s.netReady < 1 ? "Hauling the net back in…" : "Click to throw the net over small fish", "net");
       else if (s.line) showPrompt("Wait for the splash, then click", "hook");
       else if (s.blocked) showPrompt("The current here is too strong for this hull", "lock");
       else if (w.atPort()) showPrompt("Outfitter O · Boat yard B", "anchor");
@@ -9693,6 +11283,17 @@ three/build/three.module.js:
       ).join(" · ");
     }
 
+    // The same price as chips: the level it needs first, then each material, each dimmed while the player is short of it.
+    function costs(cost, s, level) {
+      const chips = Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) => {
+        const have = id === "credits" ? s.credits : s.materials[id] || 0;
+        return '<span class="hud-cost' + (have >= count ? '' : ' hud-cost-short') + '" title="You have ' + have + '">' + count + ' ' +
+          attr(id === "credits" ? (count === 1 ? "crown" : "crowns") : fieldName(catalog().materials[id], id)) + '</span>';
+      });
+      if (level > 1) chips.unshift('<span class="hud-cost hud-cost-level' + (s.level >= level ? '' : ' hud-cost-short') + '">' + (s.level >= level ? 'Level ' : 'Needs level ') + level + '</span>');
+      return chips.length ? '<div class="hud-cost-list">' + chips.join("") + '</div>' : "";
+    }
+
     function affordability(cost, s) {
       return Object.entries(cost || {}).every(([id, count]) =>
         (id === "credits" ? s.credits : s.materials[id] || 0) >= count
@@ -9770,9 +11371,12 @@ three/build/three.module.js:
         const next = item.levels[level];
         const label = next?.name || item.levels[Math.max(0, level - 1)]?.name || item.name;
         const description = next?.description || item.description;
-        return row(label, [description, next && price(next.cost)].filter(Boolean).join(" · "),
-          button(next ? "Fit" : "Fitted", "buyGear", id,
-            { disabled: !next || !atPort || !affordability(next.cost, s) }));
+        const locked = next && s.level < (next.level || 1);
+        const fitted = level > 0 && next ? " · now: " + item.levels[level - 1].name : "";
+        return row(label + (item.levels.length > 1 ? " · " + (next ? level + 1 : level) + " of " + item.levels.length : ""), description + fitted,
+          button(!next ? "Fitted" : locked ? "Level " + next.level : "Fit", "buyGear", id,
+            { primary: Boolean(next) && !locked && atPort && affordability(next.cost, s), disabled: !next || locked || !atPort || !affordability(next.cost, s) }),
+          next ? costs(next.cost, s, next.level) : "", locked ? "hud-locked" : "");
       }).join("");
       return html;
     }
@@ -9781,11 +11385,12 @@ three/build/three.module.js:
       const s = w.state;
       const { boats } = catalog();
       const atPort = w.atPort();
-      const floor = (s.level - 1) ** 2 * 25, next = s.level ** 2 * 25;
+      const { xpForLevel, MAX_LEVEL, curios } = catalog();
+      const floor = xpForLevel(s.level), next = xpForLevel(s.level + 1);
       const traits = (b) => [b.speed !== 1 && "speed ×" + b.speed, b.hull && "hull +" + b.hull, b.luck && "catch +" + Math.round(b.luck * 100) + "%",
         b.guns > 1 && b.guns + " guns", b.power && "shot +" + b.power, b.quiet && "quiet"].filter(Boolean).join(" · ");
       let html = money(s) + '<div class="hud-level-card"><strong>Level ' + s.level + '</strong><span>' +
-        (s.level >= 30 ? "Every hull is open to you." : (s.xp - floor) + " / " + (next - floor) + " to level " + (s.level + 1) + " · catch, discover and sink things to level up") +
+        (s.level >= MAX_LEVEL ? "Every hull and every gun is open to you." : Math.floor(s.xp - floor) + " / " + (next - floor) + " to level " + (s.level + 1) + " · catch, discover, raise and sink things to level up") +
         '</span></div>';
       if (!atPort) html += '<div class="hud-port-tip">' + icons("anchor") + '<span>Boats are built and launched at the mooring or at a trader\'s landing.</span></div>';
       html += '<h2>Hulls</h2>' + boats.list.map((b) => {
@@ -9795,11 +11400,16 @@ three/build/three.module.js:
           : locked ? button("Level " + b.level, "buyBoat", b.id, { disabled: true })
           : button("Build", "buyBoat", b.id, { primary: true, disabled: !atPort || !affordability(b.cost, s) });
         return '<div class="hud-boat' + (current ? ' hud-boat-current' : locked ? ' hud-boat-locked' : '') + '"><b>' + b.level + '</b>' +
-          row(b.name, [b.blurb, traits(b), !owned && price(b.cost)].filter(Boolean).join(" · "), control) + '</div>';
+          row(b.name, [b.blurb, traits(b)].filter(Boolean).join(" · "), control, owned ? "" : costs(b.cost, s, b.level)) + '</div>';
       }).join("");
       html += '<h2>Decorations · ' + (s.materials.glimmer || 0) + ' glimmer</h2><p class="hud-dim">Glimmer comes only from shiny creatures: the bright, wrong-coloured ones.</p>' +
         Object.entries(boats.decos).map(([id, d]) => row(d.name, d.blurb + (s.decos[id] ? "" : " · " + price(d.cost)),
           s.decos[id] ? button(s.wearing[id] ? "Take off" : "Put on", "wearDeco", id) : button("Craft", "buyDeco", id, { primary: true, disabled: !affordability(d.cost, s) }))).join("");
+      // What the winch has brought up. The ones not found yet are only counted.
+      const kept = Object.keys(curios || {}).filter((id) => s.curios?.[id]);
+      html += '<h2>Curios · ' + kept.length + ' of ' + Object.keys(curios || {}).length + '</h2>' +
+        (kept.length ? kept.map((id) => '<div class="hud-curio"><b>' + attr(curios[id].name) + '</b><span>' + attr(curios[id].description) + '</span></div>').join("")
+          : '<p class="hud-dim">Wrecks, caches and relics lie on the sea floor. Bubbles on the surface give them away: stop over one and hold E.</p>');
       return html;
     }
 
@@ -9937,7 +11547,7 @@ three/build/three.module.js:
           audioEnabled ? "on" : "off", "audio", "Sound");
       }
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
-        definition("Click / Space", "Rod: cast, then click again when the float goes under. Gun: fire at the cursor") + definition("Scroll", "Switch between rod and gun") +
+        definition("Click / Space", "Rod: cast, then click again when the float goes under. Net: throw it over small fish. Gun: fire at the cursor") + definition("Scroll", "Switch between rod, net (from level 3) and gun") + definition("Hold E", "Work the winch over something on the sea floor") +
         definition("Hold RMB / Q", "Quick tackle / open tackle") + definition("I / O", "Cargo hold / outfitter") +
         definition("J / B", "Field journal / boat yard") + definition("F", "Fire the ship's gun whatever is in hand") +
         definition("V", "Switch art style") + definition("Esc", "Close a panel or reel in") + '</dl>';
@@ -9976,10 +11586,10 @@ three/build/three.module.js:
     function signature(w) {
       const s = w.state;
       if (openPanel === "hold") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.companion]);
-      if (openPanel === "dock") return JSON.stringify([w.atPort(), s.inventory, s.materials, s.credits, s.gear, s.bait, Math.ceil(s.boat.hull)]);
+      if (openPanel === "dock") return JSON.stringify([w.atPort(), s.inventory, s.materials, s.credits, s.gear, s.bait, Math.ceil(s.boat.hull), s.level]);
       if (openPanel === "tackle") return JSON.stringify([s.bait, s.equippedBait, s.gear.rod, s.equippedRod]);
       if (openPanel === "journal") return JSON.stringify([s.known, s.seen, s.gear.sounder]);
-      if (openPanel === "boat") return JSON.stringify([w.atPort(), s.materials, s.credits, s.level, s.boatId, s.boats, s.decos, s.wearing]);
+      if (openPanel === "boat") return JSON.stringify([w.atPort(), s.materials, s.credits, s.level, s.boatId, s.boats, s.decos, s.wearing, s.curios]);
       return "";
     }
 
@@ -10353,6 +11963,7 @@ three/build/three.module.js:
   let ready = false;
   let saveRequested = false;
   let rightDown = false;
+  let winching = false;
   let currentPoint = null;
   let audioContext;
   let audioGain;
@@ -10435,9 +12046,13 @@ three/build/three.module.js:
       treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
+      throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
+      dig:[[98,70,.5,.12],[147,110,.6,.07]], excavate:[[330,330,.12,.12],[440,440,.12,.12],[554,554,.12,.12],[659,659,.14,.13],[880,880,.7,.14]],
     };
     const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
-    const notes = palettes[event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
+    if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
+    const notes = palettes[event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * .09;
@@ -10455,11 +12070,43 @@ three/build/three.module.js:
     }
   }
 
+  // The gun's report: a crack of filtered noise over a falling thump. Broadsides ripple, one report a gun.
+  let crack;
+  function thump(strength, guns) {
+    const rate = audioContext.sampleRate;
+    if (!crack) {
+      crack = audioContext.createBuffer(1, rate * .3, rate);
+      const samples = crack.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (rate * .05));
+    }
+    for (let k = 0; k < Math.min(guns, 5); k++) {
+      const at = audioContext.currentTime + k * .03, level = strength * (k ? .5 : 1);
+      const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), fader = audioContext.createGain();
+      noise.buffer = crack;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, at);
+      filter.frequency.exponentialRampToValueAtTime(260, at + .2);
+      fader.gain.setValueAtTime(level * .55, at);
+      fader.gain.exponentialRampToValueAtTime(.0001, at + .26);
+      noise.connect(filter).connect(fader).connect(audioGain);
+      noise.start(at);
+      const body = audioContext.createOscillator(), swell = audioContext.createGain();
+      body.frequency.setValueAtTime(150, at);
+      body.frequency.exponentialRampToValueAtTime(38, at + .22);
+      swell.gain.setValueAtTime(.0001, at);
+      swell.gain.exponentialRampToValueAtTime(level * .6, at + .008);
+      swell.gain.exponentialRampToValueAtTime(.0001, at + .3);
+      body.connect(swell).connect(audioGain);
+      body.start(at);
+      body.stop(at + .33);
+    }
+  }
+
   function onEvent(event) {
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -10477,6 +12124,7 @@ three/build/three.module.js:
 
   function resetInput() {
     held.clear();
+    winching = false;
     rightDown = false;
     if (hud?.radialActive()) hud.setRadial(false);
   }
@@ -10484,13 +12132,16 @@ three/build/three.module.js:
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
+    else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.line) world.fish();
     else world.cast(at.x, at.y);
   }
 
-  function switchTool() {
-    const next = world.state.tool === 'gun' ? 'rod' : 'gun';
-    if (next === 'gun' && world.state.line) world.interact('cancelLine', '');
+  // Scroll down goes rod, net, gun and round again; scroll up goes the other way. The net is not in the cycle until level 3.
+  function switchTool(step = 1) {
+    const tools = world.state.level >= globalThis.HushWorld.NET_LEVEL ? ['rod', 'net', 'gun'] : ['rod', 'gun'];
+    const next = tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length];
+    if (next !== 'rod' && world.state.line) world.interact('cancelLine', '');
     world.interact('setTool', next);
     playSound({type: next === 'gun' ? 'gun' : 'tool'});
   }
@@ -10543,7 +12194,7 @@ three/build/three.module.js:
     event.preventDefault();
     if (performance.now() < wheelAt) return;
     wheelAt = performance.now() + 220;
-    switchTool();
+    switchTool(event.deltaY);
   }, {passive:false});
 
   window.addEventListener('keydown', event => {
@@ -10554,6 +12205,8 @@ three/build/three.module.js:
       event.preventDefault();
       held.add(event.code);
     }
+    // E works the winch for as long as it is held (see maintainDigs in world.js).
+    if (event.code === 'KeyE') { event.preventDefault(); winching = true; }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
       event.preventDefault();
       const {x, y, angle} = world.state.boat;
@@ -10564,9 +12217,9 @@ three/build/three.module.js:
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
     const {x, y, angle} = world.state.boat;
-    act(world.state.tool === 'gun' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
+    act(world.state.tool !== 'rod' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
-  window.addEventListener('keyup', event => { held.delete(event.code); });
+  window.addEventListener('keyup', event => { held.delete(event.code); if (event.code === 'KeyE') winching = false; });
 
   let previousTime;
   let autosave = 0;
@@ -10577,7 +12230,7 @@ three/build/three.module.js:
       let x = 0;
       let y = 0;
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
-      const axes = {x:Math.sign(x), y:Math.sign(y)};
+      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching};
       const steps = Math.max(1, Math.ceil(dt / .054));
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }

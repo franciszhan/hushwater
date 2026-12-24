@@ -1,11 +1,13 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Thirty hulls, one for each level, and the decorations that shiny catches pay for.
+// Thirty hulls spread over levels 1 to 50, and the decorations that shiny catches pay for.
 // The rules read the numbers; the renderer reads `look`.
 (() => {
   'use strict';
   // speed: multiplier · hull: extra hull points · luck: added to every hooking chance · guns: balls per shot
   // power: added to each ball's damage · quiet: wary creatures let it this much closer (0..1)
   const B = (id, name, blurb, stats, cost, look) => ({ id, name, blurb, speed: 1, hull: 0, luck: 0, guns: 1, power: 0, quiet: 0, ...stats, cost, look });
+  // The level each hull opens at, cheapest first: one a level to begin with, then further apart up to the cap of 50.
+  const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 37, 40, 43, 46, 50];
   const list = [
     B('skiff', 'Reed Skiff', 'The boat you were given. It floats.', {}, {}, {}),
     B('tarred', 'Tarred Skiff', 'The same boat, with the leaks stopped.', { hull: 20 }, { credits: 20, scale: 4 }, { hull: '#6a4a30', trim: '#d9b24a' }),
@@ -37,7 +39,7 @@
     B('diver', 'Abyss Bell', 'A brass diving bell on a barge. It fishes where the light stops.', { speed: 1.2, hull: 380, luck: .3 }, { credits: 2150, ink: 30, salvage: 40, pearl: 10 }, { long: 1.7, beam: 1.5, hull: '#3a2a20', deck: '#6a5a40', trim: '#d9a83a', bell: true, funnels: 1 }),
     B('dragon', 'Dragon Barque', 'Scaled, gilded, and loud.', { speed: 1.7, hull: 460, guns: 4, power: 3, luck: .1 }, { credits: 2400, scale: 60, pearl: 14, salvage: 40 }, { long: 2.1, beam: 1.3, hull: '#1e6a4a', deck: '#e6c88a', trim: '#f0c03a', sails: 2, cloth: '#e8432a', cannons: 4, dragon: true }),
     B('hushwater', 'The Hushwater', 'The boat the sea is named after. Or the other way round.', { speed: 1.9, hull: 600, guns: 5, power: 4, luck: .3, quiet: .8 }, { credits: 3000, pearl: 24, frost: 20, ink: 30, glimmer: 6 }, { long: 2.2, beam: 1.4, hull: '#12283a', deck: '#d8e8e8', trim: '#7affd8', sails: 3, cloth: '#e8fff8', cannons: 4, lamps: 6, glow: true }),
-  ].map((boat, index) => ({ ...boat, level: index + 1 }));
+  ].map((boat, index) => ({ ...boat, level: LEVELS[index] }));
 
   // Decorations are bought with glimmer, which only shiny catches give.
   const decos = {

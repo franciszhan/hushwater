@@ -61,6 +61,12 @@ git push -u origin 3d-rebuild
 - `src/music.js`: the generated ambient playlist (six pieces: key, tempo, chords, lead voice). No audio files.
 - `src/scenery3d.js`: island finds (chest, trader's landing, fort, land turtles), ice floes, mangroves, coral heads, ruins on the sea floor, the crane flock, cannon shot and shell, boss arms, wreck debris.
   The renderer hands it a small kit (`aquatic`, `boulderGeometry`, `tuftGeometry`, `bedAt`, `ripple`).
+- `src/creatures3d.js`: every animal's body. One real 3D model per species, built from a body plan (`plans.fish`, `shark`,
+  `whale`, `eel`, `ray`, `turtle`, `crab`, `croc`, `jelly`, `squid`, `shrimp`, `star`, `frog`, `newt`, `slug`, `nautilus`,
+  `clam`, `urchin`) and four colours (the bestiary row's palette, or sampled from the species' poster). `design()` picks the
+  plan and extras (lure, whiskers, wings, moss...) from the species data and name. Each vertex carries its joint (`aHinge`,
+  `aAxis`, `aBeat`), so the vertex shader moves fins, flippers, legs and tentacles while a wave bends the spine; `GAITS`
+  holds how each plan swims. The posters are now only used in the journal and on catch cards.
 - `src/render.js`, `src/water-effects.js`: the old 2D renderer. Unused by the build now; kept for reference.
 - `assets/`: painted sprites. `assets/creatures/*.webp` are the creature posters the 3D bodies are made from.
   `assets/motion/` holds the old flipbook atlases, which the 3D renderer no longer uses.
@@ -73,9 +79,10 @@ git push -u origin 3d-rebuild
   comes from `WATERS`, blurred over a 40x40 grid so regions blend with no visible border.
 - Seabed is real terrain rebuilt around the boat. Scenery (rocks, weed, sponges, coral, lily pads, reef fish) is
   instanced and placed by habitat noise: reefs, groves, open sand.
-- Creatures: each painted poster is raised into a relief mesh (`bodyFor`) and animated in the vertex shader
-  (spine wave plus fin beat). `swimDepth` decides how deep each one sits by habit and makes it surface for a few
-  seconds at a time.
+- Creatures: `bodyOf` asks `creatures3d.js` for a model; the swimmer loop feeds it speed and turn rate each frame, so the
+  beat follows how fast the animal really moves. `swimDepth` decides how deep each one sits by habit and makes it surface
+  for a few seconds at a time. Bodies are kept above the bed and above rocks and coral (`standingAt`), bottom animals walk
+  over them, `entity.buried` sinks them into the sand, and `sandPuff` throws up silt when they dart, dig or crawl.
 - Every frame is rendered to a target and repainted with a Kuwahara filter (`paint` material) for the oil-paint look.
 - Boat: lofted hull, the Lamplighter character, single sculling oar, scarf, lantern, bird. It rides the swell and
   leaves a wake of long brushed strands (`layWake`) that follow the path it took.
@@ -118,6 +125,18 @@ git push -u origin 3d-rebuild
 - Creatures that dive out of sight come back up somewhere else in their patch (`surface`). Raiders now carry a light gun.
 - Spawns were thinned: fewer schools and reef fish, pirate fleets only far from home (cutters past 1600, flagships past 3000).
 
+- Nothing teleports: `surface` no longer moves a dived animal, all speeds go through `swim()`, turns are capped, and a step
+  is clamped to 420 units a second. Bottom animals (`item.bottom`) bury when scared (`item.buried`, `item.act`) and cannot be
+  hooked while buried; skittish fish burst and coast.
+- Levels go to 50 (`xpForLevel`, `MAX_LEVEL`). Hulls open at levels 1 to 50; every gear level has a `level` and material cost.
+  The gun has 8 tiers (levels 1/4/8/13/19/26/35/45; tiers 5+ fire by themselves, 7+ pierce). Sail and keel have 3 levels.
+- The gun fires flat and straight (`flyShot`): the shot carries to full range and hits the first enemy in its path.
+- Fishing net (`state.tool === "net"`, from level 3, `world.net`): scroll cycles rod, net, gun. It scoops small rod-1 animals
+  that are up, inside a radius of 55, at most 170 away. Bigger ones tear through.
+- Digs (`state.digs`, `maintainDigs`, `raise`): wrecks, caches and relics on the bed, about one per 2.6 chunks. Stop over one
+  and hold E to winch it up for crowns, materials, sometimes glimmer or one of 14 curios (`state.curios`).
+- HUD: hull and level bars are one block at the top left (`#hud-vitals`).
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).
@@ -133,7 +152,13 @@ git push -u origin 3d-rebuild
 
 - Frame rate has only been measured on a Radeon VII (steady 60 fps). Weaker GPUs are untested. The paint filter (64 taps
   per pixel) and shadows are the likely costs; add a quality setting if it stutters.
-- Creature bodies are reliefs: flat underneath, and limbs do not articulate.
+- Creature bodies are procedural: the 50 painted species share the 18 plans, so their models do not match the unique
+  silhouettes on their posters, only the colours. About 25 of 132 have been looked at in the game itself.
+- Animals rise over rocks but the world does not steer them around rocks, weed, wrecks or ruins.
+- A giant in water too shallow for it is drawn flattened (`squash` in the swimmer loop) rather than moved to deeper water.
+- Not checked on screen: a multi-gun broadside, the piercing gun tiers, hostiles interrupting a dig, the net catching a
+  shoal, the cache and relic dig sites, a brand-new save from level 1. Balance of all the new costs is a guess.
+- Shots ignore islands. Dig progress is saved only when a site is finished.
 - Combat balance is a first guess. Enemy damage, gun costs and boss health have had one short play-test each.
 - Ruins are squashed in height to fit shallow water, so towers there are squat. They have no collision.
 - Boat looks are the same lofted hull stretched and recoloured, with parts added (`dressBoat`). Bigger ships do not yet

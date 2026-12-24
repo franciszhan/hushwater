@@ -35,44 +35,59 @@
     glow: { name: "Glow Slug", description: "A faint light for unusual newts and creatures of the deep.", price: 6 },
   };
 
+  // Every gear level names the player level it opens at (`level`) and what it is built from.
   const gear = {
     rod: {
       name: "Fishing rods", description: "A better rod improves your odds and holds a heavier catch.",
       levels: [
-        { name: "Reed Rod", description: "Bread-and-butter tackle for the shelf.", cost: {} },
-        { name: "Spinetip Rod", description: "A stronger line for Mossbacks and Ribbonscales.", cost: { credits: 14, scale: 4 } },
-        { name: "Glassline Rod", description: "A weighted line that can hold a Cairnback.", cost: { credits: 22, scale: 6, fiber: 2 } },
-        { name: "Stormwire Rod", description: "Braided hide and chitin. Holds sharks and crocodiles.", cost: { credits: 70, hide: 5, chitin: 6 } },
-        { name: "Abyssal Rod", description: "For the colossal things: whales, the Ribbon King, the Deep Arm.", cost: { credits: 160, ink: 8, frost: 5, pearl: 4 } },
+        { name: "Reed Rod", level: 1, description: "Bread-and-butter tackle for the shelf.", cost: {} },
+        { name: "Spinetip Rod", level: 2, description: "A stronger line for Mossbacks and Ribbonscales.", cost: { credits: 14, scale: 4 } },
+        { name: "Glassline Rod", level: 6, description: "A weighted line that can hold a Cairnback.", cost: { credits: 22, scale: 6, fiber: 2 } },
+        { name: "Stormwire Rod", level: 14, description: "Braided hide and chitin. Holds sharks and crocodiles.", cost: { credits: 70, hide: 5, chitin: 6 } },
+        { name: "Abyssal Rod", level: 24, description: "For the colossal things: whales, the Ribbon King, the Deep Arm.", cost: { credits: 160, ink: 8, frost: 5, pearl: 4 } },
       ],
     },
     sail: {
       name: "Sail", description: "Adds speed and lets the boat cross the running current.",
-      levels: [{ name: "Windcloth Sail", description: "Cross the Ravel Current and sail faster everywhere.", cost: { credits: 13, scale: 4 } }],
+      levels: [
+        { name: "Windcloth Sail", level: 3, description: "Cross the Ravel Current and sail faster everywhere.", cost: { credits: 13, scale: 4 } },
+        { name: "Stormcloth Sail", level: 12, description: "Hide-edged cloth that holds a harder wind. Faster again.", cost: { credits: 150, fiber: 14, hide: 6 } },
+        { name: "Skysilk Sail", level: 28, description: "Woven from deep-water thread. The fastest cloth there is.", cost: { credits: 500, fiber: 30, ink: 10, frost: 6 } },
+      ],
     },
     draft: {
       name: "Shallow hull", description: "Ride high enough to make it over limestone shelves.",
-      levels: [{ name: "Shallow Hull", description: "Enter Chalk Shoals and gain a little hull strength.", cost: { credits: 12, scale: 4 } }],
+      levels: [{ name: "Shallow Hull", level: 4, description: "Enter Chalk Shoals and gain a little hull strength.", cost: { credits: 12, scale: 4 } }],
     },
     keel: {
       name: "Keel", description: "Braces the little boat for the darkest water.",
-      levels: [{ name: "Braced Keel", description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 20, scale: 4, fiber: 2 } }],
+      levels: [
+        { name: "Braced Keel", level: 6, description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 20, scale: 4, fiber: 2 } },
+        { name: "Ironbound Keel", level: 16, description: "Shell plate over salvage iron. A much stronger hull.", cost: { credits: 220, plate: 14, salvage: 10 } },
+        { name: "Leviathan Keel", level: 32, description: "Ribbed with hide and frost glass. Very little breaks it.", cost: { credits: 600, hide: 20, plate: 24, frost: 8 } },
+      ],
     },
     cannon: {
-      name: "Ship's gun", description: "Hold the right mouse button and click to fire. Built from rare catches and pirate salvage.",
+      name: "Ship's gun", description: "Scroll to the gun and click to fire. Built from catches and pirate salvage.",
       levels: [
-        { name: "Swivel Gun", description: "A small bow gun. Enough to answer a raider.", cost: {} },
-        { name: "Deck Cannon", description: "Hits twice as hard and reaches further.", cost: { credits: 26, plate: 3, salvage: 2 } },
-        { name: "Long Nine", description: "A heavy gun for flagships and for what sleeps in the trench.", cost: { credits: 48, pearl: 2, salvage: 6 } },
-        { name: "Clockwork Loader", description: "Loads and fires by itself at any enemy in range.", cost: { credits: 80, pearl: 4, plate: 6, salvage: 12 } },
+        { name: "Swivel Gun", level: 1, description: "A small bow gun. Enough to answer a raider.", cost: {} },
+        { name: "Deck Cannon", level: 4, description: "Hits twice as hard and reaches further.", cost: { credits: 26, scale: 6, plate: 3 } },
+        { name: "Long Nine", level: 8, description: "A long barrel bound in chitin. For cutters and forts.", cost: { credits: 60, chitin: 6, plate: 4, salvage: 4 } },
+        { name: "Chain Battery", level: 13, description: "Hide-wrapped breech, quick to load, heavy shot.", cost: { credits: 120, hide: 6, fiber: 8, salvage: 8 } },
+        { name: "Clockwork Loader", level: 19, description: "Loads and fires by itself at any enemy in range.", cost: { credits: 220, pearl: 4, plate: 10, salvage: 12 } },
+        { name: "Seafire Culverin", level: 26, description: "Ink-charged shot that bursts wide. Fires by itself.", cost: { credits: 380, ink: 12, chitin: 12, salvage: 18 } },
+        { name: "Frostglass Lance", level: 35, description: "A cold bolt that goes straight through one hull and into the next.", cost: { credits: 620, frost: 12, pearl: 8, salvage: 26 } },
+        { name: "Leviathan's Voice", level: 45, description: "The last gun. It pierces, it bursts, and it does not wait to be asked.", cost: { credits: 1000, ink: 20, frost: 16, pearl: 14, hide: 20, salvage: 40 } },
       ],
     },
     sounder: {
       name: "Field lens", description: "Identify nearby creatures and fill out the field journal.",
-      levels: [{ name: "Field Lens", description: "Records silhouettes, favorite bait, and habitat.", cost: { credits: 8, scale: 2 } }],
+      levels: [{ name: "Field Lens", level: 2, description: "Records silhouettes, favorite bait and habitat, and shows what lies on the sea floor from further off.", cost: { credits: 8, scale: 2 } }],
     },
   };
-
+  // What each sail and keel level adds (index = levels owned).
+  const sailSpeed = [0, 65, 95, 120];
+  const keelHull = [0, 34, 94, 204];
   const legacySpecies = {
     reeffry: {
       name: "Reef Fry", rarity: "Common",
@@ -176,21 +191,62 @@
     },
   };
 
-  // What each level of the ship's gun does.
+  // What each level of the ship's gun does. Shot flies flat and fast (`speed`) out to `range`, then bursts over `blast`.
+  // `auto` fires by itself; `pierce` goes on through whatever it hits.
   const weapon = [
-    { damage: 1, reload: 1.15, range: 330, blast: 44 },
-    { damage: 2, reload: 0.95, range: 380, blast: 50 },
-    { damage: 3, reload: 0.75, range: 430, blast: 58 },
-    { damage: 3, reload: 0.5, range: 470, blast: 60, auto: true },
+    { damage: 1, reload: 0.7, range: 360, blast: 40, speed: 920 },
+    { damage: 2, reload: 0.65, range: 400, blast: 46, speed: 950 },
+    { damage: 3, reload: 0.6, range: 460, blast: 52, speed: 980 },
+    { damage: 4, reload: 0.5, range: 490, blast: 58, speed: 1000 },
+    { damage: 4, reload: 0.42, range: 520, blast: 60, speed: 1020, auto: true },
+    { damage: 6, reload: 0.4, range: 560, blast: 74, speed: 1040, auto: true },
+    { damage: 8, reload: 0.36, range: 620, blast: 70, speed: 1080, auto: true, pierce: true },
+    { damage: 11, reload: 0.3, range: 680, blast: 86, speed: 1100, auto: true, pierce: true },
   ];
+
+  // Things that come up from the sea floor and are kept for their own sake.
+  const curios = {
+    bell: { name: "Drowned Bell", description: "It still rings, once, when the boat turns for home." },
+    compass: { name: "Sleeping Compass", description: "The needle points down." },
+    mask: { name: "Tide Mask", description: "A face of green bronze with shells for eyes." },
+    astrolabe: { name: "Salt Astrolabe", description: "Set for stars that are not in this sky." },
+    figure: { name: "Cut Figurehead", description: "A woman with a fish's patience, sawn off at the waist." },
+    amphora: { name: "Sealed Amphora", description: "Something inside moves when it is tilted. Nobody has opened it." },
+    coin: { name: "Moon Coin", description: "Silver on one side. The other side has never been struck." },
+    lantern: { name: "Wreck Lantern", description: "It was found lit." },
+    idol: { name: "Knot Idol", description: "Eight arms in black stone, and room in the middle for an eye." },
+    chart: { name: "Wax Chart", description: "A map of this sea with the islands in other places." },
+    hook: { name: "Bone Hook", description: "As long as an oar. Made for something, by someone." },
+    crown: { name: "Kelp Crown", description: "Gold wire grown through with weed that will not die." },
+    glass: { name: "Captain's Glass", description: "Looking through it, the water is always calm." },
+    horn: { name: "Fog Horn", description: "Blow it and the birds come down to look." },
+  };
+
+  // What lies on the sea floor to be raised: what it is called, what it mostly gives (the first always, one of the
+  // rest as well), and how likely a curio is to come up with it.
+  const digKinds = {
+    wreck: { name: "Sunken wreck", gives: ["salvage", "plate", "fiber", "hide"], curio: 0.3 },
+    cache: { name: "Buried cache", gives: ["pearl", "scale", "chitin", "fiber"], curio: 0.4 },
+    relic: { name: "Drowned relic", gives: ["ink", "pearl", "frost", "plate"], curio: 0.65 },
+  };
 
   const fauna = { ...(globalThis.HushCreatureCatalog || {}), ...(globalThis.HushBestiary?.catalog || {}) };
   const boats = globalThis.HushBoats;
-  const levelFor = (xp) => Math.max(1, Math.min(30, 1 + Math.floor(Math.sqrt(xp / 25))));
+  // Experience needed to stand at a level: 14(L-1)^2 + 0.6(L-1)^3. Level 2 is two catches (15), level 5 is 262,
+  // level 10 is 1571, level 30 is 26,407 and level 50, the cap, is 104,203: quick at first, a long goal at the end.
+  const MAX_LEVEL = 50;
+  const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
+  const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
+  const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
   const species = { ...legacySpecies, ...fauna, ...legends };
 
+  // Animals that live on the bottom: when alarmed they settle and bury themselves instead of running.
+  function bottomOf(data) {
+    if (data.boss || data.hostile || data.shoal || data.size > 160) return false;
+    return ["crab", "shell", "ray", "newt"].includes(data.motion) || ["crab", "star", "slug", "ray", "shrimp"].includes(data.plan);
+  }
   // How a creature takes the boat: calm ones ignore it, skittish ones dart off a little way,
   // elusive ones dive and outrun a hull that comes at them fast.
   function temperOf(data) {
@@ -290,11 +346,13 @@
       return rng / 4294967296;
     };
     const ranks = counts(gear, { rod: 1, cannon: 1 }, save?.gear);
+    // Saves from before the gun had eight levels: the old fourth gun was the one that fires by itself.
+    if (save && !save.rev && ranks.cannon >= 4) ranks.cannon = 5;
     for (const id of Object.keys(gear)) ranks[id] = clamp(ranks[id], id === "rod" || id === "cannon" ? 1 : 0, gear[id].levels.length);
     const owned = { skiff: true };
     for (const id of Array.isArray(save?.boats) ? save.boats : []) if (boats.byId[id]) owned[id] = true;
     const boatId = owned[save?.boatId] ? save.boatId : "skiff";
-    const maxHull = 100 + ranks.keel * 34 + ranks.draft * 12 + boats.byId[boatId].hull;
+    const maxHull = 100 + keelHull[ranks.keel] + ranks.draft * 12 + boats.byId[boatId].hull;
     const flags = (catalog, list) => Object.fromEntries((Array.isArray(list) ? list : []).filter((id) => catalog[id]).map((id) => [id, true]));
     const startXp = Math.max(0, coordinate(save?.xp));
     const marks = new Set(Array.isArray(save?.marks) ? save.marks.filter((id) => typeof id === "string") : []);
@@ -320,6 +378,10 @@
       caught: save?.caught && typeof save.caught === "object" ? Object.fromEntries(Object.entries(save.caught).filter(([id, n]) => species[id] && Number.isFinite(n))) : {},
       line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
+      // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
+      net: null, netReady: 1,
+      // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
+      digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
     };
 
     const chunks = new Map();
@@ -330,8 +392,11 @@
     let gateNoticeAt = -10;
     const openWater = { x: 0, y: 0 };
     let fireAt = -10;
+    let netAt = -10;
     let shotId = 0;
     let stillHint = -100;
+    let digHint = -100;
+    let towFresh = true;
 
     const rotation = hash(11, -9, seed) * TAU;
     const outlets = ["kelp", "shoal", "current", "trench"].map((id, index) => {
@@ -369,6 +434,14 @@
       { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
     ];
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
+    // One small cache a short sail from the mooring, in water any hull can reach, so the winch is learned early.
+    const fixedDigs = [];
+    for (let k = 0; k < 16 && !fixedDigs.length; k++) {
+      const a = rotation + 0.9 + k * 0.39, x = Math.cos(a) * 455, y = Math.sin(a) * 455;
+      if (biomes[biomeAt(x, y)].gear || distance({ x, y }, PORT) < 330 || distance({ x, y }, fixedLandmarks[0]) < 190) continue;
+      if (ISLANDS.some((island) => distance(island, { x, y }) < island.radius + 90)) continue;
+      fixedDigs.push({ id: "home-cache", kind: "cache", tier: 1, x, y, angle: a, progress: 0, done: false, tell: 0 });
+    }
 
     refreshNeighborhood();
     if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
@@ -385,8 +458,16 @@
       state.xp += amount;
       const level = levelFor(state.xp);
       if (level > state.level) {
+        // Everything that opened between the old level and the new one: hulls, gear, and the net at level 3.
+        const opened = [];
+        const within = (n) => n > state.level && n <= level;
+        for (const boat of boats.list) if (within(boat.level)) opened.push("the " + boat.name);
+        for (const kit of Object.values(gear)) for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
+        const net = within(NET_LEVEL);
         state.level = level;
-        signal("levelup", "Level " + level + " · the " + boats.list[level - 1].name + " can now be built", { level, x: state.boat.x, y: state.boat.y });
+        signal("levelup", "Level " + level + (net ? " · You have a fishing net. Scroll to it and click to throw it over small fish" : "") +
+          (opened.length ? " · " + opened.slice(0, 3).join(", ") + (opened.length > 3 ? " and more" : "") + " can now be built" : ""),
+          { level, net, opened, x: state.boat.x, y: state.boat.y });
       }
       return amount;
     }
@@ -448,6 +529,8 @@
         id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase,
         goalX: x, goalY: y, wanderIn: 0, alarm: 0, shown: 0, rs: ((phase * 683565275) >>> 0) || 1,
         temper: temperOf(data),
+        // For the renderer: how far it has dug itself into the bottom (0..1), and what it is doing.
+        buried: 0, act: "cruise", v: 0, bottom: bottomOf(data),
         // The share of its time it spends up where it can be seen and hooked.
         showing: data.rare ? 0.3 : data.size <= 40 ? 0.72 : 0.45,
         period: 12 + (phase / TAU) * 14 + Math.min(12, data.size * 0.02),
@@ -460,7 +543,7 @@
     }
 
     function generateChunk(cx, cy) {
-      const cells = { schools: [], creatures: [], islands: [], landmarks: [] };
+      const cells = { schools: [], creatures: [], islands: [], landmarks: [], digs: [] };
       const room = (index, salt) => hash(cx * 93 + index * 113, cy * 77 + index * 357, seed ^ salt);
       for (let i = 0; i < 5; i++) {
         const x = (cx + 0.10 + room(i, 2168) * 0.80) * CHUNK;
@@ -536,6 +619,23 @@
           }
         }
       }
+      // Something worth raising lies under about two chunks in five (three in five are dealt one, some land on rock or too near home): a wreck, a buried cache, a relic.
+      // The further from home, the better it is and the longer it takes to bring up.
+      if (room(50, 3391) < 0.6) {
+        const x = (cx + 0.15 + room(51, 71) * 0.7) * CHUNK;
+        const y = (cy + 0.15 + room(51, 83) * 0.7) * CHUNK;
+        const far = Math.hypot(x, y);
+        const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 110) &&
+          !ISLANDS.some((island) => distance(island, { x, y }) < island.radius + 110) &&
+          !cells.landmarks.some((mark) => distance(mark, { x, y }) < 210);
+        if (clear && far > 720) {
+          const pick = room(52, 19);
+          const deep = ["current", "trench"].includes(biomeAt(x, y));
+          const kind = pick < (deep ? 0.55 : 0.36) ? "wreck" : pick < 0.74 ? "cache" : "relic";
+          const tier = clamp(1 + Math.floor(far / 3200 + room(53, 7) * 0.8), 1, 4);
+          cells.digs.push({ id: cx + "/" + cy + "/dig", kind, tier, x, y, angle: room(54, 5) * TAU, progress: 0, done: false, tell: 0 });
+        }
+      }
       addFauna(cells, cx, cy, room);
       return cells;
     }
@@ -580,6 +680,7 @@
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
       state.landmarks = [...fixedLandmarks];
+      state.digs = [...fixedDigs];
       for (let y = cy - 2; y <= cy + 2; y++) {
         for (let x = cx - 2; x <= cx + 2; x++) {
           const key = x + "," + y;
@@ -589,8 +690,10 @@
           state.creatures.push(...cells.creatures);
           state.islands.push(...cells.islands);
           state.landmarks.push(...cells.landmarks);
+          state.digs.push(...cells.digs);
         }
       }
+      for (const dig of state.digs) if (marks.has("dig:" + dig.id)) { dig.done = true; dig.progress = 1; }
       if (chunks.size > 190) {
         for (const key of chunks.keys()) {
           const [x, y] = key.split(",").map(Number);
@@ -599,6 +702,16 @@
       }
       entities.clear();
       for (const item of [...state.schools, ...state.creatures]) {
+        // Anything whose patch was dealt onto rock is put in the water beside it, once, while it is still far out of view.
+        if (!item.placed && species[item.species].speed !== 0) {
+          item.placed = true;
+          for (const island of state.islands) {
+            const dx = item.baseX - island.x, dy = item.baseY - island.y, d = Math.hypot(dx, dy) || 1, clear = island.radius + 60;
+            if (d >= clear) continue;
+            item.x = item.goalX = item.baseX = island.x + dx / d * clear;
+            item.y = item.goalY = item.baseY = island.y + dy / d * clear;
+          }
+        }
         item.visible = visible(item);
         item.spent = marks.has(item.id);
         entities.set(item.id, item);
@@ -610,17 +723,54 @@
       return item.rs / 4294967296;
     }
 
+    // Nothing in the water ever jumps: a body moves by its speed and turns by a bounded rate, and that is all.
+    // Rock in the way bends its course along the shore; it slides past instead of stopping to spin.
     function advance(item, aim, speed, dt, agility) {
-      turn(item, aim, dt, agility);
-      const x = item.x + Math.cos(item.angle) * speed * dt;
-      const y = item.y + Math.sin(item.angle) * speed * dt;
-      if (state.islands.some((island) => Math.hypot(x - island.x, y - island.y) < island.radius + 26)) {
-        item.wanderIn = 0;
-        item.angle += dt * 2.4;
-        return;
+      const look = 34 + speed * 0.5;
+      let beside = false;
+      for (const island of state.islands) {
+        const clear = island.radius + 26;
+        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
+        if (d > clear + look) continue;
+        const out = Math.atan2(dy, dx);
+        if (Math.cos(aim - out) > 0.25 && d > clear) continue;
+        // It keeps to the side it first chose, so it does not dither in front of the rock.
+        if (item.dodgeAt !== island.id) { item.dodge = Math.sin(aim - out) >= 0 ? 1 : -1; item.dodgeAt = island.id; }
+        aim = out + item.dodge * (Math.PI / 2) * (1 - clamp((clear - d) / 24, 0, 1) * 0.85);
+        beside = true;
+        break;
       }
-      item.x = x;
-      item.y = y;
+      if (!beside) item.dodgeAt = null;
+      turn(item, aim, dt, agility, (1.3 + agility * 0.9) * (item.size > 300 ? 0.5 : 1));
+      let stepX = Math.cos(item.angle) * speed * dt, stepY = Math.sin(item.angle) * speed * dt;
+      for (const island of state.islands) {
+        const clear = island.radius + 26;
+        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
+        const next = Math.hypot(dx + stepX, dy + stepY);
+        if (next >= clear || next >= d) continue;
+        // Take out the part of the step that goes into the rock. What is left runs along it.
+        const inward = (stepX * dx + stepY * dy) / d;
+        stepX -= dx / d * inward;
+        stepY -= dy / d * inward;
+      }
+      item.x += stepX;
+      item.y += stepY;
+    }
+
+    // Speed is eased as well, so a start, a stop or a dart is a change of pace and never a skip.
+    function swim(item, aim, pace, dt, agility, snap = 4) {
+      item.v += (pace - item.v) * (1 - Math.exp(-dt * snap));
+      advance(item, aim, item.v, dt, agility);
+    }
+
+    // Something frightened it: a hull coming fast, or shot landing close. Bottom animals dig in; the rest run.
+    function scare(item, seconds) {
+      if (item.bottom) {
+        if ((item.hide ?? 0) < 1) item.hide = 3 + chance(item) * 3;
+      } else if (item.temper !== "calm") {
+        if (item.alarm <= 0) item.dart = 0;
+        item.alarm = Math.max(item.alarm, seconds);
+      }
     }
 
     // Life wanders its own patch of water. It notices a hull bearing down on it.
@@ -628,45 +778,66 @@
       const data = species[item.species];
       if (data.hostile) return prowl(item, data, dt);
       if (data.boss) return lurk(item, data, dt);
-      const swim = swimProfiles[data.motion];
-      const cruise = 14 + (swim?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
+      const profile = swimProfiles[data.motion];
+      const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
-      if (!hooked && item.temper !== "calm" && state.wrecked <= 0) {
-        const wary = (item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
-        if (distance(item, boat) < wary && Math.hypot(boat.vx, boat.vy) > 58) item.alarm = item.temper === "elusive" ? 3.2 : 1.4;
+      if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
+        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
+        if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
       }
       item.alarm = Math.max(0, item.alarm - dt);
+      item.hide = Math.max(0, (item.hide ?? 0) - dt);
+      item.nap = Math.max(0, (item.nap ?? 0) - dt);
+      let dug = 0;
       if (hooked) {
-        advance(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
-        return;
-      }
-      if (item.alarm > 0) {
+        item.hide = item.nap = 0;
+        item.act = "flee";
+        swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
+      } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
+        // Down on the bottom and still: under the sand until whatever it was has gone by, or simply resting there.
+        item.act = item.hide > 0 ? "hide" : "rest";
+        dug = 1;
+        swim(item, item.angle, 0, dt, 1, 7);
+        item.wanderIn = 0;
+      } else if (item.alarm > 0 || item.leaving) {
+        item.act = "flee";
         const away = Math.atan2(item.y - boat.y, item.x - boat.x) + Math.sin(state.time * 1.7 + item.phase) * 0.5;
-        advance(item, away, item.temper === "elusive" ? Math.max(168, cruise * 3) : cruise * 2.1 + 30, dt, 4.6);
+        if (item.temper === "elusive" || item.leaving) {
+          swim(item, away, Math.max(168, cruise * 3), dt, 4.6, 5);
+        } else {
+          // Burst and coast: a few hard tail beats, a glide on what they gave, and another kick while it is still afraid.
+          item.dart = (item.dart ?? 0) - dt;
+          if (item.dart <= 0) item.dart = item.dartLen = 0.65 + chance(item) * 0.5;
+          const kick = item.dart > item.dartLen - 0.2;
+          swim(item, away, kick ? cruise * 3.4 + 60 : cruise * 0.8, dt, kick ? 4.6 : 1.2, kick ? 16 : 2.4);
+        }
         item.baseX += (item.x - item.baseX) * (1 - Math.exp(-dt * 0.5));
         item.baseY += (item.y - item.baseY) * (1 - Math.exp(-dt * 0.5));
         item.wanderIn = 0;
-        return;
+      } else {
+        item.act = "cruise";
+        item.wanderIn -= dt;
+        if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
+          const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
+          const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
+          item.goalX = item.baseX + Math.cos(angle) * reach;
+          item.goalY = item.baseY + Math.sin(angle) * reach;
+          item.wanderIn = 4 + chance(item) * 7;
+          // Bottom animals stop now and then and let the sand settle over them.
+          if (item.bottom && item.buried <= 0 && chance(item) < 0.28) item.nap = 4 + chance(item) * 6;
+        }
+        // Crabs go in short runs and stop; everything else eases along. Nothing swims while it is still half in the sand.
+        const glide = data.motion === "crab" ? (Math.sin(state.time * 1.7 + item.phase) > 0.2 ? 1.5 : 0) : 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
+        swim(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide * (1 - item.buried), dt, 0.8 + (profile?.turn ?? 0.15) * 4);
       }
-      item.wanderIn -= dt;
-      if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
-        const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
-        const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
-        item.goalX = item.baseX + Math.cos(angle) * reach;
-        item.goalY = item.baseY + Math.sin(angle) * reach;
-        item.wanderIn = 4 + chance(item) * 7;
-      }
-      // Crabs go in short runs and stop; everything else eases along.
-      const glide = data.motion === "crab" ? (Math.sin(state.time * 1.7 + item.phase) > 0.2 ? 1.5 : 0) : 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
-      advance(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide, dt, 0.8 + (swim?.turn ?? 0.15) * 4);
+      item.buried = clamp(item.buried + clamp(dug - item.buried, -dt / 0.8, dt / 0.8), 0, 1);
     }
 
     function steer(item, x, y, speed, dt) {
       if (Math.hypot(x - item.x, y - item.y) < 10) return;
-      advance(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2);
+      swim(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2, 3);
     }
-
     // Raiders ram. Boats with guns hold off, circle and shell the water where the hull is heading.
     function prowl(item, data, dt) {
       const boat = state.boat;
@@ -717,7 +888,9 @@
     // A sleeper lies still on the floor until a hook wakes it. Awake, it keeps under the boat and strikes up through the water.
     function lurk(item, data, dt) {
       if (item.asleep) {
-        item.angle = item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25;
+        // Eased, so one that has just gone back to sleep turns to its resting place instead of snapping to it.
+        turn(item, item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25, dt, 1.2, 0.6);
+        item.v = 0;
         return;
       }
       const boat = state.boat, range = distance(item, boat);
@@ -737,35 +910,74 @@
     }
 
     function maintainShots(dt) {
-      for (let i = state.shots.length - 1; i >= 0; i--) {
-        const shot = state.shots[i];
+      // A hit can empty or replace the list (a wreck, a boss going down), so this walks a copy.
+      for (const shot of [...state.shots]) {
+        if (!state.shots.includes(shot)) continue;
         shot.age += dt;
-        if (shot.age < shot.life) continue;
-        state.shots.splice(i, 1);
-        if (shot.enemy) {
-          const struck = distance(shot, state.boat) < shot.radius;
-          signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
-          if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
-          continue;
-        }
-        let struck = false;
-        for (const item of entities.values()) {
-          const data = species[item.species];
-          if (!item.visible) continue;
-          const range = distance(shot, item);
-          if (!data.hostile && !data.boss) {
-            if (range < 220 && item.temper !== "calm") item.alarm = 2.4;
-            continue;
-          }
-          if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
-          if (data.boss && item.asleep) continue;
-          struck = true;
-          wound(item, data, shot.damage);
-        }
-        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck });
+        if (shot.flat ? !flyShot(shot, dt) : shot.age < shot.life) continue;
+        const at = state.shots.indexOf(shot);
+        if (at >= 0) state.shots.splice(at, 1);
+        if (shot.flat) continue;
+        const struck = distance(shot, state.boat) < shot.radius;
+        signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
+        if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
       }
     }
 
+    // The ship's own shot: flat, fast and straight. Each step is tested as a segment against every enemy's body,
+    // so however fast it goes it cannot pass through one between two frames. Returns true when it is spent.
+    function flyShot(shot, dt) {
+      if (shot.age <= 0) return false;
+      let step = Math.min(shot.speed * Math.min(dt, shot.age), shot.range - shot.gone);
+      while (step > 0) {
+        let first = null, reach = step;
+        for (const item of entities.values()) {
+          const data = species[item.species];
+          if (!item.visible || !(data.hostile || (data.boss && !item.asleep)) || shot.hit?.includes(item.id)) continue;
+          const body = item.size * (data.boss ? 0.34 : 0.3) + 12;
+          const ox = item.x - shot.x, oy = item.y - shot.y;
+          const along = ox * shot.dx + oy * shot.dy;
+          const aside = ox * ox + oy * oy - along * along;
+          if (aside > body * body) continue;
+          const half = Math.sqrt(body * body - aside);
+          if (along + half < 0 || along - half > reach) continue;
+          first = item;
+          reach = Math.max(0, along - half);
+        }
+        shot.x += shot.dx * reach;
+        shot.y += shot.dy * reach;
+        shot.gone += reach;
+        step -= reach;
+        if (!first) break;
+        wound(first, species[first.species], shot.damage);
+        if (!shot.pierce) { burst(shot, first); return true; }
+        (shot.hit ||= []).push(first.id);
+        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck: true, through: true, blast: shot.radius * 0.5 });
+      }
+      if (shot.gone < shot.range - 0.01) return false;
+      burst(shot, null);
+      return true;
+    }
+
+    // Where the shot ends it bursts. The blast is weaker than the ball (half, never less than one), and it frightens
+    // whatever is living nearby.
+    function burst(shot, direct) {
+      let struck = Boolean(direct);
+      for (const item of [...entities.values()]) {
+        const data = species[item.species];
+        if (!item.visible || item === direct) continue;
+        const range = distance(shot, item);
+        if (!data.hostile && !data.boss) {
+          if (range < 220) scare(item, 2.4);
+          continue;
+        }
+        if ((data.boss && item.asleep) || shot.hit?.includes(item.id)) continue;
+        if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
+        struck = true;
+        wound(item, data, Math.max(1, Math.ceil(shot.damage / 2)));
+      }
+      signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck, blast: shot.radius });
+    }
     function wound(item, data, amount) {
       item.hp = Math.max(0, item.hp - amount);
       item.alert = true;
@@ -795,23 +1007,28 @@
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
       const stats = weapon[state.gear.cannon - 1];
       const boat = state.boat;
-      const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(range, stats.range);
+      let dx = x - boat.x, dy = y - boat.y;
+      const range = Math.hypot(dx, dy);
+      if (range < 1) { dx = Math.cos(boat.angle); dy = Math.sin(boat.angle); } else { dx /= range; dy /= range; }
       fireAt = state.time + stats.reload;
-      const toX = boat.x + dx / range * reach, toY = boat.y + dy / range * reach;
+      // The shot does not stop at the cursor: it carries on to the end of the gun's range unless something is in the way.
+      const fromX = boat.x + dx * 16, fromY = boat.y + dy * 16;
       const guns = rig().guns;
       for (let k = 0; k < guns; k++) {
-        const off = (k - (guns - 1) / 2) * 30;
-        lob({ kind: "ball", fromX: boat.x, fromY: boat.y, x: toX - dy / range * off, y: toY + dx / range * off, life: 0.26 + reach / 780 + k * 0.05,
-          radius: stats.blast, damage: stats.damage + rig().power, enemy: false });
+        // A broadside is a tight row of parallel shots, each a blink after the last.
+        const off = (k - (guns - 1) / 2) * 11;
+        const sx = fromX - dy * off, sy = fromY + dx * off;
+        lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
+          radius: stats.blast, damage: stats.damage + rig().power, pierce: Boolean(stats.pierce), life: stats.range / stats.speed, age: -k * 0.03 });
       }
-      signal("fire", "", { x: boat.x, y: boat.y, toX, toY });
+      signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
       return true;
     }
 
     function maintainWeapon() {
       const stats = weapon[state.gear.cannon - 1];
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
+      state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
       if (!stats.auto || state.time < fireAt || state.wrecked > 0) return;
       let best = null, nearest = stats.range;
       for (const item of state.creatures) {
@@ -820,9 +1037,12 @@
         const range = distance(item, state.boat);
         if (range < nearest) { best = item; nearest = range; }
       }
-      if (best) fire(best.x, best.y);
+      // It aims where the target will be when the shot gets there.
+      if (best) {
+        const lead = nearest / stats.speed * (best.v || 0);
+        fire(best.x + Math.cos(best.angle) * lead, best.y + Math.sin(best.angle) * lead);
+      }
     }
-
     function visible(item) {
       return !!item && !marks.has(item.id) && !marks.has("legend:" + item.species) && state.time >= (item.starts ?? 0);
     }
@@ -832,25 +1052,16 @@
       if (data.hostile) goal = 1;
       else if (data.boss) goal = item.asleep ? 0.06 : 1;
       else if (state.line?.targetId === item.id) goal = 1;
+      else if (item.leaving || item.hide > 0 || item.nap > 0) goal = 0;
       else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
       else goal = (state.time / item.period + item.phase) % 1 > 1 - item.showing ? 1 : 0;
+      // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
-      if (item.shown > 0.8) item.wasUp = true;
-      // Once it has gone under and out of sight, it comes up next somewhere else in its patch.
-      if (item.wasUp && item.shown < 0.04 && !data.boss && !data.hostile) {
-        item.wasUp = false;
-        const angle = chance(item) * TAU, reach = 60 + chance(item) * 200;
-        const x = item.baseX + Math.cos(angle) * reach, y = item.baseY + Math.sin(angle) * reach;
-        if (!state.islands.some((island) => Math.hypot(x - island.x, y - island.y) < island.radius + 30)) {
-          item.x = x;
-          item.y = y;
-          item.wanderIn = 0;
-        }
-      }
     }
 
+    // Up where a hook can reach it, and not dug into the bottom.
     function catchable(item) {
-      return species[item.species].boss ? true : item.shown > 0.3;
+      return species[item.species].boss ? true : item.shown > 0.3 && item.buried < 0.5;
     }
 
     function maintainEncounters(dt) {
@@ -859,15 +1070,25 @@
         item.spent = marks.has(item.id);
         if (!item.visible) continue;
         const data = species[item.species];
+        const fromX = item.x, fromY = item.y;
         moveEntity(item, dt);
+        // A last guard against any jump: nothing here covers more than this in one step.
+        const moved = Math.hypot(item.x - fromX, item.y - fromY), most = 420 * dt + 0.01;
+        if (moved > most) {
+          item.x = fromX + (item.x - fromX) / moved * most;
+          item.y = fromY + (item.y - fromY) / moved * most;
+        }
         surface(item, data, dt);
         const range = distance(item, state.boat);
         if (data.rare && item.species !== "cairnback") {
           if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 75);
           if (state.time >= (rareClock.get(item.id) ?? Infinity) && state.line?.targetId !== item.id) {
-            mark(item);
-            if (range < 425) signal("escape", "The rare shape slipped below", { x: item.x, y: item.y, species: item.species });
-            continue;
+            // Its time is up: it turns away and dives, and is gone only once it is out of sight.
+            if (!item.leaving) {
+              item.leaving = true;
+              if (range < 425) signal("escape", "The rare shape slipped below", { x: item.x, y: item.y, species: item.species });
+            }
+            if (item.shown < 0.05) { mark(item); continue; }
           }
         }
         if (data.boss && item.asleep && range < 250 && state.time - stillHint > 45 && state.wrecked <= 0) {
@@ -884,7 +1105,6 @@
       }
       maintainBoss();
     }
-
     function mark(item) {
       if (!item) return;
       marks.add(item.id);
@@ -893,10 +1113,11 @@
       item.spent = true;
     }
 
-    function turn(body, angle, dt, speed) {
+    // `cap` is the most it may turn in a second (radians), so a heading can never flip in one step.
+    function turn(body, angle, dt, speed, cap = Infinity) {
       let delta = (angle - (body.angle % TAU) + Math.PI * 3) % TAU - Math.PI;
       if (delta < -Math.PI) delta += TAU;
-      body.angle += delta * (1 - Math.exp(-dt * speed));
+      body.angle += clamp(delta * (1 - Math.exp(-dt * speed)), -cap * dt, cap * dt);
     }
 
     // The fight on the boss bar: a woken sleeper, or the nearest raider captain that has seen the boat.
@@ -974,6 +1195,8 @@
       openWater.x = boat.x;
       openWater.y = boat.y;
       state.sinking = false;
+      state.net = null;
+      towFresh = true;
       state.biome = biomeAt(boat.x, boat.y);
       signal("adrift", "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y });
     }
@@ -983,7 +1206,7 @@
       const dx = clamp(Number(axes.x) || 0, -1, 1);
       const dy = clamp(Number(axes.y) || 0, -1, 1);
       const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + state.gear.sail * 65) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
+      let speed = (146 + sailSpeed[state.gear.sail]) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.line.phase === "towing" ? 0.17 : 0.43;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
@@ -1058,7 +1281,9 @@
       maintainEncounters(dt);
       maintainShots(dt);
       maintainWeapon();
+      maintainNet(dt);
       maintainIslands();
+      maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
       const docked = atPort();
       if (docked && !state.nearPort) signal("dock", distance(state.boat, state.port) <= state.port.radius ? "Mosslight Mooring" : "A trader's landing. Trade, repair and build here.", { x: state.boat.x, y: state.boat.y });
@@ -1085,10 +1310,148 @@
       }
     }
 
+    // ---- the net -------------------------------------------------------------------------------------------------
+    // Small plain animals need no hook: anything a Reed Rod would hold, under about 70 across, and not rare.
+    function netable(item) {
+      const data = species[item.species];
+      return data.requiredRod === 1 && !data.rare && !data.boss && !data.hostile && !data.legend && item.size < 70;
+    }
+
+    function net(x, y) {
+      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (state.level < NET_LEVEL) return refuse("The fishing net comes at level " + NET_LEVEL);
+      if (state.net || state.time < netAt) return false;
+      const boat = state.boat;
+      const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
+      const reach = Math.min(range, NET_REACH);
+      netAt = state.time + NET_COOLDOWN;
+      state.net = { fromX: boat.x, fromY: boat.y, x: boat.x + dx / range * reach, y: boat.y + dy / range * reach, age: 0, life: 0.34 + reach / 520, radius: NET_RADIUS };
+      return true;
+    }
+
+    function maintainNet(dt) {
+      const cast = state.net;
+      if (!cast) return;
+      cast.age += dt;
+      if (cast.age < cast.life) return;
+      state.net = null;
+      const caught = [], torn = [];
+      let count = 0, xp = 0;
+      for (const item of [...entities.values()]) {
+        const data = species[item.species];
+        if (!item.visible || data.hostile || data.boss) continue;
+        const range = distance(item, cast);
+        if (range > cast.radius + Math.min(30, item.size * 0.3)) {
+          if (range < 190) scare(item, 1.6);
+          continue;
+        }
+        // What is still down deep or dug in is under the net's reach, and stays there.
+        if (!catchable(item) || state.time < (item.restUntil ?? 0)) continue;
+        if (!netable(item)) {
+          if (!torn.includes(data.name)) torn.push(data.name);
+          scare(item, 2.4);
+          continue;
+        }
+        // A shoal fills the net with several; anything else is one animal.
+        const many = data.shoal || item.species === "reeffry" ? 2 + Math.floor(chance(item) * 3) : 1;
+        let entry = caught.find((had) => had.species === item.species);
+        for (let k = 0; k < many; k++) {
+          const got = land(item, 0.6, true);
+          if (!entry) caught.push(entry = { ...got, count: 0, xp: 0, gained: [] });
+          entry.count++;
+          entry.xp += got.xp;
+          entry.total = got.total;
+          entry.shiny = entry.shiny || got.shiny;
+          for (const [id, n] of got.gained) {
+            const had = entry.gained.find((pair) => pair[0] === id);
+            if (had) had[1] += n; else entry.gained.push([id, n]);
+          }
+          count++;
+          xp += got.xp;
+        }
+        item.restUntil = state.time + 9;
+      }
+      const message = count ? count + " in the net" : torn.length ? "The " + torn[0] + " tore through the net. It needs a rod." : "Nothing in the net";
+      signal("net", message, { x: cast.x, y: cast.y, fromX: state.boat.x, fromY: state.boat.y, caught, torn, count, xp });
+    }
+
+    // ---- things on the sea floor -----------------------------------------------------------------------------------
+    // A site gives itself away from 260 off (twice that with the lens). Stopped over it, holding the winch key raises
+    // it; drifting off or letting go only pauses the work.
+    function maintainDigs(dt, held) {
+      const boat = state.boat;
+      const see = state.gear.sounder ? 520 : 260;
+      let site = null, nearest = 60;
+      for (const dig of state.digs) {
+        const range = distance(dig, boat);
+        const want = !dig.done && range < see ? 1 : 0;
+        dig.tell = clamp(dig.tell + clamp(want - dig.tell, -dt / 1.5, dt / 1.5), 0, 1);
+        dig.working = false;
+        if (dig.done) continue;
+        if (want && !dig.found) {
+          dig.found = true;
+          if (state.time - digHint > 25 && state.wrecked <= 0) {
+            digHint = state.time;
+            signal("notice", "Bubbles are rising nearby. Something lies on the bottom there.", { x: dig.x, y: dig.y });
+          }
+        }
+        if (range < nearest) { site = dig; nearest = range; }
+      }
+      state.digSite = site;
+      state.digging = null;
+      if (!site || !held || state.wrecked > 0) return;
+      const threat = state.boss?.active || state.shots.some((shot) => shot.enemy) ||
+        state.creatures.some((item) => item.visible && species[item.species].hostile && item.alert && distance(item, boat) < 420);
+      if (threat || Math.hypot(boat.vx, boat.vy) > 45) {
+        if (state.time - digHint > 4) {
+          digHint = state.time;
+          refuse(threat ? "No working the winch under fire. See them off first." : "Hold the boat still over it to work the winch.", { x: site.x, y: site.y });
+        }
+        return;
+      }
+      if (!site.progress) signal("dig", "", { x: site.x, y: site.y, kind: site.kind, tier: site.tier });
+      site.progress = Math.min(1, site.progress + dt / (2.6 + site.tier * 0.9));
+      site.working = true;
+      state.digging = site;
+      if (site.progress >= 1) raise(site);
+    }
+
+    function raise(site) {
+      site.done = true;
+      site.working = false;
+      marks.add("dig:" + site.id);
+      state.digging = state.digSite = null;
+      state.raised++;
+      const tier = site.tier;
+      const crowns = 25 * tier + Math.floor(random() * 35 * tier);
+      const gained = [];
+      const give = (id, n) => {
+        state.materials[id] += n;
+        const had = gained.find((pair) => pair[0] === id);
+        if (had) had[1] += n; else gained.push([id, n]);
+      };
+      const pool = digKinds[site.kind].gives;
+      give(pool[0], 2 + tier + Math.floor(random() * 3));
+      give(pool[1 + Math.floor(random() * (pool.length - 1))], 1 + tier + Math.floor(random() * 2));
+      if (random() < 0.1 + tier * 0.08) give("glimmer", 1);
+      // Now and then something comes up that is worth keeping for itself. Each can be found once.
+      let curio = null;
+      if (random() < digKinds[site.kind].curio) {
+        const missing = Object.keys(curios).filter((id) => !state.curios[id]);
+        if (missing.length) {
+          curio = missing[Math.floor(random() * missing.length)];
+          state.curios[curio] = true;
+        }
+      }
+      state.credits += crowns;
+      const xp = gainXp(20 + tier * 18);
+      signal("excavate", digKinds[site.kind].name + " raised", { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp });
+    }
     function maintainCompanion(dt) {
       const data = species[state.companion];
       if (!data) {
         state.tow = null;
+        towFresh = false;
         return;
       }
       const boat = state.boat;
@@ -1096,17 +1459,27 @@
       const forward = state.companion === "cairnback" ? 172 : Math.max(65, data.size * 0.32 + 26);
       const x = boat.x + Math.cos(boat.angle) * forward - Math.sin(boat.angle) * lateral;
       const y = boat.y + Math.sin(boat.angle) * forward + Math.cos(boat.angle) * lateral;
-      if (state.tow?.species !== state.companion) {
+      if (state.tow?.species !== state.companion || towFresh) {
+        // At the start of a session and after washing up it is simply there. Brought aboard in the middle of a voyage,
+        // it starts well astern, out of the view, and swims up to its place.
+        const back = towFresh ? 0 : 520;
         state.tow = {
           id: "tamed", species: state.companion, size: data.size * 0.78,
-          x, y, angle: boat.angle, depth: Math.max(0.26, data.depth * 0.68), visible: true,
+          x: x - Math.cos(boat.angle) * back, y: y - Math.sin(boat.angle) * back, angle: boat.angle,
+          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise",
         };
+        towFresh = false;
       }
+      // It eases to its station and never covers more ground in a step than a strong swimmer could.
       const tow = state.tow;
       const follow = 1 - Math.exp(-dt * 2.7);
-      tow.x += (x - tow.x) * follow;
-      tow.y += (y - tow.y) * follow;
-      turn(tow, boat.angle, dt, 3);
+      let stepX = (x - tow.x) * follow, stepY = (y - tow.y) * follow;
+      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+      if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
+      tow.x += stepX;
+      tow.y += stepY;
+      // Far astern it faces the way it is swimming; in its place it faces the way the boat does.
+      turn(tow, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle, dt, 3, 4);
       if (!data.passive) return;
       state.passiveIn += dt;
       if (state.passiveIn < data.passive) return;
@@ -1170,7 +1543,7 @@
       const maxRange = 250 + state.equippedRod * 29;
       const point = { x, y };
       if (target && species[target.species].boss) {
-        if (!target.asleep) return refuse("A line will not hold it. Hold the right mouse button and click to fire.", { x: target.x, y: target.y });
+        if (!target.asleep) return refuse("A line will not hold it. Scroll to the gun and click to fire.", { x: target.x, y: target.y });
         signal("cast", "", { x: target.x, y: target.y, species: target.species });
         return provoke(target);
       }
@@ -1280,11 +1653,12 @@
       return true;
     }
 
-    function land(target, quality) {
+    // `quiet` is for the net: the catch is counted the same way, but the caller reports it (one card for the whole haul).
+    function land(target, quality, quiet = false) {
       const data = species[target.species];
       if (data.rare || data.boss) mark(target);
       else target.restUntil = state.time + 2.6;
-      state.line = null;
+      if (!quiet) state.line = null;
       state.catches++;
       state.inventory[target.species]++;
       state.seen[target.species] = true;
@@ -1305,7 +1679,9 @@
       }
       if (data.legend) marks.add("legend:" + target.species);
       const xp = gainXp(4 + data.requiredRod * 3 + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0));
-      signal("catch", data.name + " caught", { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp });
+      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp };
+      if (quiet) return result;
+      signal("catch", data.name + " caught", result);
       return true;
     }
 
@@ -1371,7 +1747,7 @@
       }
       switch (action) {
         case "setTool":
-          state.tool = id === "gun" ? "gun" : "rod";
+          state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : "rod";
           return true;
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
@@ -1420,11 +1796,12 @@
         case "buyGear": {
           const level = Object.hasOwn(gear, id) ? gear[id].levels[state.gear[id]] : null;
           if (!level) return false;
+          if (state.level < (level.level || 1)) return refuse("Needs level " + level.level);
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
           if (id === "rod") state.equippedRod = state.gear.rod;
           if (id === "keel" || id === "draft") {
-            const increased = id === "keel" ? 34 : 12;
+            const increased = id === "keel" ? keelHull[state.gear.keel] - keelHull[state.gear.keel - 1] : 12;
             state.boat.hull += increased;
             state.boat.maxHull += increased;
           }
@@ -1445,7 +1822,7 @@
 
     function serialize() {
       return {
-        version: 1, seed, rng, time: state.time, boat: { ...state.boat },
+        version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -1454,11 +1831,12 @@
         marks: [...marks], rareClock: [...rareClock], line: state.line && { ...state.line },
         sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
+        curios: Object.keys(state.curios), raised: state.raised,
       };
     }
 
-    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, adjustLine, interact, serialize };
+    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon, boats, levelFor };
+  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());

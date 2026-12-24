@@ -18,11 +18,25 @@
   <symbol id="h-icon-chevron" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
   <symbol id="h-icon-lock" viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0 1 10 0v4m-12 0h14v10H5Zm7 4v2"/></symbol>
   <symbol id="h-icon-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m12 6 4 6-4 6-4-6 4-6Z"/></symbol>
+  <symbol id="h-icon-net" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 4.5v17M3.5 13h17M6 7l12 12M18 7 6 19M12 4.5 9 1m3 3.5L15 1"/></symbol>
+  <symbol id="h-icon-winch" viewBox="0 0 24 24"><path d="M4 21V5l12-2v4M12 4v6m0 0a2.5 2.5 0 1 0 2.5 2.5M7 15l5 5 5-5H7Zm-3 6h16"/></symbol>
   <symbol id="h-icon-spark" viewBox="0 0 24 24"><path d="M12 2c.7 6.3 3.7 9.3 10 10-6.3.7-9.3 3.7-10 10-.7-6.3-3.7-9.3-10-10 6.3-.7 9.3-3.7 10-10Z"/></symbol>
 </svg>
 <div id="hush-hud" role="region" aria-label="Voyage controls" hidden>
   <div class="hud-shade" aria-hidden="true"></div>
   <div class="hud-navigation">
+    <div id="hud-vitals" class="hud-gauge" role="group" aria-label="Hull and level">
+      <div class="hud-bar hud-bar-hull" title="Hull">
+        <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
+        <div class="hud-meter"><i id="hud-hull-meter"></i></div>
+        <output id="hud-hull-count" aria-label="Hull"></output>
+      </div>
+      <div class="hud-bar hud-bar-level" title="Level and experience to the next one">
+        <b>Lv <output id="hud-level">1</output></b>
+        <div class="hud-meter"><i id="hud-xp-meter"></i></div>
+        <output id="hud-xp-count" aria-label="Experience"></output>
+      </div>
+    </div>
     <div id="hud-radar-wrap" class="hud-radar-wrap" title="Radar. Dots mark shoals, diamonds mark larger creatures, and the anchor marks home.">
       <canvas id="hud-radar" width="168" height="168" role="img" aria-label="Radar showing nearby shoals, creatures and the home dock"></canvas>
       <span class="hud-radar-n" aria-hidden="true">N</span>
@@ -41,17 +55,7 @@
       <button class="hud-control" data-hud-panel="journal" aria-keyshortcuts="J" title="Open field journal (J)"><svg><use href="#h-icon-book"/></svg><span>Journal</span><kbd>J</kbd></button>
       <button class="hud-control hud-icon-control" data-hud-panel="settings" aria-label="Options" title="Options"><svg><use href="#h-icon-settings"/></svg></button>
     </div>
-    <div class="hud-vitals">
-      <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
-      <div class="hud-vital">
-        <div><span>Hull</span><output id="hud-hull-count"></output></div>
-        <div class="hud-meter"><i id="hud-hull-meter"></i></div>
-      </div>
-    </div>
-    <div class="hud-vitals hud-rank">
-      <b>Lv <output id="hud-level">1</output></b>
-      <div class="hud-vital"><div class="hud-meter"><i id="hud-xp-meter"></i></div></div>
-    </div>
+
     <div id="hud-boss" class="hud-boss" hidden>
       <div><svg aria-hidden="true"><use href="#h-icon-spark"/></svg><span id="hud-boss-name">Drowncoil</span></div>
       <div class="hud-meter"><i id="hud-boss-meter"></i></div>
@@ -71,12 +75,14 @@
   </aside>
   <div class="hud-status">
     <div id="hud-toast-list" class="hud-toast-list" aria-live="polite" aria-atomic="false"></div>
+    <div id="hud-dig" class="hud-dig" role="status" hidden><svg aria-hidden="true"><use href="#h-icon-winch"/></svg><span id="hud-dig-name">Winch</span><div class="hud-meter"><i id="hud-dig-meter"></i></div><output id="hud-dig-count"></output></div>
     <div id="hud-prompt" class="hud-prompt" role="status"><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-text">Cast near a shoal</span></div>
     <div id="hud-tool" class="hud-tool"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><span id="hud-tool-name">Fishing rod</span><kbd>Scroll</kbd></div>
     <div class="hud-key-guide" aria-label="Game controls">
       <span><kbd>WASD</kbd> Sail</span><i></i>
-      <span><kbd>Click</kbd> Cast, hook or fire</span><i></i>
-      <span><kbd>Scroll</kbd> Rod / gun</span><i></i>
+      <span><kbd>Click</kbd> Cast, net or fire</span><i></i>
+      <span id="hud-guide-tools"><kbd>Scroll</kbd> Rod / gun</span><i></i>
+      <span><kbd>Hold E</kbd> Raise a find</span><i></i>
       <span><kbd>Hold RMB</kbd> Bait</span>
     </div>
   </div>
