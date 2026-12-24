@@ -1284,8 +1284,8 @@
         if (!owned) body += costs(level.cost, s, level.level);
         const control = owned ? button("Fitted", "buyGear", id, { disabled: true })
           : button("Fit", "buyGear", id, { primary: isNext && !locked, disabled: !isNext || locked || !affordability(level.cost, s) });
-        return card(icons(gearIcon[id] || "hammer"), "", (n + 1) + " / " + kit.levels.length, level.name, body, control,
-          id === "cannon" || id === "sounder" ? level.description : "", "hud-art-icon");
+        return card(gearArt(id, n), "", (n + 1) + " / " + kit.levels.length, level.name, body, control,
+          id === "cannon" || id === "sounder" ? level.description : "", id === "cannon" || id === "sail" || id === "keel" ? "hud-art-gear" : "hud-art-icon");
       }
       if (kind === "deco") {
         const deco = boats.decos[id];
@@ -1330,6 +1330,45 @@
 
     // ---- the yard
 
+    // Gear is drawn, not symbolised: each gun shows its own barrel and the shot it throws; sails and keels grow with their level.
+    const gunLooks = [["#4a4f54", "#3d4347", "#d5dbd6"], ["#b08a3a", "#e8c060", "#ffd98a"], ["#8a4a2a", "#ffb050", "#ff7a2a"], ["#7a2a1e", "#ff6a3a", "#d8301a"],
+      ["#d8c070", "#fff6c0", "#ffe14a"], ["#3a8a6a", "#d8ffe6", "#3ae0a0"], ["#9ad0ee", "#e6fbff", "#6fc8ff"], ["#7a5ac8", "#ffffff", "#b47aff"]];
+    function gearArt(id, n) {
+      if (id === "cannon") {
+        const [metal, head, tail] = gunLooks[clamp(n, 0, 7)], long = 46 + n * 4, bands = Math.min(5, 2 + Math.floor(n / 2)), uid = "g" + n;
+        let g = '<defs><linearGradient id="' + uid + '" x1="0" x2="1"><stop offset="0" stop-color="' + tail + '" stop-opacity="0"/><stop offset="1" stop-color="' + tail + '"/></linearGradient></defs>';
+        g += '<path d="M4 84q12-5 24 0t24 0 24 0 24 0 24 0 24 0 8 0" stroke="#bfe6dc" stroke-width="1.500" opacity=".4" fill="none"/>';
+        g += '<path d="M14 80l8-18h34l8 18Z" fill="#7a5236" stroke="#3a2416" stroke-width="2"/><circle cx="24" cy="80" r="8" fill="#5b3a25" stroke="#2a1a10" stroke-width="2"/><circle cx="54" cy="80" r="8" fill="#5b3a25" stroke="#2a1a10" stroke-width="2"/>';
+        g += '<g transform="rotate(-14 38 60)"><rect x="22" y="50" width="' + long + '" height="' + (15 + n * .8) + '" rx="6" fill="' + metal + '" stroke="#1a1410" stroke-width="2"/>';
+        for (let k = 0; k < bands; k++) g += '<rect x="' + round(27 + k * (long - 12) / Math.max(1, bands - 1)) + '" y="48" width="3.500" height="' + (19 + n * .8) + '" rx="1.500" fill="' + (n > 3 ? head : "#d9b96a") + '" opacity=".9"/>';
+        g += '<circle cx="22" cy="' + (57.5 + n * .4) + '" r="' + (6 + n * .3) + '" fill="' + metal + '" stroke="#1a1410" stroke-width="2"/>';
+        if (n >= 4) g += '<circle cx="34" cy="46" r="5.500" fill="none" stroke="' + head + '" stroke-width="2"/><path d="M34 46v-4m0 4h3" stroke="' + head + '" stroke-width="1.500"/>';
+        if (n >= 6) g += '<path d="M' + (22 + long) + ' ' + (50) + 'l14 ' + (7.5 + n * .4) + 'l-14 ' + (7.5 + n * .4) + 'Z" fill="' + head + '" stroke="#1a1410" stroke-width="1.500"/>';
+        g += '</g>';
+        g += '<rect x="' + (72 + n * 3) + '" y="' + (33 - n * .5) + '" width="' + (52 - n * 2) + '" height="' + (5 + n * .7) + '" rx="3" fill="url(#' + uid + ')" transform="rotate(-14 100 36)"/>';
+        g += '<circle cx="' + (134) + '" cy="' + (27.5) + '" r="' + (5 + n * .7) + '" fill="' + head + '" stroke="' + tail + '" stroke-width="2"/>';
+        if (n >= 4) g += '<circle cx="134" cy="27.500" r="' + (10 + n) + '" fill="none" stroke="' + tail + '" stroke-width="1.500" opacity=".5"/>';
+        return '<svg class="hud-drawn hud-gear-art" viewBox="0 0 160 96" aria-hidden="true">' + g + '</svg>';
+      }
+      if (id === "sail") {
+        const cloth = ["#efe4c6", "#e8c060", "#d8452f"][clamp(n, 0, 2)];
+        let g = '<path d="M4 84q12-5 24 0t24 0 24 0 24 0 24 0 24 0 8 0" stroke="#bfe6dc" stroke-width="1.500" opacity=".4" fill="none"/><path d="M40 82h80l-10 10H50Z" fill="#7a5236" stroke="#3a2416" stroke-width="2"/><path d="M80 82V10" stroke="#5b3a25" stroke-width="3"/>';
+        g += '<path d="M83 14q' + (30 + n * 8) + ' 26 0 ' + (60) + 'Z" fill="' + cloth + '" stroke="#3a2416" stroke-width="2"/>';
+        for (let k = 1; k <= 1 + n * 2; k++) g += '<path d="M83 ' + round(14 + k * 60 / (2 + n * 2)) + 'q' + (12 + n * 3) + ' 3 ' + (18 + n * 5) + ' -2" stroke="#3a2416" stroke-width="1.200" fill="none" opacity=".6"/>';
+        if (n > 0) g += '<path d="M77 16q-' + (14 + n * 6) + ' 22 0 50Z" fill="' + cloth + '" stroke="#3a2416" stroke-width="2" opacity=".9"/>';
+        if (n > 1) g += '<path d="M80 10l16 4-16 5Z" fill="#d8342a"/>';
+        return '<svg class="hud-drawn hud-gear-art" viewBox="0 0 160 96" aria-hidden="true">' + g + '</svg>';
+      }
+      if (id === "keel") {
+        const fin = ["#7a5236", "#b08a3a", "#6fc8ff"][clamp(n, 0, 2)];
+        let g = '<path d="M4 34q12-5 24 0t24 0 24 0 24 0 24 0 24 0 8 0" stroke="#bfe6dc" stroke-width="1.500" opacity=".5" fill="none"/><path d="M24 30h112q-8 26-36 28H52Q30 54 24 30Z" fill="#8a5a36" stroke="#3a2416" stroke-width="2"/>';
+        g += '<path d="M60 58h40l-' + (6 + n * 4) + ' ' + (16 + n * 9) + 'h-' + (22 - n * 2) + 'Z" fill="' + fin + '" stroke="#3a2416" stroke-width="2"/>';
+        if (n > 0) g += '<path d="M118 50l14 12-18 2Z" fill="' + fin + '" stroke="#3a2416" stroke-width="1.500"/>';
+        if (n > 1) g += '<path d="M40 64q20 10 40 0t40 0" stroke="#bfe6dc" stroke-width="1.500" fill="none" opacity=".6"/>';
+        return '<svg class="hud-drawn hud-gear-art" viewBox="0 0 160 96" aria-hidden="true">' + g + '</svg>';
+      }
+      return icons(gearIcon[id] || "hammer");
+    }
     function gearTrack(id, s, add) {
       const kit = catalog().gear[id];
       if (!kit) return "";
@@ -1337,7 +1376,7 @@
       return section(gearIcon[id] || "hammer", kit.name, kit.levels.map((level, n) => {
         const key = "gear:" + id + ":" + n;
         const state = n < rank ? "owned" : n === rank ? (s.level < (level.level || 1) ? "locked" : "next") : "later";
-        return add(key, icons(gearIcon[id] || "hammer") + '<span class="hud-tile-rank">' + (n + 1) + '</span>', { state, title: level.name, pv: previewFor(key, s),
+        return add(key, gearArt(id, n) + '<span class="hud-tile-rank">' + (n + 1) + '</span>', { state, title: level.name, pv: previewFor(key, s), cls: "hud-tile-gear",
           mark: state === "owned" ? icons("tick") : state === "locked" || state === "later" ? icons("lock") : "", badge: state === "owned" ? "" : "Lv " + (level.level || 1) });
       }).join(""), "hud-track");
     }

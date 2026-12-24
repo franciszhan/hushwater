@@ -643,3 +643,9 @@
 svg.hud-shot[data-on] > * { visibility: hidden; }
 .hud-card-art.hud-art-boat { height: 168px; }
 :where(.hud-dialog) .hud-card-art.hud-art-boat > svg.hud-drawn.hud-shot { height: 98%; }
+
+/* Drawn gear: guns, sails and keels shown as themselves. */
+.hud-card-art.hud-art-gear { height: 150px; }
+.hud-card-art.hud-art-gear > svg.hud-gear-art { width: auto !important; height: 92% !important; aspect-ratio: 160 / 96; stroke: none; fill: none; }
+.hud-tile-gear > svg.hud-gear-art { width: 92% !important; height: auto !important; aspect-ratio: 160 / 96; stroke: none; fill: none; }
+#hush-hud svg.hud-gear-art *, .hud-dialog svg.hud-gear-art * { vector-effect: none; }
