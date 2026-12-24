@@ -998,7 +998,7 @@
         part(unit.ball, paints.lamp, Math.cos(a) * (reach * .8 + 50), 26, Math.sin(a) * (reach * .8 + 50), 6, 7, 6);
       } else if (island.feature === 'fort' && globalThis.HushShips?.has('fort')) {
         // The fort stands in the shallows off the island's shore, guns to seaward, joined to the land by its own dock.
-        const fort = globalThis.HushShips.build(T, 'fort', Math.floor(r() * 997), { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+        const fort = globalThis.HushShips.build(T, 'fort', Math.floor(r() * 997), { crew: island.crew ? globalThis.HushCrewOf?.(island.crew) || null : null, material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
         fort.group.position.set(Math.cos(a) * (reach * .7 + 52), 0, Math.sin(a) * (reach * .7 + 52));
         fort.group.rotation.y = -a;
         fort.group.scale.setScalar(clamp(reach / 30, 1.45, 1.9));

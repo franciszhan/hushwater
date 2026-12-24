@@ -3311,7 +3311,7 @@
           }
           // Pirates sail real ships: a longboat, a war junk, and the black flagship with its lure.
           if (!craft && globalThis.HushShips?.has(e.species)) {
-            const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+            const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { crew: e.crewLook || null, material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
             if (ship) {
               ship.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
               craft = ship.group; craft.userData.ship = ship; craft.userData.at = [e.x, e.y, e.angle || 0]; craft.userData.fire = 0;

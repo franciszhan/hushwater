@@ -12386,7 +12386,7 @@ three/build/three.module.js:
         part(unit.ball, paints.lamp, Math.cos(a) * (reach * .8 + 50), 26, Math.sin(a) * (reach * .8 + 50), 6, 7, 6);
       } else if (island.feature === 'fort' && globalThis.HushShips?.has('fort')) {
         // The fort stands in the shallows off the island's shore, guns to seaward, joined to the land by its own dock.
-        const fort = globalThis.HushShips.build(T, 'fort', Math.floor(r() * 997), { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+        const fort = globalThis.HushShips.build(T, 'fort', Math.floor(r() * 997), { crew: island.crew ? globalThis.HushCrewOf?.(island.crew) || null : null, material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
         fort.group.position.set(Math.cos(a) * (reach * .7 + 52), 0, Math.sin(a) * (reach * .7 + 52));
         fort.group.rotation.y = -a;
         fort.group.scale.setScalar(clamp(reach / 30, 1.45, 1.9));
@@ -26195,7 +26195,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           }
           // Pirates sail real ships: a longboat, a war junk, and the black flagship with its lure.
           if (!craft && globalThis.HushShips?.has(e.species)) {
-            const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+            const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { crew: e.crewLook || null, material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
             if (ship) {
               ship.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
               craft = ship.group; craft.userData.ship = ship; craft.userData.at = [e.x, e.y, e.angle || 0]; craft.userData.fire = 0;
@@ -28975,6 +28975,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
       #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
       #hud-dash.off{opacity:0}
+      #hud-crew{position:fixed;left:50%;top:86px;transform:translate(-50%,-14px);z-index:6;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 10px;border-radius:10px;background:rgba(10,24,28,.78);border:1px solid rgba(244,236,212,.22);box-shadow:0 8px 28px rgba(0,0,0,.35);color:#f6ecd2;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s}
+      #hud-crew.on{opacity:1;transform:translate(-50%,0)}
+      #hud-crew img{width:60px;height:40px;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+      #hud-crew i{width:60px;height:40px;border-radius:3px;display:block}
+      #hud-crew b{display:block;font:700 17px/1.15 Georgia,serif;letter-spacing:.01em}
+      #hud-crew span{display:block;font:12px/1.3 system-ui,sans-serif;opacity:.8}
       #hud-buffs{position:fixed;left:24px;top:104px;z-index:5;display:flex;gap:6px;pointer-events:none}
       #hud-buffs i{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f4d470 calc(var(--left)*360deg),rgba(10,22,26,.55) 0);box-shadow:0 2px 8px rgba(0,0,0,.35)}
       #hud-buffs i::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#123034}
@@ -29010,6 +29016,34 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const key = list.map(buff => buff.id).join('|');
     if (key !== buffKey) { buffKey = key; buffRow.innerHTML = list.map(buff => '<i>' + (globalThis.HushItemArt?.(buff.id) || '') + '</i>').join(''); }
     list.forEach((buff, at) => { const node = buffRow.children[at]; if (!node) return; node.style.setProperty('--left', Math.max(0, Math.min(1, buff.t / Math.max(.01, buff.max || buff.t))).toFixed(3)); node.classList.toggle('low', buff.t < 3); });
+  }
+  // Pirates have a name and a flag. The first time a crew's ship comes near, or its roost comes into sight, a small card says who they are.
+  let crewCard = null, crewWorld = null, crewUntil = 0, crewCheck = 0;
+  const crewsMet = new Set();
+  function drawCrews(world, hud) {
+    if (crewWorld !== world) { crewWorld = world; crewsMet.clear(); globalThis.HushCrewOf = (id) => { try { return world.crewOf?.(id) || null; } catch (error) { return null; } }; }
+    const state = world.state, now = performance.now();
+    if (crewCard && now > crewUntil) crewCard.classList.remove('on');
+    if (now < crewCheck || hud?.isPaused?.() || hud?.isDocked?.() || root?.classList.contains('on')) return;
+    crewCheck = now + 500;
+    const b = state.boat;
+    let found = null, base = false;
+    for (const c of state.creatures || []) {
+      const crew = c.crewLook;
+      if (!crew || c.routed) continue;
+      const d = Math.hypot(c.x - b.x, c.y - b.y);
+      if (c.base ? d < 760 && !crewsMet.has(crew.id + '/base') : d < 640 && !crewsMet.has(crew.id)) { found = crew; base = Boolean(c.base); break; }
+    }
+    if (!found) return;
+    crewsMet.add(found.id + (base ? '/base' : ''));
+    if (!crewCard) { crewCard = document.createElement('div'); crewCard.id = 'hud-crew'; document.body.appendChild(crewCard); }
+    let flag = null;
+    try { flag = globalThis.HushShips?.flag?.(found, 120, 80) || null; } catch (error) { flag = null; }
+    const safe = (text) => String(text || '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+    crewCard.innerHTML = (flag ? '<img src="' + flag + '" alt="">' : '<i style="background:linear-gradient(90deg,' + safe(found.colors?.[0] || '#444') + ' 0 60%,' + safe(found.colors?.[1] || '#ccc') + ' 60%)"></i>') +
+      '<div><b>' + safe(base ? found.baseName || found.name : found.name) + '</b><span>' + safe(base ? 'Roost of ' + found.name : (found.captain ? found.captain + ' sails here' : 'Pirates')) + '</span></div>';
+    crewCard.classList.add('on');
+    crewUntil = now + 5200;
   }
   function drawEncounters(world, hud) {
     mountExtra();
@@ -29107,6 +29141,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     drawOrder(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
+    drawCrews(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
