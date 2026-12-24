@@ -462,7 +462,9 @@
     }
     renderer.hover(currentPoint && !hud.isBlocking() ? renderer.point(currentPoint.x, currentPoint.y) : null);
     if (music?.set) {
-      music.set({danger: world.state.dread || 0, fight: Boolean(world.state.boss?.active),
+      const foe = world.state.boss && world.state.creatures.find(item => item.id === world.state.boss.id), left = foe ? foe.hp / Math.max(1, foe.maxHp || foe.hp) : 1;
+      music.set({danger: world.state.dread || 0, fight: Boolean(world.state.boss?.active), boss: world.state.boss?.species || '',
+        phase: foe?.stagePhase || (left < .34 ? 3 : left < .67 ? 2 : 1), spoils: Boolean(world.state.spoils),
         speed: Math.min(1, Math.hypot(world.state.boat.vx, world.state.boat.vy) / 220), sinking: Boolean(world.state.sinking)});
     } else {
       music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);

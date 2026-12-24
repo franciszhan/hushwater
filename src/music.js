@@ -85,7 +85,50 @@
       }
     }
     // ---- the sea, and what lives under it ----
-    let sea = null, mood = { danger: 0, fight: 0, speed: 0 }, beatAt = 0, pulse = 0, creakAt = 0;
+    let sea = null, mood = { danger: 0, fight: 0, speed: 0, boss: '', phase: 1 }, beatAt = 0, pulse = 0, creakAt = 0, hadSpoils = false;
+    // Every great one is fought to its own music: a pace, a drum figure (X big drum, x small, k rim), a scale and a low riff.
+    const THEMES = {
+      _: { step: .27, drums: 'X.x.X.xkX.x.Xxxk', root: 38, scale: [0, 3, 5, 7, 10], riff: [0, 0, 2, 0, 3, 2, 0, -1], voice: 'sawtooth' },
+      hundredth: { step: .36, drums: 'X...x..kX...X.x.', root: 31, scale: [0, 2, 3, 7, 8], riff: [0, -1, 0, 0, 2, 0, -1, 0], voice: 'square' },
+      keptone: { step: .21, drums: 'X.kkx.k.X.kkxxk.', root: 40, scale: [0, 1, 5, 7, 8], riff: [0, 4, 3, 2, 0, 1, 2, 4], voice: 'triangle' },
+      custodian: { step: .25, drums: 'XkxkXkxkXkxkXxxk', root: 36, scale: [0, 2, 3, 6, 7], riff: [0, 0, 0, 3, 0, 0, 4, 3], voice: 'square' },
+      hydra: { step: .24, drums: 'X.xX.xX.x.X.xXxk', root: 35, scale: [0, 1, 4, 5, 7, 8], riff: [0, 2, 1, 3, 2, 4, 3, 5], voice: 'sawtooth' },
+      gravecrab: { step: .23, drums: 'X.kxX.kxXxk.X.kk', root: 38, scale: [0, 3, 5, 6, 7, 10], riff: [0, 2, 0, 3, 0, 2, 4, 3], voice: 'sawtooth' },
+      hearthback: { step: .33, drums: 'X..xX...X..xX.k.', root: 33, scale: [0, 2, 4, 7, 9], riff: [0, 2, 3, 2, 0, 2, 4, 2], voice: 'triangle' },
+      spiralking: { step: .26, drums: 'X.x.k.X.x.k.X.xk', root: 37, scale: [0, 2, 4, 6, 8, 10], riff: [0, 1, 2, 3, 4, 3, 2, 1], voice: 'sine' },
+      knotmother: { step: .28, drums: 'X.xxX..kX.xxXk.k', root: 34, scale: [0, 1, 3, 6, 7], riff: [0, 0, 1, 0, 3, 1, 0, -1], voice: 'sawtooth' },
+      lilyking: { step: .22, drums: 'X.k.x.k.X.kkx.k.', root: 43, scale: [0, 2, 4, 7, 9], riff: [0, 2, 4, 2, 3, 4, 2, 0], voice: 'triangle' },
+      palewalker: { step: .31, drums: 'X...k...x...k.X.', root: 39, scale: [0, 2, 3, 7, 10], riff: [0, 3, 0, 3, 2, 3, 0, -1], voice: 'sine' },
+      frostwing: { step: .2, drums: 'X.kkX.kkx.kkXkkk', root: 42, scale: [0, 2, 3, 7, 8], riff: [0, 4, 2, 4, 3, 4, 0, 2], voice: 'triangle' },
+    };
+    function battle(at) {
+      const theme = THEMES[mood.boss] || THEMES._, phase = mood.phase || 1, step = pulse % 16, bar = Math.floor(pulse / 16);
+      const len = theme.step * (phase === 3 ? .86 : phase === 2 ? .93 : 1), mark = theme.drums[step], n = theme.scale.length;
+      const note = (d) => theme.root + theme.scale[((d % n) + n) % n] + 12 * Math.floor(d / n);
+      if (mark === 'X') { hit(96, 36, at, .3, .36); hit(190, 60, at, .07, .1, 'triangle'); }
+      else if (mark === 'x') hit(74, 40, at, .22, .2);
+      else if (mark === 'k') hit(1500, 700, at, .05, .035, 'square');
+      else if (phase === 3 && step % 2) hit(2400, 1200, at, .03, .018, 'square');
+      if (step % 2 === 0) {
+        // The riff, low; it climbs a step in the third bar and falls in the fourth, so it never sits still.
+        const d = theme.riff[step / 2] + [0, 0, 2, -1][bar % 4];
+        tone(theme.voice, hz(note(d)), at, .02, len * .9, len * .9, .085);
+        if (phase >= 2 && (step === 0 || step === 8)) tone('sawtooth', hz(note(d) + 7), at, .04, len * 2, len * 2, .045, 5);
+        if (phase === 3 && step % 4 === 0) tone('triangle', hz(note(d + n)), at + len, .01, len * .4, len * .6, .06);
+      }
+      // A horn call every other bar; in the last third of the fight it comes every bar.
+      if (step === 0 && (bar % 2 === 1 || phase === 3)) for (const [k, dd] of [[0, 0], [1, 2], [2, 4]]) tone('sawtooth', hz(note(dd) + 12), at + k * len * 2, .06, len * 1.6, len * 1.4, .04, k * 4);
+      pulse++;
+      return len;
+    }
+    // The fight is won: a rising figure and a struck bowl.
+    function fanfare() {
+      if (ctx.state !== 'running') return;
+      const at = ctx.currentTime + .15, theme = THEMES[mood.boss] || THEMES._;
+      [0, 4, 7, 12, 16].forEach((semi, k) => { tone('triangle', hz(theme.root + 24 + semi), at + k * .16, .01, .12, 1.4, .12); tone('sine', hz(theme.root + 12 + semi), at + k * .16, .02, .2, 1.2, .08); });
+      tone('sine', hz(theme.root + 36), at + .9, .005, .1, 3.2, .1); tone('sine', hz(theme.root + 36) * 2.76, at + .9, .005, .05, 1.6, .03);
+      hit(90, 34, at, .5, .3);
+    }
     function build() {
       const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), data = noise.getChannelData(0);
       let brown = 0;
@@ -133,13 +176,8 @@
       // A slow heart while it is only watching; war drums once it comes for you.
       while (beatAt < now + .3) {
         if (beatAt < now - 1) beatAt = now;
-        if (f > .5) {
-          const step = pulse++ % 8;
-          hit(step % 4 === 0 ? 92 : 70, 38, beatAt, .26, step % 4 === 0 ? .34 : step % 2 ? .12 : .2);
-          if (step === 0 || step === 5) for (const n of [38, 44, 49]) tone('sawtooth', hz(n), beatAt, .03, .12, .5, .05);
-          if (step === 6) hit(1800, 600, beatAt, .09, .03, 'square');
-          beatAt += .27;
-        } else if (d > .22) {
+        if (f > .5) beatAt += battle(beatAt);
+        else if (d > .22) {
           hit(58, 34, beatAt, .32, .1 + d * .22);
           hit(52, 32, beatAt + .19, .28, .06 + d * .14);
           beatAt += 1.7 - d * .9;
@@ -149,8 +187,11 @@
     return {
       start() { if (!timer) { timer = setInterval(() => { tick(); threat(); }, 120); build(); } },
       // danger 0..1 (something near), fight (it has come up), speed 0..1 (way on the boat).
-      set({ danger = 0, fight = false, speed = 0, sinking = false } = {}) {
-        mood = { danger: Math.max(0, Math.min(1, sinking ? Math.max(danger, .7) : danger)), fight: fight ? 1 : 0, speed: Math.max(0, Math.min(1, speed)) };
+      set({ danger = 0, fight = false, speed = 0, sinking = false, boss = '', phase = 1, spoils = false } = {}) {
+        if (fight && !mood.fight) pulse = 0;
+        if (spoils && !hadSpoils) fanfare();
+        hadSpoils = Boolean(spoils);
+        mood = { danger: Math.max(0, Math.min(1, sinking ? Math.max(danger, .7) : danger)), fight: fight ? 1 : 0, speed: Math.max(0, Math.min(1, speed)), boss: boss || mood.boss, phase };
         quiet = 1 - Math.min(1, mood.danger * 1.6 + mood.fight) * .96;
       },
       // In a fight or over a sleeper the music drops away and leaves the sea.
