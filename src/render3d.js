@@ -1184,6 +1184,54 @@
         piece(kit3.rod, timberTint, x, tall / 2 + 4, 0, 1.6, tall, 1.6);
         piece(kit3.sheet, matte(look.cloth || '#f1e6c2'), x - 1.5, tall * .58 + 4, 0, 27 * W, tall * .7, 1, 0, Math.PI / 2 + .22, 0);
         piece(kit3.rod, timberTint, x - 1, tall * .93 + 4, 0, 1, 29 * W, 1, Math.PI / 2, .22, 0);
+        // Two bands of the trim colour across the cloth and a round badge on the mainsail.
+        for (const side of [-1.95, -1.05]) {
+          piece(kit3.sheet, matte(look.trim || '#cf4a2c'), x + side, tall * .36 + 4, 0, 27 * W, tall * .07, 1, 0, Math.PI / 2 + .22, 0);
+          piece(kit3.sheet, matte(look.trim || '#cf4a2c'), x + side, tall * .8 + 4, 0, 27 * W, tall * .05, 1, 0, Math.PI / 2 + .22, 0);
+          if (i === 0) piece(new T.CircleGeometry(1, 20), matte(look.hull || '#b9763c'), x + side * 1.02, tall * .58 + 4, 0, 6.5 * W, 6.5 * W, 1, 0, Math.PI / 2 + .22, 0).material.side = T.DoubleSide;
+        }
+      }
+      if (!look.mount) {
+        // Every hull carries a carved figurehead and a pennant at the stern, so no two read the same from afar.
+        const pick = [...state.boatId].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5, bx = 45 * L;
+        const tint = matte(look.trim || '#cf4a2c'), ball = new T.SphereGeometry(1, 12, 9), cone = new T.ConeGeometry(1, 1, 8), ink = matte('#17181c'), spark = new T.MeshBasicMaterial({ color: '#ffd768' });
+        if (pick === 0) {
+          // A fish's head, mouth open, with a comb down the back of it.
+          piece(ball, tint, bx, 11, 0, 7, 5.6, 5.2);
+          piece(ball, gold, bx + 6, 9.4, 0, 2.2, 1.4, 3.6);
+          for (const z of [-1, 1]) { piece(ball, white, bx + 2.6, 13.2, z * 4.2, 1.9, 1.9, 1.1); piece(ball, ink, bx + 3.1, 13.4, z * 4.9, 1, 1, .6); }
+          for (let k = 0; k < 3; k++) piece(cone, gold, bx - 1 - k * 3, 17 - k, 0, 1.2, 5 - k, 1.2, 0, 0, .5);
+        } else if (pick === 1) {
+          // A dragon's neck and head with two horns and lit eyes.
+          piece(kit3.rod, tint, bx - 2, 13, 0, 4.4, 15, 4.4, 0, 0, -.55);
+          piece(ball, tint, bx + 5.5, 20, 0, 5.4, 3.4, 3.4);
+          piece(ball, gold, bx + 9.6, 19, 0, 1.6, 1.3, 2.2);
+          for (const z of [-1, 1]) { piece(cone, bone, bx + 2.2, 24.4, z * 1.9, 1, 6, 1, 0, 0, .7); piece(ball, spark, bx + 6.4, 21.2, z * 2.9, .9, .9, .6); }
+          for (let k = 0; k < 4; k++) piece(cone, gold, bx - 5 + k * 2.2, 10.5 + k * 3, 0, 1, 3.4, 1, 0, 0, .9);
+        } else if (pick === 2) {
+          // A horned skull lashed to the stem.
+          piece(ball, bone, bx, 12, 0, 4.6, 4.2, 3.8);
+          piece(ball, bone, bx + 3.6, 10, 0, 2.6, 2.2, 2.4);
+          for (const z of [-1, 1]) {
+            piece(ball, ink, bx + 2.8, 12.8, z * 2.4, 1.2, 1.3, .8);
+            piece(new T.TorusGeometry(3.2, .95, 6, 12, 4.2), bone, bx - 1.4, 13.5, z * 5.2, 1, 1, 1, 0, z * .5, .6);
+          }
+        } else if (pick === 3) {
+          // A crane: long white neck, gold bill, a red cap.
+          piece(kit3.rod, white, bx - 1, 15, 0, 2.2, 17, 2.2, 0, 0, -.32);
+          piece(ball, white, bx + 3.4, 23.6, 0, 3.2, 2.5, 2.5);
+          piece(cone, gold, bx + 8.4, 23.2, 0, 1.1, 6.6, 1.1, 0, 0, -Math.PI / 2);
+          piece(ball, red, bx + 2.8, 25.6, 0, 1.6, .9, 1.5);
+          for (const z of [-1, 1]) piece(ball, ink, bx + 4.6, 24.2, z * 2.2, .6, .6, .4);
+        } else {
+          // A curled prow with a lamp hung in the curl.
+          piece(new T.TorusGeometry(5, 1.3, 7, 16, 4.6), tint, bx + .5, 15, 0, 1, 1, 1, 0, 0, 1.2);
+          piece(ball, spark, bx + .5, 15, 0, 2, 2, 2);
+          piece(ball, gold, bx + .5, 17.6, 0, 1.2, .7, 1.2);
+        }
+        piece(kit3.rod, timberTint, -41 * L, 16, 0, .9, 19, .9);
+        piece(kit3.sheet, tint, -46.5 * L, 23.5, 0, 10, 4.2, 1).material.side = T.DoubleSide;
+        piece(kit3.sheet, white, -46.5 * L, 21.4, 0, 10, 1.1, 1).material.side = T.DoubleSide;
       }
       if (look.funnels || look.roof) piece(kit3.box, matte(look.deck || '#dcae6c'), 2 * L, 9.5, 0, 24 * L, 8, 15 * W);
       for (let i = 0; i < (look.funnels || 0); i++) {
@@ -1329,6 +1377,77 @@
         palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
       }
       return menagerie.make(entity, data, palettes[entity.species]);
+    }
+    // The trader: a kitchen and tea house on the back of an old turtle. Striped awnings, a lantern at every post,
+    // a brass kettle for a finial, a crooked stove pipe, a string of flags to the mast.
+    function buildEatery() {
+      const g = new T.Group(), lam = c => new T.MeshLambertMaterial({ color: c }), lit = c => new T.MeshBasicMaterial({ color: c }), turn = Math.PI * 2;
+      const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+      const skirt = (rTop, rBot, h, n, c1, c2, x, y, z) => {
+        const geo = new T.CylinderGeometry(rTop, rBot, h, n, 1, true).toNonIndexed(), pos = geo.attributes.position, col = [], a = new T.Color(c1), b = new T.Color(c2);
+        for (let i = 0; i < pos.count; i += 3) {
+          const ang = Math.atan2(pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2), pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2));
+          const c = Math.floor((ang / turn + 1) * n + .001) % 2 ? a : b;
+          for (let q = 0; q < 3; q++) col.push(c.r, c.g, c.b);
+        }
+        geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+        geo.computeVertexNormals();
+        const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+        m.position.set(x, y, z); m.castShadow = true; g.add(m);
+      };
+      const beast = menagerie.make({ species: 'greendrifter', phase: 1.3 }, lifeOf('greendrifter'));
+      beast.group.scale.setScalar(104); beast.group.position.set(5, -3.2, 0); g.add(beast.group); g.userData.beast = beast;
+      const wood = lam('#b9793f'), dark = lam('#5b3a25'), cream = lam('#f1e2bd'), red = lam('#c8452f'), teal = lam('#2f8f8a'), gold = lam('#e8b23a'), glow = lit('#ffd98a'), ember = lit('#ff8a3a');
+      // The deck, on posts driven into the shell.
+      put(new T.CylinderGeometry(25, 23, 1.6, 20), wood, 0, 8, 0);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * turn; put(new T.CylinderGeometry(.9, .9, 8, 6), dark, Math.cos(a) * 16, 4, Math.sin(a) * 14); }
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * turn, x = Math.cos(a) * 24, z = Math.sin(a) * 24;
+        put(new T.CylinderGeometry(.45, .45, 4.4, 5), dark, x, 11, z);
+        if (k % 2) put(new T.SphereGeometry(1.6, 8, 6), k % 4 === 1 ? glow : ember, x, 14.2, z);
+      }
+      put(new T.TorusGeometry(24, .4, 5, 32), dark, 0, 12.8, 0, Math.PI / 2);
+      // The dining room: round, cream walls, lit windows, a door, a striped awning all the way round.
+      put(new T.CylinderGeometry(14, 15, 11, 16), cream, -2, 14.3, 0);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * turn + .2; put(new T.BoxGeometry(3.2, k ? 4.4 : 7, .8), k ? glow : dark, -2 + Math.cos(a) * 14.6, k ? 15 : 12.4, Math.sin(a) * 14.6, 0, -a + Math.PI / 2); }
+      skirt(15, 21.5, 4.6, 20, '#e8792f', '#fff3d8', -2, 20.2, 0);
+      put(new T.ConeGeometry(16.5, 8, 16), red, -2, 26.4, 0);
+      // The upper room and its own little roof.
+      put(new T.CylinderGeometry(7.5, 8, 7, 12), cream, -2, 31, 0);
+      for (let k = 0; k < 4; k++) { const a = k / 4 * turn + .6; put(new T.BoxGeometry(2.4, 3, .7), glow, -2 + Math.cos(a) * 7.8, 31.4, Math.sin(a) * 7.8, 0, -a + Math.PI / 2); }
+      skirt(8, 12, 3, 12, '#2f8f8a', '#fff3d8', -2, 35.4, 0);
+      put(new T.ConeGeometry(9.5, 7, 12), teal, -2, 40.2, 0);
+      // A brass kettle on the peak.
+      put(new T.SphereGeometry(3.4, 10, 8), gold, -2, 45.6, 0).scale.set(1, .85, 1);
+      put(new T.CylinderGeometry(.5, .9, 5, 6), gold, 2.2, 46.4, 0, 0, 0, -.9);
+      put(new T.TorusGeometry(2.4, .35, 5, 12, Math.PI), gold, -2, 47.6, 0);
+      put(new T.SphereGeometry(.8, 6, 5), red, -2, 48.6, 0);
+      // Stove pipe, sign, mast and flags.
+      put(new T.CylinderGeometry(1.5, 1.9, 13, 8), dark, -13, 26, -7, 0, 0, .16);
+      put(new T.SphereGeometry(1.5, 8, 6), ember, -14.1, 33, -7);
+      put(new T.CylinderGeometry(.6, .6, 14, 6), dark, 19, 15, 0);
+      put(new T.CylinderGeometry(5.4, 5.4, .8, 18), gold, 19, 24, 0, 0, 0, Math.PI / 2);
+      put(new T.CylinderGeometry(4, 4, 1, 18), red, 19.1, 24, 0, 0, 0, Math.PI / 2);
+      put(new T.SphereGeometry(1.6, 8, 6), cream, 19.8, 24, 0).scale.set(.5, 1.3, 1.9);
+      put(new T.CylinderGeometry(.6, .9, 46, 6), dark, -19, 31, 9);
+      const hues = ['#e8792f', '#fff3d8', '#2f8f8a', '#e8b23a', '#c8452f', '#fff3d8', '#2f8f8a'];
+      hues.forEach((hue, k) => {
+        const t = (k + .5) / hues.length, x = -19 + t * 17, y = 53 - t * 5 - Math.sin(t * Math.PI) * 3, z = 9 - t * 9, flag = new T.BufferGeometry();
+        flag.setAttribute('position', new T.Float32BufferAttribute([x - 1.1, y, z + .6, x + 1.1, y, z - .6, x, y - 3.4, z], 3));
+        flag.computeVertexNormals();
+        g.add(new T.Mesh(flag, new T.MeshLambertMaterial({ color: hue, side: T.DoubleSide })));
+      });
+      const pennant = new T.BufferGeometry();
+      pennant.setAttribute('position', new T.Float32BufferAttribute([-19, 54, 9, -19, 50.5, 9, -30, 52.5, 10], 3));
+      pennant.computeVertexNormals();
+      g.add(new T.Mesh(pennant, new T.MeshLambertMaterial({ color: '#c8452f', side: T.DoubleSide })));
+      // Stores on deck and a plank to come alongside.
+      for (const [x, z, r] of [[12, 16, 2.4], [15, 12, 2], [-16, -15, 2.6], [8, -19, 2.2]]) put(new T.CylinderGeometry(r, r * .9, r * 2.2, 10), dark, x, 9 + r * 1.1, z);
+      for (const [x, z] of [[-12, 17], [-15, 13], [17, -9]]) put(new T.BoxGeometry(4, 3.4, 4), wood, x, 10.5, z, 0, x * .3);
+      put(new T.BoxGeometry(8, .6, 13), wood, 4, 7.4, 30);
+      put(new T.CylinderGeometry(.5, .5, 9, 5), dark, 7.5, 4, 35);
+      put(new T.SphereGeometry(1.3, 8, 6), glow, 7.5, 9.4, 35);
+      return g;
     }
     const swimmers = new Map();
     function swimmerFor(entity) {
@@ -2077,6 +2196,7 @@
         if (speciesInfo()[e.species]?.hostile || speciesInfo()[e.species]?.vessel) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
+          if (!craft && e.species === 'merchant') { craft = buildEatery(); scene.add(craft); raiders.set(e.id, craft); }
           if (!craft) {
             const grand = e.species === 'flagship', captain = e.species === 'corsair';
             const junk = e.species === 'merchant';
@@ -2149,7 +2269,9 @@
           craft.scale.setScalar(e.size / 77);
           craft.rotation.order = 'YXZ';
           craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
-          craft.rotation.set(Math.sin(time * 1.1 + (e.phase || 0)) * .06, -e.angle, Math.sin(time * .8 + (e.phase || 0)) * .03);
+          const beast = craft.userData.beast;
+          craft.rotation.set(Math.sin(time * 1.1 + (e.phase || 0)) * (beast ? .015 : .06), -e.angle, Math.sin(time * .8 + (e.phase || 0)) * (beast ? .012 : .03));
+          if (beast) beast.update(dt, { pace: 30, turn: 0, size: 160, time });
           continue;
         }
         const floor = bedAt(e.x, e.y);

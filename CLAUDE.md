@@ -177,6 +177,18 @@ git push -u origin 3d-rebuild
 - `plans.robot` is now a moss-covered stone golem built from blocks. Creature materials are lifted out of the water
   tint (wet highlight, rim) in `deform`'s fragment hook.
 
+- Creature look (`creatures3d.js`): `skin()` cuts hard-edged print markings (tiger, rings, grid, saddle, koi, bands, dots, mask,
+  scales, blotch); `finSkin()` paints rayed fins; `eyes()` gives a bright iris, pupil and spark (`P.eye`); fish have builds
+  (deep, chunky, bump, long, hump), a mouth line, gill line, tail kinds, and `o.fangs` (an underslung jaw with teeth) when
+  `fierce`. `grow()` puts coral, sponges, anemones, moss, stones, crystal or ice on crabs, turtles and some fish, chosen by
+  habitat in `design()`. `shapeFor` pushes the four palette colours apart before painting. Rays and whales have their own skins.
+- Specimen sheet for judging bodies without the game: `node <scratch>/mkview.cjs <project> viewer.html` (not in the repo); it
+  loads three, the species tables and `creatures3d.js` and lays every animal of a plan out in a grid (`?plan=fish,shark&tilt=.7`).
+- The trader is no longer a junk: `buildEatery` in `render3d.js` is The Kettle & Shell, a round tea house with striped awnings
+  on the back of a swimming giant turtle. It is rarer (`room(51, 7) < 0.055`) and bigger (size 210).
+- `dressBoat` gives every hull a figurehead picked from the boat id (fish head, dragon, horned skull, crane, lamp curl), bands
+  and a badge on the sails, and a stern pennant.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

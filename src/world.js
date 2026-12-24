@@ -218,10 +218,10 @@
   };
   // A friendly sail: a floating port. Come alongside and dock.
   legacySpecies.merchant = {
-    name: "Trading Junk", rarity: "Friendly",
-    description: "A slow junk with lanterns at every yard. It sells what the mooring sells, wherever it happens to be.",
+    name: "The Kettle & Shell", rarity: "Friendly",
+    description: "A kitchen and tea house built on the back of an old turtle, lanterns all round the rail. It trades and feeds whoever finds it.",
     habitat: "Open water", water: [], bait: "none", material: null, amount: 0, value: 0, salvage: 0,
-    companion: null, requiredRod: 9, size: 150, chance: 0, vessel: true, depth: 0, speed: 30,
+    companion: null, requiredRod: 9, size: 210, chance: 0, vessel: true, depth: 0, speed: 22,
   };
   // Colours the Lamplighter can wear.
   const looks = {
@@ -691,7 +691,7 @@
         }
       }
       // Now and then a trading junk works a stretch of open water.
-      if (room(51, 7) < 0.13) {
+      if (room(51, 7) < 0.055) {
         const x = (cx + 0.3 + room(52, 3) * 0.4) * CHUNK, y = (cy + 0.3 + room(53, 5) * 0.4) * CHUNK;
         if (Math.hypot(x, y) > 1000 && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 320)) {
           cells.creatures.push(entity(cx + "/" + cy + "/merchant", "merchant", x, y, room(54, 9) * TAU, seed));

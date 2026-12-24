@@ -138,37 +138,73 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
 
     // ---- skin ----
+    // Markings are hard-edged, the way a print is cut: one mark colour, a second colour, and a pale belly with a clean line.
     function skin(P, o, rnd) {
-      const kind = o.mark || ['plain', 'stripes', 'spots', 'saddle', 'mottle', 'koi', 'bands', 'lines'][Math.floor(rnd() * 8)];
-      const tone = rnd() < .5 ? P.dark : P.accent, freq = 4 + Math.floor(rnd() * 5), shift = rnd() * 40;
-      const mask = (u, th) => {
-        if (kind === 'stripes') return sm(.25, .6, Math.sin(u * freq * TAU));
-        if (kind === 'bands') return sm(.55, .7, Math.sin(u * TAU * 2.5 + 1));
-        if (kind === 'spots') return sm(.66, .74, noise(u * 16 + shift, th * 3.2));
-        if (kind === 'saddle') return sm(.2, .5, Math.cos(th)) * sm(.1, .4, Math.sin(u * TAU * 3 + shift));
-        if (kind === 'mottle') return noise(u * 8 + shift, th * 2.4) * .8;
-        if (kind === 'koi') return sm(.5, .56, noise(u * 3.4 + shift, th * 1.2 + shift));
-        if (kind === 'lines') return sm(.75, .9, Math.abs(Math.sin(th * 3)));
-        return 0;
-      };
-      const lights = o.glowspots ? (u, th) => sm(.86, .95, Math.sin(u * TAU * 7)) * sm(.5, .75, Math.abs(Math.sin(th))) * sm(.2, .0, Math.abs(Math.cos(th))) : () => 0;
+      const all = ['tiger', 'rings', 'grid', 'saddle', 'koi', 'bands', 'lines', 'dots', 'mask', 'scales', 'blotch', 'spots', 'tiger', 'rings'];
+      const kind = o.mark || all[Math.floor(rnd() * all.length)];
+      const freq = 4 + Math.floor(rnd() * 5), shift = rnd() * 40, lit = o.glowspots ? 1.5 : 0;
+      const cap = rnd() < .45, capTone = rnd() < .5 ? P.dark : P.accent, belly = .3 + rnd() * .14, flip = rnd() < .5;
+      const A = flip ? P.dark : P.accent, B = flip ? P.accent : P.dark;
+      const hard = (a, v) => sm(a - .045, a + .045, v);
+      const cells = (u, th, nu, nt) => { const x = u * nu + shift, ix = Math.floor(x), y = th / TAU * nt + (ix & 1) * .5; return [x - ix - .5, y - Math.floor(y) - .5]; };
       return (u, th) => {
         const top = .5 + .5 * Math.cos(th);
-        let c = mix(P.light, P.base, sm(.16, .52, top));
-        c = mix(c, tone, mask(u, th) * sm(.12, .4, top) * .9);
-        c = mix(c, P.dark, sm(.8, 1, top) * .3);
-        const g = lights(u, th);
-        return g > .02 ? [...mix(c, P.accent, g), g * 1.6] : c;
+        const on = hard(belly + Math.sin(u * 19 + shift) * .03, top);
+        let c = mix(P.base, P.dark, sm(.75, 1, top) * .3), m = 0, m2 = 0, ml = 0;
+        if (kind === 'tiger') m = hard(.2, Math.sin(u * freq * TAU + Math.sin(th * 2) * 1.3 + shift));
+        else if (kind === 'stripes') m = hard(.3, Math.sin(u * freq * TAU));
+        else if (kind === 'bands') { const v = Math.sin(u * TAU * 2.5 + shift); m2 = hard(.45, v); m = hard(.22, v) - m2; }
+        else if (kind === 'rings') { const f = cells(u, th, 7, 5), d = Math.hypot(f[0], f[1]); m2 = hard(.2, d) * (1 - hard(.36, d)); m = 1 - hard(.1, d); }
+        else if (kind === 'grid') { const f = cells(u, th, 9, 7), d = Math.hypot(f[0], f[1]); ml = Math.max(1 - hard(.13, d), hard(.43, Math.max(Math.abs(f[0]), Math.abs(f[1])))); }
+        else if (kind === 'saddle') { const v = Math.sin(u * TAU * 3 + shift); m = hard(.62, top) * hard(.1, v); m2 = hard(.54, top) * hard(-.08, v) - m; }
+        else if (kind === 'koi') { m2 = hard(.5, noise(u * 3.4 + shift, th * 1.2 + shift)); m = hard(.63, noise(u * 5 + shift * 2, th * 1.6)); }
+        else if (kind === 'lines') m = hard(.55, Math.abs(Math.sin(th * 3.5)));
+        else if (kind === 'dots') { const d = Math.abs(u * 14 - Math.floor(u * 14) - .5); m2 = (1 - hard(.24, d)) * Math.max(1 - hard(.07, Math.abs(top - .58)), 1 - hard(.06, Math.abs(top - .86))); }
+        else if (kind === 'mask') { m = Math.max(1 - hard(.06, Math.abs(u - .1)), 1 - hard(.05, Math.abs(u - .86))); m2 = 1 - hard(.03, Math.abs(u - .21)); }
+        else if (kind === 'scales') m = (1 - hard(.14, Math.abs(Math.sin(u * 30 + th * 4)) * Math.abs(Math.sin(u * 30 - th * 4)))) * .7;
+        else if (kind === 'blotch') { const v = noise(u * 5 + shift, th * 1.7 + shift); m = hard(.57, v); m2 = hard(.48, v) - m; }
+        else if (kind === 'spots') m = hard(.68, noise(u * 16 + shift, th * 3.2));
+        else if (kind === 'mottle') m = noise(u * 8 + shift, th * 2.4) * .7;
+        m = clamp(m, 0, 1); m2 = clamp(m2, 0, 1);
+        c = mix(c, B, m2 * .92);
+        c = mix(c, A, m * .95);
+        c = mix(c, P.light, ml * .9);
+        if (cap) c = mix(c, capTone, hard(.62, top) * (1 - hard(.2, u)) * .85);
+        c = mix(P.light, c, on);
+        let g = 0;
+        if (lit) {
+          const d = Math.abs(u * 11 - Math.floor(u * 11) - .5);
+          g = lit * on * Math.max(flip ? m2 : m, ml, (1 - hard(.2, d)) * (1 - hard(.06, Math.abs(top - .5))));
+          if (g > .1) c = mix(c, P.accent, Math.min(1, g));
+        }
+        return g > .02 ? [c[0], c[1], c[2], g] : c;
       };
     }
     const flat = colour => () => colour;
+    // Fins: rays fanning from the root, body colour running out to the accent, often a pale band at the edge.
+    function finSkin(P, o, rnd) {
+      const rays = 5 + Math.floor(rnd() * 5), tip = rnd() < .5 ? P.light : P.accent, root = mix(P.base, P.accent, .35 + rnd() * .5), band = rnd() < .65, lit = o.glowspots ? 1.2 : 0;
+      return (q, t) => {
+        let c = mix(root, P.accent, sm(.1, .9, t) * .75);
+        c = mix(c, P.dark, sm(.1, -.1, Math.sin(q * rays * TAU)) * .45 * sm(.1, .5, t));
+        const edge = band ? sm(.7, .8, t) : 0;
+        c = mix(c, tip, edge);
+        return lit ? [c[0], c[1], c[2], edge * lit] : c;
+      };
+    }
 
     // ---- shared parts ----
-    function eyes(w, P, x, y, z, r) {
-      for (const s of [1, -1]) { w.ball([x, y, z * s], [r, r, r], [.02, .02, .025]); w.ball([x + r * .35, y + r * .35, z * s + r * .3 * s], [r * .4, r * .4, r * .4], [.9, .9, .85], .3, 4); }
+    // Eyes are what gives an animal a face: a bright iris, a dark pupil looking up and out, one white spark.
+    function eyes(w, P, x, y, z, r0) {
+      const r = r0 * 1.65, iris = P.eye || [1, .5, .12];
+      for (const s of [1, -1]) {
+        w.ball([x, y, z * s], [r, r, r], iris, .55, 6);
+        w.ball([x + r * .15, y + r * .32, z * s + r * .5 * s], [r * .6, r * .6, r * .6], [.012, .012, .02], 0, 5);
+        w.ball([x + r * .45, y + r * .78, z * s + r * .62 * s], [r * .2, r * .2, r * .2], [1, 1, 1], .9, 3);
+      }
     }
     // A fin: a sheet from a root chord outward, hinged at the root.
-    function fin(w, a, b, out, len, paint, { sweep = 0, axis, beat = [0, 1, 4, 0], shape = s => Math.sin(Math.PI * Math.min(1, s * 1.15)) ** .7, ns = 6, nt = 4 } = {}) {
+    function fin(w, a, b, out, len, paint, { sweep = 0, axis, beat = [0, 1, 4, 0], shape = s => Math.sin(Math.PI * Math.min(1, s * 1.15)) ** .7, ns = 10, nt = 4 } = {}) {
       const mid = mul(add(a, b), .5);
       w.part(mid, axis || [0, 0, 0], beat, () => w.surf((s, t) => {
         const root = add(a, mul(sub(b, a), s)), reach = len * shape(s) * t;
@@ -190,55 +226,125 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
     }
 
+    // Things that live on a slow animal's back: coral, sponges, anemones, moss, stones, crystal, ice.
+    function grow(w, P, kind, at, n, size, rnd) {
+      const tones = [[1, .32, .36], [1, .58, .2], [.96, .42, .74], [.62, .42, .96], [.2, .8, .75]];
+      const tone = kind === 'coral' || kind === 'anemone' || kind === 'sponge' ? tones[Math.floor(rnd() * tones.length)] : P.accent;
+      const twig = (a, dir, len, rad, depth) => {
+        const b = add(a, mul(dir, len));
+        w.tube([a, b], t => rad * (1 - t * .3), t => mix(tone, [1, 1, 1], t * (depth ? .12 : .5)), 5);
+        if (depth > 0) for (let q = 0; q < 2 + (rnd() < .5 ? 1 : 0); q++) twig(b, unit([dir[0] + (rnd() - .5) * 1.7, dir[1] + .35, dir[2] + (rnd() - .5) * 1.7]), len * .72, rad * .72, depth - 1);
+        else w.ball(b, [rad * 1.25, rad * 1.25, rad * 1.25], mix(tone, [1, 1, 1], .55), .2, 3);
+      };
+      for (let k = 0; k < n; k++) {
+        const p = at(rnd(), rnd()), r = size * (.6 + rnd() * .8);
+        if (kind === 'coral') twig(p, unit([(rnd() - .5) * .5, 1, (rnd() - .5) * .5]), r * 1.5, r * .3, 2);
+        else if (kind === 'sponge') {
+          const top = add(p, [(rnd() - .5) * r, r * (1.6 + rnd()), (rnd() - .5) * r]);
+          w.tube([p, top], t => r * (.42 + t * .2), t => mix(mul(tone, .55), tone, t), 7);
+          w.ball(top, [r * .45, r * .12, r * .45], mul(tone, .16), 0, 4);
+        } else if (kind === 'anemone') {
+          w.ball(p, [r * .7, r * .5, r * .7], mul(tone, .6), 0, 5);
+          for (let q = 0; q < 9; q++) {
+            const a = q / 9 * TAU, root = add(p, [Math.cos(a) * r * .4, r * .3, Math.sin(a) * r * .4]);
+            w.part(root, [Math.sin(a) * .4, 0, -Math.cos(a) * .4], [q * 1.7, .6, 8, 0], () => w.tube([root, add(root, [Math.cos(a) * r * .5, r * .9, Math.sin(a) * r * .5]), add(root, [Math.cos(a) * r * 1.1, r * 1.5, Math.sin(a) * r * 1.1])],
+              t => r * .14 * (1 - t * .5), t => [...mix(tone, [1, 1, 1], t * .7), .15 + t * .4], 4));
+          }
+        } else if (kind === 'crystal' || kind === 'ice') {
+          const lit = kind === 'crystal' ? 1.3 : .12, c0 = kind === 'ice' ? [.75, .9, 1] : P.accent;
+          for (let q = 0; q < 3; q++) {
+            const d = unit([(rnd() - .5) * 1.2, 1, (rnd() - .5) * 1.2]);
+            w.tube([p, add(p, mul(d, r * (1.4 + rnd() * 1.6)))], t => r * .36 * (1 - t * .9), t => [...mix(mul(c0, .6), [1, 1, 1], t * .6), lit], 4);
+          }
+        } else if (kind === 'stones') w.ball(add(p, [0, r * .4, 0]), [r, r * 1.2, r], mix([.36, .38, .36], [.62, .62, .56], rnd()), 0, 4);
+        else {
+          w.ball(add(p, [0, r * .3, 0]), [r, r * .7, r], mix([.08, .26, .08], [.3, .46, .12], rnd()), 0, 5);
+          if (rnd() < .6) for (let q = 0; q < 3; q++) {
+            const lean = [(rnd() - .5) * r, r * 1.3, (rnd() - .5) * r];
+            w.part(p, [.3, 0, 0], [q, .5, 6, 0], () => w.tube([p, add(p, lean), add(p, [-r * .8, r * 2.2, lean[2] * 1.4])], t => r * .16 * (1 - t * .6), t => mix([.1, .3, .08], [.45, .6, .15], t), 4, .3));
+          }
+        }
+      }
+    }
+
     const plans = {};
-    // Fish, and the sharks built on the same frame.
+    // Fish, and the sharks built on the same frame. Heads are big and blunt, fins are large: a drawing of a fish, not a cast of one.
     plans.fish = (w, P, o, rnd) => {
       const shark = o.shark, needle = o.needle, puffer = o.puffer;
-      const hw = puffer ? .2 : needle ? .035 : shark ? .085 : .075 + rnd() * .055;
-      const hh = puffer ? .2 : needle ? .04 : shark ? .09 : (o.disc ? .22 : .1 + rnd() * .09);
-      const paint = skin(P, o, rnd);
+      const build = shark || needle || puffer || o.disc ? 'plain' : ['plain', 'deep', 'chunky', 'bump', 'long', 'hump', 'deep', 'chunky'][Math.floor(rnd() * 8)];
+      let hw = puffer ? .2 : needle ? .035 : shark ? .095 : .085 + rnd() * .05;
+      let hh = puffer ? .2 : needle ? .04 : shark ? .1 : (o.disc ? .27 : .15 + rnd() * .07);
+      if (build === 'deep') hh *= 1.5; else if (build === 'chunky') { hw *= 1.45; hh *= 1.15; } else if (build === 'long') { hh *= .62; hw *= .85; }
+      const brow = build === 'bump' ? 1.6 : 1, blunt = !shark && !needle, arch = build === 'hump' ? hh * .5 : 0, taper = build === 'chunky' ? .62 : 1;
+      const paint = skin(P, o, rnd), finTone = finSkin(P, o, rnd);
       const snout = needle ? .14 : 0;
-      w.loft(spline([[.5 + snout, 0, .004, .004], [.47, 0, hw * (shark ? .42 : .5) * (needle ? .5 : 1), hh * .45], [.34, 0, hw * .86, hh * .82], [.16, .005, hw, hh, hh * .95],
-        [-.06, .005, hw * .86, hh * .9, hh * .8], [-.26, 0, hw * .42, hh * .5, hh * .42], [-.41, 0, Math.max(.014, hw * .13), hh * .2], [-.45, 0, .008, hh * .16]], 22), paint, 14);
-      eyes(w, P, .4, hh * .22, hw * (shark ? .55 : .62), puffer ? .03 : .02 + hw * .08);
-      const finTone = (s, t) => mix(mix(P.base, P.accent, .55), P.light, t * .5);
+      w.loft(spline([[.5 + snout, blunt ? -hh * .1 : 0, blunt ? hw * .3 : .004, blunt ? hh * .28 : .004], [.46, 0, hw * (shark ? .42 : .68) * (needle ? .5 : 1), hh * (blunt ? .66 : .45) * brow, hh * (blunt ? .6 : .45)],
+        [.34, arch * .3, hw * .95, hh * .92 * brow + arch * .3, hh * .85], [.16, .005 + arch * .5, hw, hh + arch * .5, hh * .95],
+        [-.06, .005 + arch * .3, hw * .86 * taper, hh * .9 * taper + arch * .2, hh * .8 * taper], [-.26, 0, hw * .42 * taper, hh * .5 * taper, hh * .42 * taper], [-.41, 0, Math.max(.016, hw * .15), hh * .22], [-.45, 0, .008, hh * .18]], 52), paint, 26);
+      if (blunt && !puffer) {
+        w.ball([.5, -hh * .14, 0], [.022, hh * .1, hw * .34], mix(P.light, P.accent, .35), 0, 5);
+        for (const q of [1, -1]) w.tube([[.51, -hh * .13, hw * .2 * q], [.47, -hh * .2, hw * .56 * q], [.42, -hh * .3, hw * .8 * q]], t => .008 * (1 - t * .5), flat(mul(P.dark, .5)), 4);
+        for (const q of [1, -1]) w.tube([[.27, hh * .5, hw * .99 * q], [.24, 0, hw * 1.03 * q], [.27, -hh * .5, hw * .93 * q]], () => .006, flat(mix(P.dark, P.base, .3)), 4);
+      }
+      // The ones that bite back: an underslung jaw and a row of teeth.
+      if (o.fangs && blunt) {
+        w.loft(spline([[.54, -hh * .3, .012, .012], [.5, -hh * .36, hw * .5, hh * .14], [.4, -hh * .44, hw * .62, hh * .16], [.33, -hh * .4, .02, .02]], 8), flat(mix(P.dark, P.base, .4)), 8);
+        for (const s of [1, -1]) for (let k = 0; k < 4; k++) { const x = .52 - k * .035, z = hw * (.18 + k * .1) * s; w.tube([[x, -hh * .3, z], [x + .004, -hh * .3 + .05 - k * .006, z * .92]], t => .01 * (1 - t * .9), flat([.96, .94, .86]), 4); }
+      }
+      eyes(w, P, shark ? .4 : .385, hh * (shark ? .22 : .34) * brow, hw * (shark ? .55 : .76), puffer ? .03 : shark ? .012 + hw * .05 : .02 + hw * .09);
       // Tail fin: follows the body a quarter beat late and bends along its own length.
-      const th = (o.tailTall || (shark ? .2 : .13 + rnd() * .08)), lean = shark ? .12 : .45, fork = o.tail === 'fan' ? 0 : shark ? .6 : .2 + rnd() * .5;
-      const tl = o.tail === 'veil' ? .36 : shark ? .2 : .17 + rnd() * .07;
-      w.part([-.41, 0, 0], [0, .42, 0], [-1.5, 1, 5, 0], () => w.surf((s, t) => {
-        const k = s * 2 - 1, up = k > 0 && shark ? 1.35 : 1;
-        return [-.41 - t * tl * (1 - fork * (1 - Math.abs(k)) * .8) * up, k * t * th * up, k * t * th * lean];
-      }, 8, 4, finTone));
+      const tails = { fork: [.55, 1], fan: [-.3, 1.1], lunate: [.85, 1.3], veil: [.1, 1.2] };
+      const tailKind = tails[o.tail] ? o.tail : shark ? 'lunate' : ['fork', 'fan', 'lunate', 'veil', 'fork', 'fan'][Math.floor(rnd() * 6)];
+      const fork = tails[tailKind][0], th = (o.tailTall || (shark ? .22 : .2 + rnd() * .1)) * tails[tailKind][1], lean = shark ? .12 : .45;
+      const tl = tailKind === 'veil' ? .42 : shark ? .22 : .24 + rnd() * .09;
+      w.part([-.41, 0, 0], [0, .42, 0], [-1.5, 1, 5, 0], () => {
+        w.surf((q, t) => {
+          const k = q * 2 - 1, up = k > 0 && shark ? 1.35 : 1;
+          return [-.41 - t * tl * (1 - fork * (1 - Math.abs(k)) * .8) * up, k * t * th * up, k * t * th * lean];
+        }, 14, 5, finTone);
+        // A few carry streamers off the tail.
+        if (!shark && !needle && rnd() < .28) for (const k of [1, -1]) w.tube([[-.41 - tl * .8, k * th * .8, k * th * lean * .8], [-.41 - tl * 1.7, k * th * .95, 0], [-.41 - tl * 2.8, k * th * .7, 0]],
+          t => .009 * (1 - t * .7), t => [...mix(P.accent, P.light, t), o.glowspots ? 1 : 0], 4);
+      });
       // Back fin.
-      if (o.dorsal !== 'none') {
-        const tall = o.dorsal === 'sail' ? hh * 1.5 : shark ? hh * 1.25 : hh * (.35 + rnd() * .5), a = shark ? [.12, hh * .95, 0] : [.24, hh * .9, 0], b = shark ? [-.06, hh * .9, 0] : [-.2, hh * .75, 0];
-        if (o.dorsal === 'spines') for (let k = 0; k < 7; k++) { const x = lerp(a[0], b[0], k / 6); w.tube([[x, hh * .8, 0], [x - .04, hh * .8 + tall * 1.6, (k % 2 - .5) * .05]], t => .008 * (1 - t), flat(P.accent), 4); }
-        else fin(w, a, b, unit([-.35, 1, .12]), tall, finTone, { sweep: shark ? .5 : .2, shape: shark ? s => (1 - s) ** .6 : undefined, axis: [.12, 0, 0], beat: [1, 1, 3, 0] });
+      const dorsal = o.dorsal || (shark ? 'shark' : puffer || needle ? 'low' : ['low', 'sail', 'comb', 'comb', 'spines', 'low'][Math.floor(rnd() * 6)]);
+      if (dorsal !== 'none') {
+        const tall = dorsal === 'sail' ? hh * 1.5 : shark ? hh * 1.25 : dorsal === 'comb' ? hh * (.9 + rnd() * .5) : hh * (.55 + rnd() * .4);
+        const a = shark ? [.12, hh * .95, 0] : [.26, hh * .9 * brow, 0], b = shark ? [-.06, hh * .9, 0] : [-.22, hh * .72, 0];
+        if (dorsal === 'spines') {
+          for (let k = 0; k < 8; k++) { const x = lerp(a[0], b[0], k / 7); w.tube([[x, hh * .8, 0], [x - .04, hh * .8 + tall * 1.7, (k % 2 - .5) * .06]], t => .011 * (1 - t), t => mix(P.accent, P.light, t), 4); }
+          fin(w, a, b, unit([-.35, 1, .12]), tall * .8, finTone, { sweep: .2, axis: [.12, 0, 0], beat: [1, 1, 3, 0] });
+        } else fin(w, a, b, unit([-.35, 1, .12]), tall, finTone, { sweep: shark ? .5 : .2, axis: [.12, 0, 0], beat: [1, 1, 3, 0], ns: dorsal === 'comb' ? 24 : 10,
+          shape: shark ? q => (1 - q) ** .6 : dorsal === 'comb' ? q => Math.sin(Math.PI * Math.min(1, q * 1.1)) ** .5 * (.6 + .4 * Math.abs(Math.sin(q * Math.PI * 6))) : undefined });
       }
       // Breast fins scull; the big ones of gliders are held out like wings.
-      const pl = o.wings ? .46 : shark ? .26 : puffer ? .1 : .13 + rnd() * .09;
+      const pl = o.wings ? .5 : shark ? .28 : puffer ? .12 : .2 + rnd() * .14;
       for (const s of [1, -1]) {
-        fin(w, [.26, -hh * .25, hw * .8 * s], [.15, -hh * .3, hw * .92 * s], unit([-.45, shark || o.wings ? -.08 : -.25, s]), pl, finTone,
+        fin(w, [.26, -hh * .25, hw * .8 * s], [.13, -hh * .3, hw * .92 * s], unit([-.4, shark || o.wings ? -.08 : -.16, s]), pl, finTone,
           { sweep: .25, axis: [-s * (o.wings ? .16 : shark ? .1 : .5), 0, 0], beat: [0, o.wings ? .5 : 1, 4, .8] });
         if (!shark && !needle) fin(w, [-.02, -hh * .7, hw * .4 * s], [-.1, -hh * .7, hw * .4 * s], unit([-.5, -.7, s * .6]), pl * .55, finTone, { axis: [-s * .3, 0, 0], beat: [2, 1, 4, .8] });
       }
+      if (!needle && !puffer) fin(w, [-.14, -hh * .78, 0], [-.3, -hh * .45, 0], unit([-.45, -1, 0]), hh * (shark ? .4 : .55), finTone, { sweep: .2, axis: [.1, 0, 0], beat: [2.5, 1, 3, 0] });
       if (o.hammer) w.loft(spline([[.5, 0, .004, .01], [.47, 0, .2, .018], [.42, 0, .2, .02], [.38, 0, .05, .02]], 6), paint, 10);
-      if (o.lure) lure(w, P, [.38, hh * .5, 0], [.62, hh * .9, 0], .028);
+      if (o.lure) lure(w, P, [.38, hh * .5, 0], [.62, hh * .9, 0], .034);
       if (o.whisk) whiskers(w, P, .46, hw * .3, .22, 2);
       if (puffer) for (let k = 0; k < 26; k++) {
         const a = rnd() * TAU, b = rnd() * Math.PI, d = [Math.cos(b) * .9, Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a)];
         w.tube([[.05 + d[0] * .19, d[1] * .18, d[2] * .18], [.05 + d[0] * .27, d[1] * .26, d[2] * .26]], t => .01 * (1 - t), flat(P.light), 3);
       }
-      if (o.horn) w.tube([[.46, hh * .2, 0], [.62, hh * .5, 0]], t => .014 * (1 - t), flat(P.light), 4);
+      if (o.horn) w.tube([[.46, hh * .2, 0], [.62, hh * .5, 0]], t => .014 * (1 - t * .85), flat(P.light), 4);
+      if (o.growth) grow(w, P, o.growth, (a, b) => [.25 - a * .4, hh * .85, (b - .5) * hw * .8], 4, .035, rnd);
     };
     plans.shark = (w, P, o, rnd) => plans.fish(w, P, { ...o, shark: true, mark: o.mark || 'plain' }, rnd);
 
     plans.whale = (w, P, o, rnd) => {
       const seal = o.seal, hw = seal ? .13 : .1 + rnd() * .03, hh = hw * (seal ? .8 : .95);
-      const paint = skin(P, { mark: 'mottle', ...o }, rnd);
+      const body = skin(P, { ...o, mark: o.mark || ['grid', 'blotch', 'saddle', 'mottle', 'grid', 'spots'][Math.floor(rnd() * 6)] }, rnd);
+      const paint = (u, th) => { const c = body(u, th); return Math.cos(th) < -.15 && u < .55 ? mix(c, P.dark, sm(.5, .9, Math.sin(th * 14)) * .4) : c; };
+      if (!seal) for (let k = 0; k < 7; k++) { const x = .44 - rnd() * .14, z = (rnd() - .5) * hw * 1.1, r = .008 + rnd() * .01; w.ball([x, hh * .62, z], [r, r, r], [.86, .85, .78], 0, 3); }
       w.loft(spline([[.5, -.01, .01, .01], [.46, 0, hw * .62, hh * .6], [.3, .005, hw * .98, hh], [.08, .01, hw, hh, hh * 1.05], [-.16, .005, hw * .7, hh * .78],
-        [-.34, 0, hw * .3, hh * .36], [-.44, 0, hw * .13, hh * .14], [-.47, 0, .01, .008]], 24), paint, 16);
-      eyes(w, P, .36, -hh * .1, hw * .78, .013);
+        [-.34, 0, hw * .3, hh * .36], [-.44, 0, hw * .13, hh * .14], [-.47, 0, .01, .008]], 76), paint, 40);
+      eyes(w, P, .36, hh * .12, hw * .84, .013);
       const tone = (s, t) => mix(P.base, P.dark, .3 + t * .3);
       // Flukes lie flat and beat up and down behind the body's own wave.
       for (const s of [1, -1]) w.part([-.44, 0, 0], [0, 0, .45], [-1.5, 1, 4, 0], () => w.surf((a, t) => {
@@ -269,74 +375,101 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     };
 
     plans.ray = (w, P, o, rnd) => {
-      const span = o.span || (.34 + rnd() * .12), thick = .045, paint = skin(P, { mark: 'spots', ...o }, rnd);
+      const span = o.span || (.34 + rnd() * .12), thick = .045, mode = Math.floor(rnd() * 4), shift = rnd() * 30;
+      const paint = (u, th, p) => {
+        if (Math.cos(th) <= 0) return P.light;
+        const gx = p[0] * 8 + 40, ix = Math.floor(gx), gz = p[2] * 8 + 40 + (ix & 1) * .5, d = Math.hypot(gx - ix - .5, gz - Math.floor(gz) - .5);
+        let c = mix(P.base, P.dark, sm(0, span, Math.abs(p[2])) * .3), g = 0;
+        if (mode === 0) { c = mix(c, P.dark, 1 - sm(.24, .3, d)); c = mix(c, P.light, 1 - sm(.13, .18, d)); g = 1 - sm(.13, .18, d); }
+        else if (mode === 1) c = mix(c, P.dark, sm(.2, .32, Math.sin(p[0] * 34 + Math.abs(p[2]) * 9)) * .85);
+        else if (mode === 2) { const v = noise(p[0] * 6 + shift, p[2] * 6 + shift); c = mix(c, P.accent, sm(.47, .52, v) * .9); c = mix(c, P.dark, sm(.58, .63, v) * .9); }
+        else c = mix(c, P.dark, sm(.1, .16, Math.abs(p[0] - .1)) * 0 + (1 - sm(.03, .06, Math.abs(Math.abs(p[2]) - span * .45))) * .9);
+        const k = sm(span * .66, span * .98, Math.abs(p[2])) * .9;
+        c = mix(c, P.accent, k);
+        g = o.glowspots ? Math.max(g, k) * 1.2 : 0;
+        return g > .02 ? [c[0], c[1], c[2], g] : c;
+      };
+      if (!o.horns) for (const q of [1, -1]) w.tube([[.43, 0, .04 * q], [.51, -.01, .06 * q]], t => .014 * (1 - t * .5), flat(P.light), 4, .5);
       w.loft(spline([[.5, 0, .006, .004], [.44, 0, .07, thick * .5], [.3, 0, span * .62, thick * .9], [.12, 0, span, thick, thick * .7], [-.06, 0, span * .78, thick * .8],
-        [-.2, 0, span * .3, thick * .5], [-.28, 0, .03, thick * .3], [-.3, 0, .004, .004]], 20), paint, 22);
-      eyes(w, P, .34, thick * .7, .055, .014);
+        [-.2, 0, span * .3, thick * .5], [-.28, 0, .03, thick * .3], [-.3, 0, .004, .004]], 44), paint, 48);
+      eyes(w, P, .34, thick * .8, .06, .016);
       w.part([-.26, 0, 0], [0, .22, 0], [0, .5, 7, 0], () => w.tube([[-.26, 0, 0], [-.42, 0, 0], [-.6, 0, 0], [-.8, 0, 0]], t => .012 * (1 - t * .9), flat(P.dark), 4));
       if (o.horns) for (const s of [1, -1]) w.tube([[.42, 0, .05 * s], [.56, -.01, .08 * s]], t => .016 * (1 - t * .6), flat(P.dark), 4, .5);
       if (o.lure) lure(w, P, [.3, thick, 0], [.5, thick + .08, 0], .022);
     };
 
     plans.turtle = (w, P, o, rnd) => {
-      const hw = .27, hh = o.flatshell ? .07 : .13;
-      // Scutes: a row of plates down the middle, a row each side, and a pale rim.
+      const hw = .27, hh = o.flatshell ? .07 : .14;
+      // Scutes: six-sided plates, pale in the middle, dark in the seams, with a pale rim round the whole shell.
       const shell = (u, th) => {
-        const top = Math.cos(th), sx = Math.abs(Math.sin(u * Math.PI * 4.5)), sy = Math.abs(Math.sin(th * 2.5));
-        let c = top > 0 ? mix(P.base, P.accent, noise(u * 9, th * 3) * .5) : P.light;
-        if (top > 0) c = mix(c, P.dark, Math.max(sm(.3, .08, sx), sm(.3, .08, sy)));
-        return mix(c, P.light, sm(.3, 0, Math.abs(top)) * .6);
+        const top = Math.cos(th);
+        if (top <= 0) return P.light;
+        const cu = u * 5.5, iu = Math.floor(cu), cv = th / TAU * 6 + (iu & 1) * .5, d = Math.max(Math.abs(cu - iu - .5), Math.abs(cv - Math.floor(cv) - .5));
+        let c = mix(mix(P.accent, P.base, .35), P.base, sm(.05, .3, d));
+        c = mix(c, P.dark, sm(.36, .45, d) * .9);
+        return mix(c, P.light, sm(.3, .08, top) * .85);
       };
-      w.loft(spline([[.3, 0, .01, .01], [.26, 0, hw * .62, hh * .5, .03], [.1, 0, hw * .98, hh, .05], [-.1, 0, hw, hh * .95, .05], [-.28, 0, hw * .6, hh * .5, .03], [-.34, 0, .01, .01]], 18), shell, 18);
-      const hide = (t, a) => mix(P.light, mix(P.base, P.dark, .5), .5 + .5 * Math.sin(a) * .8 + noise(t * 9, a * 2) * .3);
+      w.loft(spline([[.3, 0, .01, .01], [.26, 0, hw * .62, hh * .5, .03], [.1, 0, hw * .98, hh, .05], [-.1, 0, hw, hh * .95, .05], [-.28, 0, hw * .6, hh * .5, .03], [-.34, 0, .01, .01]], 28), shell, 26);
+      const hide = (t, a) => mix(P.light, mix(P.base, P.dark, .5), clamp(.5 + .5 * Math.sin(a) * .8 + sm(.55, .65, noise(t * 12, a * 2.5)) * .5, 0, 1));
       w.part([.26, 0, 0], [0, 0, .2], [0, .5, 0, 1], () => {
-        w.tube([[.24, -.01, 0], [.34, 0, 0], [.42, .01, 0], [.5, 0, 0]], t => [.045, .05, .062, .012][Math.round(t * 3)], hide, 8);
-        eyes(w, P, .44, .03, .045, .012);
+        w.tube([[.24, -.01, 0], [.33, 0, 0], [.42, .012, 0], [.5, .012, 0], [.555, 0, 0]], t => [.05, .055, .082, .07, .018][Math.round(t * 4)], hide, 10);
+        w.ball([.55, -.012, 0], [.03, .024, .04], P.light, 0, 5);
+        eyes(w, P, .47, .05, .066, .016);
       });
-      const blade = (s, t) => mix(mix(P.base, P.dark, .4), P.light, sm(.6, 1, Math.abs(s - .5) * 2) * .5);
       for (const s of [1, -1]) {
         // Front flippers row together: down and back hard, then feathered forward.
-        const paddle = (t, a) => mix(mix(P.base, P.dark, .35 + noise(t * 9, a * 2) * .4), P.light, sm(.3, 1, Math.abs(Math.cos(a))) * .45);
+        const paddle = (t, a) => mix(mix(P.base, P.dark, .3 + sm(.5, .6, noise(t * 11, a * 2.4)) * .6), P.light, sm(.3, 1, Math.abs(Math.cos(a))) * .5);
         const sh = [.19, -.02, hw * .72 * s];
-        w.part(sh, [-s * .62, .3 * s, 0], [0, 1, 1.6, .9], () => w.tube([sh, [.2, -.02, hw * 1.25 * s], [.1, -.03, hw * 1.75 * s], [-.08, -.04, hw * 2.05 * s]],
-          t => .012 + .058 * Math.sin(Math.PI * Math.min(1, t * .9 + .12)) ** .7, paddle, 8, .22));
+        w.part(sh, [-s * .62, .3 * s, 0], [0, 1, 1.6, .9], () => w.tube([sh, [.2, -.02, hw * 1.25 * s], [.1, -.03, hw * 1.8 * s], [-.1, -.04, hw * 2.15 * s]],
+          t => .012 + .066 * Math.sin(Math.PI * Math.min(1, t * .9 + .12)) ** .7, paddle, 8, .22));
         const hip = [-.24, -.02, hw * .5 * s];
         w.part(hip, [0, .3 * s, 0], [1.6, 1, 1, .9], () => w.tube([hip, [-.33, -.03, hw * .8 * s], [-.44, -.03, hw * .9 * s]], t => .01 + .04 * Math.sin(Math.PI * Math.min(1, t * .9 + .15)), paddle, 7, .22));
       }
       w.tube([[-.32, -.01, 0], [-.42, -.01, 0]], t => .018 * (1 - t), hide, 4);
-      if (o.moss) for (let k = 0; k < 9; k++) { const x = (rnd() - .5) * .4, z = (rnd() - .5) * .3, r = .03 + rnd() * .035; w.ball([x, hh * .9 - Math.abs(z) * .25, z], [r, r * .7, r], mix([.06, .2, .08], [.2, .34, .1], rnd()), 0, 4); }
-      if (o.stones) for (let k = 0; k < 7; k++) { const x = (rnd() - .5) * .4, z = (rnd() - .5) * .3, r = .04 + rnd() * .05; w.ball([x, hh * .95 - Math.abs(z) * .25, z], [r, r * 1.2, r], mix([.36, .38, .36], [.6, .6, .56], rnd()), 0, 4); }
+      const kind = o.growth || (o.moss ? 'moss' : o.stones ? 'stones' : null);
+      if (kind) grow(w, P, kind, (a, b) => { const x = (a - .5) * .42, z = (b - .5) * .34; return [x, hh * .92 - Math.abs(z) * .32 - Math.abs(x) * .12, z]; }, 7, .05, rnd);
+      if (o.moss && kind !== 'moss') grow(w, P, 'moss', (a, b) => { const x = (a - .5) * .42, z = (b - .5) * .34; return [x, hh * .92 - Math.abs(z) * .32 - Math.abs(x) * .12, z]; }, 4, .04, rnd);
       if (o.lure) w.ball([0, hh * 1.25, 0], [.035, .035, .035], P.accent, 2);
     };
 
     plans.crab = (w, P, o, rnd) => {
       const long = o.long ? 1 : 0, body = long ? .16 : .25, len = .16 * (long ? .7 : 1);
-      const shell = (u, th) => { const top = Math.cos(th); return top > 0 ? mix(mix(P.base, P.dark, noise(u * 6, th * 3) * .6), P.accent, sm(.72, .8, noise(u * 13, th * 5)) * .6) : P.light; };
+      const shell = (u, th) => {
+        const top = Math.cos(th);
+        if (top <= 0) return P.light;
+        let c = mix(P.base, P.dark, sm(.3, .9, top) * .25);
+        c = mix(c, P.accent, sm(.58, .66, noise(u * 9 + 3, th * 4)) * .85);
+        return mix(c, P.light, sm(.25, .05, top) * .7);
+      };
       if (o.helmet) {
-        w.loft(spline([[.3, 0, .01, .01], [.24, 0, .2, .07, .01], [.05, 0, .3, .11, .01], [-.1, 0, .26, .08, .01], [-.2, 0, .12, .04, .01], [-.24, 0, .01, .01]], 14), shell, 16);
+        w.loft(spline([[.3, 0, .01, .01], [.24, 0, .2, .07, .01], [.05, 0, .3, .11, .01], [-.1, 0, .26, .08, .01], [-.2, 0, .12, .04, .01], [-.24, 0, .01, .01]], 18), shell, 20);
         w.part([-.22, 0, 0], [0, .25, 0], [0, .5, 3, 0], () => w.tube([[-.22, .01, 0], [-.5, .01, 0]], t => .016 * (1 - t), flat(P.dark), 4));
         return;
       }
-      w.loft(spline([[len, 0, .01, .01], [len * .8, 0, body * .7, .06, .03], [0, 0, body, .09, .04], [-len * .8, 0, body * .75, .06, .03], [-len, 0, .01, .01]], 12), shell, 14);
+      w.loft(spline([[len, 0, .01, .01], [len * .8, 0, body * .7, .08, .03], [0, 0, body, .12, .04], [-len * .8, 0, body * .75, .08, .03], [-len, 0, .01, .01]], 16), shell, 18);
+      const iris = P.eye || [1, .5, .12];
       for (const s of [1, -1]) {
-        w.tube([[len * .7, .04, .05 * s], [len * .95, .11, .06 * s]], () => .008, flat(P.dark), 4);
-        w.ball([len * .97, .12, .06 * s], [.016, .016, .016], [.03, .03, .03]);
+        // Eyes on stalks, big enough to have a look in them.
+        w.tube([[len * .7, .05, .06 * s], [len * .98, .15, .075 * s]], () => .012, flat(P.dark), 4);
+        w.ball([len, .17, .075 * s], [.036, .042, .036], iris, .5, 6);
+        w.ball([len + .016, .185, .08 * s], [.02, .024, .02], [.012, .012, .02], 0, 4);
         // Four walking legs a side, stepping in two alternating sets.
         for (let k = 0; k < 4; k++) {
           const x = len * (.5 - k * .42), root = [x, 0, body * .8 * s], reach = .5 - Math.abs(k - 1.5) * .03, lift = long ? .15 : .08;
           const step = (k % 2 ? Math.PI : 0) + (s > 0 ? 0 : Math.PI);
           w.part(root, [.25 * s, .5, 0], [step, 1, 0, .8], () => w.tube([root, [x + (.5 - k * .3) * .1, lift, lerp(body, reach, .55) * s], [x + (.5 - k * .3) * .16, -.1 - long * .05, reach * s]],
-            t => (long ? .016 : .02) * (1 - t * .6), (t, a) => mix(P.base, P.light, t), 5));
+            t => (long ? .018 : .027) * (1 - t * .65), (t, a) => mix(mix(P.base, P.dark, sm(.1, -.1, Math.sin(t * 16)) * .5), P.light, sm(.7, 1, t)), 5));
         }
         // Claws; a fiddler has one far too big.
-        const big = o.fiddler && s > 0 ? 2.1 : o.bigclaw ? 1.4 : 1, a = [len * .7, 0, body * .55 * s], e = [len + .1, .01, body * .75 * s], tip = [len + .17 * big, .02, body * .3 * s];
+        const big = o.fiddler && s > 0 ? 2.1 : o.bigclaw ? 1.4 : 1, a = [len * .7, 0, body * .55 * s], e = [len + .1, .01, body * .75 * s], tip = [len + .2 * big, .02, body * .3 * s];
         w.part(a, [0, .28 * s, 0], [s, .23, 0, .7], () => {
-          w.tube([a, e], () => .02, flat(P.base), 5);
-          w.tube([e, mul(add(e, tip), .5), tip], t => .034 * big * (1 - t * .75), (t, q) => mix(P.accent, P.light, t), 6, .7);
-          w.tube([e, add(tip, [0, .035 * big, .02 * s])], t => .014 * big * (1 - t * .8), flat(P.light), 4);
+          w.tube([a, e], () => .028, flat(P.base), 5);
+          w.tube([e, mul(add(e, tip), .5), tip], t => .052 * big * (1 - t * .7), (t, q) => mix(P.accent, P.light, sm(.45, 1, t)), 7, .75);
+          w.tube([e, add(tip, [0, .045 * big, .02 * s])], t => .02 * big * (1 - t * .8), flat(P.light), 4);
         });
       }
       if (o.shell) w.tube(Array.from({ length: 14 }, (_, k) => { const a = k * .75, r = .12 * (1 - k / 15); return [-.08 + Math.cos(a) * r * .5, .1 + k * .014, Math.sin(a) * r * .5]; }), t => .12 * (1 - t * .85), (t, a) => mix(P.light, P.dark, .5 + .5 * Math.sin(t * 40)), 8);
+      else if (o.growth) grow(w, P, o.growth, (a, b) => [(a - .5) * len * 1.1, .11 - Math.abs(b - .5) * .06, (b - .5) * body * 1.2], long ? 3 : 5, long ? .05 : .075, rnd);
     };
 
     plans.croc = (w, P, o, rnd) => {
@@ -417,12 +550,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     plans.jelly = (w, P, o, rnd) => {
       const R = .3, cx = .16, arms = o.arms || 10 + Math.floor(rnd() * 8);
       const bell = (s, t) => {
-        const a = s * TAU, rim = sm(.75, 1, t), ring = sm(.08, 0, Math.abs(t - .45 - .06 * Math.sin(a * 4)));
-        let c = mix(P.light, P.base, t * .7);
-        c = mix(c, P.accent, ring * .9);
-        c = mix(c, P.dark, rim * .4 * (.5 + .5 * Math.sin(a * arms)));
+        const a = s * TAU, band = sm(-.1, .1, Math.sin(a * Math.max(4, Math.round(arms / 2)))), rim = sm(.78, .9, t);
+        let c = mix(P.light, P.base, sm(.1, .6, t));
+        c = mix(c, P.accent, band * sm(.2, .4, t) * .85);
+        c = mix(c, P.dark, sm(.24, .14, t) * .75);
+        const clover = sm(.09, .05, Math.abs(t - .32 - .07 * Math.sin(a * 4)));
+        c = mix(c, P.light, clover);
+        const dots = rim * sm(.3, .7, Math.sin(a * arms));
+        c = mix(c, P.light, dots);
         if (o.eye) c = mix(c, [.03, .03, .05], sm(.2, .12, t));
-        return [...c, .05 + ring * .6];
+        return [c[0], c[1], c[2], .08 + clover * .9 + dots * 1.2];
       };
       // The bell: its rim is what closes (aFlex), the crown hardly moves.
       w.surf((s, t) => { const a = s * TAU, b = t * 1.75; return [cx + Math.cos(a) * Math.sin(b) * R, .12 + Math.cos(b) * R * .62, Math.sin(a) * Math.sin(b) * R]; }, 20, 9, bell, (s, t) => t * t);
@@ -509,13 +646,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     plans.newt = (w, P, o, rnd) => {
       const hw = .055 + rnd() * .025, paint = skin(P, o, rnd);
-      w.loft(spline([[.5, 0, .01, .01], [.46, 0, hw * .95, .04], [.38, 0, hw * 1.1, .045], [.3, 0, hw * .8, .04], [.12, 0, hw, .05], [-.06, 0, hw * .8, .045], [-.24, 0, hw * .4, .04], [-.42, 0, hw * .16, .03], [-.5, 0, .003, .006]], 34), paint, 12);
-      eyes(w, P, .44, .03, hw * .8, .013);
+      w.loft(spline([[.5, 0, .02, .02], [.46, 0, hw * 1.5, .055], [.38, 0, hw * 1.8, .068], [.3, 0, hw * .95, .05], [.12, 0, hw * 1.15, .065], [-.06, 0, hw * .9, .055], [-.24, 0, hw * .45, .05], [-.42, 0, hw * .16, .03], [-.5, 0, .003, .006]], 34), paint, 12);
+      eyes(w, P, .44, .045, hw * 1.3, .019);
+      for (const q of [1, -1]) w.tube([[.5, -.005, hw * .3 * q], [.47, -.012, hw * 1.0 * q], [.43, -.005, hw * 1.5 * q]], () => .006, flat(mul(P.dark, .5)), 4);
       const frill = (s, t) => [...mix(P.accent, P.light, t * .7), .15];
       // Feathered gills, three a side, the mark of the family.
-      const gills = o.gills ?? (.08 + rnd() * .08);
+      const gills = o.gills ?? (.17 + rnd() * .1);
       for (const s of [1, -1]) for (let k = 0; k < 3; k++) {
-        const a = [.36 - k * .012, .01 + k * .012, hw * s];
+        const a = [.35 - k * .014, .015 + k * .016, hw * 1.55 * s];
         fin(w, add(a, [.012, 0, 0]), add(a, [-.012, 0, 0]), unit([-.55 - k * .1, .25 + k * .3, s]), gills, frill, { axis: [-s * .35, 0, 0], beat: [k, .7, 9, 0], ns: 3, nt: 3 });
       }
       w.surf((s, t) => [-.02 - s * .47, .035 + t * (o.crest || .05) * Math.sin(Math.PI * Math.min(1, s + .08)), 0], 16, 1, (s, t) => mix(P.accent, P.light, t));
@@ -612,6 +750,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (deep && rnd() < .6) o.glowspots = true;
       if (has(/whisker|barb|cat|bass/)) o.whisk = true;
       if (has(/horn|tusk/) && plan === 'fish') o.horn = true;
+      // What grows on the slow ones depends on the water they keep to.
+      const waters = [].concat(data.water || data.biome || []).join(' ');
+      const habitat = /reef/.test(waters) ? 'reef' : /trench/.test(waters) ? 'deep' : /ice/.test(waters) ? 'ice' : /kelp|mangrove/.test(waters) ? 'weed' : 'open';
+      const GROW = { reef: ['coral', 'anemone', 'sponge', 'coral'], deep: ['crystal', 'crystal', 'sponge'], ice: ['ice'], weed: ['moss', 'moss', 'sponge'], open: ['coral', 'stones', 'sponge', 'moss', 'anemone'] };
+      const sprout = () => GROW[habitat][Math.floor(rnd() * GROW[habitat].length)];
+      if (plan === 'crab' && !look.helmet) o.growth = sprout();
+      if (plan === 'turtle' && !o.moss && !o.stones && rnd() < .65) o.growth = sprout();
+      if (plan === 'fish' && habitat === 'weed' && rnd() < .3) o.growth = 'moss';
+      if (data.fierce && plan === 'fish') o.fangs = true;
       return { plan, o };
     }
     function fallbackPalette(id, data) {
@@ -645,6 +792,19 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       let P = { base: raw[0] || fall[0], dark: raw[1] || fall[1], light: raw[2] || fall[2], accent: raw[3] || fall[3] };
       // A shiny is the same animal in a colour it should not be, lit from inside.
       if (hue !== undefined) { const h = hue / 8; P = { base: hsl(h, .95, .56), dark: hsl(h + .08, .9, .3), light: hsl(h - .07, 1, .86), accent: hsl(h + .5, 1, .62) }; o.glowspots = true; }
+      if (hue === undefined) {
+        const tune = (c, f) => { const col = new T.Color(c[0], c[1], c[2]), h = {}; col.getHSL(h); const r = f(h); col.setHSL(((r.h ?? h.h) % 1 + 1) % 1, clamp(r.s, 0, 1), clamp(r.l, 0, 1)); return [col.r, col.g, col.b]; };
+        const hb = {}, ha = {}; new T.Color(...P.base).getHSL(hb); new T.Color(...P.accent).getHSL(ha);
+        const near = Math.min(Math.abs(hb.h - ha.h), 1 - Math.abs(hb.h - ha.h)) < .1;
+        P = {
+          base: tune(P.base, h => ({ s: h.s * 1.35 + .14, l: clamp(h.l, .2, .5) })),
+          dark: tune(P.dark, h => ({ h: lerp(h.h, .66, .25), s: h.s * 1.2 + .2, l: Math.min(h.l, .12) })),
+          light: tune(P.light, h => ({ s: h.s * .7, l: Math.max(h.l, .72) })),
+          accent: tune(P.accent, h => ({ h: near ? h.h + .45 : h.h, s: Math.max(h.s, .9), l: clamp(h.l, .42, .58) })),
+        };
+      }
+      const eyeTones = [[1, .5, .1], [1, .8, .2], [.95, .95, .88], [1, .26, .2], P.accent, [1, .5, .1]];
+      P.eye = eyeTones[hashOf(id + 'eye') % eyeTones.length];
       const w = writer();
       (plans[plan] || plans.fish)(w, P, o, rng(hashOf(id) ^ 7));
       const shape = { geometry: w.finish(), plan, gait: GAITS[plan] || GAITS.fish };
