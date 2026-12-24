@@ -638,3 +638,8 @@
 
 /* The yard fills the window exactly: its padding is inside its width. */
 #hud-yard { box-sizing: border-box; width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; }
+
+/* A photograph of the real model replaces the drawn glyph once it has been taken. */
+svg.hud-shot[data-on] > * { visibility: hidden; }
+.hud-card-art.hud-art-boat { height: 168px; }
+:where(.hud-dialog) .hud-card-art.hud-art-boat > svg.hud-drawn.hud-shot { height: 98%; }

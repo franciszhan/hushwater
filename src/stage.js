@@ -131,6 +131,8 @@
   }
 
   function update(world, hud, dt) {
+    // The hull picked in the shipwright's list stands at the dock while it is looked at.
+    if (globalThis.HushTryBoat) { const pick = (document.querySelector('#hush-hud.hud-docked') && document.querySelector('#hud-yard-main .hud-tile[aria-pressed="true"]')?.dataset.hudId) || ''; globalThis.HushTryBoat(pick.startsWith('boat:') ? pick.slice(5) : null); }
     mount();
     if (!root || !world?.state) return;
     clock += dt || 0;

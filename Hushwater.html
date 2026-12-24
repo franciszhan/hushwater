@@ -655,6 +655,11 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 /* The yard fills the window exactly: its padding is inside its width. */
 #hud-yard { box-sizing: border-box; width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; }
 
+/* A photograph of the real model replaces the drawn glyph once it has been taken. */
+svg.hud-shot[data-on] > * { visibility: hidden; }
+.hud-card-art.hud-art-boat { height: 168px; }
+:where(.hud-dialog) .hud-card-art.hud-art-boat > svg.hud-drawn.hud-shot { height: 98%; }
+
 </style>
 </head>
 <body>
@@ -17715,11 +17720,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       scene.add(mesh);
       return { mesh, age: 9, life: 1, x: 0, z: 0 };
     });
+    let tryBoat = null;
+    const shownBoat = (state) => (tryBoat && globalThis.HushBoats?.byId[tryBoat] ? tryBoat : state.boatId);
     function dressBoat(state) {
       const worn = id => Boolean(state.wearing?.[id]);
-      const key = state.boatId + '|' + Object.keys(state.wearing || {}).filter(worn).join();
+      const boatId = shownBoat(state);
+      const key = boatId + '|' + Object.keys(state.wearing || {}).filter(worn).join();
       if (key === dressed) return;
-      const look = globalThis.HushBoats?.byId[state.boatId]?.look || {};
+      const look = globalThis.HushBoats?.byId[boatId]?.look || {};
       let body = null;
       if (look.mount) {
         body = bodyOf({ species: look.mount, phase: 1 });
@@ -17792,7 +17800,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       if (!look.mount) {
         // Every hull carries a carved figurehead and a pennant at the stern, so no two read the same from afar.
-        const pick = [...state.boatId].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5, bx = 45 * L;
+        const pick = [...boatId].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5, bx = 45 * L;
         const tint = matte(look.trim || '#cf4a2c'), ball = new T.SphereGeometry(1, 12, 9), cone = new T.ConeGeometry(1, 1, 8), ink = matte('#17181c'), spark = new T.MeshBasicMaterial({ color: '#ffd768' });
         if (pick === 0) {
           // A fish's head, mouth open, with a comb down the back of it.
@@ -18459,6 +18467,62 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
     globalThis.HushPortrait = portrait;
 
+    // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
+    const shots = new Map(), shotQueue = [];
+    const shotStage = new T.Scene();
+    shotStage.add(new T.HemisphereLight('#fff6e4', '#41566e', 1.7));
+    { const key = new T.DirectionalLight('#fff0d0', 2.6); key.position.set(-2, 5, 3); shotStage.add(key); const rim = new T.DirectionalLight('#8fd0ff', 1.1); rim.position.set(3, 2, -4); shotStage.add(rim); }
+    function snapshot(stage, eye, w, h) {
+      const target = new T.WebGLRenderTarget(w, h);
+      const was = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+      renderer.setRenderTarget(target); renderer.setClearColor('#000000', 0); renderer.clear(); renderer.render(stage, eye);
+      const raw = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, raw);
+      renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); target.dispose();
+      const shot = document.createElement('canvas'); shot.width = w; shot.height = h;
+      const sg = shot.getContext('2d'), image = sg.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const from = ((h - 1 - y) * w + x) * 4, to = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[to + c] = Math.round(255 * Math.pow(raw[from + c] / 255, 1 / 2.2));
+        image.data[to + 3] = raw[from + 3];
+      }
+      sg.putImageData(image, 0, 0);
+      return shot;
+    }
+    function frameOn(root, eye, dir, fill = .8) {
+      const box = new T.Box3(), one = new T.Box3();
+      const walk = (o) => { if (!o.visible) return; if (o.isMesh && o.geometry && !(o.material?.transparent && !o.material.map)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (isFinite(one.min.x) && isFinite(one.max.x)) box.union(one); } o.children.forEach(walk); };
+      root.updateMatrixWorld(true); walk(root);
+      const mid = box.getCenter(new T.Vector3()), far = box.getSize(new T.Vector3()).length() * .5;
+      eye.position.copy(mid).add(dir.clone().normalize().multiplyScalar(far / Math.tan(eye.fov * .5 * Math.PI / 180) * fill));
+      eye.lookAt(mid); eye.near = Math.max(.1, far * .05); eye.far = far * 12; eye.updateProjectionMatrix();
+    }
+    function shootBoat(id, state) {
+      const held = tryBoat, g = skiff.group, parent = g.parent;
+      const keep = [g.position.clone(), g.quaternion.clone(), g.scale.clone()], hidden = [];
+      tryBoat = id; dressBoat(state);
+      g.traverse(o => { if (o.isMesh && o.visible && o.material?.transparent && !o.material.map) { o.visible = false; hidden.push(o); } });
+      shotStage.add(g); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1);
+      const eye = new T.PerspectiveCamera(24, 384 / 264, 1, 4000);
+      frameOn(g, eye, new T.Vector3(.9, .62, 1.6), .5);
+      const shot = snapshot(shotStage, eye, 384, 264);
+      parent.add(g); g.position.copy(keep[0]); g.quaternion.copy(keep[1]); g.scale.copy(keep[2]);
+      hidden.forEach(o => { o.visible = true; });
+      tryBoat = held; dressBoat(state);
+      return shot.toDataURL('image/png');
+    }
+    function developShot(state) {
+      const key = shotQueue.shift();
+      if (!key || shots.has(key)) return;
+      let url = null;
+      try { const [kind, id] = key.split(':'); if (kind === 'boat' && globalThis.HushBoats?.byId[id]) url = shootBoat(id, state); }
+      catch (error) { console.warn('shot', key, error); }
+      shots.set(key, url);
+      if (url && typeof document !== 'undefined') document.querySelectorAll('[data-shot="' + key + '"]').forEach(node => { node.style.background = 'url(' + url + ') center / contain no-repeat'; node.dataset.on = '1'; });
+    }
+    globalThis.HushShot = (key) => { if (shots.has(key)) return shots.get(key); if (!shotQueue.includes(key)) shotQueue.push(key); return null; };
+    globalThis.HushTryBoat = (id) => { tryBoat = id || null; };
+
     function event(e) {
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
@@ -18683,6 +18747,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       skiff.group.rotation.order = 'YXZ';
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
+      if (shotQueue.length && yardOn && yardView > .9) developShot(state);
       dressBoat(state);
       {
         const crew = skiff.crew, wear = state.look || {};
@@ -18727,7 +18792,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
-      if (mountSwim) { const riding = globalThis.HushBoats?.byId[state.boatId]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
+      if (mountSwim) { const riding = globalThis.HushBoats?.byId[shownBoat(state)]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
       if (stacks.length && time > smokeAt) {
         smokeAt = time + .26;
         const puff = smoke.find(item => item.age >= item.life);
@@ -19283,17 +19348,19 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         }
       }
       projector.set(state.port.x, 8, state.port.y).project(camera);
-      if (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02) {
-        const k = 1 / Math.max(Math.abs(projector.x), Math.abs(projector.y));
-        const hx = (projector.x * k * .93 * .5 + .5) * view.width, hy = (-projector.y * k * .90 * .5 + .5) * view.height;
-        overlay.globalAlpha = .55 + Math.sin(time * 1.6) * .15;
-        overlay.strokeStyle = '#f1e2b0';
-        overlay.lineWidth = 1.6;
+      if (!yardOn && (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02 || projector.z > 1)) {
+        const hdx = state.port.x - anchorX, hdz = state.port.y - anchorZ, hd = Math.hypot(hdx, hdz) || 1, ux = hdx / hd, uy = hdz / hd;
+        const hx = view.width * (.5 + ux * .43), hy = view.height * (.5 + uy * .38);
+        overlay.globalAlpha = .32; overlay.fillStyle = '#0c2226';
+        overlay.beginPath(); overlay.arc(hx, hy, 14, 0, TAU); overlay.fill();
+        overlay.globalAlpha = .7 + Math.sin(time * 1.6) * .15;
+        overlay.strokeStyle = '#f1e2b0'; overlay.lineWidth = 1.6; overlay.lineCap = 'round';
         overlay.beginPath();
         overlay.arc(hx, hy - 6, 2.6, 0, TAU);
         overlay.moveTo(hx, hy - 3.4); overlay.lineTo(hx, hy + 7);
         overlay.moveTo(hx - 4, hy); overlay.lineTo(hx + 4, hy);
         overlay.moveTo(hx - 6, hy + 3); overlay.quadraticCurveTo(hx, hy + 10, hx + 6, hy + 3);
+        overlay.moveTo(hx + ux * 19 - uy * 5, hy + uy * 19 + ux * 5); overlay.lineTo(hx + ux * 25, hy + uy * 25); overlay.lineTo(hx + ux * 19 + uy * 5, hy + uy * 19 - ux * 5);
         overlay.stroke();
         overlay.globalAlpha = 1;
       }
@@ -19661,7 +19728,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       for (let i = 0; i < Math.min(4, L.lamps || 0); i++) g += '<circle cx="' + round(a + 2 + i * (len - 4) / 3) + '" cy="' + (y - 4) + '" r="1.300" fill="#ffd76a"/>';
       if (L.eyes) g += '<circle cx="' + (z - 2) + '" cy="' + (y + 2) + '" r="1.400" fill="#ffffff"/>';
       g += '<path d="M2 ' + round(y + deep - 1) + 'q7.500 -3 15 0t15 0 15 0 15 0" stroke="#bfe6dc" stroke-width="1" opacity=".55" fill="none"/>';
-      return '<svg class="hud-drawn" viewBox="0 0 64 44" aria-hidden="true">' + g + '</svg>';
+      const shot = globalThis.HushShot?.("boat:" + b.id);
+      return '<svg class="hud-drawn hud-shot" data-shot="boat:' + attr(b.id) + '"' + (shot ? ' data-on="1" style="background:url(' + shot + ') center / contain no-repeat"' : '') + ' viewBox="0 0 64 44" aria-hidden="true">' + g + '</svg>';
     }
     function figureArt(look = {}) {
       const hat = look.hat || "#efe4c6", scarf = look.scarf || "#e2452c", coat = look.coat || "#27407a";
@@ -21394,6 +21462,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   }
 
   function update(world, hud, dt) {
+    // The hull picked in the shipwright's list stands at the dock while it is looked at.
+    if (globalThis.HushTryBoat) { const pick = (document.querySelector('#hush-hud.hud-docked') && document.querySelector('#hud-yard-main .hud-tile[aria-pressed="true"]')?.dataset.hudId) || ''; globalThis.HushTryBoat(pick.startsWith('boat:') ? pick.slice(5) : null); }
     mount();
     if (!root || !world?.state) return;
     clock += dt || 0;

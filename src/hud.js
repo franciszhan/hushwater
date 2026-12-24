@@ -331,7 +331,8 @@
       for (let i = 0; i < Math.min(4, L.lamps || 0); i++) g += '<circle cx="' + round(a + 2 + i * (len - 4) / 3) + '" cy="' + (y - 4) + '" r="1.300" fill="#ffd76a"/>';
       if (L.eyes) g += '<circle cx="' + (z - 2) + '" cy="' + (y + 2) + '" r="1.400" fill="#ffffff"/>';
       g += '<path d="M2 ' + round(y + deep - 1) + 'q7.500 -3 15 0t15 0 15 0 15 0" stroke="#bfe6dc" stroke-width="1" opacity=".55" fill="none"/>';
-      return '<svg class="hud-drawn" viewBox="0 0 64 44" aria-hidden="true">' + g + '</svg>';
+      const shot = globalThis.HushShot?.("boat:" + b.id);
+      return '<svg class="hud-drawn hud-shot" data-shot="boat:' + attr(b.id) + '"' + (shot ? ' data-on="1" style="background:url(' + shot + ') center / contain no-repeat"' : '') + ' viewBox="0 0 64 44" aria-hidden="true">' + g + '</svg>';
     }
     function figureArt(look = {}) {
       const hat = look.hat || "#efe4c6", scarf = look.scarf || "#e2452c", coat = look.coat || "#27407a";
