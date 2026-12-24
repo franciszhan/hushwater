@@ -286,6 +286,21 @@
     style.textContent = `
       #hud-foe{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:5;pointer-events:none;width:min(420px,44vw);font-family:Georgia,serif;color:#f6ecd2;transition:opacity .35s,transform .35s}
       #hud-foe.off{opacity:0;transform:translateX(-50%) translateY(-10px)}
+      #hud-haul{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:5;pointer-events:none;width:min(460px,48vw);font-family:Georgia,serif;color:#f6ecd2;transition:opacity .3s,transform .3s}
+      #hud-haul.off{opacity:0;transform:translateX(-50%) translateY(-10px)}
+      #hud-haul .top{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;letter-spacing:.04em;text-shadow:0 2px 6px rgba(0,0,0,.6);filter:url(#hush-rough)}
+      #hud-haul .lv{font:700 11px/1 system-ui,sans-serif;padding:3px 7px;border-radius:10px;border:1px solid currentColor}
+      #hud-haul .hp{margin-top:5px;height:9px;border-radius:5px;background:rgba(8,16,20,.6);border:1px solid rgba(244,220,150,.45);overflow:hidden}
+      #hud-haul .hp i{display:block;height:100%;background:linear-gradient(90deg,#b8241a,#e2573f);transition:width .15s}
+      #hud-haul .rope{margin:6px auto 0;width:62%;height:5px;border-radius:4px;background:rgba(8,16,20,.55);overflow:hidden}
+      #hud-haul .rope i{display:block;height:100%;background:#f4d470;transition:width .1s,background .2s}
+      #hud-haul .rope.hot i{background:#ff5a3a}
+      #hud-haul .row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px}
+      #hud-haul .way{width:30px;height:30px;transition:transform .12s linear}
+      #hud-haul .now{font:700 12px/1 system-ui,sans-serif;letter-spacing:.2em;padding:5px 12px;border-radius:14px;background:rgba(10,22,26,.55);border:1px solid rgba(244,236,212,.3);opacity:.55}
+      #hud-haul.open .now{background:#c8241a;border-color:#ffd9a0;opacity:1;animation:haulpulse .3s ease-in-out infinite alternate}
+      #hud-haul.dive .now{opacity:.25}
+      @keyframes haulpulse{from{transform:scale(1)}to{transform:scale(1.14)}}
       #hud-foe .top{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:.05em;text-shadow:0 2px 6px rgba(0,0,0,.6)}
       #hud-foe .lv{font:700 11px/1 system-ui,sans-serif;padding:3px 7px;border-radius:10px;border:1px solid currentColor}
       #hud-foe .crest{width:18px;height:18px}
@@ -376,6 +391,31 @@
       '<div><b>' + safe(base ? found.baseName || found.name : found.name) + '</b><span>' + safe(base ? 'Roost of ' + found.name : (found.captain ? found.captain + ' sails here' : 'Pirates')) + '</span></div>';
     crewCard.classList.add('on');
     crewUntil = now + 5200;
+  }
+  // The haul: what the harpoon holds. Its strength, the strain on the rope, the way it is dragging (sail the other way to wear it,
+  // with it to ease the rope), and a red call when an iron thrown now counts double.
+  let haulBar = null, haulKey = '';
+  function drawHaul(world, hud) {
+    const h = world.state.haul;
+    if (!haulBar) {
+      haulBar = document.createElement('div'); haulBar.id = 'hud-haul'; haulBar.className = 'off';
+      haulBar.innerHTML = '<div class="top"></div><div class="hp"><i></i></div><div class="rope"><i></i></div><div class="row"><svg class="way" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(10,22,26,.55)" stroke="rgba(244,236,212,.4)"/><path d="M15 5l6 9h-4v9h-4v-9H9Z" fill="#f4d470"/></svg><span class="now">STRIKE</span></div>';
+      document.body.appendChild(haulBar);
+    }
+    const on = Boolean(h) && !hud?.isPaused?.();
+    haulBar.classList.toggle('off', !on);
+    if (!h) return;
+    const key = h.id + ':' + h.level;
+    if (key !== haulKey) { haulKey = key; haulBar.querySelector('.top').innerHTML = '<span>' + String(h.name || '').replace(/[&<>]/g, '') + '</span><span class="lv">Lv ' + (h.level | 0) + '</span>'; }
+    haulBar.querySelector('.hp i').style.width = Math.max(0, Math.min(100, h.hp / Math.max(1, h.maxHp) * 100)) + '%';
+    const rope = haulBar.querySelector('.rope');
+    rope.firstChild.style.width = Math.round(Math.min(1, h.rope || 0) * 100) + '%';
+    rope.classList.toggle('hot', (h.rope || 0) > .7);
+    haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
+    haulBar.classList.toggle('dive', Boolean(h.dive));
+    // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
+    const p = h.pull || [0, -1];
+    haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
   function drawEncounters(world, hud) {
     mountExtra();
@@ -474,6 +514,7 @@
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);
+    drawHaul(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };

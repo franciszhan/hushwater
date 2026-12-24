@@ -6134,6 +6134,31 @@ three/build/three.module.js:
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
+  // ---- the harpoon haul ---------------------------------------------------------------------------------------------
+  // The iron holds in a heavy animal and the animal runs with the boat in tow (`state.haul`). More irons wear it
+  // down; the boat sailed against the pull slows it and doubles every iron, at the cost of the rope.
+  //   HAUL_COOL      seconds between irons
+  //   HAUL_ROPE      how far ahead of the boat the animal is held
+  //   HAUL_OPEN      seconds after a sprint ends in which an iron is a crit
+  //   HAUL_YANK      seconds a dash against the pull stops it for
+  //   HAUL_SLOW      share of the drag taken off by sailing squarely against it
+  //   HAUL_PHASES    what each phase does: share of its top drag, rope strain a second while the boat pulls against
+  //                  it, and how fast pulling against it wears its wind
+  const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
+  const HAUL_EASE = 0.3, HAUL_SLACK = 0.06, HAUL_DIVE = 0.25, HAUL_SIZE = 70;
+  const HAUL_PHASES = {
+    surge: { drag: 1, strain: 0.26, wear: 1.5 },
+    tire: { drag: 0.3, strain: 0.07, wear: 1 },
+    dive: { drag: 0.65, strain: 0.16, wear: 0.5 },
+    stun: { drag: 0, strain: 0.03, wear: 1 },
+    ram: { drag: 0, strain: 0.03, wear: 0 },
+  };
+  // One iron from a boat of this level with this gun tier, before the level rule and what the boat is doing.
+  const haulIron = (level, tier) => (8 + 2 * level) * (1 + 0.05 * (tier - 1));
+  // How many plain irons it takes: by its size, half as many again for a legend, a third more for an alpha.
+  const haulIrons = (data, item) => clamp(30 + (item?.size || data.size) / 8, 36, 80) * (data.legend ? 1.5 : data.rare ? 1.15 : 1) * (item?.age === "alpha" ? 1.3 : item?.age === "baby" ? 0.6 : 1);
+  // Its top drag, units a second: by size and by how far it is above the boat's level.
+  const haulDrag = (data, item, gap) => clamp(60 + (item?.size || data.size) * 0.18 + Math.min(10, gap) * 4, 60, 140);
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
   const species = { ...legacySpecies, ...fauna, ...legends };
@@ -6903,7 +6928,7 @@ three/build/three.module.js:
       combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "slam", "sweep"], ["rain", "slam"], ["sweep", "rain"]]] },
     // White serpent: it lunges through the boat, coils a ring round it and shuts it, and breathes a white line.
     keptone: { lair: "gate", water: ["ice", "volcano", "canyon", "kelp", "reef"], ring: 2, secs: 100, pace: 96, keep: 250, far: "charge",
-      moves: { charge: { width: 92, warn: 1.25 }, ring: { closing: true, radius: 250, width: 50, warn: 1.4, live: 1.5, harm: 0.28 }, beam: { length: 660, width: 60, warn: 1.2, harm: 0.3 } },
+      moves: { charge: { width: 88, warn: 1.4, harm: 0.3 }, ring: { closing: true, radius: 250, width: 50, warn: 1.5, live: 1.5, harm: 0.26 }, beam: { length: 660, width: 58, warn: 1.35, harm: 0.28 } },
       combos: [[["charge"], ["ring"]], [["charge", "charge"], ["ring", "beam"], ["beam", "charge"]], [["charge", "beam", "charge"], ["ring", "charge"], ["beam", "ring", "beam"]]] },
     // City machine: a turning lamp that burns, a piston foot, and mortars.
     custodian: { lair: "metropolis", water: ["trench", "current"], ring: 2, secs: 105, pace: 22, keep: 260, far: "beam",
@@ -6951,7 +6976,7 @@ three/build/three.module.js:
     BOSSES[id].combos[0] = [first, second, [first[0], second[0]]];
   }
   // What it says when a mark lands on the hull.
-  const BLOW_TEXT = { slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
+  const BLOW_TEXT = { haul: "turned on the rope and rammed the hull", slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
   const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
   // A boss is as strong as the water it sleeps in: five levels over the danger of the place, never under 14.
   const bossLevelAt = (biome, far) => clamp(Math.round(dangerAt(biome, far)) + 5, 14, MAX_LEVEL);
@@ -7311,7 +7336,7 @@ three/build/three.module.js:
           const a = home + bend, points = [3, 2, 1].map((n) => ({ x: lair.x + Math.cos(a) * TRIAL_STEP * n, y: lair.y + Math.sin(a) * TRIAL_STEP * n }));
           if (points.some((p) => Math.hypot(p.x, p.y) < 2600 || others.some(([other, least]) => Math.hypot(other.x - p.x, other.y - p.y) < least))) continue;
           const id = "sea:" + key + "/trial";
-          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 6 + n * 2, 6, MAX_LEVEL),
+          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 4 + n, 6, MAX_LEVEL),
             ...chiefPick(biomeAt(p.x, p.y), hash(i * 137 + n, j * 139 - n, seed ^ 81107), hash(i * 149 - n, j * 151 + n, seed ^ 81109)) }));
           const name = "The " + SEA_FIRST[Math.floor(hash(i * 157 + 4, j * 163 - 4, seed ^ 81119) * SEA_FIRST.length)] + " " + TRIAL_LAST[Math.floor(hash(i * 167 - 5, j * 173 + 5, seed ^ 81131) * TRIAL_LAST.length)];
           return { id, sea: key, x: points[1].x, y: points[1].y, angle: a + Math.PI, name, stages, boss: lair.boss, bossId: lair.bossId, lair: { x: lair.x, y: lair.y } };
@@ -7598,6 +7623,8 @@ three/build/three.module.js:
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
       // The tug of war once something strong is hooked (see `startReel`). Never saved.
       reel: null,
+      // The harpoon haul (see `startHaul`). Never saved.
+      haul: null,
       // What the sea is doing just now (see `maintainEvents`), the sky over the boat, and how rough it is (0..1).
       event: null, storm: 0, weather: { kind: "clear", amount: 0, storm: 0, wind: [0.2, 0] },
       // Hull repairs owed to the boat by The Kettle & Shell.
@@ -8240,6 +8267,17 @@ three/build/three.module.js:
       const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
+      // On the iron: it swims for its place at the end of the rope, the way it is dragging (see `maintainHaul`).
+      if (state.haul?.id === item.id) {
+        const haul = state.haul, px = boat.x + haul.pull[0] * haul.length, py = boat.y + haul.pull[1] * haul.length, off = Math.hypot(px - item.x, py - item.y);
+        item.hide = item.nap = item.alarm = 0;
+        item.buried = 0;
+        item.act = haul.phase === "ram" ? "charge" : "flee";
+        if (haul.phase === "ram") swim(item, Math.atan2(boat.y - item.y, boat.x - item.x), 0, dt, 5, 8);
+        else if (off > 6) swim(item, Math.atan2(py - item.y, px - item.x), Math.min(400, off * 5 + haul.speed), dt, 6, 8);
+        else swim(item, Math.atan2(haul.pull[1], haul.pull[0]), haul.speed, dt, 6, 8);
+        return;
+      }
       if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
         const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
         if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
@@ -8431,7 +8469,7 @@ three/build/three.module.js:
       const boat = state.boat;
       if (item.mark === "stormfed" && state.time >= (item.boltAt || 0) && state.wrecked <= 0 && distance(item, boat) < 520) {
         item.boltAt = state.time + 3.2 + chance(item) * 1.6;
-        const lead = 0.9, harm = Math.max(1, Math.round(kitAt(item.level || 1).hull * 0.07 * levelEdge(item.level || 1, state.level).harm));
+        const lead = 1.1, harm = Math.max(1, Math.round(kitAt(item.level || 1).hull * 0.07 * levelEdge(item.level || 1, state.level).harm));
         hazard(item, "bolt", "circle", { x: boat.x + boat.vx * lead, y: boat.y + boat.vy * lead, radius: 62, warn: 1.1, live: 0.25, harm, name: item.name, mark: "stormfed" });
       }
       if (item.mark === "tidebound" && state.time >= (item.tideAt || 0) && distance(item, boat) < 340) {
@@ -8706,8 +8744,8 @@ three/build/three.module.js:
           signal("guard", (mate.pet ? mate.pet.name : species[mate.species].name) + " took the blow", { species: mate.species, pet: mate.pet?.id, x: boat.x, y: boat.y, kind: h.kind, from: h.species });
           continue;
         }
-        damage(h.harm, { species: h.species }, h.kind === "bolt" ? "Lightning struck the boat" : (h.name || the(species[h.species])) + " " + (BLOW_TEXT[h.kind] || "struck the hull"),
-          h.mark ? "mark" : owner.chief ? "chief" : "boss");
+        damage(h.harm, { species: h.species }, h.kind === "bolt" ? "Lightning struck the boat" : (h.name || the(species[h.species])) + " " + (BLOW_TEXT[h.blow] || BLOW_TEXT[h.kind] || "struck the hull"),
+          h.blow || (h.mark ? "mark" : owner.chief ? "chief" : "boss"));
       }
       state.hazards = state.hazards.filter((h) => !h.gone && h.t < h.warn + h.live);
     }
@@ -9268,7 +9306,8 @@ three/build/three.module.js:
         }
         if (!item.engaged) {
           // It turns on a boat that lingers close, unless it is shut in, far beneath notice, or far above caring.
-          const minded = !item.sealed && state.wrecked <= 0 && over < THREAT_RED && over > -THREAT_UNDER && item.shown > 0.3;
+          // (One that holds a stage of a gauntlet turns on any boat: that is what it is there for.)
+          const minded = !item.sealed && state.wrecked <= 0 && (item.trial ? true : over < THREAT_RED && over > -THREAT_UNDER) && item.shown > 0.3;
           item.watch = clamp((item.watch || 0) + (minded && range < CHIEF_WAKE ? dt / 1.4 : -dt / 2), 0, 1);
           if (item.watch >= 1) wakeChief(item, "near");
           if (!item.engaged) continue;
@@ -9372,6 +9411,7 @@ three/build/three.module.js:
       // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (item.chief && (item.engaged || item.downed)) goal = 1;
+      else if (state.haul?.id === item.id) goal = state.haul.dive ? 0.2 : 1;
       else if (state.line?.targetId === item.id || state.reel?.id === item.id || item.ram) goal = 1;
       // Lamp oil shows what is down within its pool of light; chum brings what it has called all the way up.
       else if (!item.leaving && (item.lured > state.time || (lampOn && distance(item, state.boat) < lampOn))) goal = 1;
@@ -9439,7 +9479,7 @@ three/build/three.module.js:
         }
       }
       maintainBoss(dt);
-      state.dockAt = dockSpot();
+      state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainSightings();
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
@@ -9636,6 +9676,13 @@ three/build/three.module.js:
       burst.t = DASH_SECONDS;
       burst.max = burst.cool = dashCooldown();
       signal("dash", "", { x: boat.x, y: boat.y, angle: burst.angle, seconds: DASH_SECONDS, cool: burst.cool });
+      // Thrown against a hauled animal's pull, it is a yank on the rope: the sprint (or the dive) stops dead.
+      const haul = state.haul;
+      if (haul && (haul.phase === "surge" || haul.phase === "dive") && Math.cos(burst.angle) * haul.pull[0] + Math.sin(burst.angle) * haul.pull[1] < -0.5) {
+        haulPhase(haul, "stun", HAUL_YANK);
+        haul.wind = Math.max(0, haul.wind - 0.15);
+        haul.rope = Math.min(0.98, haul.rope + 0.06);
+      }
       return true;
     }
     // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
@@ -9648,6 +9695,7 @@ three/build/three.module.js:
       let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
+      if (state.haul) speed *= HAUL_SAIL;
       fightSpeed = speed;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
       const norm = Math.max(1, Math.hypot(dx, dy));
@@ -9730,6 +9778,11 @@ three/build/three.module.js:
         pullX += state.reel.pull[0] * lean;
         pullY += state.reel.pull[1] * lean;
       }
+      // An animal on the iron tows the boat the way it is running.
+      if (state.haul) {
+        pullX += state.haul.pull[0] * state.haul.speed;
+        pullY += state.haul.pull[1] * state.haul.speed;
+      }
       const stepX = (boat.vx + state.drift.x + pullX + (pushing ? 26 : 0)) * dt;
       const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
       let newX = boat.x + stepX;
@@ -9770,6 +9823,7 @@ three/build/three.module.js:
       maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
       maintainReel(dt);
+      maintainHaul(dt);
       maintainEvents(dt);
       maintainWeather(dt);
       const docked = atPort();
@@ -9842,6 +9896,8 @@ three/build/three.module.js:
 
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
     function harpoon(x, y) {
+      // With something already on the iron, another throw is another iron in it.
+      if (state.haul) return strike();
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.level < HARPOON_LEVEL) return refuse("The harpoon comes at level " + HARPOON_LEVEL);
       if (state.time < harpoonAt) return false;
@@ -9862,26 +9918,148 @@ three/build/three.module.js:
       }
       const data = species[best.species];
       if (best.chief) return hookChief(best);
-      if (!heavy(data)) {
+      // Heavy animals, legends, and anything of a fair size that is above the boat's level: the iron holds, and the
+      // animal runs with the boat in tow. Anything else is rod or net work.
+      const level = best.level || data.level || 1;
+      if (!heavy(data) && !data.legend && !(level > state.level && best.size >= HAUL_SIZE)) {
         scare(best, 2.4);
         signal("escape", "Too small for a harpoon. Use the rod or the net.", { x: best.x, y: best.y, species: best.species, reason: "missed" });
         return true;
       }
-      const rod = state.equippedRod, under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck + perks().luck + huntLuck(best)) * Math.pow(0.3, under), 0.02, 0.97);
-      if (random() >= probability) {
-        if (under > 0 && data.fierce) damage(5 + data.fierce * 5, best, "The " + data.name + " turned on the boat");
-        scare(best, 3);
-        signal("escape", under > 0 ? "It tore the harpoon out. This one needs a higher level." : "The harpoon glanced off", { x: best.x, y: best.y, species: best.species, reason: under > 0 ? "outmatched" : "slip" });
+      return startHaul(best);
+    }
+
+    // ---- the haul ------------------------------------------------------------------------------------------------
+    // `state.haul` = { id, species, name, level, gap, hp, maxHp, pull: [x, y] (unit: the way it drags), rope (0..1: at
+    // 1 it parts), speed (how fast it is towing the boat now), t (seconds so far), hits, crits, rage (0..1: a fierce
+    // one rams at 1), open (an iron now is a crit), phase ('surge' | 'tire' | 'dive' | 'stun' | 'ram'), dive (irons
+    // miss), wind (1..0: how fresh it is), against (the boat is pulling against it), cool (1..0 until the next iron),
+    // length (the rope), x, y (where the animal is) }.
+    function startHaul(target) {
+      const data = species[target.species], boat = state.boat, level = target.level || data.level || 1;
+      rouse(target);
+      const gap = Math.max(0, level - state.level), under = Math.max(0, data.requiredRod - state.equippedRod);
+      // (A quarter more in it for each rod rank the boat is short of what it needs.)
+      const maxHp = Math.round(haulIron(level, kitAt(level).gun) * haulIrons(data, target) * (1 + 0.25 * under));
+      const away = Math.atan2(target.y - boat.y, target.x - boat.x);
+      state.line = state.reel = null;
+      state.haul = { id: target.id, species: target.species, name: target.name || data.name, level, gap, hp: maxHp, maxHp, pull: [Math.cos(away), Math.sin(away)], rope: 0, speed: 0, t: 0,
+        hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: 1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
+        // (its own: seconds left of this phase and spent in it, the bearing it is on and the one it is turning to, its top drag)
+        left: 1.4 + random() * 0.8, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0 };
+      state.seen[target.species] = true;
+      signal("haul", (target.name || the(data)) + " is on the iron. Strike again, and sail against it when it tires.",
+        { stage: "start", id: target.id, species: target.species, name: state.haul.name, level, hp: maxHp, maxHp, pull: [...state.haul.pull], x: target.x, y: target.y });
+      return true;
+    }
+    function haulPhase(haul, phase, seconds) {
+      haul.phase = phase;
+      haul.left = seconds;
+      haul.spent = 0;
+      haul.dive = phase === "dive";
+      signal("haul", "", { stage: phase, id: haul.id, pull: [Math.cos(haul.want), Math.sin(haul.want)], seconds, x: haul.x, y: haul.y });
+    }
+    // What it does next. A sprint ends in a tired stretch (the first HAUL_OPEN seconds of it are the opening); after
+    // that it turns and sprints again, or now and then dives first; a yank or a ram ends in a tired stretch too.
+    function nextHaulPhase(haul) {
+      const turned = () => { haul.want = haul.heading + (0.7 + random() * 1.2) * (random() < 0.5 ? -1 : 1); };
+      if (haul.phase === "surge" || haul.phase === "stun" || haul.phase === "ram") {
+        if (haul.phase === "ram") haul.rage = 0;
+        return haulPhase(haul, "tire", 1.2 + random() * 0.6 + (1 - haul.wind) * 1.0);
+      }
+      if (haul.phase === "tire" && random() < HAUL_DIVE) { turned(); return haulPhase(haul, "dive", 1.2 + random() * 0.8); }
+      if (haul.phase === "tire") turned();
+      haulPhase(haul, "surge", (1.2 + random()) * (0.6 + 0.4 * haul.wind));
+    }
+    function maintainHaul(dt) {
+      const haul = state.haul;
+      if (!haul) return;
+      const target = entities.get(haul.id), boat = state.boat, data = species[haul.species];
+      if (state.wrecked > 0 || state.sinking) return void endHaul(false, "wrecked", "");
+      if (!visible(target)) return void endHaul(false, "gone", "It tore free and is gone");
+      haul.t += dt;
+      haul.cool = Math.max(0, haul.cool - dt / HAUL_COOL);
+      haul.left -= dt;
+      if (haul.left <= 0) nextHaulPhase(haul);
+      haul.spent += dt;
+      // It comes round to its new bearing; it does not snap to it.
+      const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
+      haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
+      haul.pull = [Math.cos(haul.heading), Math.sin(haul.heading)];
+      // The tug of war: how squarely the boat's own way is set against the pull.
+      const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
+      const along = moving ? (boat.vx * haul.pull[0] + boat.vy * haul.pull[1]) / speed : 0;
+      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
+      const rule = HAUL_PHASES[haul.phase];
+      haul.against = grip > 0.5;
+      haul.open = haul.phase === "tire" && haul.spent <= HAUL_OPEN;
+      haul.speed = haul.top * rule.drag * (0.55 + 0.45 * haul.wind) * (1 - HAUL_SLOW * grip);
+      // The rope: pulling against it loads it (most of all against a sprint), going with it eases it.
+      if (grip > 0) haul.rope += dt * grip * rule.strain * (1 + 0.04 * Math.min(10, haul.gap));
+      else haul.rope -= dt * (along > 0.3 ? HAUL_EASE : HAUL_SLACK);
+      haul.rope = clamp(haul.rope, 0, 1);
+      haul.wind = clamp(haul.wind + dt * (grip > 0 ? -0.1 * grip * rule.wear : 0.02), 0, 1);
+      haul.x = target.x;
+      haul.y = target.y;
+      // A fierce one works itself up, turns on the rope and comes for the hull: a line on the water says where.
+      if (haul.fierce && haul.phase !== "ram" && haul.phase !== "stun") {
+        haul.rage = Math.min(1, haul.rage + dt * (0.04 + 0.02 * haul.fierce));
+        if (haul.rage >= 1) {
+          const range = distance(target, boat), warn = 1.1;
+          haulPhase(haul, "ram", warn + 0.4);
+          hazard(target, "charge", "line", { x: target.x, y: target.y, angle: Math.atan2(boat.y - target.y, boat.x - target.x), length: range + 150, width: 64 + Math.min(60, target.size * 0.12), warn, live: 0.3,
+            harm: Math.max(1, Math.round(kitAt(haul.level).hull * (0.1 + 0.03 * haul.fierce) * levelEdge(haul.level, state.level).harm)), name: target.name || the(data), blow: "haul" });
+        }
+      }
+      if (haul.rope >= 1) {
+        endHaul(false, "parted", "The rope parted" + (haul.gap > 0 ? ". It is " + haul.gap + (haul.gap === 1 ? " level" : " levels") + " above you." : ""));
+        if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
+      }
+    }
+    // Another iron. A dive makes it miss; thrown as a sprint ends it is a crit; thrown while the boat pulls against
+    // the animal it counts double.
+    function strike() {
+      const haul = state.haul;
+      if (!haul || haul.cool > 0 || state.wrecked > 0) return false;
+      const target = entities.get(haul.id), boat = state.boat;
+      if (!target) return false;
+      haul.cool = 1;
+      if (haul.dive) {
+        signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 0, hp: haul.hp, crit: false, against: false, miss: true });
         return true;
       }
-      // A weak one comes straight in. A strong one is on the harpoon line now, and has to be fought like any other.
-      if (!reelPlan(best, rod).fight) { rouse(best); return land(best, 0.8); }
-      state.line = { x: best.x, y: best.y, phase: "towing", depth: 0.48, elapsed: 0, targetId: best.id, species: best.species, bait: "none", rod, harpoon: true, biteAt: 0, biteWindow: 0 };
-      return startReel(best, 0.8, rod);
+      const crit = haul.open, against = haul.against;
+      const dealt = Math.max(1, Math.round(haulIron(state.level, state.gear.cannon) * (1 + perks().damage) * levelEdge(haul.level, state.level).gun * (against ? HAUL_AGAINST : 1) * (crit ? HAUL_CRIT : 1)));
+      haul.hp = Math.max(0, haul.hp - dealt);
+      haul.hits++;
+      if (crit) haul.crits++;
+      if (haul.fierce) haul.rage = Math.min(1, haul.rage + 0.02);
+      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: dealt, hp: haul.hp, crit, against, miss: false });
+      if (haul.hp <= 0) {
+        state.hazards = state.hazards.filter((h) => h.from !== target.id);
+        endHaul(true, "landed", "");
+        land(target, 0.8);
+      }
+      return true;
+    }
+    function endHaul(won, reason, message) {
+      const haul = state.haul;
+      if (!haul) return false;
+      const target = entities.get(haul.id);
+      state.haul = null;
+      if (target && !won) {
+        state.hazards = state.hazards.filter((h) => h.from !== target.id);
+        // It stays where the fight left it instead of swimming all the way home; a rare one is not seen again.
+        target.baseX = target.goalX = target.x;
+        target.baseY = target.goalY = target.y;
+        if (species[haul.species].rare) mark(target); else { target.restUntil = state.time + 3; scare(target, 3); }
+      }
+      signal("haulEnd", message, { won, reason, id: haul.id, species: haul.species, name: haul.name, level: haul.level, seconds: Math.round(haul.t * 10) / 10, hits: haul.hits, crits: haul.crits, x: haul.x, y: haul.y });
+      return true;
     }
 
     function net(x, y) {
+      if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.level < NET_LEVEL) return refuse("The fishing net comes at level " + NET_LEVEL);
       if (state.net || state.time < netAt) return false;
@@ -9963,7 +10141,7 @@ three/build/three.module.js:
       }
       state.digSite = site;
       state.digging = null;
-      if (!site || !held || state.wrecked > 0) return;
+      if (!site || !held || state.wrecked > 0 || state.haul) return;
       const threat = state.boss?.active || state.shots.some((shot) => shot.enemy) ||
         state.creatures.some((item) => item.visible && species[item.species].hostile && item.alert && distance(item, boat) < 420);
       if (threat || Math.hypot(boat.vx, boat.vy) > 45) {
@@ -10450,7 +10628,7 @@ three/build/three.module.js:
         if (state.time < eventAt) return;
         // Not at a mooring, not in the home shallows, not in a fight, not with a fish on, not before the rod is learned.
         eventAt = state.time + 15;
-        if (state.wrecked > 0 || state.sinking || state.reel || state.boss || state.level < 2 || atPort() || Math.hypot(boat.x, boat.y) < 700) return;
+        if (state.wrecked > 0 || state.sinking || state.reel || state.haul || state.boss || state.level < 2 || atPort() || Math.hypot(boat.x, boat.y) < 700) return;
         if (!startEvent()) return;
         eventAt = Infinity;
         return;
@@ -10583,6 +10761,7 @@ three/build/three.module.js:
     }
 
     function cast(x, y) {
+      if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
       const target = chooseTarget(x, y);
@@ -11240,7 +11419,13 @@ three/build/three.module.js:
           state.look[part] = colour;
           return true;
         }
+        case "strike":
+          return strike();
+        case "cut":
+          return endHaul(false, "cut", "You cut the rope");
         case "setTool":
+          // (Not with something on the iron.)
+          if (state.haul) return false;
           state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
         case "useBoat":
@@ -11343,7 +11528,7 @@ three/build/three.module.js:
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, itemCount, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -11375,7 +11560,8 @@ three/build/three.module.js:
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
-    rules: { BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+    haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
+    rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),
@@ -19905,6 +20091,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 //   Model space: Y up, bow toward +X, waterline at y = 0, sizes in game units (the player's boat is about 40 long).
 //   s = { time, speed, turn, hp 0..1, firing 0..1, sinking 0..1, alert, wind: [x, z] (world; turned by group.rotation.y) }, all optional.
 //   opts.material(m): solid materials are passed through it (the hull paint and the cloth); glowing ones never are.
+//   opts.crew = { name, colors: [main, trim, sail], emblem: skull gull anchor eel sun hand crab key eye thorn, pattern: plain stripes halves
+//   quarter border chevron }: the ship wears the crew's colours and flies its flag; without it the ship picks its own from the seed.
+//   HushShips.flag(crew, width = 96, height = 64) -> PNG data URL of that flag for the interface, or null where there is no canvas.
 //   Extras beyond the contract: s.side (-1 port, 1 starboard) makes only that broadside fire; opts.plain skips the painted
 //   canvas (cloth keeps vertex colours, as it does under Node); the returned object also has info() for counting.
 //   The ship rocks, heels, lists and sinks inside its own group, so the caller only sets group.position and rotation.y.
@@ -19967,6 +20156,135 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
     g.restore();
   }
+  // ---- crews -----------------------------------------------------------------------------------------------------
+  // opts.crew = { name, colors: [main, trim, sail], emblem, pattern }. A crewed ship wears those colours and flies that flag.
+  const SIGILS = ['skull', 'gull', 'anchor', 'eel', 'sun', 'hand', 'crab', 'key', 'eye', 'thorn'];
+  const PATTERNS = ['plain', 'stripes', 'halves', 'quarter', 'border', 'chevron'];
+  const hexOf = v => { const m = typeof v === 'string' && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim()); return m ? '#' + (m[1].length === 3 ? m[1].replace(/./g, c => c + c) : m[1]).toLowerCase() : null; };
+  const rgbOf = hex => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+  const lightness = hex => { const c = rgbOf(hex); return c[0] * .299 + c[1] * .587 + c[2] * .114; };
+  const apart = (a, b) => { const x = rgbOf(a), y = rgbOf(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  function crewOf(crew) {
+    if (!crew || typeof crew !== 'object') return null;
+    const c = Array.isArray(crew.colors) ? crew.colors : [], main = hexOf(c[0]) || P.blood, light = lightness(main) > .5;
+    const trim = hexOf(c[1]) || (light ? P.pitch : P.bone), sail = hexOf(c[2]) || P.canvas, sailLight = lightness(sail) > .5;
+    return { name: String(crew.name || crew.short || ''), main, trim, sail, sailLight, emblem: SIGILS.includes(crew.emblem) ? crew.emblem : 'skull', pattern: PATTERNS.includes(crew.pattern) ? crew.pattern : 'plain',
+      ink: light ? P.pitch : P.bone,                                          // the ink that reads on the main colour
+      sailInk: sailLight ? '#231a18' : P.bone,                                // and on the sail
+      band: apart(main, sail) > .3 ? main : trim };                           // what to paint on a sail so that it shows
+  }
+  // The ten crew emblems: one bold shape each, cut on a pad of its own (so holes show whatever cloth lies under) and stamped on.
+  let pad = null;
+  function sigil(g, kind, cx, cy, r, ink) {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const m = g.getTransform ? g.getTransform() : null, k = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1 : 1, N = clamp(Math.ceil(r * k * 2.6) + 2, 24, 640);
+    if (!pad) pad = document.createElement('canvas');
+    pad.width = pad.height = N;
+    const c = pad.getContext('2d');
+    c.setTransform(N / 2.6, 0, 0, N / 2.6, N / 2, N / 2); c.fillStyle = c.strokeStyle = ink; c.lineCap = c.lineJoin = 'round';
+    const cut = on => { c.globalCompositeOperation = on ? 'destination-out' : 'source-over'; };
+    const disc = (x, y, rx, ry = rx, turn = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, turn, 0, TAU); c.fill(); };
+    const poly = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
+    const line = (w, ...pts) => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+    if (kind === 'skull') {
+      disc(0, -.2, .7, .64); poly([[-.44, .1], [.44, .1], [.38, .84], [-.38, .84]]);
+      cut(true); for (const s of [-1, 1]) disc(s * .29, -.16, .2, .23, s * .25); poly([[0, .1], [.12, .36], [-.12, .36]]);
+      for (const x of [-.19, 0, .19]) line(.07, [x, .6], [x, .9]);
+      cut(false);
+    } else if (kind === 'gull') {
+      for (const s of [-1, 1]) {
+        c.beginPath(); c.moveTo(0, .02); c.bezierCurveTo(s * .2, -.6, s * .66, -.78, s * 1.1, -.16);
+        c.quadraticCurveTo(s * .72, -.42, s * .44, -.2); c.quadraticCurveTo(s * .24, .02, s * .14, .4); c.lineTo(0, .4); c.closePath(); c.fill();
+      }
+      disc(0, .2, .18, .36); poly([[-.15, .46], [.15, .46], [.27, .84], [0, .68], [-.27, .84]]); disc(0, -.14, .17);
+    } else if (kind === 'anchor') {
+      c.lineWidth = .13; c.beginPath(); c.arc(0, -.8, .17, 0, TAU); c.stroke();
+      line(.21, [0, -.62], [0, .8]); line(.19, [-.44, -.4], [.44, -.4]);
+      c.lineWidth = .21; c.beginPath(); c.arc(0, .1, .7, PI * .07, PI * .93); c.stroke();
+      for (const s of [-1, 1]) poly([[s * 1.02, .42], [s * .74, -.14], [s * .42, .36]]);
+    } else if (kind === 'eel') {
+      const at = t => t < .5 ? [.42 * Math.cos(-.5 - t * 2 * 4.21), -.4 + .42 * Math.sin(-.5 - t * 2 * 4.21)] : [.42 * Math.cos(-PI / 2 + (t - .5) * 2 * 4.3), .44 + .42 * Math.sin(-PI / 2 + (t - .5) * 2 * 4.3)];
+      for (let i = 0; i <= 90; i++) { const t = i / 90, p = at(t); disc(p[0], p[1], lerp(.235, .05, Math.pow(t, 1.3))); }
+      const h = at(0); disc(h[0] + .1, h[1] + .17, .33, .22, 1.07);
+      cut(true); disc(h[0] + .03, h[1] + .22, .065); poly([[h[0] + .29, h[1] + .48], [h[0] + .4, h[1] + .26], [h[0] + .13, h[1] + .14]]); cut(false);
+    } else if (kind === 'sun') {
+      disc(0, 0, .47);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; poly([[Math.cos(a - .2) * .6, Math.sin(a - .2) * .6], [Math.cos(a) * 1.04, Math.sin(a) * 1.04], [Math.cos(a + .2) * .6, Math.sin(a + .2) * .6]]); }
+    } else if (kind === 'hand') {
+      c.beginPath(); c.moveTo(-.42, .08); c.lineTo(.42, .08); c.lineTo(.38, .58); c.quadraticCurveTo(.3, .95, 0, .95); c.quadraticCurveTo(-.3, .95, -.38, .58); c.closePath(); c.fill();
+      [[-.31, -.5, -.56], [-.1, -.17, -.9], [.11, .17, -.92], [.31, .5, -.66]].forEach(([x0, x1, y]) => line(.18, [x0, .2], [x1, y]));
+      line(.2, [.34, .56], [.86, .1]);
+    } else if (kind === 'crab') {
+      disc(0, .22, .54, .36);
+      for (const s of [-1, 1]) {
+        line(.15, [s * .4, .06], [s * .8, -.16], [s * .7, -.44]); disc(s * .64, -.62, .3, .27);
+        for (let i = 0; i < 3; i++) line(.1, [s * .4, .26 + i * .08], [s * .8, .14 + i * .22], [s * 1.02, .4 + i * .24]);
+        line(.08, [s * .16, -.08], [s * .2, -.3]); disc(s * .2, -.34, .09);
+      }
+      cut(true); for (const s of [-1, 1]) poly([[s * .62, -.56], [s * .3, -1.02], [s * .6, -1.06]]); cut(false);
+    } else if (kind === 'key') {
+      c.rotate(PI / 4);
+      c.lineWidth = .23; c.beginPath(); c.arc(0, -.6, .3, 0, TAU); c.stroke();
+      line(.24, [0, -.28], [0, .9]); poly([[0, .4], [.48, .4], [.48, .62], [0, .62]]); poly([[0, .74], [.38, .74], [.38, 1.02], [0, 1.02]]);
+    } else if (kind === 'eye') {
+      c.beginPath(); c.moveTo(-1.04, .1); c.quadraticCurveTo(0, -.92, 1.04, .1); c.quadraticCurveTo(0, 1.12, -1.04, .1); c.fill();
+      cut(true); disc(0, .1, .37); cut(false); disc(0, .1, .2);
+      line(.11, [0, -.56], [0, -.92]); for (const s of [-1, 1]) line(.11, [s * .44, -.44], [s * .64, -.76]);
+    } else {
+      const at = t => { const u = 1 - t; return [u * u * u * -.84 + 3 * u * u * t * -.1 + 3 * u * t * t * -.1 + t * t * t * .8, u * u * u * .86 + 3 * u * u * t * .5 + 3 * u * t * t * -.4 + t * t * t * -.84]; };
+      c.lineWidth = .23; c.beginPath(); for (let i = 0; i <= 24; i++) { const p = at(i / 24); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.stroke();
+      [.14, .32, .5, .68, .86].forEach((t, i) => {
+        const p = at(t), q = at(t + .02), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, s = i % 2 ? 1 : -1, nx = -ty * s, ny = tx * s;
+        poly([[p[0] - tx * .2, p[1] - ty * .2], [p[0] + tx * .17, p[1] + ty * .17], [p[0] + nx * .6 + tx * .22, p[1] + ny * .6 + ty * .22]]);
+      });
+    }
+    g.drawImage(pad, cx - r * 1.3, cy - r * 1.3, r * 2.6, r * 2.6);
+  }
+  // A crew's flag: the pattern in its two colours, the emblem on the main colour, a little wear. The hoist is on the left.
+  function paintFlag(g, w, h, C, r, o = {}) {
+    let ex = .5, er = .36;
+    const round = k => { g.fillStyle = C.main; g.beginPath(); g.arc(w * .5, h * .5, h * k, 0, TAU); g.fill(); };
+    g.fillStyle = C.main; g.fillRect(0, 0, w, h); g.fillStyle = C.trim;
+    if (C.pattern === 'stripes') { for (const k of [1, 3]) g.fillRect(0, Math.round(k * h / 5), w, Math.round(h / 5)); round(.4); er = .31; }
+    else if (C.pattern === 'halves') { g.fillRect(w * .5, 0, w * .5, h); ex = .25; er = .29; }
+    else if (C.pattern === 'quarter') { g.fillRect(w * .5, 0, w * .5, h * .5); g.fillRect(0, h * .5, w * .5, h * .5); round(.41); er = .31; }
+    else if (C.pattern === 'border') { const b = h * .15; g.fillRect(0, 0, w, b); g.fillRect(0, h - b, w, b); g.fillRect(0, 0, b, h); g.fillRect(w - b, 0, b, h); er = .27; }
+    else if (C.pattern === 'chevron') { g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .46, h * .5); g.lineTo(0, h); g.fill(); ex = .68; er = .3; }
+    for (let k = 0; k < 10; k++) {
+      g.strokeStyle = r() < .5 ? 'rgba(0,0,0,.06)' : 'rgba(255,240,210,.07)'; g.lineWidth = h * (.03 + r() * .08);
+      const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .3) * w * .4, y + (r() - .5) * h * .2); g.stroke();
+    }
+    sigil(g, C.emblem, w * ex, h * .5, h * er, C.ink);
+    g.fillStyle = 'rgba(234,223,196,.5)'; g.fillRect(0, 0, Math.max(1, w * .022), h);
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = Math.max(1, h * .03); g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+    const rag = o.rag || 0;
+    if (rag > 0) {                                                          // the fly frays
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+      for (let y = 0; y < h;) { const bh = h * (.05 + r() * .09), bw = w * rag * (.15 + r() * r()); g.beginPath(); g.moveTo(w, y); g.lineTo(w - bw, y + bh * .5); g.lineTo(w, y + bh); g.fill(); y += bh; }
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
+  // The same flag for cloth that has no painted sheet (Node, opts.plain): its colours by place.
+  const flagTone = C => (u, v) => C.pattern === 'stripes' ? (Math.floor(v * 5) % 2 ? C.trim : C.main) : C.pattern === 'halves' ? (u > .5 ? C.trim : C.main) : C.pattern === 'quarter' ? ((u > .5) !== (v > .5) ? C.trim : C.main)
+    : C.pattern === 'border' ? (u < .1 || u > .9 || v < .15 || v > .85 ? C.trim : C.main) : C.pattern === 'chevron' ? (u < .46 * (1 - Math.abs(v - .5) * 2) ? C.trim : C.main) : C.main;
+  // HushShips.flag(crew, width, height): the flat flag as a PNG data URL for name cards, or null where nothing can be drawn.
+  const flags = new Map();
+  function flag(crew, width = 96, height = 64) {
+    const C = crewOf(crew);
+    if (!C || typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const w = clamp(Math.round(width) || 96, 8, 1024), h = clamp(Math.round(height) || 64, 8, 1024), key = [C.main, C.trim, C.emblem, C.pattern, w, h].join('|');
+    if (flags.has(key)) return flags.get(key);
+    let url = null;
+    try {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); if (!g) return null;
+      let n = 7; for (const ch of key) n = (n * 31 + ch.charCodeAt(0)) | 0;
+      paintFlag(g, w, h, C, rng(n), { rag: .07 }); url = c.toDataURL('image/png');
+    } catch (err) { url = null; }
+    if (flags.size > 400) flags.clear();
+    flags.set(key, url); return url;
+  }
+
   // Sailcloth: panels, brush streaks, sewn patches, battens, a device, a frayed foot.
   function paintCloth(g, w, h, r, o) {
     g.fillStyle = o.base; g.fillRect(0, 0, w, h);
@@ -19983,6 +20301,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       g.strokeStyle = 'rgba(20,14,10,.75)'; g.lineWidth = 2; g.setLineDash([5, 5]); g.strokeRect(-pw / 2 + 3, -ph / 2 + 3, pw - 6, ph - 6); g.restore();
     }
     if (o.emblem) emblem(g, o.emblem, w * (o.ex ?? .5), h * (o.ey ?? .46), Math.min(w, h) * (o.er ?? .28), o.ink, o.accent);
+    if (o.sigil) sigil(g, o.sigil, w * (o.ex ?? .5), h * (o.ey ?? .46), Math.min(w, h) * (o.er ?? .28), o.ink);
     if (o.ribs) {
       g.fillStyle = o.rib || 'rgba(20,14,12,.85)';
       for (let k = 0; k <= o.ribs; k++) g.fillRect(0, clamp(k * h / o.ribs - h * .011, 0, h - h * .022), w, h * .022);
@@ -20362,7 +20681,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (glowMat) glowMat.color.setScalar((e.alert ? .9 : .84) + .1 * Math.sin(t * (e.alert ? 7 : 2.3) + seed) + .06 * Math.sin(t * 13.7));
     }
     function dispose() { for (const m of made) m.dispose && m.dispose(); made.length = 0; if (group.parent) group.parent.remove(group); }
-    return { T, rnd, group, rock, S, D, G, on, at, part, root, parts, paint, cloth, cloths, env, hull, figure, barrel, crate, gun, lamp, sag, pane, roof, smoke, fire, flash, finish, update, dispose, mix, rgb, canPaint };
+    return { T, rnd, group, rock, S, D, G, on, at, part, root, parts, paint, cloth, cloths, env, hull, figure, barrel, crate, gun, lamp, sag, pane, roof, smoke, fire, flash, finish, update, dispose, mix, rgb, canPaint, crew: crewOf(opts.crew) };
   }
 
   // ---- sails and flags: rules that place a cloth node -------------------------------------------------------------
@@ -20405,8 +20724,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // ---- the raider: an outrigger longboat with a boar on its prow ---------------------------------------------------
   BUILD.raider = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const accent = pick(r, [P.blood, '#c9952c', P.teal, '#8a3a6a']), sailBase = pick(r, [P.canvas, '#a8452c', '#4a4852', '#c59a3a']);
-    const light = sailBase === P.canvas || sailBase === '#c59a3a', ink = light ? '#231a18' : P.bone, iris = light ? P.blood : (sailBase === '#a8452c' ? '#f0b83a' : P.coal);
+    const crew = K.crew, ownAccent = pick(r, [P.blood, '#c9952c', P.teal, '#8a3a6a']), ownSail = pick(r, [P.canvas, '#a8452c', '#4a4852', '#c59a3a']);
+    const accent = crew ? crew.main : ownAccent, sailBase = crew ? crew.sail : ownSail, second = crew ? crew.trim : P.bone;
+    const light = crew ? crew.sailLight : sailBase === P.canvas || sailBase === '#c59a3a', ink = light ? '#231a18' : P.bone, iris = crew ? ink : light ? P.blood : (sailBase === '#a8452c' ? '#f0b83a' : P.coal);
     const L = 46;
     const H = K.hull(S, { L, n: 14,
       beam: t => .35 + 6.2 * Math.pow(Math.sin(PI * Math.pow(t, .84)), .6), keel: t => .4 + 2.4 * Math.pow(Math.sin(PI * t), .5),
@@ -20438,9 +20758,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const lantern = part(); K.lamp(lantern, 1.9, P.lamp, .6);
     // Three shields on the starboard side.
     [-11, 1.5, 13].forEach((x, i) => {
-      const y = railAt(x) - 2.3, z = halfAt(x) + .7, tone = [accent, P.bone, P.pitch][i % 3];
+      const y = railAt(x) - 2.3, z = halfAt(x) + .7, tone = [accent, second, P.pitch][i % 3];
       S.cyl(2.8, 2.8, .7, 8, tone, x, y, z, PI / 2); S.cyl(3.1, 3.1, .5, 8, P.iron, x, y, z - .2, PI / 2); S.orb(1, P.steel, x, y, z + .5, 1, 1, .6);
-      S.box(.8, 5.2, .3, i % 3 === 1 ? accent : P.bone, x, y, z + .42, 0, 0, .6);
+      S.box(.8, 5.2, .3, i % 3 === 1 ? accent : second, x, y, z + .42, 0, 0, .6);
     });
     // The outrigger on the port side: a float, two booms, a slung deck heaped with a net and loot.
     S.sweep([[-13.5, 1.6, -16.5], [-10, .6, -16.5], [0, .3, -16.5], [10, .6, -16.5], [14, 1.6, -16.5], [16.5, 3.6, -16.5]], t => 1 + 1.2 * Math.sin(PI * Math.min(1, t * 1.15)), 6, t => t < .14 || t > .84 ? accent : P.hull);
@@ -20473,7 +20793,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       g.fillStyle = sailBase; g.fillRect(0, 0, w, h); inPlane(g, w, h, A, B, C);
       for (let k = -2; k < 10; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)'; g.fillRect(k * 6 - 8, -4, 6, 58); }
       for (let k = 0; k < 16; k++) { const u = r() * .8, v = r() * (1 - u), x = bx * u + cx * v, y = by * u + cy * v; g.strokeStyle = r() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(255,240,210,.09)'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 4 - 2, y + 3 + r() * 9); g.stroke(); }
-      g.fillStyle = accent; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(bx - 7, by - 6); g.fill();                    // a painted foot band
+      g.fillStyle = crew ? crew.band : accent; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(bx - 7, by - 6); g.fill();       // a painted foot band
+      if (crew) { g.fillStyle = crew.band === crew.trim ? crew.main : crew.trim; g.beginPath(); g.moveTo(bx - 7, by - 6); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(cx + 1.5, cy - 8.6); g.lineTo(bx - 9.2, by - 8); g.fill(); }
       const tints = [mix(sailBase, '#000000', .28), mix(sailBase, '#ffffff', .3), accent, '#6a6252', P.soot];
       for (let k = 0; k < 5; k++) {
         const u = .08 + r() * .7, v = .06 + r() * (.8 - u), x = bx * u + cx * v, y = by * u + cy * v, pw = 4 + r() * 5, ph = 3.5 + r() * 4.5;
@@ -20481,7 +20802,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         g.save(); g.translate(x, y); g.rotate((r() - .5) * .7); g.fillStyle = tints[k % tints.length]; g.fillRect(-pw / 2, -ph / 2, pw, ph);
         g.strokeStyle = 'rgba(20,14,10,.8)'; g.lineWidth = .35; g.setLineDash([.9, .8]); g.strokeRect(-pw / 2 + .5, -ph / 2 + .5, pw - 1, ph - 1); g.restore();
       }
-      emblem(g, 'eye', 13, 28, 12.4, ink, iris);
+      if (crew) sigil(g, crew.emblem, 13, 27, 12.6, ink); else emblem(g, 'eye', 13, 28, 12.4, ink, iris);
       g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(bx, by); g.lineTo(cx, cy); g.closePath(); g.stroke();
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
       for (let f = .04; f < .97;) { const fw = .03 + r() * .06, deep = .6 + r() * r() * 3.4, x0 = lerp(bx, cx, f), y0 = lerp(by, cy, f), x1 = lerp(bx, cx, f + fw), y1 = lerp(by, cy, f + fw); g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo((x0 + x1) / 2 + .6, (y0 + y1) / 2 - deep); g.lineTo(x1, y1 + 1); g.fill(); f += fw; }
@@ -20490,8 +20811,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     });
     K.cloth({ part: sailP, tri: true, nu: 9, rect: sailRect, at: lateen(A, B, C, 8), fray: (u, v) => Math.pow(1 - (1 - u - v) * 1.4, 2) * .8,
       tone: (u, v) => { const d = Math.hypot(u - .3, v - .32); return d < .07 ? ink : d < .16 ? iris : d < .22 ? ink : u + v > .86 ? accent : sailBase; } });
-    const flagRect = K.paint(180, 44, (g, w, h) => paintCloth(g, w, h, r, { base: accent, band: ink === P.bone ? P.bone : P.pitch, bandAt: .38, bandW: .24, rag: .5, fork: .28, holes: 3, panels: 1 }));
-    K.cloth({ part: mastTop, nu: 9, nv: 2, rect: flagRect, at: pennant(-1.4, 28.2, 0, 27, 6.4, { taper: .25 }), tone: () => accent, fray: u => u * u, wear: .12, fixed: true });
+    if (crew) {                                                               // a crew flies its flag from a staff above the mast head
+      D.on(mastTop, () => { D.rod([-1.4, 28.5, 0], [-1.4, 49.6, 0], .5, P.pale, 4, .34); D.orb(.8, crew.trim, -1.4, 50, 0); });
+      K.cloth({ part: mastTop, nu: 8, nv: 4, rect: K.paint(168, 112, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .1 })), at: pennant(-1.4, 41.4, 0, 24, 15.5, { taper: .04, waves: 4.5 }), tone: flagTone(crew), fray: u => u * u, wear: .05, fixed: true });
+    } else {
+      const flagRect = K.paint(180, 44, (g, w, h) => paintCloth(g, w, h, r, { base: accent, band: ink === P.bone ? P.bone : P.pitch, bandAt: .38, bandW: .24, rag: .5, fork: .28, holes: 3, panels: 1 }));
+      K.cloth({ part: mastTop, nu: 9, nv: 2, rect: flagRect, at: pennant(-1.4, 28.2, 0, 27, 6.4, { taper: .25 }), tone: () => accent, fray: u => u * u, wear: .12, fixed: true });
+    }
     // The crew: four at the oars, one at the steering oar under a straw hat, one in the bows with a harpoon.
     const rowers = seats.map((x, i) => {
       const side = i % 3 === 0 ? -1 : 1, body = part(), oar = part(), y = railAt(x) + .3, z = side * (halfAt(x) - .2);
@@ -20547,7 +20873,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const rect = K.paint(o.pw, o.ph, (g, w, h) => paintCloth(g, w, h, r, { ribs: o.ribs, ...art }));
     const er = art.er ?? .28, bandAt = art.bandAt ?? .62;
     const piece = K.cloth({ part: p, nu: o.nu || 7, nv: o.ribs * 2, rect, at: junk(o.W, o.H, { ribs: o.ribs, pivot: pv, fan, round, z, belly: o.belly, foot: o.foot, cant: o.cant }),
-      tone: (u, v) => fract(v * o.ribs + .06) < .12 ? P.pitch : art.emblem && Math.hypot(u - (art.ex ?? .5), (v - (art.ey ?? .46)) * o.H / o.W) < er * .8 ? art.ink : art.band && v > bandAt && v < bandAt + (art.bandW ?? .14) ? art.band : art.base,
+      tone: (u, v) => fract(v * o.ribs + .06) < .12 ? P.pitch : (art.emblem || art.sigil) && Math.hypot(u - (art.ex ?? .5), (v - (art.ey ?? .46)) * o.H / o.W) < er * .8 ? art.ink : art.band && v > bandAt && v < bandAt + (art.bandW ?? .14) ? art.band : art.base,
       fray: (u, v) => Math.max(v * v, u * u * .7) });
     return { part: p, piece };
   }
@@ -20569,14 +20895,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // ---- the corsair: a war junk with a mortar amidships and a beast on the stem ----------------------------------------
   BUILD.corsair = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const coat = pick(r, [P.wine, '#27424a', '#3b3050', '#5a3a22']), canvas = pick(r, [P.blood, '#35343c', '#1f5560', '#c59a3a']);
-    const light = canvas === '#c59a3a', ink = light ? P.pitch : P.bone, gilt = canvas === P.blood ? P.gold : light ? P.blood : P.gold, device = pick(r, EMBLEMS);
+    const crew = K.crew, ownCoat = pick(r, [P.wine, '#27424a', '#3b3050', '#5a3a22']), ownCanvas = pick(r, [P.blood, '#35343c', '#1f5560', '#c59a3a']);
+    // A crew paints the hull a dark shade of its colour, the wale and the flags the colour itself, the fittings its trim.
+    const coat = crew ? mix(crew.main, '#211b1e', .56) : ownCoat, canvas = crew ? crew.sail : ownCanvas, stripe = crew ? crew.main : P.bone;
+    const light = crew ? crew.sailLight : canvas === '#c59a3a', ink = light ? P.pitch : P.bone, gilt = crew ? crew.trim : canvas === P.blood ? P.gold : light ? P.blood : P.gold, device = pick(r, EMBLEMS);
     const serpent = r() < .5, tile = pick(r, ['#2f5f66', '#3a3940', '#6e2a22']), L = 84;
     const sternUp = t => Math.pow(step(.34, 0, t), 1.4), bowUp = t => Math.pow(step(.7, 1, t), 1.5);
     const H = K.hull(S, { L, n: 18,
       beam: t => 11.5 * lerp(.74, 1, step(0, .38, t)) * lerp(1, .2, Math.pow(step(.52, 1, t), 1.25)), keel: t => 1.2 + 2.6 * Math.sin(PI * clamp(t * .9 + .08, 0, 1)),
       deck: t => 7 + 5.5 * sternUp(t) + 5 * bowUp(t), rail: t => 10.4 + 6 * sternUp(t) + 6.5 * bowUp(t), flare: t => 1.05 + .08 * bowUp(t), th: 1.2, waleW: 2.2,
-      rakeBow: .42, rakeFrom: .66, rakeStern: .22, cols: { bottom: '#4a2c27', lower: P.tar, wale: P.bone, upper: coat, cap: P.pale, inner: P.wood, deck: P.deck, transom: mix(coat, '#000000', .25) } });
+      rakeBow: .42, rakeFrom: .66, rakeStern: .22, cols: { bottom: '#4a2c27', lower: P.tar, wale: stripe, upper: coat, cap: P.pale, inner: P.wood, deck: P.deck, transom: mix(coat, '#000000', .25) } });
     const deckAt = x => H.at(x).deck, railAt = x => H.at(x).rail, halfAt = x => H.at(x).half;
     const dark = mix(coat, '#000000', .3), lit = mix(coat, '#ffffff', .12);
     // The stern castle: a cabin the width of the hull, a deck with a rail on it, a second cabin under a curled roof.
@@ -20623,7 +20951,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     K.flash(8.4, 0, 0, 1, 0, 0, 6, tube);
     // Masts. The main stands whatever happens; the fore can come down.
     S.rod([-9, 6.6, 0], [-9.8, 80, 0], 2.1, P.wood, 6, 1.1); for (const y of [18, 34, 50]) S.cyl(2.3 - y * .008, 2.3 - y * .008, 1.4, 6, P.iron, -9 - (y - 6.6) * .011, y, 0);
-    S.cyl(3.9, 2.9, 3.4, 7, coat, -9.75, 72.4, 0); S.cyl(4.2, 4.2, .8, 7, P.bone, -9.75, 74.2, 0);
+    S.cyl(3.9, 2.9, 3.4, 7, crew ? crew.main : coat, -9.75, 72.4, 0); S.cyl(4.2, 4.2, .8, 7, P.bone, -9.75, 74.2, 0);
     K.figure(S, -9.6, 70.6, 1.2, 1.2, { coat: P.soot, hat: 'straw', size: .8, hands: [[2, 7, 1.6], [.8, 3.6, -2]] });
     S.rod([24.6, 7, 0], [25.6, 26, 0], 1.8, P.wood, 6, 1.5); S.cyl(2.1, 2.1, 1.4, 6, P.iron, 25.5, 24.6, 0);
     const foreTop = part(), foreRig = part(foreTop);
@@ -20636,13 +20964,22 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const stay = K.sag([-9.8, 77, 0], [-34, 49, 0], 3, 6); S.line(stay, .42, '#3a2f2a', 4);
     stay.slice(1, 6).forEach((p, i) => { S.cone(.9, .8, 5, P.iron, p[0], p[1] - .6, 0); G.cyl(.85, .6, 1.5, 5, i % 2 ? P.lamp : P.ember, p[0], p[1] - 1.8, 0); });
     const mainSail = junkSail(K, r, null, { W: 44, H: 49, ribs: 6, pw: 400, ph: 440, nu: 8, belly: 7, spar: 1.15, drop: 9,
-      art: { base: canvas, patches: [mix(canvas, '#000000', .25), mix(canvas, '#ffffff', .18), mix(canvas, '#000000', .35)], emblem: device, ink, accent: gilt, er: .29, ey: .44, rag: .05, holes: 2, band: mix(canvas, '#000000', .3), bandAt: .835, bandW: .165 } });
+      art: { base: canvas, patches: [mix(canvas, '#000000', .25), mix(canvas, '#ffffff', .18), mix(canvas, '#000000', .35)], ...(crew ? { sigil: crew.emblem } : { emblem: device }), ink, accent: gilt, er: crew ? .31 : .29, ey: .44, rag: .05, holes: 2, band: crew ? crew.band : mix(canvas, '#000000', .3), bandAt: .835, bandW: .165 } });
     const foreSail = junkSail(K, r, foreTop, { W: 32, H: 37, ribs: 5, pw: 290, ph: 330, nu: 7, belly: 5.5, drop: 7,
-      art: { base: canvas, patches: [mix(canvas, '#000000', .3), mix(canvas, '#ffffff', .15)], band: ink, bandAt: .4, bandW: .2, ink, accent: gilt, rag: .06, holes: 2 } });
-    const flag = (rect, tone) => ({ rect, tone: () => tone });
-    K.cloth({ part: K.root, nu: 9, nv: 2, ...flag(K.paint(200, 46, (g, w, h) => paintCloth(g, w, h, r, { base: gilt, band: P.pitch, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), gilt), at: pennant(-9.8, 80, 0, 30, 6.5, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: foreTop, nu: 8, nv: 2, ...flag(K.paint(170, 40, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), canvas), at: pennant(2, 38.4, 0, 22, 5.4, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
-    K.cloth({ part: K.root, nu: 8, nv: 4, ...flag(K.paint(230, 150, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, emblem: device, ink, accent: gilt, er: .36, ex: .42, ey: .5, rag: .1, fork: .2, holes: 3, panels: 3 })), canvas), at: pennant(-34, 44.6, 0, 24, 13, { taper: .12, waves: 5, phase: 1 }), fray: u => u * u, wear: .1 });
+      art: { base: canvas, patches: [mix(canvas, '#000000', .3), mix(canvas, '#ffffff', .15)], band: crew ? crew.band : ink, bandAt: .4, bandW: .2, ink, accent: gilt, rag: .06, holes: 2 } });
+    const flag = (rect, tone) => ({ rect, tone: () => tone }), fore = crew ? crew.trim : canvas;
+    // At the main mast head: a crew's flag on a staff of its own, or the ship's long pennant.
+    if (crew) {
+      S.rod([-9.8, 80, 0], [-9.8, 98, 0], .6, P.wood, 4, .4); S.orb(.9, gilt, -9.8, 98.5, 0);
+      K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(240, 160, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-9.8, 89, 0, 27, 17.5, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    } else K.cloth({ part: K.root, nu: 9, nv: 2, ...flag(K.paint(200, 46, (g, w, h) => paintCloth(g, w, h, r, { base: gilt, band: P.pitch, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), gilt), at: pennant(-9.8, 80, 0, 30, 6.5, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
+    K.cloth({ part: foreTop, nu: 8, nv: 2, ...flag(K.paint(170, 40, (g, w, h) => paintCloth(g, w, h, r, { base: fore, band: crew ? crew.main : ink, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), fore), at: pennant(2, 38.4, 0, 22, 5.4, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
+    // The ensign over the stern castle: a crew's own flag, or the ship's device on its sailcloth.
+    if (crew) {
+      S.rod([-34, 50, 0], [-34, 55.6, 0], .5, P.wood, 4, .36); S.orb(.8, gilt, -34, 56, 0);
+      K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 140, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-34, 47.4, 0, 24, 16, { taper: .04, waves: 4.5, phase: 1 }), fray: u => u * u, wear: .05, fixed: true });
+    }
+    else K.cloth({ part: K.root, nu: 8, nv: 4, ...flag(K.paint(230, 150, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, emblem: device, ink, accent: gilt, er: .36, ex: .42, ey: .5, rag: .1, fork: .2, holes: 3, panels: 3 })), canvas), at: pennant(-34, 44.6, 0, 24, 13, { taper: .12, waves: 5, phase: 1 }), fray: u => u * u, wear: .1 });
     // The beast on the stem. It carries a lamp.
     const bowLamp = part(); let lampAt;
     if (serpent) {
@@ -20693,7 +21030,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // ---- The Gallows Tide: a black war junk built like an anglerfish, a cold lure hung from its gallows bowsprit --------------
   BUILD.flagship = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const device = pick(r, EMBLEMS), red = pick(r, [P.blood, '#a3281c', '#b8401e']), black = '#1f1c21', timber = '#2e2628', lure = '#bff7df', tile = pick(r, ['#8f2a1e', '#7a2420', '#9a3a1c']), cord = '#3a2f2a';
+    const crew = K.crew, device = pick(r, EMBLEMS), ownRed = pick(r, [P.blood, '#a3281c', '#b8401e']), black = '#1f1c21', timber = '#2e2628', lure = '#bff7df', ownTile = pick(r, ['#8f2a1e', '#7a2420', '#9a3a1c']), cord = '#3a2f2a';
+    // A crew's colour takes the place of the red: wale, port lids, castle trim, roofs (a dark shade of it), pennants; its trim gilds the ridges.
+    const red = crew ? crew.main : ownRed, tile = crew ? mix(crew.main, '#1d181b', .34) : ownTile, ridge = crew ? crew.trim : P.gold;
     const L = 132, sternUp = t => Math.pow(step(.3, 0, t), 1.3), bowUp = t => Math.pow(step(.72, 1, t), 1.4);
     const H = K.hull(S, { L, n: 22,
       beam: t => 19 * lerp(.8, 1, step(0, .35, t)) * lerp(1, .26, Math.pow(step(.6, 1, t), 1.3)), keel: t => 1.6 + 4 * Math.sin(PI * clamp(t * .9 + .08, 0, 1)),
@@ -20716,13 +21055,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     for (const k of [-1, 1]) for (const x of [-60, -53.5, -47, -40.5, -34]) K.pane(x, 22, k * 17, 3.8, 4.6, 0, k);
     for (const z of [-11, -3.7, 3.7, 11]) K.pane(-64, 22, z, 4.6, 5.2, -1, 0);
     S.box(.9, 8, 5.6, '#0c0b0d', -29.8, 20, 0); for (const z of [-10, 10]) K.pane(-30, 22, z, 4.4, 4.4, 1, 0);
-    K.roof(S, -47, 28, 0, 34, 34, 5, 3.6, tile, P.gold, 2.6);
+    K.roof(S, -47, 28, 0, 34, 34, 5, 3.6, tile, ridge, 2.6);
     S.box(26, 9.4, 26, dusk, -48, 33.4, 0); S.box(27, 1.2, 27, P.bone, -48, 38.4, 0);
     for (const k of [-1, 1]) for (const x of [-57, -51, -45, -39]) K.pane(x, 33.6, k * 13, 3.4, 4, 0, k);
     for (const z of [-7, 0, 7]) { K.pane(-61, 33.6, z, 3.6, 4, -1, 0); K.pane(-35, 33.6, z, 3.6, 4, 1, 0); }
-    K.roof(S, -48, 39, 0, 26, 26, 4.4, 3.2, tile, P.gold, 2.4);
+    K.roof(S, -48, 39, 0, 26, 26, 4.4, 3.2, tile, ridge, 2.4);
     S.box(17, 8.4, 17, timber, -49, 43.6, 0); for (const k of [-1, 1]) { for (const x of [-52.5, -45.5]) K.pane(x, 43.8, k * 8.5, 3.2, 3.8, 0, k); K.pane(-49 + k * 8.5, 43.8, 0, 5, 3.8, k, 0); }
-    K.roof(S, -49, 47.8, 0, 17, 17, 10.5, 4.8, tile, P.gold, 3.6);
+    K.roof(S, -49, 47.8, 0, 17, 17, 10.5, 4.8, tile, ridge, 3.6);
     S.rod([-49, 57, 0], [-49, 74, 0], .9, timber, 5, .6); S.orb(1.5, P.gold, -49, 74.6, 0);
     S.box(5.4, .9, 31, '#8c6d4b', -66.6, 28.2, 0); for (const z of [-15, -7.5, 0, 7.5, 15]) { S.box(1, 4, 1, red, -69, 30.4, z); S.rod([-64.4, 24.5, z], [-68.6, 27.8, z], .6, timber, 4); }
     S.rod([-69, 32.4, -15.6], [-69, 32.4, 15.6], .7, P.bone, 4);
@@ -20730,9 +21069,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // The forecastle: a squat tower with a roof of its own, and the gallows bowsprit that carries the lure.
     S.box(18, 9.4, 18, timber, 48, 22.8, 0); S.box(19, 1.2, 19, red, 48, 27.8, 0);
     for (const k of [-1, 1]) { for (const x of [43.5, 52.5]) K.pane(x, 23.4, k * 9, 3.4, 4, 0, k); K.pane(48 + k * 9, 23.4, k * 3.5, 3.4, 4, k, 0); }
-    K.roof(S, 48, 28.4, 0, 18, 18, 4, 3.2, tile, P.gold, 2.4);
+    K.roof(S, 48, 28.4, 0, 18, 18, 4, 3.2, tile, ridge, 2.4);
     S.box(11.5, 7, 11.5, dusk, 48, 33.2, 0); for (const k of [-1, 1]) { K.pane(48, 33.4, k * 5.75, 4.4, 3.2, 0, k); K.pane(48 + k * 5.75, 33.4, 0, 4.4, 3.2, k, 0); }
-    K.roof(S, 48, 36.8, 0, 11.5, 11.5, 8.4, 3.8, tile, P.gold, 3.2);
+    K.roof(S, 48, 36.8, 0, 11.5, 11.5, 8.4, 3.8, tile, ridge, 3.2);
     S.rod([48, 45, 0], [48, 55, 0], .7, timber, 5, .5);
     S.rod([55, 28, 0], [91, 51, 0], 2.7, timber, 6, 2); S.rod([69, 19, 0], [77, 41.5, 0], 1.7, timber, 5); for (const f of [.3, .62, .92]) S.cyl(3, 3, 2, 6, red, lerp(55, 91, f), lerp(28, 51, f), 0, 0, 0, -1);
     S.sweep([[90, 50.4], [95.5, 53], [99.5, 51.6], [101, 47.6]], t => 2 - t * .8, 5, timber);
@@ -20784,13 +21123,27 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const stay = K.sag(a, e, 3.5, 7); S.line(stay, .5, cord, 4);
       stay.slice(1, 7).forEach((p, i) => { S.cone(1.1, 1, 5, P.iron, p[0], p[1] - .7, 0); G.cyl(1.05, .75, 1.9, 5, i % 2 ? P.lamp : P.ember, p[0], p[1] - 2.2, 0); });
     }
-    const ink = P.bone, sootCloth = '#27252b';
+    const sootCloth = crew ? crew.sail : '#27252b', ink = crew ? crew.sailInk : P.bone, band = crew ? crew.band : red, top = crew ? crew.trim : sootCloth;
+    // A crew's three big sails are its sailcloth with its emblem and a band of its colour; the two topsails are the colour itself.
+    const arts = crew ? [
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .22), mix(sootCloth, '#ffffff', .12), mix(red, '#000000', .5)], sigil: crew.emblem, ink, er: .32, ey: .43, band, bandAt: .835, bandW: .165, rag: .04, holes: 3 },
+      { base: red, band: top, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 },
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .25), mix(sootCloth, '#ffffff', .12)], sigil: crew.emblem, ink, er: .31, ey: .42, band, bandAt: .8, bandW: .2, rag: .05, holes: 2 },
+      { base: red, band: top, bandAt: .34, bandW: .33, rag: .05 },
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .25)], sigil: crew.emblem, ink, er: .29, ey: .6, band, bandAt: 0, bandW: .25, rag: .05, holes: 2 },
+    ] : [
+      { base: sootCloth, patches: ['#34323a', '#1c1a1f', mix(red, '#000000', .5)], emblem: 'noose', ink, accent: red, er: .3, ey: .43, band: red, bandAt: .835, bandW: .165, rag: .04, holes: 3 },
+      { base: red, band: sootCloth, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 },
+      { base: red, patches: [mix(red, '#000000', .3), mix(red, '#ffffff', .12)], emblem: device, ink: sootCloth, accent: P.bone, er: .3, ey: .45, band: sootCloth, bandAt: .8, bandW: .2, rag: .05, holes: 2 },
+      { base: sootCloth, band: red, bandAt: .34, bandW: .33, rag: .05 },
+      { base: red, patches: [mix(red, '#000000', .3)], emblem: device, ink: sootCloth, accent: P.bone, er: .27, ey: .5, band: sootCloth, bandAt: 0, bandW: .25, rag: .05, holes: 2 },
+    ];
     const sails = [
-      { s: junkSail(K, r, null, { W: 54, H: 54, ribs: 6, pw: 380, ph: 366, nu: 8, belly: 9, spar: 1.5, sparTone: timber, art: { base: sootCloth, patches: ['#34323a', '#1c1a1f', mix(red, '#000000', .5)], emblem: 'noose', ink, accent: red, er: .3, ey: .43, band: red, bandAt: .835, bandW: .165, rag: .04, holes: 3 } }), at: [2.4, 92, 0], yaw: .14 },
-      { s: junkSail(K, r, null, { W: 37, H: 23, ribs: 3, pw: 250, ph: 150, nu: 6, belly: 6, spar: 1.2, sparTone: timber, art: { base: red, band: sootCloth, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 } }), at: [2.7, 121, 0], yaw: .2 },
-      { s: junkSail(K, r, foreTop, { W: 42, H: 44, ribs: 5, pw: 320, ph: 300, nu: 7, belly: 7.5, spar: 1.35, sparTone: timber, art: { base: red, patches: [mix(red, '#000000', .3), mix(red, '#ffffff', .12)], emblem: device, ink: sootCloth, accent: P.bone, er: .3, ey: .45, band: sootCloth, bandAt: .8, bandW: .2, rag: .05, holes: 2 } }), at: [.7, 35, 0], yaw: -.12 },
-      { s: junkSail(K, r, foreTop, { W: 30, H: 18, ribs: 3, pw: 210, ph: 126, nu: 6, belly: 5, spar: 1.1, sparTone: timber, art: { base: sootCloth, band: red, bandAt: .34, bandW: .33, rag: .05 } }), at: [1.05, 57.5, 0], yaw: -.06 },
-      { s: junkSail(K, r, null, { W: 38, H: 35, ribs: 4, pivot: .42, pw: 250, ph: 232, nu: 7, belly: 6.5, spar: 1.25, sparTone: timber, art: { base: red, patches: [mix(red, '#000000', .3)], emblem: device, ink: sootCloth, accent: P.bone, er: .27, ey: .5, band: sootCloth, bandAt: 0, bandW: .25, rag: .05, holes: 2 } }), at: [-21.5, 97, 0], yaw: .3 },
+      { s: junkSail(K, r, null, { W: 54, H: 54, ribs: 6, pw: 380, ph: 366, nu: 8, belly: 9, spar: 1.5, sparTone: timber, art: arts[0] }), at: [2.4, 92, 0], yaw: .14 },
+      { s: junkSail(K, r, null, { W: 37, H: 23, ribs: 3, pw: 250, ph: 150, nu: 6, belly: 6, spar: 1.2, sparTone: timber, art: arts[1] }), at: [2.7, 121, 0], yaw: .2 },
+      { s: junkSail(K, r, foreTop, { W: 42, H: 44, ribs: 5, pw: 320, ph: 300, nu: 7, belly: 7.5, spar: 1.35, sparTone: timber, art: arts[2] }), at: [.7, 35, 0], yaw: -.12 },
+      { s: junkSail(K, r, foreTop, { W: 30, H: 18, ribs: 3, pw: 210, ph: 126, nu: 6, belly: 5, spar: 1.1, sparTone: timber, art: arts[3] }), at: [1.05, 57.5, 0], yaw: -.06 },
+      { s: junkSail(K, r, null, { W: 38, H: 35, ribs: 4, pivot: .42, pw: 250, ph: 232, nu: 7, belly: 6.5, spar: 1.25, sparTone: timber, art: arts[4] }), at: [-21.5, 97, 0], yaw: .3 },
     ];
     // Cages hang from the yard arms on chains.
     const cage = (parent, x, y, z, bright) => { const p = part(parent); on(p, () => {
@@ -20800,11 +21153,22 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }); return { p, x, y, z, ph: x * .3 + y }; };
     const cages = [cage(sails[0].s.part, 18.5, -1.4, 2, true), cage(sails[0].s.part, -34.5, 14.6, 2, false), cage(sails[2].s.part, -27, 11.6, 2, false), cage(sails[4].s.part, -20, 7.6, 2, true)];
     const flagArt = (base, band) => (g, w, h) => paintCloth(g, w, h, r, { base, band, bandAt: .36, bandW: .28, rag: .45, fork: .25, panels: 1 }), tint = c => ({ tone: () => c });
-    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, sootCloth)), ...tint(red), at: pennant(2.8, 134, 0, 40, 8, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: foreTop, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(sootCloth, red)), ...tint(sootCloth), at: pennant(1.2, 62.4, 0, 32, 7, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
-    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, P.bone)), ...tint(red), at: pennant(-21.2, 108, 0, 32, 7, { taper: .3, phase: 4 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: K.root, nu: 9, nv: 4, rect: K.paint(230, 124, (g, w, h) => paintCloth(g, w, h, r, { base: sootCloth, emblem: 'noose', ink, accent: red, er: .38, ex: .4, ey: .44, rag: .14, fork: .2, holes: 4, panels: 3 })), ...tint(sootCloth), at: pennant(-49, 72, 0, 34, 18, { taper: .1, waves: 5, phase: 1 }), fray: u => u * u, wear: .14 });
-    for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, emblem: device, ink: sootCloth, accent: P.bone, er: .36, ey: .34, rag: .22, holes: 3, panels: 1, band: sootCloth, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    // At the main mast head: a crew's great flag on a staff of its own, or the long red pennant.
+    if (crew) {
+      S.rod([2.8, 134, 0], [2.8, 156, 0], .75, timber, 4, .45); S.orb(1.1, crew.trim, 2.8, 156.7, 0);
+      K.cloth({ part: K.root, nu: 9, nv: 5, rect: K.paint(246, 164, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(2.8, 144, 0, 37, 24, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    } else K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, top)), ...tint(red), at: pennant(2.8, 134, 0, 40, 8, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
+    K.cloth({ part: foreTop, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(top, red)), ...tint(top), at: pennant(1.2, 62.4, 0, 32, 7, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
+    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, crew ? crew.trim : P.bone)), ...tint(red), at: pennant(-21.2, 108, 0, 32, 7, { taper: .3, phase: 4 }), fray: u => u * u, wear: .08, fixed: true });
+    // The ensign on the stern castle and the two banners under its gallery: a crew's flag and emblem, or the noose.
+    if (crew) {
+      S.rod([-49, 74, 0], [-49, 84.6, 0], .6, timber, 4, .4); S.orb(1, crew.trim, -49, 85.2, 0);
+      K.cloth({ part: K.root, nu: 9, nv: 5, rect: K.paint(246, 164, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-49, 72.4, 0, 34, 22, { taper: .04, waves: 4.5, phase: 1 }), fray: u => u * u, wear: .05, fixed: true });
+      for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, sigil: crew.emblem, ink: crew.ink, er: .42, ey: .3, rag: .22, holes: 2, panels: 1, band: crew.trim, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    } else {
+      K.cloth({ part: K.root, nu: 9, nv: 4, rect: K.paint(230, 124, (g, w, h) => paintCloth(g, w, h, r, { base: sootCloth, emblem: 'noose', ink, accent: red, er: .38, ex: .4, ey: .44, rag: .14, fork: .2, holes: 4, panels: 3 })), ...tint(sootCloth), at: pennant(-49, 72, 0, 34, 18, { taper: .1, waves: 5, phase: 1 }), fray: u => u * u, wear: .14 });
+      for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, emblem: device, ink: sootCloth, accent: P.bone, er: .36, ey: .34, rag: .22, holes: 3, panels: 1, band: sootCloth, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    }
     const rudder = part(); D.on(rudder, () => { D.plate([[1, 5], [-14, 3.5], [-16, -12], [-1, -13]], 1.8, timber, 0, 0, 0); D.box(2.2, 20, 2.2, P.iron, 0, 3, 0); });
     const foam = part();
     D.on(foam, () => { for (const k of [-1, 1]) { D.geo(new T.ConeGeometry(3.2, 32, 4, 1), '#f3fbf6', -14, 0, k * 7.4, 0, k * -.28, PI / 2, 1, 1, .36); D.orb(3.2, '#ffffff', .5, .1, k * 2.6, 1, .5, 1); } });
@@ -20831,7 +21195,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // ---- the sea fort: a round tower on rock stacks, a gun deck on stilts, a beacon, a dock --------------------------------
   BUILD.fort = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const device = pick(r, EMBLEMS), tile = pick(r, ['#2f6068', '#7a2c22', '#3d3b47']), cloth = pick(r, [P.blood, '#c9952c', '#27424a']), ink = cloth === '#c9952c' ? P.pitch : P.bone, timber = '#5f4735', dark = '#3a2c25';
+    const crew = K.crew, device = pick(r, EMBLEMS), ownTile = pick(r, ['#2f6068', '#7a2c22', '#3d3b47']), ownCloth = pick(r, [P.blood, '#c9952c', '#27424a']), timber = '#5f4735', dark = '#3a2c25';
+    // A crew's fort: the roof is tiled in a deep shade of its colour, the cloth is the colour, the bands and the roof's collar its trim.
+    const tile = crew ? mix(crew.main, '#241d1f', .3) : ownTile, cloth = crew ? crew.main : ownCloth, ink = crew ? crew.ink : cloth === '#c9952c' ? P.pitch : P.bone, second = crew ? crew.trim : ink;
     S.jitter = D.jitter = .11;
     // Worn rock: a ball of facets pushed in and out, dark where the sea wets it, green on top.
     const rockGeo = seed => { const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed) * 43758.5453, k = .8 + .36 * (n - Math.floor(n)); p.setXYZ(i, x * k, y * k, z * k); } return g; };
@@ -20848,12 +21214,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     S.cyl(20.8, 20.2, 6.6, 10, timber, tx, 45.8, tz); S.cyl(21.6, 21.6, 1.1, 10, dark, tx, 42.7, tz);
     for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, nx = Math.cos(a), nz = Math.sin(a); if (i % 3) K.pane(tx + nx * 19.6, 46, tz + nz * 19.6, 3.6, 2.6, nx, nz, i % 2 ? P.lamp : P.ember, dark); else S.box(1, 3.4, 4.6, dark, tx + nx * 19.8, 46, tz + nz * 19.8, 0, Math.atan2(-nz, nx)); }
     const cap = part();
-    D.on(cap, () => { D.cyl(.7, 24, 25, 10, (px, py) => Math.floor(py / 3.1) % 2 ? tile : mix(tile, '#000000', .22), 0, 12.5, 0); D.cyl(24.4, 24.4, 1.1, 10, P.bone, 0, .3, 0); D.orb(1.9, P.gold, 0, 25.6, 0); D.rod([0, 25, 0], [0, 38, 0], .65, dark, 4);
+    D.on(cap, () => { D.cyl(.7, 24, 25, 10, (px, py) => Math.floor(py / 3.1) % 2 ? tile : mix(tile, '#000000', .22), 0, 12.5, 0); D.cyl(24.4, 24.4, 1.1, 10, P.bone, 0, .3, 0); D.orb(1.9, P.gold, 0, 25.6, 0); D.rod([0, 25, 0], [0, crew ? 46.2 : 38, 0], .65, dark, 4); if (crew) D.orb(.9, crew.trim, 0, 46.6, 0);
       for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU; D.rod([Math.cos(a) * 24.3, .5, Math.sin(a) * 24.3], [Math.cos(a) * .9, 24.8, Math.sin(a) * .9], .7, mix(tile, '#000000', .45), 4, .4); }
-      D.cyl(12, 13.2, 1.2, 10, mix(tile, '#ffffff', .2), 0, 12.6, 0); });
+      D.cyl(12, 13.2, 1.2, 10, crew ? crew.trim : mix(tile, '#ffffff', .2), 0, 12.6, 0); });
     const art = (base, extra) => (g, w, h) => paintCloth(g, w, h, r, { base, panels: 2, ...extra }), tint = c => ({ tone: () => c });
-    K.cloth({ part: cap, nu: 8, nv: 3, rect: K.paint(120, 44, art(cloth, { band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25 })), ...tint(cloth), at: pennant(0, 36.4, 0, 26, 8, { taper: .25 }), fray: u => u * u, wear: .1 });
-    K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(90, 150, art(cloth, { emblem: device, ink, accent: P.gold, er: .4, ey: .36, rag: .16, holes: 2, band: ink, bandAt: .74, bandW: .07 })), ...tint(cloth), at: banner(tx + 3, 41.6, tz + 17.4, 1, 0, 10, 23, { phase: 1 }), wear: .1 });
+    // Over the roof: a crew's flag, or a plain pennant. Down the tower: a banner with the emblem.
+    if (crew) K.cloth({ part: cap, nu: 8, nv: 4, rect: K.paint(180, 120, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(0, 36.4, 0, 29, 19, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    else K.cloth({ part: cap, nu: 8, nv: 3, rect: K.paint(120, 44, art(cloth, { band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25 })), ...tint(cloth), at: pennant(0, 36.4, 0, 26, 8, { taper: .25 }), fray: u => u * u, wear: .1 });
+    K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(90, 150, art(cloth, { ...(crew ? { sigil: crew.emblem } : { emblem: device }), ink, accent: P.gold, er: crew ? .42 : .4, ey: crew ? .33 : .36, rag: .16, holes: 2, band: second, bandAt: .74, bandW: .07 })), ...tint(cloth), at: banner(tx + 3, 41.6, tz + 17.4, 1, 0, 10, 23, { phase: 1 }), wear: .1 });
     // The gun deck on its piles: four guns behind a palisade of sharpened stakes.
     S.box(37, 1.5, 43, P.deck, 33, 12.6, 0); for (const z of [-14, -7, 0, 7, 14]) S.box(37.2, .4, .5, timber, 33, 13.45, z);
     for (const x of [20, 34, 48]) for (const z of [-18.5, 0, 18.5]) { S.rod([x, -8, z], [x, 12, z], 1.5, timber, 5); if (x < 48) S.rod([x, 1, z], [x + 14, 11, z], .75, dark, 4); if (z < 18) S.rod([x, 10.5, z], [x, 2, z + 18.5], .75, dark, 4); }
@@ -20863,7 +21231,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     K.figure(S, 40, 13.4, -9.6, .2, { coat: P.soot, hat: 'horns', sash: cloth }); K.figure(S, 38, 13.4, 9.6, -.3, { coat: '#5a3030', hat: 'band', sash: P.bone, hands: [[2.2, 6, 2], [1, 3.6, -2.2]] });
     for (let i = 0; i < 4; i++) S.orb(1.3, P.iron, 33 + (i % 2) * 2.4, 14.4, -1 + (i >> 1) * 2.4); S.orb(1.3, P.iron, 34.2, 16.1, .2); K.barrel(S, 24, 13.4, 15, 2.2, 4.8); K.barrel(S, 27.6, 13.4, 16.6, 1.8, 4, P.pale); K.crate(S, 24, 13.4, -15, 3.8, .3);
     S.rod([19, 13, -18], [19, 44, -18], .9, dark, 5, .6); S.orb(1.2, P.gold, 19, 44.4, -18);
-    K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 120, art(cloth, { emblem: device, ink, accent: P.gold, er: .38, ex: .4, ey: .46, rag: .12, fork: .2, holes: 2 })), ...tint(cloth), at: pennant(19, 40, -18, 24, 13, { taper: .1, waves: 5, phase: 3 }), fray: u => u * u, wear: .1 });
+    if (crew) K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 140, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(19, 38.4, -18, 23, 15, { taper: .04, waves: 4.5, phase: 3 }), fray: u => u * u, wear: .05, fixed: true });
+    else K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 120, art(cloth, { emblem: device, ink, accent: P.gold, er: .38, ex: .4, ey: .46, rag: .12, fork: .2, holes: 2 })), ...tint(cloth), at: pennant(19, 40, -18, 24, 13, { taper: .1, waves: 5, phase: 3 }), fray: u => u * u, wear: .1 });
     // The beacon on its own stack, reached by a rope bridge.
     rock(-39, -3, 31, 15, 17, 14, 12.4); rock(-47, -5, 22, 9, 9, 9, 3);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { S.rod([-39 + a * 4.6, 12.6, 31 + b * 4.6], [-39 + a * 2.8, 31, 31 + b * 2.8], .9, timber, 4); S.rod([-39 + a * 4.2, 16, 31 + b * 4.2], [-39 - a * 3.2, 27, 31 + b * 3.2], .55, dark, 4); }
@@ -20900,10 +21269,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const K = workshop(T, seed, opts || {}, SHEET[kind]), r = rng(seed * 2654435 + kind.length * 97);
     const spec = BUILD[kind](K, r, seed);
     K.finish(spec);
-    K.group.userData.ship = { kind, seed, length: spec.length };
+    K.group.userData.ship = { kind, seed, length: spec.length }; if (K.crew) K.group.userData.ship.crew = K.crew.name;
     return { group: K.group, length: spec.length, update: (dt, s) => K.update(dt, s), dispose: K.dispose, info: () => ({ meshes: K.rock.children.length, triangles: K.S.triangles() + K.D.triangles() + K.G.triangles() + K.cloths.reduce((n, c) => n + c.tear.length, 0), moving: K.D.triangles() + K.G.triangles(), parts: K.parts.length }) };
   }
-  globalThis.HushShips = { kinds: Object.keys(BUILD), has: kind => !!BUILD[kind], build, emblems: EMBLEMS };
+  globalThis.HushShips = { kinds: Object.keys(BUILD), has: kind => !!BUILD[kind], build, emblems: EMBLEMS, crewEmblems: SIGILS, patterns: PATTERNS, flag };
 })();
 
 // Hushwater: the Lamplighter, the one character of the game and its most detailed model.
@@ -25070,7 +25439,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
           // The calmest patch wins outright, so a stroke has a hard edge; only a dead heat is shared (that is what flickered).
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
-          float w0 = pow(least/(v0+1e-7),20.), w1 = pow(least/(v1+1e-7),20.), w2 = pow(least/(v2+1e-7),20.), w3 = pow(least/(v3+1e-7),20.);
+          // Where nothing has an edge (open deep water) a hard pick only cuts the soft swell into square blocks, so there the four
+          // patches are shared out gently; a real edge anywhere under the brush brings the hard pick back.
+          float hard = mix(1.5, 20., smoothstep(.0007, .0055, max(max(v0,v1),max(v2,v3))));
+          float w0 = pow(least/(v0+1e-7),hard), w1 = pow(least/(v1+1e-7),hard), w2 = pow(least/(v2+1e-7),hard), w3 = pow(least/(v3+1e-7),hard);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
           // In focus, what the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
           vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
@@ -25161,7 +25533,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     let yardOn = false, yardView = 0, cheer = null;
     let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
-    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0;
+    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0, haulAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
     let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
@@ -25251,6 +25623,43 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       dummy.scale.setScalar(1);
       puffMesh.count = n;
       puffMesh.instanceMatrix.needsUpdate = true;
+    }
+    // Fire and black smoke: a ship that is badly holed burns. Dark billows climb and lean down the wind, and at their foot the
+    // fire is the brightest thing in the frame (orange against black, as in a painted battle).
+    const PYRE = 110;
+    const pyres = Array.from({ length: PYRE }, () => ({ age: 9, life: 0 }));
+    let pyreCursor = 0;
+    const pyreSmoke = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: '#34303a', flatShading: true }), PYRE);
+    const pyreFire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#ffa238' }), PYRE);
+    for (const mesh of [pyreSmoke, pyreFire]) { mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); }
+    function burn(x, z, size, fire = true) {
+      const w = shared.uWind.value, r1 = Math.random(), r2 = Math.random();
+      Object.assign(pyres[pyreCursor], { x: x + (r1 - .5) * size * .8, y: 4 + r2 * 4, z: z + (r2 - .5) * size * .8, vx: w.x * (9 + r1 * 8), vz: w.y * (9 + r1 * 8), rise: 20 + r2 * 14,
+        size: size * (.30 + r1 * .28), life: 3.2 + r2 * 2.2, age: 0, fire: false, spin: r1 * TAU });
+      pyreCursor = (pyreCursor + 1) % PYRE;
+      if (fire) {
+        Object.assign(pyres[pyreCursor], { x: x + (r2 - .5) * size * .5, y: 12 + r1 * 8, z: z + (r1 - .5) * size * .5, vx: w.x * 4, vz: w.y * 4, rise: 22 + r1 * 16, size: size * (.30 + r2 * .22), life: .55 + r1 * .5, age: 0, fire: true, spin: r2 * TAU });
+        pyreCursor = (pyreCursor + 1) % PYRE;
+      }
+    }
+    function drawPyre(dt) {
+      let ns = 0, nf = 0;
+      for (const p of pyres) {
+        if (p.age >= p.life) continue;
+        p.age += dt;
+        const t = p.age / p.life;
+        if (t >= 1) continue;
+        p.x += p.vx * dt * (.4 + t); p.z += p.vz * dt * (.4 + t); p.y += p.rise * dt * (p.fire ? 1 : 1 - t * .45);
+        const s = p.fire ? p.size * (1 - t) : p.size * Math.min(1, .35 + t * 2.4) * (t > .72 ? (1 - t) / .28 : 1);
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.spin + t * 1.3, p.spin * 2 + t, 0);
+        dummy.scale.setScalar(Math.max(.001, s));
+        dummy.updateMatrix();
+        if (p.fire) pyreFire.setMatrixAt(nf++, dummy.matrix); else pyreSmoke.setMatrixAt(ns++, dummy.matrix);
+      }
+      dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0);
+      pyreSmoke.count = ns; pyreFire.count = nf;
+      pyreSmoke.instanceMatrix.needsUpdate = true; pyreFire.instanceMatrix.needsUpdate = true;
     }
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
@@ -25569,6 +25978,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       if (state.sinking) { s.pose = 'swim'; }
       else if (cheer) { /* set above */ }
+      else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
@@ -25947,7 +26357,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         paint.uniforms.uDread.value = dread;
         {
           // Motion blur by pace: a dash, a fast hull or being dragged streaks the sea along the boat's way.
-          const pace = Math.hypot(b.vx, b.vy), want = clamp((pace - 128) / 150, 0, 1), step = clamp(time - rushAt, 0, .1);
+          const pace = Math.hypot(b.vx, b.vy), want = Math.max(clamp((pace - 128) / 150, 0, 1), state.haul ? clamp((state.haul.speed || 0) / 140, 0, 1) * (state.haul.phase === 'surge' ? .6 : .2) : 0), step = clamp(time - rushAt, 0, .1);
           rushAt = time;
           rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 9 : 3.5));
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
@@ -26078,6 +26488,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
           harpoon = { ...e, at: time };
+        } else if (e.type === 'strike' && e.kind === 'iron') {
+          // Another iron into what is towing the boat: the throw, then blood-dark water and spray where it lands.
+          harpoon = { ...e, hit: !e.miss, at: time };
+          heroAct = { pose: 'harpoon', at: time, life: .4, x: e.x, y: e.y };
+          if (!e.miss) { spray(e.x, e.y, e.crit ? 26 : 12, e.crit ? 1.5 : 1, 16, 0); ripple(e.x, e.y, e.crit ? 60 : 34, 1.2, .95); if (e.crit) shake = Math.max(shake, 2.6); }
+        } else if (e.type === 'haul') {
+          if (e.stage === 'surge' || e.stage === 'start') { spray(e.x, e.y, 22, 1.3, 26, 0); ripple(e.x, e.y, 70, 1.6, 1); }
+          if (e.stage === 'dive') { ripple(e.x, e.y, 50, 1.8, .9); sandPuff(e.x, -4, e.y, 30, 1.2); }
         } else if (!['fire', 'splash', 'net', 'dig', 'excavate'].includes(e.type)) {
           const big = e.type === 'catch' || e.type === 'boss' || e.type === 'wreck';
           ripple(e.x, e.y, big ? 70 : 36, big ? 2 : 1.4, .9);
@@ -26119,6 +26537,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       towStrand.visible = false;
       if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);
+      if (state.haul) {
+        // The rope from the bow to the animal: bar-taut while it surges, slack when the boat runs with it; white water where it cuts in.
+        const h = state.haul, taut = clamp(h.rope ?? .5, 0, 1);
+        hang(towStrand, b.x + cos * 30, 9, b.y + sin * 30, h.x, -2, h.y, (1 - taut) * 14 + 1);
+        if (time > haulAt) { haulAt = time + (h.phase === 'surge' ? .12 : .3); spray(h.x, h.y, h.phase === 'surge' ? 5 : 2, .8, 14, 0); if (h.phase !== 'dive') ripple(h.x, h.y, 26, 1, .7); }
+      }
       harpoonStrand.visible = false;
       if (harpoon) {
         const age = time - harpoon.at;
@@ -26283,6 +26707,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             craft.userData.at = [e.x, e.y, e.angle || 0];
             for (const shot of state.shots || []) if (shot.age < .12 && !shot.friendly && Math.hypot(shot.x - e.x, shot.y - e.y) < ship.length * .7 && Math.hypot(shot.x - b.x, shot.y - b.y) > 40) craft.userData.fire = 1;
             craft.userData.fire = Math.max(0, craft.userData.fire - dt * 2.2);
+            {
+              // Under half its strength a ship is alight: more smoke and more fire the nearer it is to sinking.
+              const left = clamp(e.hp / full, 0, 1);
+              if (left < .5 && time > (craft.userData.burnAt || 0)) {
+                craft.userData.burnAt = time + .10 + left * .5;
+                const reach = (e.size || ship.length) * .22, along = (Math.random() - .5) * 1.6;
+                burn(e.x + Math.cos(e.angle || 0) * reach * along, e.y + Math.sin(e.angle || 0) * reach * along, Math.max(16, (e.size || ship.length) * .16), left < .34 || Math.random() < .5);
+              }
+            }
             craft.scale.setScalar(Math.max(.75, (e.size || ship.length) / ship.length) * (e.species === 'raider' ? 1.12 : 1));
             craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
@@ -26576,6 +27009,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       drawPuffs(dt);
       drawSpray(dt);
+      drawPyre(dt);
       {
         const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;
         const wx = sky?.wind ? sky.wind[0] : Math.cos(veer), wz = sky?.wind ? sky.wind[1] : Math.sin(veer), len = Math.hypot(wx, wz) || 1;
@@ -29062,6 +29496,21 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     style.textContent = `
       #hud-foe{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:5;pointer-events:none;width:min(420px,44vw);font-family:Georgia,serif;color:#f6ecd2;transition:opacity .35s,transform .35s}
       #hud-foe.off{opacity:0;transform:translateX(-50%) translateY(-10px)}
+      #hud-haul{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:5;pointer-events:none;width:min(460px,48vw);font-family:Georgia,serif;color:#f6ecd2;transition:opacity .3s,transform .3s}
+      #hud-haul.off{opacity:0;transform:translateX(-50%) translateY(-10px)}
+      #hud-haul .top{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;letter-spacing:.04em;text-shadow:0 2px 6px rgba(0,0,0,.6);filter:url(#hush-rough)}
+      #hud-haul .lv{font:700 11px/1 system-ui,sans-serif;padding:3px 7px;border-radius:10px;border:1px solid currentColor}
+      #hud-haul .hp{margin-top:5px;height:9px;border-radius:5px;background:rgba(8,16,20,.6);border:1px solid rgba(244,220,150,.45);overflow:hidden}
+      #hud-haul .hp i{display:block;height:100%;background:linear-gradient(90deg,#b8241a,#e2573f);transition:width .15s}
+      #hud-haul .rope{margin:6px auto 0;width:62%;height:5px;border-radius:4px;background:rgba(8,16,20,.55);overflow:hidden}
+      #hud-haul .rope i{display:block;height:100%;background:#f4d470;transition:width .1s,background .2s}
+      #hud-haul .rope.hot i{background:#ff5a3a}
+      #hud-haul .row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px}
+      #hud-haul .way{width:30px;height:30px;transition:transform .12s linear}
+      #hud-haul .now{font:700 12px/1 system-ui,sans-serif;letter-spacing:.2em;padding:5px 12px;border-radius:14px;background:rgba(10,22,26,.55);border:1px solid rgba(244,236,212,.3);opacity:.55}
+      #hud-haul.open .now{background:#c8241a;border-color:#ffd9a0;opacity:1;animation:haulpulse .3s ease-in-out infinite alternate}
+      #hud-haul.dive .now{opacity:.25}
+      @keyframes haulpulse{from{transform:scale(1)}to{transform:scale(1.14)}}
       #hud-foe .top{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:.05em;text-shadow:0 2px 6px rgba(0,0,0,.6)}
       #hud-foe .lv{font:700 11px/1 system-ui,sans-serif;padding:3px 7px;border-radius:10px;border:1px solid currentColor}
       #hud-foe .crest{width:18px;height:18px}
@@ -29152,6 +29601,31 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       '<div><b>' + safe(base ? found.baseName || found.name : found.name) + '</b><span>' + safe(base ? 'Roost of ' + found.name : (found.captain ? found.captain + ' sails here' : 'Pirates')) + '</span></div>';
     crewCard.classList.add('on');
     crewUntil = now + 5200;
+  }
+  // The haul: what the harpoon holds. Its strength, the strain on the rope, the way it is dragging (sail the other way to wear it,
+  // with it to ease the rope), and a red call when an iron thrown now counts double.
+  let haulBar = null, haulKey = '';
+  function drawHaul(world, hud) {
+    const h = world.state.haul;
+    if (!haulBar) {
+      haulBar = document.createElement('div'); haulBar.id = 'hud-haul'; haulBar.className = 'off';
+      haulBar.innerHTML = '<div class="top"></div><div class="hp"><i></i></div><div class="rope"><i></i></div><div class="row"><svg class="way" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(10,22,26,.55)" stroke="rgba(244,236,212,.4)"/><path d="M15 5l6 9h-4v9h-4v-9H9Z" fill="#f4d470"/></svg><span class="now">STRIKE</span></div>';
+      document.body.appendChild(haulBar);
+    }
+    const on = Boolean(h) && !hud?.isPaused?.();
+    haulBar.classList.toggle('off', !on);
+    if (!h) return;
+    const key = h.id + ':' + h.level;
+    if (key !== haulKey) { haulKey = key; haulBar.querySelector('.top').innerHTML = '<span>' + String(h.name || '').replace(/[&<>]/g, '') + '</span><span class="lv">Lv ' + (h.level | 0) + '</span>'; }
+    haulBar.querySelector('.hp i').style.width = Math.max(0, Math.min(100, h.hp / Math.max(1, h.maxHp) * 100)) + '%';
+    const rope = haulBar.querySelector('.rope');
+    rope.firstChild.style.width = Math.round(Math.min(1, h.rope || 0) * 100) + '%';
+    rope.classList.toggle('hot', (h.rope || 0) > .7);
+    haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
+    haulBar.classList.toggle('dive', Boolean(h.dive));
+    // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
+    const p = h.pull || [0, -1];
+    haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
   function drawEncounters(world, hud) {
     mountExtra();
@@ -29250,6 +29724,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);
+    drawHaul(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };

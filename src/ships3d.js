@@ -3,6 +3,9 @@
 //   Model space: Y up, bow toward +X, waterline at y = 0, sizes in game units (the player's boat is about 40 long).
 //   s = { time, speed, turn, hp 0..1, firing 0..1, sinking 0..1, alert, wind: [x, z] (world; turned by group.rotation.y) }, all optional.
 //   opts.material(m): solid materials are passed through it (the hull paint and the cloth); glowing ones never are.
+//   opts.crew = { name, colors: [main, trim, sail], emblem: skull gull anchor eel sun hand crab key eye thorn, pattern: plain stripes halves
+//   quarter border chevron }: the ship wears the crew's colours and flies its flag; without it the ship picks its own from the seed.
+//   HushShips.flag(crew, width = 96, height = 64) -> PNG data URL of that flag for the interface, or null where there is no canvas.
 //   Extras beyond the contract: s.side (-1 port, 1 starboard) makes only that broadside fire; opts.plain skips the painted
 //   canvas (cloth keeps vertex colours, as it does under Node); the returned object also has info() for counting.
 //   The ship rocks, heels, lists and sinks inside its own group, so the caller only sets group.position and rotation.y.
@@ -65,6 +68,135 @@
     }
     g.restore();
   }
+  // ---- crews -----------------------------------------------------------------------------------------------------
+  // opts.crew = { name, colors: [main, trim, sail], emblem, pattern }. A crewed ship wears those colours and flies that flag.
+  const SIGILS = ['skull', 'gull', 'anchor', 'eel', 'sun', 'hand', 'crab', 'key', 'eye', 'thorn'];
+  const PATTERNS = ['plain', 'stripes', 'halves', 'quarter', 'border', 'chevron'];
+  const hexOf = v => { const m = typeof v === 'string' && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim()); return m ? '#' + (m[1].length === 3 ? m[1].replace(/./g, c => c + c) : m[1]).toLowerCase() : null; };
+  const rgbOf = hex => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+  const lightness = hex => { const c = rgbOf(hex); return c[0] * .299 + c[1] * .587 + c[2] * .114; };
+  const apart = (a, b) => { const x = rgbOf(a), y = rgbOf(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  function crewOf(crew) {
+    if (!crew || typeof crew !== 'object') return null;
+    const c = Array.isArray(crew.colors) ? crew.colors : [], main = hexOf(c[0]) || P.blood, light = lightness(main) > .5;
+    const trim = hexOf(c[1]) || (light ? P.pitch : P.bone), sail = hexOf(c[2]) || P.canvas, sailLight = lightness(sail) > .5;
+    return { name: String(crew.name || crew.short || ''), main, trim, sail, sailLight, emblem: SIGILS.includes(crew.emblem) ? crew.emblem : 'skull', pattern: PATTERNS.includes(crew.pattern) ? crew.pattern : 'plain',
+      ink: light ? P.pitch : P.bone,                                          // the ink that reads on the main colour
+      sailInk: sailLight ? '#231a18' : P.bone,                                // and on the sail
+      band: apart(main, sail) > .3 ? main : trim };                           // what to paint on a sail so that it shows
+  }
+  // The ten crew emblems: one bold shape each, cut on a pad of its own (so holes show whatever cloth lies under) and stamped on.
+  let pad = null;
+  function sigil(g, kind, cx, cy, r, ink) {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const m = g.getTransform ? g.getTransform() : null, k = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1 : 1, N = clamp(Math.ceil(r * k * 2.6) + 2, 24, 640);
+    if (!pad) pad = document.createElement('canvas');
+    pad.width = pad.height = N;
+    const c = pad.getContext('2d');
+    c.setTransform(N / 2.6, 0, 0, N / 2.6, N / 2, N / 2); c.fillStyle = c.strokeStyle = ink; c.lineCap = c.lineJoin = 'round';
+    const cut = on => { c.globalCompositeOperation = on ? 'destination-out' : 'source-over'; };
+    const disc = (x, y, rx, ry = rx, turn = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, turn, 0, TAU); c.fill(); };
+    const poly = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
+    const line = (w, ...pts) => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+    if (kind === 'skull') {
+      disc(0, -.2, .7, .64); poly([[-.44, .1], [.44, .1], [.38, .84], [-.38, .84]]);
+      cut(true); for (const s of [-1, 1]) disc(s * .29, -.16, .2, .23, s * .25); poly([[0, .1], [.12, .36], [-.12, .36]]);
+      for (const x of [-.19, 0, .19]) line(.07, [x, .6], [x, .9]);
+      cut(false);
+    } else if (kind === 'gull') {
+      for (const s of [-1, 1]) {
+        c.beginPath(); c.moveTo(0, .02); c.bezierCurveTo(s * .2, -.6, s * .66, -.78, s * 1.1, -.16);
+        c.quadraticCurveTo(s * .72, -.42, s * .44, -.2); c.quadraticCurveTo(s * .24, .02, s * .14, .4); c.lineTo(0, .4); c.closePath(); c.fill();
+      }
+      disc(0, .2, .18, .36); poly([[-.15, .46], [.15, .46], [.27, .84], [0, .68], [-.27, .84]]); disc(0, -.14, .17);
+    } else if (kind === 'anchor') {
+      c.lineWidth = .13; c.beginPath(); c.arc(0, -.8, .17, 0, TAU); c.stroke();
+      line(.21, [0, -.62], [0, .8]); line(.19, [-.44, -.4], [.44, -.4]);
+      c.lineWidth = .21; c.beginPath(); c.arc(0, .1, .7, PI * .07, PI * .93); c.stroke();
+      for (const s of [-1, 1]) poly([[s * 1.02, .42], [s * .74, -.14], [s * .42, .36]]);
+    } else if (kind === 'eel') {
+      const at = t => t < .5 ? [.42 * Math.cos(-.5 - t * 2 * 4.21), -.4 + .42 * Math.sin(-.5 - t * 2 * 4.21)] : [.42 * Math.cos(-PI / 2 + (t - .5) * 2 * 4.3), .44 + .42 * Math.sin(-PI / 2 + (t - .5) * 2 * 4.3)];
+      for (let i = 0; i <= 90; i++) { const t = i / 90, p = at(t); disc(p[0], p[1], lerp(.235, .05, Math.pow(t, 1.3))); }
+      const h = at(0); disc(h[0] + .1, h[1] + .17, .33, .22, 1.07);
+      cut(true); disc(h[0] + .03, h[1] + .22, .065); poly([[h[0] + .29, h[1] + .48], [h[0] + .4, h[1] + .26], [h[0] + .13, h[1] + .14]]); cut(false);
+    } else if (kind === 'sun') {
+      disc(0, 0, .47);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8; poly([[Math.cos(a - .2) * .6, Math.sin(a - .2) * .6], [Math.cos(a) * 1.04, Math.sin(a) * 1.04], [Math.cos(a + .2) * .6, Math.sin(a + .2) * .6]]); }
+    } else if (kind === 'hand') {
+      c.beginPath(); c.moveTo(-.42, .08); c.lineTo(.42, .08); c.lineTo(.38, .58); c.quadraticCurveTo(.3, .95, 0, .95); c.quadraticCurveTo(-.3, .95, -.38, .58); c.closePath(); c.fill();
+      [[-.31, -.5, -.56], [-.1, -.17, -.9], [.11, .17, -.92], [.31, .5, -.66]].forEach(([x0, x1, y]) => line(.18, [x0, .2], [x1, y]));
+      line(.2, [.34, .56], [.86, .1]);
+    } else if (kind === 'crab') {
+      disc(0, .22, .54, .36);
+      for (const s of [-1, 1]) {
+        line(.15, [s * .4, .06], [s * .8, -.16], [s * .7, -.44]); disc(s * .64, -.62, .3, .27);
+        for (let i = 0; i < 3; i++) line(.1, [s * .4, .26 + i * .08], [s * .8, .14 + i * .22], [s * 1.02, .4 + i * .24]);
+        line(.08, [s * .16, -.08], [s * .2, -.3]); disc(s * .2, -.34, .09);
+      }
+      cut(true); for (const s of [-1, 1]) poly([[s * .62, -.56], [s * .3, -1.02], [s * .6, -1.06]]); cut(false);
+    } else if (kind === 'key') {
+      c.rotate(PI / 4);
+      c.lineWidth = .23; c.beginPath(); c.arc(0, -.6, .3, 0, TAU); c.stroke();
+      line(.24, [0, -.28], [0, .9]); poly([[0, .4], [.48, .4], [.48, .62], [0, .62]]); poly([[0, .74], [.38, .74], [.38, 1.02], [0, 1.02]]);
+    } else if (kind === 'eye') {
+      c.beginPath(); c.moveTo(-1.04, .1); c.quadraticCurveTo(0, -.92, 1.04, .1); c.quadraticCurveTo(0, 1.12, -1.04, .1); c.fill();
+      cut(true); disc(0, .1, .37); cut(false); disc(0, .1, .2);
+      line(.11, [0, -.56], [0, -.92]); for (const s of [-1, 1]) line(.11, [s * .44, -.44], [s * .64, -.76]);
+    } else {
+      const at = t => { const u = 1 - t; return [u * u * u * -.84 + 3 * u * u * t * -.1 + 3 * u * t * t * -.1 + t * t * t * .8, u * u * u * .86 + 3 * u * u * t * .5 + 3 * u * t * t * -.4 + t * t * t * -.84]; };
+      c.lineWidth = .23; c.beginPath(); for (let i = 0; i <= 24; i++) { const p = at(i / 24); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.stroke();
+      [.14, .32, .5, .68, .86].forEach((t, i) => {
+        const p = at(t), q = at(t + .02), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, s = i % 2 ? 1 : -1, nx = -ty * s, ny = tx * s;
+        poly([[p[0] - tx * .2, p[1] - ty * .2], [p[0] + tx * .17, p[1] + ty * .17], [p[0] + nx * .6 + tx * .22, p[1] + ny * .6 + ty * .22]]);
+      });
+    }
+    g.drawImage(pad, cx - r * 1.3, cy - r * 1.3, r * 2.6, r * 2.6);
+  }
+  // A crew's flag: the pattern in its two colours, the emblem on the main colour, a little wear. The hoist is on the left.
+  function paintFlag(g, w, h, C, r, o = {}) {
+    let ex = .5, er = .36;
+    const round = k => { g.fillStyle = C.main; g.beginPath(); g.arc(w * .5, h * .5, h * k, 0, TAU); g.fill(); };
+    g.fillStyle = C.main; g.fillRect(0, 0, w, h); g.fillStyle = C.trim;
+    if (C.pattern === 'stripes') { for (const k of [1, 3]) g.fillRect(0, Math.round(k * h / 5), w, Math.round(h / 5)); round(.4); er = .31; }
+    else if (C.pattern === 'halves') { g.fillRect(w * .5, 0, w * .5, h); ex = .25; er = .29; }
+    else if (C.pattern === 'quarter') { g.fillRect(w * .5, 0, w * .5, h * .5); g.fillRect(0, h * .5, w * .5, h * .5); round(.41); er = .31; }
+    else if (C.pattern === 'border') { const b = h * .15; g.fillRect(0, 0, w, b); g.fillRect(0, h - b, w, b); g.fillRect(0, 0, b, h); g.fillRect(w - b, 0, b, h); er = .27; }
+    else if (C.pattern === 'chevron') { g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .46, h * .5); g.lineTo(0, h); g.fill(); ex = .68; er = .3; }
+    for (let k = 0; k < 10; k++) {
+      g.strokeStyle = r() < .5 ? 'rgba(0,0,0,.06)' : 'rgba(255,240,210,.07)'; g.lineWidth = h * (.03 + r() * .08);
+      const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .3) * w * .4, y + (r() - .5) * h * .2); g.stroke();
+    }
+    sigil(g, C.emblem, w * ex, h * .5, h * er, C.ink);
+    g.fillStyle = 'rgba(234,223,196,.5)'; g.fillRect(0, 0, Math.max(1, w * .022), h);
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = Math.max(1, h * .03); g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+    const rag = o.rag || 0;
+    if (rag > 0) {                                                          // the fly frays
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+      for (let y = 0; y < h;) { const bh = h * (.05 + r() * .09), bw = w * rag * (.15 + r() * r()); g.beginPath(); g.moveTo(w, y); g.lineTo(w - bw, y + bh * .5); g.lineTo(w, y + bh); g.fill(); y += bh; }
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
+  // The same flag for cloth that has no painted sheet (Node, opts.plain): its colours by place.
+  const flagTone = C => (u, v) => C.pattern === 'stripes' ? (Math.floor(v * 5) % 2 ? C.trim : C.main) : C.pattern === 'halves' ? (u > .5 ? C.trim : C.main) : C.pattern === 'quarter' ? ((u > .5) !== (v > .5) ? C.trim : C.main)
+    : C.pattern === 'border' ? (u < .1 || u > .9 || v < .15 || v > .85 ? C.trim : C.main) : C.pattern === 'chevron' ? (u < .46 * (1 - Math.abs(v - .5) * 2) ? C.trim : C.main) : C.main;
+  // HushShips.flag(crew, width, height): the flat flag as a PNG data URL for name cards, or null where nothing can be drawn.
+  const flags = new Map();
+  function flag(crew, width = 96, height = 64) {
+    const C = crewOf(crew);
+    if (!C || typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const w = clamp(Math.round(width) || 96, 8, 1024), h = clamp(Math.round(height) || 64, 8, 1024), key = [C.main, C.trim, C.emblem, C.pattern, w, h].join('|');
+    if (flags.has(key)) return flags.get(key);
+    let url = null;
+    try {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); if (!g) return null;
+      let n = 7; for (const ch of key) n = (n * 31 + ch.charCodeAt(0)) | 0;
+      paintFlag(g, w, h, C, rng(n), { rag: .07 }); url = c.toDataURL('image/png');
+    } catch (err) { url = null; }
+    if (flags.size > 400) flags.clear();
+    flags.set(key, url); return url;
+  }
+
   // Sailcloth: panels, brush streaks, sewn patches, battens, a device, a frayed foot.
   function paintCloth(g, w, h, r, o) {
     g.fillStyle = o.base; g.fillRect(0, 0, w, h);
@@ -81,6 +213,7 @@
       g.strokeStyle = 'rgba(20,14,10,.75)'; g.lineWidth = 2; g.setLineDash([5, 5]); g.strokeRect(-pw / 2 + 3, -ph / 2 + 3, pw - 6, ph - 6); g.restore();
     }
     if (o.emblem) emblem(g, o.emblem, w * (o.ex ?? .5), h * (o.ey ?? .46), Math.min(w, h) * (o.er ?? .28), o.ink, o.accent);
+    if (o.sigil) sigil(g, o.sigil, w * (o.ex ?? .5), h * (o.ey ?? .46), Math.min(w, h) * (o.er ?? .28), o.ink);
     if (o.ribs) {
       g.fillStyle = o.rib || 'rgba(20,14,12,.85)';
       for (let k = 0; k <= o.ribs; k++) g.fillRect(0, clamp(k * h / o.ribs - h * .011, 0, h - h * .022), w, h * .022);
@@ -460,7 +593,7 @@
       if (glowMat) glowMat.color.setScalar((e.alert ? .9 : .84) + .1 * Math.sin(t * (e.alert ? 7 : 2.3) + seed) + .06 * Math.sin(t * 13.7));
     }
     function dispose() { for (const m of made) m.dispose && m.dispose(); made.length = 0; if (group.parent) group.parent.remove(group); }
-    return { T, rnd, group, rock, S, D, G, on, at, part, root, parts, paint, cloth, cloths, env, hull, figure, barrel, crate, gun, lamp, sag, pane, roof, smoke, fire, flash, finish, update, dispose, mix, rgb, canPaint };
+    return { T, rnd, group, rock, S, D, G, on, at, part, root, parts, paint, cloth, cloths, env, hull, figure, barrel, crate, gun, lamp, sag, pane, roof, smoke, fire, flash, finish, update, dispose, mix, rgb, canPaint, crew: crewOf(opts.crew) };
   }
 
   // ---- sails and flags: rules that place a cloth node -------------------------------------------------------------
@@ -503,8 +636,9 @@
   // ---- the raider: an outrigger longboat with a boar on its prow ---------------------------------------------------
   BUILD.raider = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const accent = pick(r, [P.blood, '#c9952c', P.teal, '#8a3a6a']), sailBase = pick(r, [P.canvas, '#a8452c', '#4a4852', '#c59a3a']);
-    const light = sailBase === P.canvas || sailBase === '#c59a3a', ink = light ? '#231a18' : P.bone, iris = light ? P.blood : (sailBase === '#a8452c' ? '#f0b83a' : P.coal);
+    const crew = K.crew, ownAccent = pick(r, [P.blood, '#c9952c', P.teal, '#8a3a6a']), ownSail = pick(r, [P.canvas, '#a8452c', '#4a4852', '#c59a3a']);
+    const accent = crew ? crew.main : ownAccent, sailBase = crew ? crew.sail : ownSail, second = crew ? crew.trim : P.bone;
+    const light = crew ? crew.sailLight : sailBase === P.canvas || sailBase === '#c59a3a', ink = light ? '#231a18' : P.bone, iris = crew ? ink : light ? P.blood : (sailBase === '#a8452c' ? '#f0b83a' : P.coal);
     const L = 46;
     const H = K.hull(S, { L, n: 14,
       beam: t => .35 + 6.2 * Math.pow(Math.sin(PI * Math.pow(t, .84)), .6), keel: t => .4 + 2.4 * Math.pow(Math.sin(PI * t), .5),
@@ -536,9 +670,9 @@
     const lantern = part(); K.lamp(lantern, 1.9, P.lamp, .6);
     // Three shields on the starboard side.
     [-11, 1.5, 13].forEach((x, i) => {
-      const y = railAt(x) - 2.3, z = halfAt(x) + .7, tone = [accent, P.bone, P.pitch][i % 3];
+      const y = railAt(x) - 2.3, z = halfAt(x) + .7, tone = [accent, second, P.pitch][i % 3];
       S.cyl(2.8, 2.8, .7, 8, tone, x, y, z, PI / 2); S.cyl(3.1, 3.1, .5, 8, P.iron, x, y, z - .2, PI / 2); S.orb(1, P.steel, x, y, z + .5, 1, 1, .6);
-      S.box(.8, 5.2, .3, i % 3 === 1 ? accent : P.bone, x, y, z + .42, 0, 0, .6);
+      S.box(.8, 5.2, .3, i % 3 === 1 ? accent : second, x, y, z + .42, 0, 0, .6);
     });
     // The outrigger on the port side: a float, two booms, a slung deck heaped with a net and loot.
     S.sweep([[-13.5, 1.6, -16.5], [-10, .6, -16.5], [0, .3, -16.5], [10, .6, -16.5], [14, 1.6, -16.5], [16.5, 3.6, -16.5]], t => 1 + 1.2 * Math.sin(PI * Math.min(1, t * 1.15)), 6, t => t < .14 || t > .84 ? accent : P.hull);
@@ -571,7 +705,8 @@
       g.fillStyle = sailBase; g.fillRect(0, 0, w, h); inPlane(g, w, h, A, B, C);
       for (let k = -2; k < 10; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)'; g.fillRect(k * 6 - 8, -4, 6, 58); }
       for (let k = 0; k < 16; k++) { const u = r() * .8, v = r() * (1 - u), x = bx * u + cx * v, y = by * u + cy * v; g.strokeStyle = r() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(255,240,210,.09)'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 4 - 2, y + 3 + r() * 9); g.stroke(); }
-      g.fillStyle = accent; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(bx - 7, by - 6); g.fill();                    // a painted foot band
+      g.fillStyle = crew ? crew.band : accent; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(bx - 7, by - 6); g.fill();       // a painted foot band
+      if (crew) { g.fillStyle = crew.band === crew.trim ? crew.main : crew.trim; g.beginPath(); g.moveTo(bx - 7, by - 6); g.lineTo(cx + 1.2, cy - 6.5); g.lineTo(cx + 1.5, cy - 8.6); g.lineTo(bx - 9.2, by - 8); g.fill(); }
       const tints = [mix(sailBase, '#000000', .28), mix(sailBase, '#ffffff', .3), accent, '#6a6252', P.soot];
       for (let k = 0; k < 5; k++) {
         const u = .08 + r() * .7, v = .06 + r() * (.8 - u), x = bx * u + cx * v, y = by * u + cy * v, pw = 4 + r() * 5, ph = 3.5 + r() * 4.5;
@@ -579,7 +714,7 @@
         g.save(); g.translate(x, y); g.rotate((r() - .5) * .7); g.fillStyle = tints[k % tints.length]; g.fillRect(-pw / 2, -ph / 2, pw, ph);
         g.strokeStyle = 'rgba(20,14,10,.8)'; g.lineWidth = .35; g.setLineDash([.9, .8]); g.strokeRect(-pw / 2 + .5, -ph / 2 + .5, pw - 1, ph - 1); g.restore();
       }
-      emblem(g, 'eye', 13, 28, 12.4, ink, iris);
+      if (crew) sigil(g, crew.emblem, 13, 27, 12.6, ink); else emblem(g, 'eye', 13, 28, 12.4, ink, iris);
       g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(bx, by); g.lineTo(cx, cy); g.closePath(); g.stroke();
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
       for (let f = .04; f < .97;) { const fw = .03 + r() * .06, deep = .6 + r() * r() * 3.4, x0 = lerp(bx, cx, f), y0 = lerp(by, cy, f), x1 = lerp(bx, cx, f + fw), y1 = lerp(by, cy, f + fw); g.beginPath(); g.moveTo(x0, y0 + 1); g.lineTo((x0 + x1) / 2 + .6, (y0 + y1) / 2 - deep); g.lineTo(x1, y1 + 1); g.fill(); f += fw; }
@@ -588,8 +723,13 @@
     });
     K.cloth({ part: sailP, tri: true, nu: 9, rect: sailRect, at: lateen(A, B, C, 8), fray: (u, v) => Math.pow(1 - (1 - u - v) * 1.4, 2) * .8,
       tone: (u, v) => { const d = Math.hypot(u - .3, v - .32); return d < .07 ? ink : d < .16 ? iris : d < .22 ? ink : u + v > .86 ? accent : sailBase; } });
-    const flagRect = K.paint(180, 44, (g, w, h) => paintCloth(g, w, h, r, { base: accent, band: ink === P.bone ? P.bone : P.pitch, bandAt: .38, bandW: .24, rag: .5, fork: .28, holes: 3, panels: 1 }));
-    K.cloth({ part: mastTop, nu: 9, nv: 2, rect: flagRect, at: pennant(-1.4, 28.2, 0, 27, 6.4, { taper: .25 }), tone: () => accent, fray: u => u * u, wear: .12, fixed: true });
+    if (crew) {                                                               // a crew flies its flag from a staff above the mast head
+      D.on(mastTop, () => { D.rod([-1.4, 28.5, 0], [-1.4, 49.6, 0], .5, P.pale, 4, .34); D.orb(.8, crew.trim, -1.4, 50, 0); });
+      K.cloth({ part: mastTop, nu: 8, nv: 4, rect: K.paint(168, 112, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .1 })), at: pennant(-1.4, 41.4, 0, 24, 15.5, { taper: .04, waves: 4.5 }), tone: flagTone(crew), fray: u => u * u, wear: .05, fixed: true });
+    } else {
+      const flagRect = K.paint(180, 44, (g, w, h) => paintCloth(g, w, h, r, { base: accent, band: ink === P.bone ? P.bone : P.pitch, bandAt: .38, bandW: .24, rag: .5, fork: .28, holes: 3, panels: 1 }));
+      K.cloth({ part: mastTop, nu: 9, nv: 2, rect: flagRect, at: pennant(-1.4, 28.2, 0, 27, 6.4, { taper: .25 }), tone: () => accent, fray: u => u * u, wear: .12, fixed: true });
+    }
     // The crew: four at the oars, one at the steering oar under a straw hat, one in the bows with a harpoon.
     const rowers = seats.map((x, i) => {
       const side = i % 3 === 0 ? -1 : 1, body = part(), oar = part(), y = railAt(x) + .3, z = side * (halfAt(x) - .2);
@@ -645,7 +785,7 @@
     const rect = K.paint(o.pw, o.ph, (g, w, h) => paintCloth(g, w, h, r, { ribs: o.ribs, ...art }));
     const er = art.er ?? .28, bandAt = art.bandAt ?? .62;
     const piece = K.cloth({ part: p, nu: o.nu || 7, nv: o.ribs * 2, rect, at: junk(o.W, o.H, { ribs: o.ribs, pivot: pv, fan, round, z, belly: o.belly, foot: o.foot, cant: o.cant }),
-      tone: (u, v) => fract(v * o.ribs + .06) < .12 ? P.pitch : art.emblem && Math.hypot(u - (art.ex ?? .5), (v - (art.ey ?? .46)) * o.H / o.W) < er * .8 ? art.ink : art.band && v > bandAt && v < bandAt + (art.bandW ?? .14) ? art.band : art.base,
+      tone: (u, v) => fract(v * o.ribs + .06) < .12 ? P.pitch : (art.emblem || art.sigil) && Math.hypot(u - (art.ex ?? .5), (v - (art.ey ?? .46)) * o.H / o.W) < er * .8 ? art.ink : art.band && v > bandAt && v < bandAt + (art.bandW ?? .14) ? art.band : art.base,
       fray: (u, v) => Math.max(v * v, u * u * .7) });
     return { part: p, piece };
   }
@@ -667,14 +807,16 @@
   // ---- the corsair: a war junk with a mortar amidships and a beast on the stem ----------------------------------------
   BUILD.corsair = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const coat = pick(r, [P.wine, '#27424a', '#3b3050', '#5a3a22']), canvas = pick(r, [P.blood, '#35343c', '#1f5560', '#c59a3a']);
-    const light = canvas === '#c59a3a', ink = light ? P.pitch : P.bone, gilt = canvas === P.blood ? P.gold : light ? P.blood : P.gold, device = pick(r, EMBLEMS);
+    const crew = K.crew, ownCoat = pick(r, [P.wine, '#27424a', '#3b3050', '#5a3a22']), ownCanvas = pick(r, [P.blood, '#35343c', '#1f5560', '#c59a3a']);
+    // A crew paints the hull a dark shade of its colour, the wale and the flags the colour itself, the fittings its trim.
+    const coat = crew ? mix(crew.main, '#211b1e', .56) : ownCoat, canvas = crew ? crew.sail : ownCanvas, stripe = crew ? crew.main : P.bone;
+    const light = crew ? crew.sailLight : canvas === '#c59a3a', ink = light ? P.pitch : P.bone, gilt = crew ? crew.trim : canvas === P.blood ? P.gold : light ? P.blood : P.gold, device = pick(r, EMBLEMS);
     const serpent = r() < .5, tile = pick(r, ['#2f5f66', '#3a3940', '#6e2a22']), L = 84;
     const sternUp = t => Math.pow(step(.34, 0, t), 1.4), bowUp = t => Math.pow(step(.7, 1, t), 1.5);
     const H = K.hull(S, { L, n: 18,
       beam: t => 11.5 * lerp(.74, 1, step(0, .38, t)) * lerp(1, .2, Math.pow(step(.52, 1, t), 1.25)), keel: t => 1.2 + 2.6 * Math.sin(PI * clamp(t * .9 + .08, 0, 1)),
       deck: t => 7 + 5.5 * sternUp(t) + 5 * bowUp(t), rail: t => 10.4 + 6 * sternUp(t) + 6.5 * bowUp(t), flare: t => 1.05 + .08 * bowUp(t), th: 1.2, waleW: 2.2,
-      rakeBow: .42, rakeFrom: .66, rakeStern: .22, cols: { bottom: '#4a2c27', lower: P.tar, wale: P.bone, upper: coat, cap: P.pale, inner: P.wood, deck: P.deck, transom: mix(coat, '#000000', .25) } });
+      rakeBow: .42, rakeFrom: .66, rakeStern: .22, cols: { bottom: '#4a2c27', lower: P.tar, wale: stripe, upper: coat, cap: P.pale, inner: P.wood, deck: P.deck, transom: mix(coat, '#000000', .25) } });
     const deckAt = x => H.at(x).deck, railAt = x => H.at(x).rail, halfAt = x => H.at(x).half;
     const dark = mix(coat, '#000000', .3), lit = mix(coat, '#ffffff', .12);
     // The stern castle: a cabin the width of the hull, a deck with a rail on it, a second cabin under a curled roof.
@@ -721,7 +863,7 @@
     K.flash(8.4, 0, 0, 1, 0, 0, 6, tube);
     // Masts. The main stands whatever happens; the fore can come down.
     S.rod([-9, 6.6, 0], [-9.8, 80, 0], 2.1, P.wood, 6, 1.1); for (const y of [18, 34, 50]) S.cyl(2.3 - y * .008, 2.3 - y * .008, 1.4, 6, P.iron, -9 - (y - 6.6) * .011, y, 0);
-    S.cyl(3.9, 2.9, 3.4, 7, coat, -9.75, 72.4, 0); S.cyl(4.2, 4.2, .8, 7, P.bone, -9.75, 74.2, 0);
+    S.cyl(3.9, 2.9, 3.4, 7, crew ? crew.main : coat, -9.75, 72.4, 0); S.cyl(4.2, 4.2, .8, 7, P.bone, -9.75, 74.2, 0);
     K.figure(S, -9.6, 70.6, 1.2, 1.2, { coat: P.soot, hat: 'straw', size: .8, hands: [[2, 7, 1.6], [.8, 3.6, -2]] });
     S.rod([24.6, 7, 0], [25.6, 26, 0], 1.8, P.wood, 6, 1.5); S.cyl(2.1, 2.1, 1.4, 6, P.iron, 25.5, 24.6, 0);
     const foreTop = part(), foreRig = part(foreTop);
@@ -734,13 +876,22 @@
     const stay = K.sag([-9.8, 77, 0], [-34, 49, 0], 3, 6); S.line(stay, .42, '#3a2f2a', 4);
     stay.slice(1, 6).forEach((p, i) => { S.cone(.9, .8, 5, P.iron, p[0], p[1] - .6, 0); G.cyl(.85, .6, 1.5, 5, i % 2 ? P.lamp : P.ember, p[0], p[1] - 1.8, 0); });
     const mainSail = junkSail(K, r, null, { W: 44, H: 49, ribs: 6, pw: 400, ph: 440, nu: 8, belly: 7, spar: 1.15, drop: 9,
-      art: { base: canvas, patches: [mix(canvas, '#000000', .25), mix(canvas, '#ffffff', .18), mix(canvas, '#000000', .35)], emblem: device, ink, accent: gilt, er: .29, ey: .44, rag: .05, holes: 2, band: mix(canvas, '#000000', .3), bandAt: .835, bandW: .165 } });
+      art: { base: canvas, patches: [mix(canvas, '#000000', .25), mix(canvas, '#ffffff', .18), mix(canvas, '#000000', .35)], ...(crew ? { sigil: crew.emblem } : { emblem: device }), ink, accent: gilt, er: crew ? .31 : .29, ey: .44, rag: .05, holes: 2, band: crew ? crew.band : mix(canvas, '#000000', .3), bandAt: .835, bandW: .165 } });
     const foreSail = junkSail(K, r, foreTop, { W: 32, H: 37, ribs: 5, pw: 290, ph: 330, nu: 7, belly: 5.5, drop: 7,
-      art: { base: canvas, patches: [mix(canvas, '#000000', .3), mix(canvas, '#ffffff', .15)], band: ink, bandAt: .4, bandW: .2, ink, accent: gilt, rag: .06, holes: 2 } });
-    const flag = (rect, tone) => ({ rect, tone: () => tone });
-    K.cloth({ part: K.root, nu: 9, nv: 2, ...flag(K.paint(200, 46, (g, w, h) => paintCloth(g, w, h, r, { base: gilt, band: P.pitch, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), gilt), at: pennant(-9.8, 80, 0, 30, 6.5, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: foreTop, nu: 8, nv: 2, ...flag(K.paint(170, 40, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), canvas), at: pennant(2, 38.4, 0, 22, 5.4, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
-    K.cloth({ part: K.root, nu: 8, nv: 4, ...flag(K.paint(230, 150, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, emblem: device, ink, accent: gilt, er: .36, ex: .42, ey: .5, rag: .1, fork: .2, holes: 3, panels: 3 })), canvas), at: pennant(-34, 44.6, 0, 24, 13, { taper: .12, waves: 5, phase: 1 }), fray: u => u * u, wear: .1 });
+      art: { base: canvas, patches: [mix(canvas, '#000000', .3), mix(canvas, '#ffffff', .15)], band: crew ? crew.band : ink, bandAt: .4, bandW: .2, ink, accent: gilt, rag: .06, holes: 2 } });
+    const flag = (rect, tone) => ({ rect, tone: () => tone }), fore = crew ? crew.trim : canvas;
+    // At the main mast head: a crew's flag on a staff of its own, or the ship's long pennant.
+    if (crew) {
+      S.rod([-9.8, 80, 0], [-9.8, 98, 0], .6, P.wood, 4, .4); S.orb(.9, gilt, -9.8, 98.5, 0);
+      K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(240, 160, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-9.8, 89, 0, 27, 17.5, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    } else K.cloth({ part: K.root, nu: 9, nv: 2, ...flag(K.paint(200, 46, (g, w, h) => paintCloth(g, w, h, r, { base: gilt, band: P.pitch, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), gilt), at: pennant(-9.8, 80, 0, 30, 6.5, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
+    K.cloth({ part: foreTop, nu: 8, nv: 2, ...flag(K.paint(170, 40, (g, w, h) => paintCloth(g, w, h, r, { base: fore, band: crew ? crew.main : ink, bandAt: .36, bandW: .28, rag: .4, fork: .25, panels: 1 })), fore), at: pennant(2, 38.4, 0, 22, 5.4, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
+    // The ensign over the stern castle: a crew's own flag, or the ship's device on its sailcloth.
+    if (crew) {
+      S.rod([-34, 50, 0], [-34, 55.6, 0], .5, P.wood, 4, .36); S.orb(.8, gilt, -34, 56, 0);
+      K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 140, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-34, 47.4, 0, 24, 16, { taper: .04, waves: 4.5, phase: 1 }), fray: u => u * u, wear: .05, fixed: true });
+    }
+    else K.cloth({ part: K.root, nu: 8, nv: 4, ...flag(K.paint(230, 150, (g, w, h) => paintCloth(g, w, h, r, { base: canvas, emblem: device, ink, accent: gilt, er: .36, ex: .42, ey: .5, rag: .1, fork: .2, holes: 3, panels: 3 })), canvas), at: pennant(-34, 44.6, 0, 24, 13, { taper: .12, waves: 5, phase: 1 }), fray: u => u * u, wear: .1 });
     // The beast on the stem. It carries a lamp.
     const bowLamp = part(); let lampAt;
     if (serpent) {
@@ -791,7 +942,9 @@
   // ---- The Gallows Tide: a black war junk built like an anglerfish, a cold lure hung from its gallows bowsprit --------------
   BUILD.flagship = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const device = pick(r, EMBLEMS), red = pick(r, [P.blood, '#a3281c', '#b8401e']), black = '#1f1c21', timber = '#2e2628', lure = '#bff7df', tile = pick(r, ['#8f2a1e', '#7a2420', '#9a3a1c']), cord = '#3a2f2a';
+    const crew = K.crew, device = pick(r, EMBLEMS), ownRed = pick(r, [P.blood, '#a3281c', '#b8401e']), black = '#1f1c21', timber = '#2e2628', lure = '#bff7df', ownTile = pick(r, ['#8f2a1e', '#7a2420', '#9a3a1c']), cord = '#3a2f2a';
+    // A crew's colour takes the place of the red: wale, port lids, castle trim, roofs (a dark shade of it), pennants; its trim gilds the ridges.
+    const red = crew ? crew.main : ownRed, tile = crew ? mix(crew.main, '#1d181b', .34) : ownTile, ridge = crew ? crew.trim : P.gold;
     const L = 132, sternUp = t => Math.pow(step(.3, 0, t), 1.3), bowUp = t => Math.pow(step(.72, 1, t), 1.4);
     const H = K.hull(S, { L, n: 22,
       beam: t => 19 * lerp(.8, 1, step(0, .35, t)) * lerp(1, .26, Math.pow(step(.6, 1, t), 1.3)), keel: t => 1.6 + 4 * Math.sin(PI * clamp(t * .9 + .08, 0, 1)),
@@ -814,13 +967,13 @@
     for (const k of [-1, 1]) for (const x of [-60, -53.5, -47, -40.5, -34]) K.pane(x, 22, k * 17, 3.8, 4.6, 0, k);
     for (const z of [-11, -3.7, 3.7, 11]) K.pane(-64, 22, z, 4.6, 5.2, -1, 0);
     S.box(.9, 8, 5.6, '#0c0b0d', -29.8, 20, 0); for (const z of [-10, 10]) K.pane(-30, 22, z, 4.4, 4.4, 1, 0);
-    K.roof(S, -47, 28, 0, 34, 34, 5, 3.6, tile, P.gold, 2.6);
+    K.roof(S, -47, 28, 0, 34, 34, 5, 3.6, tile, ridge, 2.6);
     S.box(26, 9.4, 26, dusk, -48, 33.4, 0); S.box(27, 1.2, 27, P.bone, -48, 38.4, 0);
     for (const k of [-1, 1]) for (const x of [-57, -51, -45, -39]) K.pane(x, 33.6, k * 13, 3.4, 4, 0, k);
     for (const z of [-7, 0, 7]) { K.pane(-61, 33.6, z, 3.6, 4, -1, 0); K.pane(-35, 33.6, z, 3.6, 4, 1, 0); }
-    K.roof(S, -48, 39, 0, 26, 26, 4.4, 3.2, tile, P.gold, 2.4);
+    K.roof(S, -48, 39, 0, 26, 26, 4.4, 3.2, tile, ridge, 2.4);
     S.box(17, 8.4, 17, timber, -49, 43.6, 0); for (const k of [-1, 1]) { for (const x of [-52.5, -45.5]) K.pane(x, 43.8, k * 8.5, 3.2, 3.8, 0, k); K.pane(-49 + k * 8.5, 43.8, 0, 5, 3.8, k, 0); }
-    K.roof(S, -49, 47.8, 0, 17, 17, 10.5, 4.8, tile, P.gold, 3.6);
+    K.roof(S, -49, 47.8, 0, 17, 17, 10.5, 4.8, tile, ridge, 3.6);
     S.rod([-49, 57, 0], [-49, 74, 0], .9, timber, 5, .6); S.orb(1.5, P.gold, -49, 74.6, 0);
     S.box(5.4, .9, 31, '#8c6d4b', -66.6, 28.2, 0); for (const z of [-15, -7.5, 0, 7.5, 15]) { S.box(1, 4, 1, red, -69, 30.4, z); S.rod([-64.4, 24.5, z], [-68.6, 27.8, z], .6, timber, 4); }
     S.rod([-69, 32.4, -15.6], [-69, 32.4, 15.6], .7, P.bone, 4);
@@ -828,9 +981,9 @@
     // The forecastle: a squat tower with a roof of its own, and the gallows bowsprit that carries the lure.
     S.box(18, 9.4, 18, timber, 48, 22.8, 0); S.box(19, 1.2, 19, red, 48, 27.8, 0);
     for (const k of [-1, 1]) { for (const x of [43.5, 52.5]) K.pane(x, 23.4, k * 9, 3.4, 4, 0, k); K.pane(48 + k * 9, 23.4, k * 3.5, 3.4, 4, k, 0); }
-    K.roof(S, 48, 28.4, 0, 18, 18, 4, 3.2, tile, P.gold, 2.4);
+    K.roof(S, 48, 28.4, 0, 18, 18, 4, 3.2, tile, ridge, 2.4);
     S.box(11.5, 7, 11.5, dusk, 48, 33.2, 0); for (const k of [-1, 1]) { K.pane(48, 33.4, k * 5.75, 4.4, 3.2, 0, k); K.pane(48 + k * 5.75, 33.4, 0, 4.4, 3.2, k, 0); }
-    K.roof(S, 48, 36.8, 0, 11.5, 11.5, 8.4, 3.8, tile, P.gold, 3.2);
+    K.roof(S, 48, 36.8, 0, 11.5, 11.5, 8.4, 3.8, tile, ridge, 3.2);
     S.rod([48, 45, 0], [48, 55, 0], .7, timber, 5, .5);
     S.rod([55, 28, 0], [91, 51, 0], 2.7, timber, 6, 2); S.rod([69, 19, 0], [77, 41.5, 0], 1.7, timber, 5); for (const f of [.3, .62, .92]) S.cyl(3, 3, 2, 6, red, lerp(55, 91, f), lerp(28, 51, f), 0, 0, 0, -1);
     S.sweep([[90, 50.4], [95.5, 53], [99.5, 51.6], [101, 47.6]], t => 2 - t * .8, 5, timber);
@@ -882,13 +1035,27 @@
       const stay = K.sag(a, e, 3.5, 7); S.line(stay, .5, cord, 4);
       stay.slice(1, 7).forEach((p, i) => { S.cone(1.1, 1, 5, P.iron, p[0], p[1] - .7, 0); G.cyl(1.05, .75, 1.9, 5, i % 2 ? P.lamp : P.ember, p[0], p[1] - 2.2, 0); });
     }
-    const ink = P.bone, sootCloth = '#27252b';
+    const sootCloth = crew ? crew.sail : '#27252b', ink = crew ? crew.sailInk : P.bone, band = crew ? crew.band : red, top = crew ? crew.trim : sootCloth;
+    // A crew's three big sails are its sailcloth with its emblem and a band of its colour; the two topsails are the colour itself.
+    const arts = crew ? [
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .22), mix(sootCloth, '#ffffff', .12), mix(red, '#000000', .5)], sigil: crew.emblem, ink, er: .32, ey: .43, band, bandAt: .835, bandW: .165, rag: .04, holes: 3 },
+      { base: red, band: top, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 },
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .25), mix(sootCloth, '#ffffff', .12)], sigil: crew.emblem, ink, er: .31, ey: .42, band, bandAt: .8, bandW: .2, rag: .05, holes: 2 },
+      { base: red, band: top, bandAt: .34, bandW: .33, rag: .05 },
+      { base: sootCloth, patches: [mix(sootCloth, '#000000', .25)], sigil: crew.emblem, ink, er: .29, ey: .6, band, bandAt: 0, bandW: .25, rag: .05, holes: 2 },
+    ] : [
+      { base: sootCloth, patches: ['#34323a', '#1c1a1f', mix(red, '#000000', .5)], emblem: 'noose', ink, accent: red, er: .3, ey: .43, band: red, bandAt: .835, bandW: .165, rag: .04, holes: 3 },
+      { base: red, band: sootCloth, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 },
+      { base: red, patches: [mix(red, '#000000', .3), mix(red, '#ffffff', .12)], emblem: device, ink: sootCloth, accent: P.bone, er: .3, ey: .45, band: sootCloth, bandAt: .8, bandW: .2, rag: .05, holes: 2 },
+      { base: sootCloth, band: red, bandAt: .34, bandW: .33, rag: .05 },
+      { base: red, patches: [mix(red, '#000000', .3)], emblem: device, ink: sootCloth, accent: P.bone, er: .27, ey: .5, band: sootCloth, bandAt: 0, bandW: .25, rag: .05, holes: 2 },
+    ];
     const sails = [
-      { s: junkSail(K, r, null, { W: 54, H: 54, ribs: 6, pw: 380, ph: 366, nu: 8, belly: 9, spar: 1.5, sparTone: timber, art: { base: sootCloth, patches: ['#34323a', '#1c1a1f', mix(red, '#000000', .5)], emblem: 'noose', ink, accent: red, er: .3, ey: .43, band: red, bandAt: .835, bandW: .165, rag: .04, holes: 3 } }), at: [2.4, 92, 0], yaw: .14 },
-      { s: junkSail(K, r, null, { W: 37, H: 23, ribs: 3, pw: 250, ph: 150, nu: 6, belly: 6, spar: 1.2, sparTone: timber, art: { base: red, band: sootCloth, bandAt: .34, bandW: .33, patches: [mix(red, '#000000', .3)], rag: .05, holes: 1 } }), at: [2.7, 121, 0], yaw: .2 },
-      { s: junkSail(K, r, foreTop, { W: 42, H: 44, ribs: 5, pw: 320, ph: 300, nu: 7, belly: 7.5, spar: 1.35, sparTone: timber, art: { base: red, patches: [mix(red, '#000000', .3), mix(red, '#ffffff', .12)], emblem: device, ink: sootCloth, accent: P.bone, er: .3, ey: .45, band: sootCloth, bandAt: .8, bandW: .2, rag: .05, holes: 2 } }), at: [.7, 35, 0], yaw: -.12 },
-      { s: junkSail(K, r, foreTop, { W: 30, H: 18, ribs: 3, pw: 210, ph: 126, nu: 6, belly: 5, spar: 1.1, sparTone: timber, art: { base: sootCloth, band: red, bandAt: .34, bandW: .33, rag: .05 } }), at: [1.05, 57.5, 0], yaw: -.06 },
-      { s: junkSail(K, r, null, { W: 38, H: 35, ribs: 4, pivot: .42, pw: 250, ph: 232, nu: 7, belly: 6.5, spar: 1.25, sparTone: timber, art: { base: red, patches: [mix(red, '#000000', .3)], emblem: device, ink: sootCloth, accent: P.bone, er: .27, ey: .5, band: sootCloth, bandAt: 0, bandW: .25, rag: .05, holes: 2 } }), at: [-21.5, 97, 0], yaw: .3 },
+      { s: junkSail(K, r, null, { W: 54, H: 54, ribs: 6, pw: 380, ph: 366, nu: 8, belly: 9, spar: 1.5, sparTone: timber, art: arts[0] }), at: [2.4, 92, 0], yaw: .14 },
+      { s: junkSail(K, r, null, { W: 37, H: 23, ribs: 3, pw: 250, ph: 150, nu: 6, belly: 6, spar: 1.2, sparTone: timber, art: arts[1] }), at: [2.7, 121, 0], yaw: .2 },
+      { s: junkSail(K, r, foreTop, { W: 42, H: 44, ribs: 5, pw: 320, ph: 300, nu: 7, belly: 7.5, spar: 1.35, sparTone: timber, art: arts[2] }), at: [.7, 35, 0], yaw: -.12 },
+      { s: junkSail(K, r, foreTop, { W: 30, H: 18, ribs: 3, pw: 210, ph: 126, nu: 6, belly: 5, spar: 1.1, sparTone: timber, art: arts[3] }), at: [1.05, 57.5, 0], yaw: -.06 },
+      { s: junkSail(K, r, null, { W: 38, H: 35, ribs: 4, pivot: .42, pw: 250, ph: 232, nu: 7, belly: 6.5, spar: 1.25, sparTone: timber, art: arts[4] }), at: [-21.5, 97, 0], yaw: .3 },
     ];
     // Cages hang from the yard arms on chains.
     const cage = (parent, x, y, z, bright) => { const p = part(parent); on(p, () => {
@@ -898,11 +1065,22 @@
     }); return { p, x, y, z, ph: x * .3 + y }; };
     const cages = [cage(sails[0].s.part, 18.5, -1.4, 2, true), cage(sails[0].s.part, -34.5, 14.6, 2, false), cage(sails[2].s.part, -27, 11.6, 2, false), cage(sails[4].s.part, -20, 7.6, 2, true)];
     const flagArt = (base, band) => (g, w, h) => paintCloth(g, w, h, r, { base, band, bandAt: .36, bandW: .28, rag: .45, fork: .25, panels: 1 }), tint = c => ({ tone: () => c });
-    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, sootCloth)), ...tint(red), at: pennant(2.8, 134, 0, 40, 8, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: foreTop, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(sootCloth, red)), ...tint(sootCloth), at: pennant(1.2, 62.4, 0, 32, 7, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
-    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, P.bone)), ...tint(red), at: pennant(-21.2, 108, 0, 32, 7, { taper: .3, phase: 4 }), fray: u => u * u, wear: .08, fixed: true });
-    K.cloth({ part: K.root, nu: 9, nv: 4, rect: K.paint(230, 124, (g, w, h) => paintCloth(g, w, h, r, { base: sootCloth, emblem: 'noose', ink, accent: red, er: .38, ex: .4, ey: .44, rag: .14, fork: .2, holes: 4, panels: 3 })), ...tint(sootCloth), at: pennant(-49, 72, 0, 34, 18, { taper: .1, waves: 5, phase: 1 }), fray: u => u * u, wear: .14 });
-    for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, emblem: device, ink: sootCloth, accent: P.bone, er: .36, ey: .34, rag: .22, holes: 3, panels: 1, band: sootCloth, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    // At the main mast head: a crew's great flag on a staff of its own, or the long red pennant.
+    if (crew) {
+      S.rod([2.8, 134, 0], [2.8, 156, 0], .75, timber, 4, .45); S.orb(1.1, crew.trim, 2.8, 156.7, 0);
+      K.cloth({ part: K.root, nu: 9, nv: 5, rect: K.paint(246, 164, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(2.8, 144, 0, 37, 24, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    } else K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, top)), ...tint(red), at: pennant(2.8, 134, 0, 40, 8, { taper: .3 }), fray: u => u * u, wear: .08, fixed: true });
+    K.cloth({ part: foreTop, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(top, red)), ...tint(top), at: pennant(1.2, 62.4, 0, 32, 7, { taper: .3, phase: 2 }), fray: u => u * u, wear: .08 });
+    K.cloth({ part: K.root, nu: 9, nv: 2, rect: K.paint(190, 40, flagArt(red, crew ? crew.trim : P.bone)), ...tint(red), at: pennant(-21.2, 108, 0, 32, 7, { taper: .3, phase: 4 }), fray: u => u * u, wear: .08, fixed: true });
+    // The ensign on the stern castle and the two banners under its gallery: a crew's flag and emblem, or the noose.
+    if (crew) {
+      S.rod([-49, 74, 0], [-49, 84.6, 0], .6, timber, 4, .4); S.orb(1, crew.trim, -49, 85.2, 0);
+      K.cloth({ part: K.root, nu: 9, nv: 5, rect: K.paint(246, 164, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(-49, 72.4, 0, 34, 22, { taper: .04, waves: 4.5, phase: 1 }), fray: u => u * u, wear: .05, fixed: true });
+      for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, sigil: crew.emblem, ink: crew.ink, er: .42, ey: .3, rag: .22, holes: 2, panels: 1, band: crew.trim, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    } else {
+      K.cloth({ part: K.root, nu: 9, nv: 4, rect: K.paint(230, 124, (g, w, h) => paintCloth(g, w, h, r, { base: sootCloth, emblem: 'noose', ink, accent: red, er: .38, ex: .4, ey: .44, rag: .14, fork: .2, holes: 4, panels: 3 })), ...tint(sootCloth), at: pennant(-49, 72, 0, 34, 18, { taper: .1, waves: 5, phase: 1 }), fray: u => u * u, wear: .14 });
+      for (const z of [-8, 8]) K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(80, 200, (g, w, h) => paintCloth(g, w, h, r, { base: red, emblem: device, ink: sootCloth, accent: P.bone, er: .36, ey: .34, rag: .22, holes: 3, panels: 1, band: sootCloth, bandAt: .7, bandW: .08 })), ...tint(red), at: banner(-69.9, 32, z, 0, 1, 8.4, 21, { phase: z }), wear: .16 });
+    }
     const rudder = part(); D.on(rudder, () => { D.plate([[1, 5], [-14, 3.5], [-16, -12], [-1, -13]], 1.8, timber, 0, 0, 0); D.box(2.2, 20, 2.2, P.iron, 0, 3, 0); });
     const foam = part();
     D.on(foam, () => { for (const k of [-1, 1]) { D.geo(new T.ConeGeometry(3.2, 32, 4, 1), '#f3fbf6', -14, 0, k * 7.4, 0, k * -.28, PI / 2, 1, 1, .36); D.orb(3.2, '#ffffff', .5, .1, k * 2.6, 1, .5, 1); } });
@@ -929,7 +1107,9 @@
   // ---- the sea fort: a round tower on rock stacks, a gun deck on stilts, a beacon, a dock --------------------------------
   BUILD.fort = (K, r) => {
     const { S, D, G, T, part, on, mix } = K;
-    const device = pick(r, EMBLEMS), tile = pick(r, ['#2f6068', '#7a2c22', '#3d3b47']), cloth = pick(r, [P.blood, '#c9952c', '#27424a']), ink = cloth === '#c9952c' ? P.pitch : P.bone, timber = '#5f4735', dark = '#3a2c25';
+    const crew = K.crew, device = pick(r, EMBLEMS), ownTile = pick(r, ['#2f6068', '#7a2c22', '#3d3b47']), ownCloth = pick(r, [P.blood, '#c9952c', '#27424a']), timber = '#5f4735', dark = '#3a2c25';
+    // A crew's fort: the roof is tiled in a deep shade of its colour, the cloth is the colour, the bands and the roof's collar its trim.
+    const tile = crew ? mix(crew.main, '#241d1f', .3) : ownTile, cloth = crew ? crew.main : ownCloth, ink = crew ? crew.ink : cloth === '#c9952c' ? P.pitch : P.bone, second = crew ? crew.trim : ink;
     S.jitter = D.jitter = .11;
     // Worn rock: a ball of facets pushed in and out, dark where the sea wets it, green on top.
     const rockGeo = seed => { const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed) * 43758.5453, k = .8 + .36 * (n - Math.floor(n)); p.setXYZ(i, x * k, y * k, z * k); } return g; };
@@ -946,12 +1126,14 @@
     S.cyl(20.8, 20.2, 6.6, 10, timber, tx, 45.8, tz); S.cyl(21.6, 21.6, 1.1, 10, dark, tx, 42.7, tz);
     for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, nx = Math.cos(a), nz = Math.sin(a); if (i % 3) K.pane(tx + nx * 19.6, 46, tz + nz * 19.6, 3.6, 2.6, nx, nz, i % 2 ? P.lamp : P.ember, dark); else S.box(1, 3.4, 4.6, dark, tx + nx * 19.8, 46, tz + nz * 19.8, 0, Math.atan2(-nz, nx)); }
     const cap = part();
-    D.on(cap, () => { D.cyl(.7, 24, 25, 10, (px, py) => Math.floor(py / 3.1) % 2 ? tile : mix(tile, '#000000', .22), 0, 12.5, 0); D.cyl(24.4, 24.4, 1.1, 10, P.bone, 0, .3, 0); D.orb(1.9, P.gold, 0, 25.6, 0); D.rod([0, 25, 0], [0, 38, 0], .65, dark, 4);
+    D.on(cap, () => { D.cyl(.7, 24, 25, 10, (px, py) => Math.floor(py / 3.1) % 2 ? tile : mix(tile, '#000000', .22), 0, 12.5, 0); D.cyl(24.4, 24.4, 1.1, 10, P.bone, 0, .3, 0); D.orb(1.9, P.gold, 0, 25.6, 0); D.rod([0, 25, 0], [0, crew ? 46.2 : 38, 0], .65, dark, 4); if (crew) D.orb(.9, crew.trim, 0, 46.6, 0);
       for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU; D.rod([Math.cos(a) * 24.3, .5, Math.sin(a) * 24.3], [Math.cos(a) * .9, 24.8, Math.sin(a) * .9], .7, mix(tile, '#000000', .45), 4, .4); }
-      D.cyl(12, 13.2, 1.2, 10, mix(tile, '#ffffff', .2), 0, 12.6, 0); });
+      D.cyl(12, 13.2, 1.2, 10, crew ? crew.trim : mix(tile, '#ffffff', .2), 0, 12.6, 0); });
     const art = (base, extra) => (g, w, h) => paintCloth(g, w, h, r, { base, panels: 2, ...extra }), tint = c => ({ tone: () => c });
-    K.cloth({ part: cap, nu: 8, nv: 3, rect: K.paint(120, 44, art(cloth, { band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25 })), ...tint(cloth), at: pennant(0, 36.4, 0, 26, 8, { taper: .25 }), fray: u => u * u, wear: .1 });
-    K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(90, 150, art(cloth, { emblem: device, ink, accent: P.gold, er: .4, ey: .36, rag: .16, holes: 2, band: ink, bandAt: .74, bandW: .07 })), ...tint(cloth), at: banner(tx + 3, 41.6, tz + 17.4, 1, 0, 10, 23, { phase: 1 }), wear: .1 });
+    // Over the roof: a crew's flag, or a plain pennant. Down the tower: a banner with the emblem.
+    if (crew) K.cloth({ part: cap, nu: 8, nv: 4, rect: K.paint(180, 120, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(0, 36.4, 0, 29, 19, { taper: .04, waves: 4.5 }), fray: u => u * u, wear: .05, fixed: true });
+    else K.cloth({ part: cap, nu: 8, nv: 3, rect: K.paint(120, 44, art(cloth, { band: ink, bandAt: .36, bandW: .28, rag: .4, fork: .25 })), ...tint(cloth), at: pennant(0, 36.4, 0, 26, 8, { taper: .25 }), fray: u => u * u, wear: .1 });
+    K.cloth({ part: K.root, nu: 3, nv: 8, rect: K.paint(90, 150, art(cloth, { ...(crew ? { sigil: crew.emblem } : { emblem: device }), ink, accent: P.gold, er: crew ? .42 : .4, ey: crew ? .33 : .36, rag: .16, holes: 2, band: second, bandAt: .74, bandW: .07 })), ...tint(cloth), at: banner(tx + 3, 41.6, tz + 17.4, 1, 0, 10, 23, { phase: 1 }), wear: .1 });
     // The gun deck on its piles: four guns behind a palisade of sharpened stakes.
     S.box(37, 1.5, 43, P.deck, 33, 12.6, 0); for (const z of [-14, -7, 0, 7, 14]) S.box(37.2, .4, .5, timber, 33, 13.45, z);
     for (const x of [20, 34, 48]) for (const z of [-18.5, 0, 18.5]) { S.rod([x, -8, z], [x, 12, z], 1.5, timber, 5); if (x < 48) S.rod([x, 1, z], [x + 14, 11, z], .75, dark, 4); if (z < 18) S.rod([x, 10.5, z], [x, 2, z + 18.5], .75, dark, 4); }
@@ -961,7 +1143,8 @@
     K.figure(S, 40, 13.4, -9.6, .2, { coat: P.soot, hat: 'horns', sash: cloth }); K.figure(S, 38, 13.4, 9.6, -.3, { coat: '#5a3030', hat: 'band', sash: P.bone, hands: [[2.2, 6, 2], [1, 3.6, -2.2]] });
     for (let i = 0; i < 4; i++) S.orb(1.3, P.iron, 33 + (i % 2) * 2.4, 14.4, -1 + (i >> 1) * 2.4); S.orb(1.3, P.iron, 34.2, 16.1, .2); K.barrel(S, 24, 13.4, 15, 2.2, 4.8); K.barrel(S, 27.6, 13.4, 16.6, 1.8, 4, P.pale); K.crate(S, 24, 13.4, -15, 3.8, .3);
     S.rod([19, 13, -18], [19, 44, -18], .9, dark, 5, .6); S.orb(1.2, P.gold, 19, 44.4, -18);
-    K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 120, art(cloth, { emblem: device, ink, accent: P.gold, er: .38, ex: .4, ey: .46, rag: .12, fork: .2, holes: 2 })), ...tint(cloth), at: pennant(19, 40, -18, 24, 13, { taper: .1, waves: 5, phase: 3 }), fray: u => u * u, wear: .1 });
+    if (crew) K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 140, (g, w, h) => paintFlag(g, w, h, crew, r, { rag: .08 })), tone: flagTone(crew), at: pennant(19, 38.4, -18, 23, 15, { taper: .04, waves: 4.5, phase: 3 }), fray: u => u * u, wear: .05, fixed: true });
+    else K.cloth({ part: K.root, nu: 8, nv: 4, rect: K.paint(210, 120, art(cloth, { emblem: device, ink, accent: P.gold, er: .38, ex: .4, ey: .46, rag: .12, fork: .2, holes: 2 })), ...tint(cloth), at: pennant(19, 40, -18, 24, 13, { taper: .1, waves: 5, phase: 3 }), fray: u => u * u, wear: .1 });
     // The beacon on its own stack, reached by a rope bridge.
     rock(-39, -3, 31, 15, 17, 14, 12.4); rock(-47, -5, 22, 9, 9, 9, 3);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { S.rod([-39 + a * 4.6, 12.6, 31 + b * 4.6], [-39 + a * 2.8, 31, 31 + b * 2.8], .9, timber, 4); S.rod([-39 + a * 4.2, 16, 31 + b * 4.2], [-39 - a * 3.2, 27, 31 + b * 3.2], .55, dark, 4); }
@@ -998,8 +1181,8 @@
     const K = workshop(T, seed, opts || {}, SHEET[kind]), r = rng(seed * 2654435 + kind.length * 97);
     const spec = BUILD[kind](K, r, seed);
     K.finish(spec);
-    K.group.userData.ship = { kind, seed, length: spec.length };
+    K.group.userData.ship = { kind, seed, length: spec.length }; if (K.crew) K.group.userData.ship.crew = K.crew.name;
     return { group: K.group, length: spec.length, update: (dt, s) => K.update(dt, s), dispose: K.dispose, info: () => ({ meshes: K.rock.children.length, triangles: K.S.triangles() + K.D.triangles() + K.G.triangles() + K.cloths.reduce((n, c) => n + c.tear.length, 0), moving: K.D.triangles() + K.G.triangles(), parts: K.parts.length }) };
   }
-  globalThis.HushShips = { kinds: Object.keys(BUILD), has: kind => !!BUILD[kind], build, emblems: EMBLEMS };
+  globalThis.HushShips = { kinds: Object.keys(BUILD), has: kind => !!BUILD[kind], build, emblems: EMBLEMS, crewEmblems: SIGILS, patterns: PATTERNS, flag };
 })();

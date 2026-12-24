@@ -2186,7 +2186,10 @@
           float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
           // The calmest patch wins outright, so a stroke has a hard edge; only a dead heat is shared (that is what flickered).
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
-          float w0 = pow(least/(v0+1e-7),20.), w1 = pow(least/(v1+1e-7),20.), w2 = pow(least/(v2+1e-7),20.), w3 = pow(least/(v3+1e-7),20.);
+          // Where nothing has an edge (open deep water) a hard pick only cuts the soft swell into square blocks, so there the four
+          // patches are shared out gently; a real edge anywhere under the brush brings the hard pick back.
+          float hard = mix(1.5, 20., smoothstep(.0007, .0055, max(max(v0,v1),max(v2,v3))));
+          float w0 = pow(least/(v0+1e-7),hard), w1 = pow(least/(v1+1e-7),hard), w2 = pow(least/(v2+1e-7),hard), w3 = pow(least/(v3+1e-7),hard);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
           // In focus, what the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
           vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
@@ -2277,7 +2280,7 @@
     let yardOn = false, yardView = 0, cheer = null;
     let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
-    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0;
+    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0, haulAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
     let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
@@ -2367,6 +2370,43 @@
       dummy.scale.setScalar(1);
       puffMesh.count = n;
       puffMesh.instanceMatrix.needsUpdate = true;
+    }
+    // Fire and black smoke: a ship that is badly holed burns. Dark billows climb and lean down the wind, and at their foot the
+    // fire is the brightest thing in the frame (orange against black, as in a painted battle).
+    const PYRE = 110;
+    const pyres = Array.from({ length: PYRE }, () => ({ age: 9, life: 0 }));
+    let pyreCursor = 0;
+    const pyreSmoke = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: '#34303a', flatShading: true }), PYRE);
+    const pyreFire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#ffa238' }), PYRE);
+    for (const mesh of [pyreSmoke, pyreFire]) { mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); }
+    function burn(x, z, size, fire = true) {
+      const w = shared.uWind.value, r1 = Math.random(), r2 = Math.random();
+      Object.assign(pyres[pyreCursor], { x: x + (r1 - .5) * size * .8, y: 4 + r2 * 4, z: z + (r2 - .5) * size * .8, vx: w.x * (9 + r1 * 8), vz: w.y * (9 + r1 * 8), rise: 20 + r2 * 14,
+        size: size * (.30 + r1 * .28), life: 3.2 + r2 * 2.2, age: 0, fire: false, spin: r1 * TAU });
+      pyreCursor = (pyreCursor + 1) % PYRE;
+      if (fire) {
+        Object.assign(pyres[pyreCursor], { x: x + (r2 - .5) * size * .5, y: 12 + r1 * 8, z: z + (r1 - .5) * size * .5, vx: w.x * 4, vz: w.y * 4, rise: 22 + r1 * 16, size: size * (.30 + r2 * .22), life: .55 + r1 * .5, age: 0, fire: true, spin: r2 * TAU });
+        pyreCursor = (pyreCursor + 1) % PYRE;
+      }
+    }
+    function drawPyre(dt) {
+      let ns = 0, nf = 0;
+      for (const p of pyres) {
+        if (p.age >= p.life) continue;
+        p.age += dt;
+        const t = p.age / p.life;
+        if (t >= 1) continue;
+        p.x += p.vx * dt * (.4 + t); p.z += p.vz * dt * (.4 + t); p.y += p.rise * dt * (p.fire ? 1 : 1 - t * .45);
+        const s = p.fire ? p.size * (1 - t) : p.size * Math.min(1, .35 + t * 2.4) * (t > .72 ? (1 - t) / .28 : 1);
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.spin + t * 1.3, p.spin * 2 + t, 0);
+        dummy.scale.setScalar(Math.max(.001, s));
+        dummy.updateMatrix();
+        if (p.fire) pyreFire.setMatrixAt(nf++, dummy.matrix); else pyreSmoke.setMatrixAt(ns++, dummy.matrix);
+      }
+      dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0);
+      pyreSmoke.count = ns; pyreFire.count = nf;
+      pyreSmoke.instanceMatrix.needsUpdate = true; pyreFire.instanceMatrix.needsUpdate = true;
     }
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
@@ -2685,6 +2725,7 @@
       }
       if (state.sinking) { s.pose = 'swim'; }
       else if (cheer) { /* set above */ }
+      else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
@@ -3063,7 +3104,7 @@
         paint.uniforms.uDread.value = dread;
         {
           // Motion blur by pace: a dash, a fast hull or being dragged streaks the sea along the boat's way.
-          const pace = Math.hypot(b.vx, b.vy), want = clamp((pace - 128) / 150, 0, 1), step = clamp(time - rushAt, 0, .1);
+          const pace = Math.hypot(b.vx, b.vy), want = Math.max(clamp((pace - 128) / 150, 0, 1), state.haul ? clamp((state.haul.speed || 0) / 140, 0, 1) * (state.haul.phase === 'surge' ? .6 : .2) : 0), step = clamp(time - rushAt, 0, .1);
           rushAt = time;
           rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 9 : 3.5));
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
@@ -3194,6 +3235,14 @@
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
           harpoon = { ...e, at: time };
+        } else if (e.type === 'strike' && e.kind === 'iron') {
+          // Another iron into what is towing the boat: the throw, then blood-dark water and spray where it lands.
+          harpoon = { ...e, hit: !e.miss, at: time };
+          heroAct = { pose: 'harpoon', at: time, life: .4, x: e.x, y: e.y };
+          if (!e.miss) { spray(e.x, e.y, e.crit ? 26 : 12, e.crit ? 1.5 : 1, 16, 0); ripple(e.x, e.y, e.crit ? 60 : 34, 1.2, .95); if (e.crit) shake = Math.max(shake, 2.6); }
+        } else if (e.type === 'haul') {
+          if (e.stage === 'surge' || e.stage === 'start') { spray(e.x, e.y, 22, 1.3, 26, 0); ripple(e.x, e.y, 70, 1.6, 1); }
+          if (e.stage === 'dive') { ripple(e.x, e.y, 50, 1.8, .9); sandPuff(e.x, -4, e.y, 30, 1.2); }
         } else if (!['fire', 'splash', 'net', 'dig', 'excavate'].includes(e.type)) {
           const big = e.type === 'catch' || e.type === 'boss' || e.type === 'wreck';
           ripple(e.x, e.y, big ? 70 : 36, big ? 2 : 1.4, .9);
@@ -3235,6 +3284,12 @@
       }
       towStrand.visible = false;
       if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);
+      if (state.haul) {
+        // The rope from the bow to the animal: bar-taut while it surges, slack when the boat runs with it; white water where it cuts in.
+        const h = state.haul, taut = clamp(h.rope ?? .5, 0, 1);
+        hang(towStrand, b.x + cos * 30, 9, b.y + sin * 30, h.x, -2, h.y, (1 - taut) * 14 + 1);
+        if (time > haulAt) { haulAt = time + (h.phase === 'surge' ? .12 : .3); spray(h.x, h.y, h.phase === 'surge' ? 5 : 2, .8, 14, 0); if (h.phase !== 'dive') ripple(h.x, h.y, 26, 1, .7); }
+      }
       harpoonStrand.visible = false;
       if (harpoon) {
         const age = time - harpoon.at;
@@ -3399,6 +3454,15 @@
             craft.userData.at = [e.x, e.y, e.angle || 0];
             for (const shot of state.shots || []) if (shot.age < .12 && !shot.friendly && Math.hypot(shot.x - e.x, shot.y - e.y) < ship.length * .7 && Math.hypot(shot.x - b.x, shot.y - b.y) > 40) craft.userData.fire = 1;
             craft.userData.fire = Math.max(0, craft.userData.fire - dt * 2.2);
+            {
+              // Under half its strength a ship is alight: more smoke and more fire the nearer it is to sinking.
+              const left = clamp(e.hp / full, 0, 1);
+              if (left < .5 && time > (craft.userData.burnAt || 0)) {
+                craft.userData.burnAt = time + .10 + left * .5;
+                const reach = (e.size || ship.length) * .22, along = (Math.random() - .5) * 1.6;
+                burn(e.x + Math.cos(e.angle || 0) * reach * along, e.y + Math.sin(e.angle || 0) * reach * along, Math.max(16, (e.size || ship.length) * .16), left < .34 || Math.random() < .5);
+              }
+            }
             craft.scale.setScalar(Math.max(.75, (e.size || ship.length) / ship.length) * (e.species === 'raider' ? 1.12 : 1));
             craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
@@ -3692,6 +3756,7 @@
       }
       drawPuffs(dt);
       drawSpray(dt);
+      drawPyre(dt);
       {
         const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;
         const wx = sky?.wind ? sky.wind[0] : Math.cos(veer), wz = sky?.wind ? sky.wind[1] : Math.sin(veer), len = Math.hypot(wx, wz) || 1;

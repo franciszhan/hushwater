@@ -413,6 +413,31 @@
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
+  // ---- the harpoon haul ---------------------------------------------------------------------------------------------
+  // The iron holds in a heavy animal and the animal runs with the boat in tow (`state.haul`). More irons wear it
+  // down; the boat sailed against the pull slows it and doubles every iron, at the cost of the rope.
+  //   HAUL_COOL      seconds between irons
+  //   HAUL_ROPE      how far ahead of the boat the animal is held
+  //   HAUL_OPEN      seconds after a sprint ends in which an iron is a crit
+  //   HAUL_YANK      seconds a dash against the pull stops it for
+  //   HAUL_SLOW      share of the drag taken off by sailing squarely against it
+  //   HAUL_PHASES    what each phase does: share of its top drag, rope strain a second while the boat pulls against
+  //                  it, and how fast pulling against it wears its wind
+  const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
+  const HAUL_EASE = 0.3, HAUL_SLACK = 0.06, HAUL_DIVE = 0.25, HAUL_SIZE = 70;
+  const HAUL_PHASES = {
+    surge: { drag: 1, strain: 0.26, wear: 1.5 },
+    tire: { drag: 0.3, strain: 0.07, wear: 1 },
+    dive: { drag: 0.65, strain: 0.16, wear: 0.5 },
+    stun: { drag: 0, strain: 0.03, wear: 1 },
+    ram: { drag: 0, strain: 0.03, wear: 0 },
+  };
+  // One iron from a boat of this level with this gun tier, before the level rule and what the boat is doing.
+  const haulIron = (level, tier) => (8 + 2 * level) * (1 + 0.05 * (tier - 1));
+  // How many plain irons it takes: by its size, half as many again for a legend, a third more for an alpha.
+  const haulIrons = (data, item) => clamp(30 + (item?.size || data.size) / 8, 36, 80) * (data.legend ? 1.5 : data.rare ? 1.15 : 1) * (item?.age === "alpha" ? 1.3 : item?.age === "baby" ? 0.6 : 1);
+  // Its top drag, units a second: by size and by how far it is above the boat's level.
+  const haulDrag = (data, item, gap) => clamp(60 + (item?.size || data.size) * 0.18 + Math.min(10, gap) * 4, 60, 140);
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
   const species = { ...legacySpecies, ...fauna, ...legends };
@@ -1182,7 +1207,7 @@
       combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "slam", "sweep"], ["rain", "slam"], ["sweep", "rain"]]] },
     // White serpent: it lunges through the boat, coils a ring round it and shuts it, and breathes a white line.
     keptone: { lair: "gate", water: ["ice", "volcano", "canyon", "kelp", "reef"], ring: 2, secs: 100, pace: 96, keep: 250, far: "charge",
-      moves: { charge: { width: 92, warn: 1.25 }, ring: { closing: true, radius: 250, width: 50, warn: 1.4, live: 1.5, harm: 0.28 }, beam: { length: 660, width: 60, warn: 1.2, harm: 0.3 } },
+      moves: { charge: { width: 88, warn: 1.4, harm: 0.3 }, ring: { closing: true, radius: 250, width: 50, warn: 1.5, live: 1.5, harm: 0.26 }, beam: { length: 660, width: 58, warn: 1.35, harm: 0.28 } },
       combos: [[["charge"], ["ring"]], [["charge", "charge"], ["ring", "beam"], ["beam", "charge"]], [["charge", "beam", "charge"], ["ring", "charge"], ["beam", "ring", "beam"]]] },
     // City machine: a turning lamp that burns, a piston foot, and mortars.
     custodian: { lair: "metropolis", water: ["trench", "current"], ring: 2, secs: 105, pace: 22, keep: 260, far: "beam",
@@ -1230,7 +1255,7 @@
     BOSSES[id].combos[0] = [first, second, [first[0], second[0]]];
   }
   // What it says when a mark lands on the hull.
-  const BLOW_TEXT = { slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
+  const BLOW_TEXT = { haul: "turned on the rope and rammed the hull", slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
   const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
   // A boss is as strong as the water it sleeps in: five levels over the danger of the place, never under 14.
   const bossLevelAt = (biome, far) => clamp(Math.round(dangerAt(biome, far)) + 5, 14, MAX_LEVEL);
@@ -1590,7 +1615,7 @@
           const a = home + bend, points = [3, 2, 1].map((n) => ({ x: lair.x + Math.cos(a) * TRIAL_STEP * n, y: lair.y + Math.sin(a) * TRIAL_STEP * n }));
           if (points.some((p) => Math.hypot(p.x, p.y) < 2600 || others.some(([other, least]) => Math.hypot(other.x - p.x, other.y - p.y) < least))) continue;
           const id = "sea:" + key + "/trial";
-          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 6 + n * 2, 6, MAX_LEVEL),
+          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 4 + n, 6, MAX_LEVEL),
             ...chiefPick(biomeAt(p.x, p.y), hash(i * 137 + n, j * 139 - n, seed ^ 81107), hash(i * 149 - n, j * 151 + n, seed ^ 81109)) }));
           const name = "The " + SEA_FIRST[Math.floor(hash(i * 157 + 4, j * 163 - 4, seed ^ 81119) * SEA_FIRST.length)] + " " + TRIAL_LAST[Math.floor(hash(i * 167 - 5, j * 173 + 5, seed ^ 81131) * TRIAL_LAST.length)];
           return { id, sea: key, x: points[1].x, y: points[1].y, angle: a + Math.PI, name, stages, boss: lair.boss, bossId: lair.bossId, lair: { x: lair.x, y: lair.y } };
@@ -1877,6 +1902,8 @@
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
       // The tug of war once something strong is hooked (see `startReel`). Never saved.
       reel: null,
+      // The harpoon haul (see `startHaul`). Never saved.
+      haul: null,
       // What the sea is doing just now (see `maintainEvents`), the sky over the boat, and how rough it is (0..1).
       event: null, storm: 0, weather: { kind: "clear", amount: 0, storm: 0, wind: [0.2, 0] },
       // Hull repairs owed to the boat by The Kettle & Shell.
@@ -2519,6 +2546,17 @@
       const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
+      // On the iron: it swims for its place at the end of the rope, the way it is dragging (see `maintainHaul`).
+      if (state.haul?.id === item.id) {
+        const haul = state.haul, px = boat.x + haul.pull[0] * haul.length, py = boat.y + haul.pull[1] * haul.length, off = Math.hypot(px - item.x, py - item.y);
+        item.hide = item.nap = item.alarm = 0;
+        item.buried = 0;
+        item.act = haul.phase === "ram" ? "charge" : "flee";
+        if (haul.phase === "ram") swim(item, Math.atan2(boat.y - item.y, boat.x - item.x), 0, dt, 5, 8);
+        else if (off > 6) swim(item, Math.atan2(py - item.y, px - item.x), Math.min(400, off * 5 + haul.speed), dt, 6, 8);
+        else swim(item, Math.atan2(haul.pull[1], haul.pull[0]), haul.speed, dt, 6, 8);
+        return;
+      }
       if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
         const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
         if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
@@ -2710,7 +2748,7 @@
       const boat = state.boat;
       if (item.mark === "stormfed" && state.time >= (item.boltAt || 0) && state.wrecked <= 0 && distance(item, boat) < 520) {
         item.boltAt = state.time + 3.2 + chance(item) * 1.6;
-        const lead = 0.9, harm = Math.max(1, Math.round(kitAt(item.level || 1).hull * 0.07 * levelEdge(item.level || 1, state.level).harm));
+        const lead = 1.1, harm = Math.max(1, Math.round(kitAt(item.level || 1).hull * 0.07 * levelEdge(item.level || 1, state.level).harm));
         hazard(item, "bolt", "circle", { x: boat.x + boat.vx * lead, y: boat.y + boat.vy * lead, radius: 62, warn: 1.1, live: 0.25, harm, name: item.name, mark: "stormfed" });
       }
       if (item.mark === "tidebound" && state.time >= (item.tideAt || 0) && distance(item, boat) < 340) {
@@ -2985,8 +3023,8 @@
           signal("guard", (mate.pet ? mate.pet.name : species[mate.species].name) + " took the blow", { species: mate.species, pet: mate.pet?.id, x: boat.x, y: boat.y, kind: h.kind, from: h.species });
           continue;
         }
-        damage(h.harm, { species: h.species }, h.kind === "bolt" ? "Lightning struck the boat" : (h.name || the(species[h.species])) + " " + (BLOW_TEXT[h.kind] || "struck the hull"),
-          h.mark ? "mark" : owner.chief ? "chief" : "boss");
+        damage(h.harm, { species: h.species }, h.kind === "bolt" ? "Lightning struck the boat" : (h.name || the(species[h.species])) + " " + (BLOW_TEXT[h.blow] || BLOW_TEXT[h.kind] || "struck the hull"),
+          h.blow || (h.mark ? "mark" : owner.chief ? "chief" : "boss"));
       }
       state.hazards = state.hazards.filter((h) => !h.gone && h.t < h.warn + h.live);
     }
@@ -3547,7 +3585,8 @@
         }
         if (!item.engaged) {
           // It turns on a boat that lingers close, unless it is shut in, far beneath notice, or far above caring.
-          const minded = !item.sealed && state.wrecked <= 0 && over < THREAT_RED && over > -THREAT_UNDER && item.shown > 0.3;
+          // (One that holds a stage of a gauntlet turns on any boat: that is what it is there for.)
+          const minded = !item.sealed && state.wrecked <= 0 && (item.trial ? true : over < THREAT_RED && over > -THREAT_UNDER) && item.shown > 0.3;
           item.watch = clamp((item.watch || 0) + (minded && range < CHIEF_WAKE ? dt / 1.4 : -dt / 2), 0, 1);
           if (item.watch >= 1) wakeChief(item, "near");
           if (!item.engaged) continue;
@@ -3651,6 +3690,7 @@
       // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (item.chief && (item.engaged || item.downed)) goal = 1;
+      else if (state.haul?.id === item.id) goal = state.haul.dive ? 0.2 : 1;
       else if (state.line?.targetId === item.id || state.reel?.id === item.id || item.ram) goal = 1;
       // Lamp oil shows what is down within its pool of light; chum brings what it has called all the way up.
       else if (!item.leaving && (item.lured > state.time || (lampOn && distance(item, state.boat) < lampOn))) goal = 1;
@@ -3718,7 +3758,7 @@
         }
       }
       maintainBoss(dt);
-      state.dockAt = dockSpot();
+      state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainSightings();
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
@@ -3915,6 +3955,13 @@
       burst.t = DASH_SECONDS;
       burst.max = burst.cool = dashCooldown();
       signal("dash", "", { x: boat.x, y: boat.y, angle: burst.angle, seconds: DASH_SECONDS, cool: burst.cool });
+      // Thrown against a hauled animal's pull, it is a yank on the rope: the sprint (or the dive) stops dead.
+      const haul = state.haul;
+      if (haul && (haul.phase === "surge" || haul.phase === "dive") && Math.cos(burst.angle) * haul.pull[0] + Math.sin(burst.angle) * haul.pull[1] < -0.5) {
+        haulPhase(haul, "stun", HAUL_YANK);
+        haul.wind = Math.max(0, haul.wind - 0.15);
+        haul.rope = Math.min(0.98, haul.rope + 0.06);
+      }
       return true;
     }
     // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
@@ -3927,6 +3974,7 @@
       let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
+      if (state.haul) speed *= HAUL_SAIL;
       fightSpeed = speed;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
       const norm = Math.max(1, Math.hypot(dx, dy));
@@ -4009,6 +4057,11 @@
         pullX += state.reel.pull[0] * lean;
         pullY += state.reel.pull[1] * lean;
       }
+      // An animal on the iron tows the boat the way it is running.
+      if (state.haul) {
+        pullX += state.haul.pull[0] * state.haul.speed;
+        pullY += state.haul.pull[1] * state.haul.speed;
+      }
       const stepX = (boat.vx + state.drift.x + pullX + (pushing ? 26 : 0)) * dt;
       const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
       let newX = boat.x + stepX;
@@ -4049,6 +4102,7 @@
       maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
       maintainReel(dt);
+      maintainHaul(dt);
       maintainEvents(dt);
       maintainWeather(dt);
       const docked = atPort();
@@ -4121,6 +4175,8 @@
 
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
     function harpoon(x, y) {
+      // With something already on the iron, another throw is another iron in it.
+      if (state.haul) return strike();
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.level < HARPOON_LEVEL) return refuse("The harpoon comes at level " + HARPOON_LEVEL);
       if (state.time < harpoonAt) return false;
@@ -4141,26 +4197,148 @@
       }
       const data = species[best.species];
       if (best.chief) return hookChief(best);
-      if (!heavy(data)) {
+      // Heavy animals, legends, and anything of a fair size that is above the boat's level: the iron holds, and the
+      // animal runs with the boat in tow. Anything else is rod or net work.
+      const level = best.level || data.level || 1;
+      if (!heavy(data) && !data.legend && !(level > state.level && best.size >= HAUL_SIZE)) {
         scare(best, 2.4);
         signal("escape", "Too small for a harpoon. Use the rod or the net.", { x: best.x, y: best.y, species: best.species, reason: "missed" });
         return true;
       }
-      const rod = state.equippedRod, under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck + perks().luck + huntLuck(best)) * Math.pow(0.3, under), 0.02, 0.97);
-      if (random() >= probability) {
-        if (under > 0 && data.fierce) damage(5 + data.fierce * 5, best, "The " + data.name + " turned on the boat");
-        scare(best, 3);
-        signal("escape", under > 0 ? "It tore the harpoon out. This one needs a higher level." : "The harpoon glanced off", { x: best.x, y: best.y, species: best.species, reason: under > 0 ? "outmatched" : "slip" });
+      return startHaul(best);
+    }
+
+    // ---- the haul ------------------------------------------------------------------------------------------------
+    // `state.haul` = { id, species, name, level, gap, hp, maxHp, pull: [x, y] (unit: the way it drags), rope (0..1: at
+    // 1 it parts), speed (how fast it is towing the boat now), t (seconds so far), hits, crits, rage (0..1: a fierce
+    // one rams at 1), open (an iron now is a crit), phase ('surge' | 'tire' | 'dive' | 'stun' | 'ram'), dive (irons
+    // miss), wind (1..0: how fresh it is), against (the boat is pulling against it), cool (1..0 until the next iron),
+    // length (the rope), x, y (where the animal is) }.
+    function startHaul(target) {
+      const data = species[target.species], boat = state.boat, level = target.level || data.level || 1;
+      rouse(target);
+      const gap = Math.max(0, level - state.level), under = Math.max(0, data.requiredRod - state.equippedRod);
+      // (A quarter more in it for each rod rank the boat is short of what it needs.)
+      const maxHp = Math.round(haulIron(level, kitAt(level).gun) * haulIrons(data, target) * (1 + 0.25 * under));
+      const away = Math.atan2(target.y - boat.y, target.x - boat.x);
+      state.line = state.reel = null;
+      state.haul = { id: target.id, species: target.species, name: target.name || data.name, level, gap, hp: maxHp, maxHp, pull: [Math.cos(away), Math.sin(away)], rope: 0, speed: 0, t: 0,
+        hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: 1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
+        // (its own: seconds left of this phase and spent in it, the bearing it is on and the one it is turning to, its top drag)
+        left: 1.4 + random() * 0.8, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0 };
+      state.seen[target.species] = true;
+      signal("haul", (target.name || the(data)) + " is on the iron. Strike again, and sail against it when it tires.",
+        { stage: "start", id: target.id, species: target.species, name: state.haul.name, level, hp: maxHp, maxHp, pull: [...state.haul.pull], x: target.x, y: target.y });
+      return true;
+    }
+    function haulPhase(haul, phase, seconds) {
+      haul.phase = phase;
+      haul.left = seconds;
+      haul.spent = 0;
+      haul.dive = phase === "dive";
+      signal("haul", "", { stage: phase, id: haul.id, pull: [Math.cos(haul.want), Math.sin(haul.want)], seconds, x: haul.x, y: haul.y });
+    }
+    // What it does next. A sprint ends in a tired stretch (the first HAUL_OPEN seconds of it are the opening); after
+    // that it turns and sprints again, or now and then dives first; a yank or a ram ends in a tired stretch too.
+    function nextHaulPhase(haul) {
+      const turned = () => { haul.want = haul.heading + (0.7 + random() * 1.2) * (random() < 0.5 ? -1 : 1); };
+      if (haul.phase === "surge" || haul.phase === "stun" || haul.phase === "ram") {
+        if (haul.phase === "ram") haul.rage = 0;
+        return haulPhase(haul, "tire", 1.2 + random() * 0.6 + (1 - haul.wind) * 1.0);
+      }
+      if (haul.phase === "tire" && random() < HAUL_DIVE) { turned(); return haulPhase(haul, "dive", 1.2 + random() * 0.8); }
+      if (haul.phase === "tire") turned();
+      haulPhase(haul, "surge", (1.2 + random()) * (0.6 + 0.4 * haul.wind));
+    }
+    function maintainHaul(dt) {
+      const haul = state.haul;
+      if (!haul) return;
+      const target = entities.get(haul.id), boat = state.boat, data = species[haul.species];
+      if (state.wrecked > 0 || state.sinking) return void endHaul(false, "wrecked", "");
+      if (!visible(target)) return void endHaul(false, "gone", "It tore free and is gone");
+      haul.t += dt;
+      haul.cool = Math.max(0, haul.cool - dt / HAUL_COOL);
+      haul.left -= dt;
+      if (haul.left <= 0) nextHaulPhase(haul);
+      haul.spent += dt;
+      // It comes round to its new bearing; it does not snap to it.
+      const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
+      haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
+      haul.pull = [Math.cos(haul.heading), Math.sin(haul.heading)];
+      // The tug of war: how squarely the boat's own way is set against the pull.
+      const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
+      const along = moving ? (boat.vx * haul.pull[0] + boat.vy * haul.pull[1]) / speed : 0;
+      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
+      const rule = HAUL_PHASES[haul.phase];
+      haul.against = grip > 0.5;
+      haul.open = haul.phase === "tire" && haul.spent <= HAUL_OPEN;
+      haul.speed = haul.top * rule.drag * (0.55 + 0.45 * haul.wind) * (1 - HAUL_SLOW * grip);
+      // The rope: pulling against it loads it (most of all against a sprint), going with it eases it.
+      if (grip > 0) haul.rope += dt * grip * rule.strain * (1 + 0.04 * Math.min(10, haul.gap));
+      else haul.rope -= dt * (along > 0.3 ? HAUL_EASE : HAUL_SLACK);
+      haul.rope = clamp(haul.rope, 0, 1);
+      haul.wind = clamp(haul.wind + dt * (grip > 0 ? -0.1 * grip * rule.wear : 0.02), 0, 1);
+      haul.x = target.x;
+      haul.y = target.y;
+      // A fierce one works itself up, turns on the rope and comes for the hull: a line on the water says where.
+      if (haul.fierce && haul.phase !== "ram" && haul.phase !== "stun") {
+        haul.rage = Math.min(1, haul.rage + dt * (0.04 + 0.02 * haul.fierce));
+        if (haul.rage >= 1) {
+          const range = distance(target, boat), warn = 1.1;
+          haulPhase(haul, "ram", warn + 0.4);
+          hazard(target, "charge", "line", { x: target.x, y: target.y, angle: Math.atan2(boat.y - target.y, boat.x - target.x), length: range + 150, width: 64 + Math.min(60, target.size * 0.12), warn, live: 0.3,
+            harm: Math.max(1, Math.round(kitAt(haul.level).hull * (0.1 + 0.03 * haul.fierce) * levelEdge(haul.level, state.level).harm)), name: target.name || the(data), blow: "haul" });
+        }
+      }
+      if (haul.rope >= 1) {
+        endHaul(false, "parted", "The rope parted" + (haul.gap > 0 ? ". It is " + haul.gap + (haul.gap === 1 ? " level" : " levels") + " above you." : ""));
+        if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
+      }
+    }
+    // Another iron. A dive makes it miss; thrown as a sprint ends it is a crit; thrown while the boat pulls against
+    // the animal it counts double.
+    function strike() {
+      const haul = state.haul;
+      if (!haul || haul.cool > 0 || state.wrecked > 0) return false;
+      const target = entities.get(haul.id), boat = state.boat;
+      if (!target) return false;
+      haul.cool = 1;
+      if (haul.dive) {
+        signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 0, hp: haul.hp, crit: false, against: false, miss: true });
         return true;
       }
-      // A weak one comes straight in. A strong one is on the harpoon line now, and has to be fought like any other.
-      if (!reelPlan(best, rod).fight) { rouse(best); return land(best, 0.8); }
-      state.line = { x: best.x, y: best.y, phase: "towing", depth: 0.48, elapsed: 0, targetId: best.id, species: best.species, bait: "none", rod, harpoon: true, biteAt: 0, biteWindow: 0 };
-      return startReel(best, 0.8, rod);
+      const crit = haul.open, against = haul.against;
+      const dealt = Math.max(1, Math.round(haulIron(state.level, state.gear.cannon) * (1 + perks().damage) * levelEdge(haul.level, state.level).gun * (against ? HAUL_AGAINST : 1) * (crit ? HAUL_CRIT : 1)));
+      haul.hp = Math.max(0, haul.hp - dealt);
+      haul.hits++;
+      if (crit) haul.crits++;
+      if (haul.fierce) haul.rage = Math.min(1, haul.rage + 0.02);
+      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: dealt, hp: haul.hp, crit, against, miss: false });
+      if (haul.hp <= 0) {
+        state.hazards = state.hazards.filter((h) => h.from !== target.id);
+        endHaul(true, "landed", "");
+        land(target, 0.8);
+      }
+      return true;
+    }
+    function endHaul(won, reason, message) {
+      const haul = state.haul;
+      if (!haul) return false;
+      const target = entities.get(haul.id);
+      state.haul = null;
+      if (target && !won) {
+        state.hazards = state.hazards.filter((h) => h.from !== target.id);
+        // It stays where the fight left it instead of swimming all the way home; a rare one is not seen again.
+        target.baseX = target.goalX = target.x;
+        target.baseY = target.goalY = target.y;
+        if (species[haul.species].rare) mark(target); else { target.restUntil = state.time + 3; scare(target, 3); }
+      }
+      signal("haulEnd", message, { won, reason, id: haul.id, species: haul.species, name: haul.name, level: haul.level, seconds: Math.round(haul.t * 10) / 10, hits: haul.hits, crits: haul.crits, x: haul.x, y: haul.y });
+      return true;
     }
 
     function net(x, y) {
+      if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.level < NET_LEVEL) return refuse("The fishing net comes at level " + NET_LEVEL);
       if (state.net || state.time < netAt) return false;
@@ -4242,7 +4420,7 @@
       }
       state.digSite = site;
       state.digging = null;
-      if (!site || !held || state.wrecked > 0) return;
+      if (!site || !held || state.wrecked > 0 || state.haul) return;
       const threat = state.boss?.active || state.shots.some((shot) => shot.enemy) ||
         state.creatures.some((item) => item.visible && species[item.species].hostile && item.alert && distance(item, boat) < 420);
       if (threat || Math.hypot(boat.vx, boat.vy) > 45) {
@@ -4729,7 +4907,7 @@
         if (state.time < eventAt) return;
         // Not at a mooring, not in the home shallows, not in a fight, not with a fish on, not before the rod is learned.
         eventAt = state.time + 15;
-        if (state.wrecked > 0 || state.sinking || state.reel || state.boss || state.level < 2 || atPort() || Math.hypot(boat.x, boat.y) < 700) return;
+        if (state.wrecked > 0 || state.sinking || state.reel || state.haul || state.boss || state.level < 2 || atPort() || Math.hypot(boat.x, boat.y) < 700) return;
         if (!startEvent()) return;
         eventAt = Infinity;
         return;
@@ -4862,6 +5040,7 @@
     }
 
     function cast(x, y) {
+      if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
       const target = chooseTarget(x, y);
@@ -5519,7 +5698,13 @@
           state.look[part] = colour;
           return true;
         }
+        case "strike":
+          return strike();
+        case "cut":
+          return endHaul(false, "cut", "You cut the rope");
         case "setTool":
+          // (Not with something on the iron.)
+          if (state.haul) return false;
           state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
         case "useBoat":
@@ -5622,7 +5807,7 @@
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, itemCount, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -5654,7 +5839,8 @@
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
-    rules: { BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+    haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
+    rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),
