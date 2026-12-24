@@ -393,6 +393,12 @@
     // E docks at a port. Anywhere else, or with a find under the boat, it works the winch for as long as it is held
     // (see maintainDigs in world.js). Only a fresh press docks: a hold that began as winching never turns into docking,
     // even if the find comes up while the boat lies at a mooring.
+    // A wanderer alongside: E takes the offer, N sails on.
+    if (world.state.hail && !event.repeat && (event.code === 'KeyE' || event.code === 'KeyN') && !hud.isPaused?.() && !hud.isDocked?.()) {
+      event.preventDefault();
+      world.interact('hail', event.code === 'KeyN' ? 'no' : undefined);
+      return;
+    }
     if (event.code === 'KeyE') {
       event.preventDefault();
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }

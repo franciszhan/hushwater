@@ -250,6 +250,105 @@
     coach.classList.toggle('off', Boolean(busy) || coachStep >= STEPS.length);
   }
 
+  // ---- chiefs, wanderers, trials --------------------------------------------------------------------------------------
+  // A chief (a named alpha that holds one sea) gets a small bar of its own; a wanderer who hails the boat gets a card with
+  // what they ask and what they give; a trial (three chiefs before a sealed boss) shows how far along it is.
+  let extra = null, foeBar = null, hailCard = null, trialChip = null, foeKey = '', hailKey = '', trialKey = '';
+  const FOLK = {
+    rival: ['#e86a4a', '<path d="M6 30 34 6M10 30 30 4M14 30 26 3"/><path d="M4 30h30l-4 6H8Z" fill="currentColor"/>'],
+    mapmaker: ['#6fb4d8', '<path d="M6 8l9 3 10-3 9 3v22l-9-3-10 3-9-3Z"/><path d="M15 11v22M25 8v22"/><circle cx="20" cy="20" r="3" fill="currentColor"/>'],
+    ferryman: ['#d84a3a', '<path d="M6 12h28M9 12v22M31 12v22M4 8c6 2 26 2 32 0M10 19h20"/>'],
+    tinker: ['#e0a03a', '<circle cx="20" cy="20" r="7"/><path d="M20 6v6M20 28v6M6 20h6M28 20h6M10 10l4 4M26 26l4 4M30 10l-4 4M14 26l-4 4"/>'],
+    castaway: ['#9ac48a', '<path d="M4 30h32M8 30l3-6h18l3 6M20 24V6M20 8l10 5-10 5"/>'],
+  };
+  const THREAT = { grey: '#9aa6ac', even: '#f4ecd4', amber: '#f2b03a', red: '#ee5a44' };
+  const price = (v) => {
+    if (v == null || v === '') return '';
+    if (typeof v === 'string' || typeof v === 'number') return '<b>' + String(v) + '</b>';
+    return Object.entries(v).filter(([, n]) => n).map(([k, n]) => '<b>' + (n === true ? '' : n + ' ') + k.replace(/([A-Z])/g, ' $1').toLowerCase() + '</b>').join('');
+  };
+  function mountExtra() {
+    if (extra || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #hud-foe{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:5;pointer-events:none;width:min(420px,44vw);font-family:Georgia,serif;color:#f6ecd2;transition:opacity .35s,transform .35s}
+      #hud-foe.off{opacity:0;transform:translateX(-50%) translateY(-10px)}
+      #hud-foe .top{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:.05em;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+      #hud-foe .lv{font:700 11px/1 system-ui,sans-serif;padding:3px 7px;border-radius:10px;border:1px solid currentColor}
+      #hud-foe .crest{width:18px;height:18px}
+      #hud-foe .bar{margin-top:5px;height:7px;border-radius:5px;background:rgba(8,16,20,.55);border:1px solid rgba(244,220,150,.4);overflow:hidden}
+      #hud-foe .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8843a,#f4d470);transition:width .18s}
+      #hud-foe img{position:absolute;left:-52px;top:-8px;width:46px;height:46px;border-radius:50%;object-fit:cover;background:rgba(10,22,26,.6);border:2px solid #f4d470}
+      #hud-hail{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;align-items:center;gap:14px;max-width:min(560px,70vw);padding:10px 18px 10px 10px;border-radius:40px 14px 14px 40px;background:linear-gradient(100deg,rgba(14,28,32,.86),rgba(14,28,32,.62));backdrop-filter:blur(4px);border:1px solid rgba(244,220,150,.4);color:#f6ecd2;font-family:Georgia,serif;transition:opacity .35s,transform .35s cubic-bezier(.2,1.2,.4,1)}
+      #hud-hail.off{opacity:0;transform:translateX(-50%) translateY(18px)}
+      #hud-hail .who{width:62px;height:62px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid currentColor;background:rgba(244,236,212,.08)}
+      #hud-hail .who svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+      #hud-hail .name{font-size:16px;font-weight:700;letter-spacing:.04em}
+      #hud-hail .say{margin-top:3px;font-size:13px;line-height:1.35;opacity:.92;font-style:italic}
+      #hud-hail .deal{margin-top:7px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;font:600 12px/1 system-ui,sans-serif}
+      #hud-hail .deal b{padding:4px 8px;border-radius:10px;background:rgba(244,236,212,.12);font-weight:600}
+      #hud-hail .deal .to{opacity:.7}
+      #hud-hail .deal .get b{background:rgba(244,212,112,.26);color:#ffe9a8}
+      #hud-hail .keys{display:flex;flex-direction:column;gap:6px;margin-left:6px;font:600 11px/1 system-ui,sans-serif;white-space:nowrap}
+      #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
+      #hud-trial{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;padding:5px 14px;border-radius:18px;background:rgba(40,10,8,.5);backdrop-filter:blur(3px);border:1px solid rgba(238,90,68,.55);color:#fbe9d8;font:600 12px/1 Georgia,serif;letter-spacing:.1em;text-transform:uppercase;transition:opacity .4s}
+      #hud-trial.off{opacity:0}
+      #hud-trial .pips{display:flex;gap:5px}
+      #hud-trial .pips i{width:11px;height:11px;transform:rotate(45deg);border:1.5px solid #f4d470}
+      #hud-trial .pips i.on{background:#f4d470}
+      #hud-trial .pips i.now{animation:trialnow 1.1s ease-in-out infinite}
+      @keyframes trialnow{50%{box-shadow:0 0 0 4px rgba(244,212,112,.28)}}
+    `;
+    document.head.appendChild(style);
+    extra = document.createElement('div');
+    extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div>';
+    document.body.appendChild(extra);
+    foeBar = extra.querySelector('#hud-foe'); hailCard = extra.querySelector('#hud-hail'); trialChip = extra.querySelector('#hud-trial');
+  }
+  function drawEncounters(world, hud) {
+    mountExtra();
+    if (!extra) return;
+    const state = world.state, quiet = hud?.isPaused?.() || hud?.isDocked?.() || state.spoils || state.sinking;
+    // The chief's bar: only while no true boss holds the top of the screen.
+    const foe = !quiet && !state.boss ? state.foe : null;
+    foeBar.classList.toggle('off', !foe);
+    if (foe) {
+      const body = (state.creatures || []).find(c => c.id === foe.id), kind = foe.species || body?.species, tone = THREAT[foe.threat || body?.threat] || '#f4d470';
+      const key = [foe.id, foe.name, foe.level, tone].join('|');
+      if (key !== foeKey) {
+        foeKey = key;
+        foeBar.querySelector('.top').innerHTML = '<svg class="crest" viewBox="0 0 20 20" fill="' + tone + '"><path d="M2 15 4 5l4 5 2-7 2 7 4-5 2 10Z"/></svg><span>' + (foe.name || 'Chief') + '</span>' + (foe.level ? '<span class="lv" style="color:' + tone + '">Lv ' + foe.level + '</span>' : '');
+        const img = foeBar.querySelector('img'), shot = kind ? globalThis.HushShot?.('animal:' + kind) : null;
+        img.hidden = !kind; if (kind) { img.dataset.shot = 'animal:' + kind; if (shot) img.src = shot; }
+      }
+      foeBar.querySelector('.bar i').style.width = Math.max(0, Math.min(100, 100 * (foe.hp ?? 1) / Math.max(1, foe.maxHp || 1))) + '%';
+    }
+    // A wanderer alongside.
+    const hail = !quiet && !state.boss ? state.hail : null;
+    hailCard.classList.toggle('off', !hail);
+    if (hail) {
+      const key = [hail.id, hail.npc, hail.text, JSON.stringify(hail.cost), JSON.stringify(hail.gives)].join('|');
+      if (key !== hailKey) {
+        hailKey = key;
+        const [tint, glyph] = FOLK[hail.npc] || FOLK.castaway, cost = price(hail.cost), gives = price(hail.gives);
+        hailCard.innerHTML = '<div class="who" style="color:' + tint + '"><svg viewBox="0 0 40 40">' + glyph + '</svg></div><div><div class="name">' + (hail.name || '') + '</div><div class="say">' + (hail.text || '') + '</div>'
+          + (cost || gives ? '<div class="deal">' + cost + (cost && gives ? '<span class="to">&rarr;</span>' : '') + '<span class="get">' + gives + '</span></div>' : '') + '</div>'
+          + '<div class="keys"><span><kbd>E</kbd>' + (cost ? 'Deal' : 'Greet') + '</span><span><kbd>N</kbd>Sail on</span></div>';
+      }
+    } else hailKey = '';
+    // The trial: three locks, then the sealed one.
+    const trial = !quiet ? state.trial : null;
+    trialChip.classList.toggle('off', !trial);
+    if (trial) {
+      const of = trial.of || 3, at = trial.stage | 0, key = [trial.id, at, of, trial.name].join('|');
+      if (key !== trialKey) {
+        trialKey = key;
+        let pips = ''; for (let i = 1; i <= of; i++) pips += '<i class="' + (i < at ? 'on' : i === at ? 'now' : '') + '"></i>';
+        trialChip.innerHTML = '<span>' + (trial.name || 'The Three Locks') + '</span><span class="pips">' + pips + '</span>';
+      }
+    }
+  }
+
   function update(world, hud, dt) {
     if (world?.state) {
       const level = world.state.level | 0;
@@ -294,6 +393,7 @@
     drawSpoils(world);
     drawTrack(world, hud);
     drawOrder(world, hud);
+    drawEncounters(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
