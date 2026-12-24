@@ -23788,6 +23788,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       return top;
     }
+    // The nearest stone whose edge is within `within` of a spot: [x, z, reach, top], or null. Pebbles do not count.
+    function rockNear(x, z, within) {
+      let best = null, bestD = within;
+      const cx = Math.floor(x / 64), cz = Math.floor(z / 64);
+      for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+        const list = rockCells.get(i + ',' + j);
+        if (list) for (const r of list) { const d = Math.hypot(x - r[0], z - r[1]) - r[2]; if (r[2] > 9 && d < bestD) { bestD = d; best = r; } }
+      }
+      return best;
+    }
     function scatter(world, islands, port) {
       rockCells.clear();
       const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish, reeds, mats].map(mesh => [mesh, 0]));
@@ -24851,12 +24861,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           float d0 = texture2D(tDepth, vUv).r;
           vec3 W = worldAt(vUv, d0);
           float above = smoothstep(-.5, .6, W.y);
-          // The eye rests on the boat. There the brush is small (a third of the first look's on what stands in the air, about two
-          // thirds on the water); toward the far water at the top of the frame and the near water at the bottom it grows back
-          // past the broad strokes of the first look, and bright things swell into soft discs.
-          float zf = linZ(d0), coc = (zf-uFocus)/uFocus;
-          float blur = clamp(smoothstep(.15,.46,coc) + smoothstep(.07,.18,-coc), 0., 1.);
-          float r = mix(mix(.55, .80, smoothstep(8., 44., -W.y)), .32, above)*mix(1., 1.7, blur);
+          // The brush is small: a third of the first look's on what stands in the air, about two thirds on the water.
+          // Only the very rim of the frame falls out of focus, and gently.
+          float rimAt = min(min(vUv.y,1.-vUv.y), min(vUv.x,1.-vUv.x)*1.5);
+          float blur = 1.-smoothstep(0.,.11,rimAt);
+          float r = mix(mix(.55, .80, smoothstep(8., 44., -W.y)), .32, above)*mix(1., 1.28, blur);
           // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
           float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
@@ -24878,13 +24887,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
           // In focus, what the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
           vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
-          color = max(color + (sharp-soft)*mix(.30,.55,above)*(1.-blur), vec3(0.));
+          color = max(color + (sharp-soft)*mix(.30,.55,above)*(1.-blur*.6), vec3(0.));
           // A glint or a fleck of foam is never painted away.
           color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7*(1.-blur*.6));
           // Out of focus the paint goes soft, as through a lens: far water at the top of the frame, the nearest at the bottom.
-          color = mix(color, clamp(texture2D(tSoft,vUv).rgb,0.,12.), blur*.82);
+          color = mix(color, clamp(texture2D(tSoft,vUv).rgb,0.,12.), blur*.33);
           // Shine: what is brightest glows, and out of focus it swells.
-          color += texture2D(tBloom,vUv).rgb*uBloom*(.34+.9*blur);
+          color += texture2D(tBloom,vUv).rgb*uBloom*(.34+.36*blur);
 `;
     const GLADE_FILTER = `float grain = .4, roll = 1., sun = 0.;
           float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
@@ -24967,6 +24976,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
     let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
+    let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
     const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
       + smooth(x * .030 + time * .30, z * .030 + time * .17) * .62 + smooth(x * .083 - time * .42, z * .083 + time * .26) * .30
@@ -25002,6 +25012,41 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     function sandPuff(x, y, z, size, life) {
       Object.assign(puffs[puffCursor], { x, y, z, size, life, age: 0, spin: randomAt(x, z) * TAU });
       puffCursor = (puffCursor + 1) % PUFFS;
+    }
+    // Spray: drops thrown up where something breaks the surface. They fly, fall and are gone.
+    const DROPS = 420;
+    const drops = Array.from({ length: DROPS }, () => ({ life: 0, age: 9 }));
+    let dropCursor = 0;
+    const dropMesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#f2fbff' }), DROPS);
+    dropMesh.frustumCulled = false;
+    dropMesh.count = 0;
+    scene.add(dropMesh);
+    function spray(x, z, count, power, spread, lean = null) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * TAU, out = Math.sqrt(Math.random()), drop = drops[dropCursor];
+        dropCursor = (dropCursor + 1) % DROPS;
+        drop.x = x + Math.cos(a) * out * spread * .5; drop.z = z + Math.sin(a) * out * spread * .5; drop.y = .5;
+        drop.vx = Math.cos(a) * out * power * .55 + (lean ? lean[0] : 0); drop.vz = Math.sin(a) * out * power * .55 + (lean ? lean[1] : 0);
+        drop.vy = power * (.55 + Math.random() * .6);
+        drop.size = (.45 + Math.random() * .8) * clamp(power / 30, .7, 2.6); drop.age = 0; drop.life = 4;
+      }
+    }
+    function drawSpray(dt) {
+      let n = 0;
+      for (const drop of drops) {
+        if (drop.age >= drop.life) continue;
+        drop.age += dt; drop.vy -= 95 * dt;
+        drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.z += drop.vz * dt;
+        if (drop.y < -.5) { drop.age = drop.life; continue; }
+        dummy.position.set(drop.x, drop.y, drop.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(drop.size, drop.size * (1 + clamp(Math.abs(drop.vy) * .03, 0, 1.3)), drop.size);
+        dummy.updateMatrix();
+        dropMesh.setMatrixAt(n++, dummy.matrix);
+      }
+      dummy.scale.setScalar(1);
+      dropMesh.count = n;
+      dropMesh.instanceMatrix.needsUpdate = true;
     }
     function drawPuffs(dt) {
       let n = 0;
@@ -25589,9 +25634,36 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const cos = Math.cos(b.angle), sin = Math.sin(b.angle);
       // The hull floats on the swell: it rises with it, pitches along it and rolls across it; it heels into a turn and
       // lifts its bow when it gathers way.
-      const rise = swellAt(b.x, b.y);
-      const pitchNow = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60;
-      const rollNow = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26;
+      // On top of the long swell runs a short steep chop, and that is what a small hull feels: it is never still.
+      const chop = (x, z) => Math.sin(x * .071 + z * .043 - time * 2.1) * .5 + Math.sin(-x * .052 + z * .083 - time * 1.55) * .42 + Math.sin(x * .12 - z * .1 - time * 2.9) * .16;
+      const rough = 1 + shared.uStorm.value * 1.6;
+      const riseWant = swellAt(b.x, b.y) + chop(b.x, b.y) * .26 * rough;
+      const pitchWant = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60 * 2.2
+        + (chop(b.x + cos * 30, b.y + sin * 30) - chop(b.x - cos * 30, b.y - sin * 30)) * .07 * rough;
+      const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8
+        + (chop(b.x - sin * 13, b.y + cos * 13) - chop(b.x + sin * 13, b.y - cos * 13)) * .10 * rough;
+      // The hull is a float on a spring: it overshoots, rocks back, and takes a moment to settle.
+      {
+        const step = Math.min(Math.max(dt, 0), .034);
+        hullPitchV += ((pitchWant - hullPitch) * 46 - hullPitchV * 5.2) * step; hullPitch += hullPitchV * step;
+        hullRollV += ((rollWant - hullRoll) * 38 - hullRollV * 4.4) * step; hullRoll += hullRollV * step;
+        hullHeaveV += ((riseWant - hullHeave) * 60 - hullHeaveV * 7) * step; hullHeave += hullHeaveV * step;
+        if (!Number.isFinite(hullPitch + hullRoll + hullHeave)) { hullPitch = hullRoll = hullPitchV = hullRollV = hullHeaveV = 0; hullHeave = riseWant; }
+      }
+      const rise = hullHeave, pitchNow = clamp(hullPitch, -.42, .42), rollNow = clamp(hullRoll, -.5, .5);
+      // The bow comes down on a wave and throws it aside; at speed it shoulders a steady feather of spray.
+      if (moving && !state.sinking && !yardOn) {
+        if (hullPitchV < -.42 && speed > 34 && time > slapAt) {
+          slapAt = time + .5;
+          spray(b.x + cos * 27, b.y + sin * 27, 5 + Math.round(speed * .05), 15 + speed * .1, 12, [cos * speed * .35, sin * speed * .35]);
+          ripple(b.x + cos * 30, b.y + sin * 30, 26, 1.1, .7);
+        }
+        if (speed > 78 && time > bowAt) {
+          bowAt = time + .09;
+          const side = Math.random() < .5 ? 1 : -1;
+          spray(b.x + cos * 24 - sin * side * 6, b.y + sin * 24 + cos * side * 6, 1, 9 + speed * .05, 3, [cos * speed * .3 - sin * side * 14, sin * speed * .3 + cos * side * 14]);
+        }
+      }
       let swing = b.angle - lastAngle;
       swing = Math.atan2(Math.sin(swing), Math.cos(swing));
       lastAngle = b.angle;
@@ -26105,6 +26177,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             const along = (back - .5) * 40 * (1 + fright), side = lane * 15 * (1 + fright * 2.4) + weave * 3;
             fish.position.set(ca * along - sa * side, Math.sin(time + i) * 1.5, sa * along + ca * side);
             fish.rotation.y = -((e.angle || 0) + weave * .25 + lane * fright * .9);
+            // One fish or another hops clear of the water, and more of them when the hull is among them.
+            const hop = ((time * (.11 + fright * .25) + randomAt(i, 5) * 7.3 + (e.phase || 0)) % 1) / .07;
+            if (hop < 1 && schoolFade > .7 && depth < 14) {
+              fish.position.y += 4 * hop * (1 - hop) * (9 + depth * .55 + randomAt(i, 17) * 5);
+              fish.rotation.z = (1 - 2 * hop) * .9;
+              if (!fish.userData.hop) { fish.userData.hop = true; spray(e.x + fish.position.x, e.y + fish.position.z, 2, 13, 3); ripple(e.x + fish.position.x, e.y + fish.position.z, 8, .9, .7); }
+            } else { if (fish.userData.hop) { fish.userData.hop = false; ripple(e.x + fish.position.x, e.y + fish.position.z, 10, 1, .7); } fish.rotation.z = 0; }
             const long = clamp((e.size || 16) * .75, 11, 20) * (.8 + randomAt(i, 71) * .5);
             fish.scale.setScalar(long);
             model.update(dt, { pace: Math.min(160, schoolPace) + 14 + fright * 60 + Math.abs(weave) * 6, turn: Math.cos(time * (1.6 + back) + i * 1.7) * .6, size: long, time });
@@ -26177,12 +26256,21 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         const rock = standingAt(e.x, e.y, half * .8);
         if (rock !== null) ground = Math.max(ground, rock);
         const buried = clamp(e.buried || 0, 0, 1);
+        // A crab with a stone in reach does not dig: it backs in under the stone and is gone.
+        if (item.plan === 'crab' && buried > 0) { if (item.den === undefined) item.den = rockNear(e.x, e.y, 80); } else item.den = undefined;
+        let seatX = e.x, seatZ = e.y;
+        if (item.den) {
+          const away = Math.hypot(e.x - item.den[0], e.y - item.den[1]) || 1, in01 = buried * buried * (3 - 2 * buried);
+          const hx = item.den[0] + (e.x - item.den[0]) / away * item.den[2] * .35, hz = item.den[1] + (e.y - item.den[1]) / away * item.den[2] * .35;
+          seatX += (hx - e.x) * in01; seatZ += (hz - e.y) * in01;
+        }
         const ceiling = -(item.plan === 'jelly' ? 2 : 1) - long * .04;
         // A giant in water too shallow for it lies low: the body is pressed flatter instead of breaking the surface or the bed.
         const tall = long * (item.plan === 'turtle' ? .2 : item.plan === 'jelly' ? .36 : .13);
         const squash = clamp((ceiling - ground) / (girth + tall), .3, 1);
         let wantY = bottomLiver ? ground + girth : Math.max(-depth, ground + girth * squash);
-        wantY = Math.min(wantY, ceiling - tall * squash) - buried * girth * 1.5;
+        wantY = Math.min(wantY, ceiling - tall * squash) - (item.den ? 0 : buried * girth * 1.5);
+        if (item.den) wantY = -bedAt(seatX, seatZ) + girth;
         item.y = item.y === null ? wantY : item.y + (wantY - item.y) * (1 - Math.exp(-dt * (bottomLiver ? 9 : 3.5)));
         if (!buried && squash === 1) item.y = Math.max(item.y, ground + girth * .8);
         const sink = dt > 0 ? ((item.lastY3 ?? item.y) - item.y) / dt : 0;
@@ -26191,10 +26279,40 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         const still = bottomLiver || item.plan === 'jelly' || item.plan === 'nautilus';
         item.bank += ((still ? 0 : clamp(turnRate * .22, -.5, .5)) - item.bank) * ease;
         item.nose += ((still ? 0 : clamp(-sink * .03, -.55, .55)) - item.nose) * ease;
-        item.group.position.set(e.x, item.y, e.y);
+        item.group.position.set(seatX, item.y, seatZ);
         item.group.rotation.order = 'YZX';
         item.group.rotation.set(item.bank, -(heading + (item.plan === 'crab' ? Math.PI / 2 : 0)), item.nose);
         item.group.scale.set(long, long * squash, long);
+        // Now and then something that is up throws itself clear of the water: a fish hops, a ray flaps out, a whale heaves
+        // itself up and falls on its side.
+        if (!item.leap && fade > .85 && !isBoss && !e.engaged && !e.buried && (item.plan === 'fish' || item.plan === 'shark' || item.plan === 'whale' || item.plan === 'ray') && item.y > -22
+          && state.line?.targetId !== e.id && Math.hypot(e.x - b.x, e.y - b.y) < 640) {
+          if (item.leapAt === undefined) item.leapAt = time + 3 + randomAt(e.phase || 1, 13) * (long > 110 ? 40 : 18);
+          else if (time > item.leapAt || globalThis.__leapNow) {
+            const big = long > 110;
+            item.leap = { t: 0, big, dur: big ? 2.5 : .7 + long * .005, high: big ? long * .30 : 8 + long * .24, from: item.y, side: randomAt(e.phase || 1, time) < .5 ? 1 : -1 };
+            item.leapAt = time + (big ? 45 + randomAt(time, 5) * 60 : 10 + randomAt(time, 5) * 26);
+            spray(e.x, e.y, big ? 50 : 7, big ? 58 : 24, long * .3, [ch * pace * .3, sh * pace * .3]);
+            ripple(e.x, e.y, Math.min(90, 14 + long * .4), 1.6, 1);
+          }
+        }
+        if (item.leap) {
+          const L = item.leap;
+          L.t += dt;
+          const k = L.t / L.dur;
+          if (k >= 1) {
+            item.leap = null;
+            spray(e.x, e.y, L.big ? 90 : 10, L.big ? 70 : 22, long * (L.big ? .7 : .3));
+            ripple(e.x, e.y, Math.min(120, 18 + long * .55), 2.2, 1);
+            if (L.big) { ripple(e.x, e.y, Math.min(70, long * .3), 1.4, 1); ripple(e.x, e.y, Math.min(160, long * .8), 3, .7, .3); if (Math.hypot(e.x - b.x, e.y - b.y) < 420) shake = Math.max(shake, .3); }
+          } else {
+            const arc = 4 * k * (1 - k);
+            item.group.position.y = L.from * (1 - arc) + arc * L.high;
+            item.group.rotation.z = (1 - 2 * k) * (L.big ? .75 : 1.0);
+            if (L.big) item.group.rotation.x = item.bank + Math.sin(k * Math.PI) * 1.25 * L.side;
+            item.model.fade(1);
+          }
+        }
         if (item.crest) {
           // The rags stream as it swims; the harpoons go under with it and are the first thing up.
           item.crest.visible = !e.downed && (e.shown ?? 1) > .2;
@@ -26218,6 +26336,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         if (item.wasUp !== undefined && up !== item.wasUp) {
           ripple(e.x, e.y, Math.min(60, 16 + e.size * .3), 1.6, .9);
           if (up) ripple(e.x, e.y, Math.min(34, 8 + e.size * .16), 1.0, .9);
+          // Something big coming up heaves water with it; something small going down fast flicks a few drops.
+          if (up && e.size > 70) spray(e.x, e.y, Math.min(26, Math.round(e.size * .1)), 12 + e.size * .1, e.size * .25);
+          else if (pace > 70) spray(e.x, e.y, 3, 14, 5);
         }
         item.wasUp = up;
         item.depth = depthNow;
@@ -26227,6 +26348,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         }
       }
       drawPuffs(dt);
+      drawSpray(dt);
       for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
       for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); craft.userData.ship?.dispose(); raiders.delete(id); }
