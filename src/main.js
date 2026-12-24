@@ -472,6 +472,7 @@
     placeBubble(dt);
     hud.update(dt);
     globalThis.HushRadar?.update(world, hud, dt);
+    globalThis.HushStage?.update(world, hud, dt);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }
     requestAnimationFrame(frame);

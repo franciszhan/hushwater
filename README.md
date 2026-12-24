@@ -1,27 +1,41 @@
 # Hushwater
 
-Hushwater is a top-down sailing and fishing prototype for desktop browsers. A small skiff starts beside a creature it can barely fathom. Catch and harvest smaller creatures for boat upgrades, tame companions, and sail into deeper waters.
+Hushwater is a painted sailing and fishing game for desktop browsers. A masked fisherman in a small skiff sails an endless
+sea of reefs, kelp, mangrove, marsh, ice, volcanic water and sunken stairs. Catch what comes up, fight what is stronger
+than you by sailing against it, forge gear from trophies, keep one companion at your side, and find the lairs where the
+great ones sleep.
 
 ![A skiff beside Cairnback on the Sunwash Shelf](docs/preview.png)
 
+(The picture is from the first, 2D version. The game is now 3D.)
+
 ## Play
 
-Download [Hushwater.html](Hushwater.html) and open it in Chrome or Edge. The game runs offline and stores your voyage in the browser.
+Download [Hushwater.html](Hushwater.html) and open it in Chrome or Edge. The game runs offline and stores your voyage in
+the browser.
 
 | Input | Action |
 | --- | --- |
 | WASD or arrow keys | Sail |
-| Left click | Cast near a ripple, then click at the bite |
-| Mouse wheel | Move the bobber along the line |
-| Hold right mouse or press Q | Open tackle |
-| O | Open the outfitter at Mosslight Mooring |
-| J | Open the creature journal |
-| V | Compare Painterly Pastel and Flat-shaded Pixel |
+| Left click | Use the tool in hand: cast and hook, throw the net, throw the harpoon, fire the gun |
+| Mouse wheel, or 1 to 4 | Switch tool: rod, net, harpoon, gun |
+| Q, or hold right mouse | Bait wheel |
+| F | Fire the gun |
+| E | Dock at a port (home mooring, trader's island, the tea house); hold E over a dig site to winch it up |
+| Tab or I | Field book: bag, companion, journal, tasks, curios, options |
+| Esc | Close a panel, cast off |
+
+A hooked animal that is above your level fights: it runs, and you tire it by sailing the other way. Ease off when the
+line strains. Bosses mark the water before they strike; sail out of the mark.
 
 ## Build
 
-Run `node build.cjs` from the repository root to regenerate `Hushwater.html` from `src/` and `assets/`. Node.js is the only build dependency. Open the resulting file in a browser to test changes.
+Run `node build.cjs` from the repository root to regenerate `Hushwater.html` from `src/`, `assets/` and `vendor/`.
+Node.js is the only build dependency. Never edit `Hushwater.html` by hand.
 
-The simulation lives in `src/world.js`. The scene renderer draws the swells, sprites, and shoreline. `src/water-effects.js` handles wakes, paddle eddies, and impact ripples. The HUD files handle the journal, tackle, and outfitter.
+`CLAUDE.md` describes every source file and rule in detail. `docs/ecosystem.md` holds the numbers: what lives where,
+levels, the fight, companions, the forge. `CreatureStudio.html` (built by `node tools/build-studio.cjs`) is an offline
+editor for creature bodies.
 
-The [art direction](docs/art-direction.md) and [asset manifest](docs/asset-manifest.json) record the camera, scale, palette, and provenance for future additions. Run `node build-field-guide.cjs` to build a separate offline guide with all 50 new creatures and their swim cycles.
+Add `?verify` to the game's address to expose `globalThis.__hushwater` (`world`, `renderer`, `hud`) for testing;
+`?verify&biome=volcano` forces one water's look and `?verify&hour=.8` holds the time of day.

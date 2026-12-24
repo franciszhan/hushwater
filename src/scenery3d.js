@@ -388,6 +388,7 @@
     const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')), custodian: aquatic(lambert('#8a9488'), { rock: true }) };
     const limbs = pool(18, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
     const strikes = [], splashes = [], bursts = [], debris = [];
+    let wakeful = '';
     let bubbleAt = 0;
 
     const take = (list, busy) => list.find(mesh => !busy.some(item => item.mesh === mesh));
@@ -430,6 +431,7 @@
     function event(e) {
       if (e.type === 'splash') {
         if (e.kind === 'limb') {
+          if (globalThis.HushBosses?.has(e.species || wakeful)) return;
           const mesh = take(limbs, strikes);
           if (mesh) { mesh.material = flesh[e.species] || flesh.knotmother; strikes.push({ mesh, x: e.x, z: e.y, age: 0, turn: (e.x * .37 + e.y * .11) % TAU }); }
           splash(e.x, e.y, 20, 34);
@@ -871,9 +873,10 @@
         }
       }
       if (time > breathAt) breathAt = time + 1.9;
+      wakeful = awake ? awake.species : wakeful;
       armsUp += ((awake ? 1 : 0) - armsUp) * (1 - Math.exp(-dt * (awake ? .8 : 2.5)));
       arms.forEach((arm, k) => {
-        if (!awake || armsUp < .02 || awake.species === 'custodian' || awake.species === 'keptone' || awake.species === 'hundredth') { arm.visible = false; return; }
+        if (!awake || armsUp < .02 || globalThis.HushBosses?.has(awake.species)) { arm.visible = false; return; }
         const a = k / arms.length * TAU + time * .11, d = awake.size * (.30 + .05 * Math.sin(k * 2.1));
         arm.visible = true;
         arm.material = flesh[awake.species] || flesh.knotmother;
@@ -1001,13 +1004,114 @@
       return geometry;
     }
 
+    // Coral, built the way it grows. Every piece is a handful of faceted parts merged into one shape of height about one,
+    // standing on y = 0, with its own shading baked in: dark at the root, pale at the growing tips, each facet a touch off
+    // its neighbour so the paint filter has planes to pick out.
+    function coralKit() {
+      const m4 = new T.Matrix4(), q4 = new T.Quaternion(), up = new T.Vector3(0, 1, 0), at = new T.Vector3(), size = new T.Vector3(), dir = new T.Vector3();
+      const finish = (parts, seed) => {
+        const positions = [];
+        for (const [geometry, matrix] of parts) {
+          const copy = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix);
+          positions.push(...copy.attributes.position.array); copy.dispose();
+        }
+        let top = 0, wide = 0;
+        for (let i = 0; i < positions.length; i += 3) { top = Math.max(top, positions[i + 1]); wide = Math.max(wide, Math.hypot(positions[i], positions[i + 2])); }
+        const k = 1 / Math.max(top, wide, 1e-3), colors = new Float32Array(positions.length), r = seeded(seed * 3 + 1, seed * 7 - 2);
+        for (let i = 0; i < positions.length; i += 9) {
+          const y = (positions[i + 1] + positions[i + 4] + positions[i + 7]) / 3 / Math.max(top, 1e-3);
+          const tone = .34 + .98 * Math.pow(clamp(y, 0, 1), 1.5) + (r() - .5) * .16;
+          for (let j = 0; j < 9; j++) { positions[i + j] *= k; colors[i + j] = tone; }
+        }
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new T.BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+        return geometry;
+      };
+      const limb = new T.CylinderGeometry(.62, 1, 1, 5, 1, true).translate(0, .5, 0), cap = new T.ConeGeometry(.62, .9, 5).translate(0, .45, 0);
+      const twig = (parts, from, way, long, thick, flat = 1) => {
+        q4.setFromUnitVectors(up, way); size.set(thick, long, thick * flat);
+        parts.push([limb, new T.Matrix4().compose(from, q4, size)]);
+        return from.clone().addScaledVector(way, long);
+      };
+      const tip = (parts, from, way, thick) => { q4.setFromUnitVectors(up, way); size.set(thick, thick * 1.6, thick); parts.push([cap, new T.Matrix4().compose(from, q4, size)]); };
+      // Staghorn: antlers. Each branch forks into two or three thinner ones that reach up and out.
+      const stag = (seed, depth = 2) => {
+        const r = seeded(seed, seed * 5 + 3), parts = [];
+        const grow = (from, way, long, thick, left) => {
+          const end = twig(parts, from, way, long, thick);
+          if (!left) return tip(parts, end, way, thick * .62);
+          const forks = 2 + (r() < .45 ? 1 : 0);
+          for (let i = 0; i < forks; i++) {
+            const a = r() * Math.PI * 2, lean = .42 + r() * .5;
+            dir.set(Math.cos(a) * Math.sin(lean), Math.cos(lean), Math.sin(a) * Math.sin(lean)).add(way).add(up).normalize();
+            grow(end, dir.clone(), long * (.66 + r() * .2), thick * .74, left - 1);
+          }
+        };
+        for (let i = 0; i < 3 + Math.floor(r() * 2); i++) {
+          const a = i * 2.2 + r(), lean = .25 + r() * .55;
+          grow(new T.Vector3(Math.cos(a) * .7, 0, Math.sin(a) * .7), new T.Vector3(Math.cos(a) * Math.sin(lean), Math.cos(lean), Math.sin(a) * Math.sin(lean)), 3.0 + r() * 1.4, 1.2, depth);
+        }
+        return finish(parts, seed);
+      };
+      // Table coral: a short foot under wide ragged plates, one above another, each off-centre.
+      const table = (seed) => {
+        const r = seeded(seed, seed * 3 + 11), parts = [];
+        parts.push([new T.CylinderGeometry(.5, 1.25, 3.2, 6), m4.clone().makeTranslation(0, 1.6, 0)]);
+        const tiers = 2 + Math.floor(r() * 2);
+        for (let t = 0; t < tiers; t++) {
+          const plate = new T.CylinderGeometry(1, .78, .34, 13, 1), p = plate.attributes.position, wide = 5.2 - t * 1.25 + r();
+          for (let i = 0; i < p.count; i++) {
+            const a = Math.atan2(p.getZ(i), p.getX(i)), rag = 1 + Math.sin(a * 5 + seed + t) * .10 + Math.sin(a * 11 + t * 3) * .06;
+            p.setXYZ(i, p.getX(i) * rag, p.getY(i) + Math.hypot(p.getX(i), p.getZ(i)) * .16, p.getZ(i) * rag);
+          }
+          at.set((r() - .5) * 1.6 * t, 3 + t * 1.5, (r() - .5) * 1.6 * t); q4.setFromEuler(new T.Euler((r() - .5) * .22, r() * 6, (r() - .5) * .22)); size.set(wide, 1.5, wide * (.8 + r() * .2));
+          parts.push([plate, new T.Matrix4().compose(at.clone(), q4.clone(), size.clone())]);
+        }
+        return finish(parts, seed);
+      };
+      // Sea fan: a flat lace of ribs spreading from one foot, with the thin web between them.
+      const fan = (seed) => {
+        const r = seeded(seed * 2 + 5, seed + 9), parts = [];
+        const grow = (from, angle, long, thick, left) => {
+          const end = twig(parts, from, new T.Vector3(Math.sin(angle), Math.cos(angle), 0), long, thick, .45);
+          if (!left) return;
+          const forks = left > 2 ? 3 : 2;
+          for (let i = 0; i < forks; i++) grow(end, angle + (i - (forks - 1) / 2) * (.34 + r() * .16) + (r() - .5) * .12, long * (.66 + r() * .16), thick * .7, left - 1);
+        };
+        grow(new T.Vector3(0, 0, 0), 0, 2.6, .62, 3);
+        const web = new T.CircleGeometry(7.4, 9, Math.PI * .5 - .95, 1.9);
+        parts.push([web, m4.clone().makeTranslation(0, .6, -.06)]);
+        return finish(parts, seed);
+      };
+      // Pillar coral: a clump of blunt fingers of different heights.
+      const fingers = (seed) => {
+        const r = seeded(seed + 31, seed * 9), parts = [], count = 6 + Math.floor(r() * 4);
+        for (let i = 0; i < count; i++) {
+          const a = i * 2.4 + r(), d = Math.sqrt(i / count) * 2.4, tall = (1 - d / 3.4) * (3 + r() * 3.4) + 1, thick = .85 + r() * .45, lean = d * .12;
+          const way = new T.Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize();
+          const end = twig(parts, new T.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), way, tall, thick);
+          tip(parts, end, way, thick * .62);
+        }
+        return finish(parts, seed);
+      };
+      return { stag, table, fan, fingers };
+    }
+    const kit = coralKit();
+
     // ---- what marks a water out from the next: ice floes and bergs, mangrove stands, coral heads, vents, stacks, pillars ----
     const CELL = 120, SPAN = 6;
     const sown = {
       floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 260),
       stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 900),
       crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 560),
-      heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 700),
+      heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 1000),
+      stag: new T.InstancedMesh(kit.stag(3), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 300),
+      stagB: new T.InstancedMesh(kit.stag(17, 1), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 800),
+      table: new T.InstancedMesh(kit.table(5), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 600),
+      fan: new T.InstancedMesh(kit.fan(8), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, side: T.DoubleSide })), 500),
+      fingers: new T.InstancedMesh(kit.fingers(2), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 1100),
       // Icebergs: the same cut boulders, flat-shaded so every plane of the ice is a facet. The root is one more, upside down
       // and under water, pale enough to show blue through it.
       bergs: new T.InstancedMesh(boulderGeometry(12, 2), new T.MeshLambertMaterial({ color: '#f3fbff', emissive: '#5f8799', flatShading: true }), 300),
@@ -1068,12 +1172,14 @@
     const floorAt = (x, z) => seabed ? seabed(x, z) : bedAt(x, z);
     const vivid = ['#ff6a5a', '#ffb347', '#ff8ac0', '#c98aff', '#6ae0c8', '#fff0a0', '#ff5a8a'].map(c => new T.Color(c));
     const leafy = ['#4f8a3a', '#3c7434', '#6a9a42', '#2f6a3a'].map(c => new T.Color(c));
+    const gardens = [['#e8604e', '#ff8a6a', '#ffc49a'], ['#e0922a', '#ffc04a', '#ffe9a0'], ['#9a62e6', '#c48aff', '#ecc4ff'],
+      ['#2fb09c', '#62dcc0', '#c8fbe8'], ['#e84a80', '#ff7fae', '#ffd0e0'], ['#d8cfae', '#f6ecd0', '#ffffff']].map(g => g.map(c => new T.Color(c)));
     let sownAt = '';
     function keepWaters(world, bx, bz) {
       const cx = Math.round(bx / CELL), cz = Math.round(bz / CELL), key = cx + ',' + cz;
       if (key === sownAt || !world) return;
       sownAt = key;
-      const n = { floes: 0, stilts: 0, crowns: 0, heads: 0, bergs: 0, roots: 0, stacks: 0, snags: 0 };
+      const n = { floes: 0, stilts: 0, crowns: 0, heads: 0, bergs: 0, roots: 0, stacks: 0, snags: 0, stag: 0, stagB: 0, table: 0, fan: 0, fingers: 0 };
       const set = (name, x, y, z, sx, sy, sz, ry = 0, rz = 0, rx = 0, color = null) => {
         const mesh = sown[name];
         if (n[name] >= mesh.instanceMatrix.count) return;
@@ -1187,9 +1293,28 @@
           for (let k = 0; k < 3; k++) set('crowns', x + (r() - .5) * 20, tall + 2 + k * 3, z + (r() - .5) * 20, 17 + r() * 9, 9 + r() * 4, 17 + r() * 9, r() * TAU, 0, 0, leafy[Math.floor(r() * 4)]);
         } else if (water === 'reef' && pick < .8) {
           if (bedAt(x, z) > 80) continue;
-          for (let k = 0; k < 3 + Math.floor(r() * 5); k++) {
-            const s = 6 + r() * 11, px = x + (r() - .5) * 70, pz = z + (r() - .5) * 70;
-            set('heads', px, Math.min(-7, -bedAt(px, pz) + s * .4), pz, s, s * (.5 + r() * .7), s, r() * TAU, 0, 0, vivid[Math.floor(r() * vivid.length)]);
+          // A coral garden is planted like a painting: each stretch of reef keeps to one family of colour, and each stand
+          // is one big growth, a few middling ones, and a crowd of small ones round its foot.
+          const zone = seeded(Math.floor((x + (r() - .5) * 150) / 430) * 3 + 2, Math.floor((z + (r() - .5) * 150) / 430) * 5 - 1)();
+          const family = gardens[Math.floor(zone * gardens.length) % gardens.length], other = gardens[(Math.floor(zone * gardens.length) + 3) % gardens.length];
+          const plant = (kind, px, pz, s, tint) => {
+            const depth = bedAt(px, pz), tall = Math.min(s, depth - 4.5);
+            if (tall < 2.5) return;
+            const squat = tall / s;
+            if (kind === 'heads') set('heads', px, -depth + tall * .3, pz, s * .8, tall * .55, s * .8, r() * TAU, 0, 0, tint);
+            else if (kind === 'table') set('table', px, -depth - .5, pz, s * 1.25, tall * .62, s * 1.25, r() * TAU, (r() - .5) * .1, (r() - .5) * .1, tint);
+            else if (kind === 'fan') set('fan', px, -depth - .5, pz, s * (.75 + squat * .25), tall, s, r() * TAU, (r() - .5) * .2, 0, tint);
+            else set(kind, px, -depth - .5, pz, s * (.7 + squat * .3), tall, s * (.7 + squat * .3), r() * TAU, (r() - .5) * .12, (r() - .5) * .12, tint);
+          };
+          const hero = r() < .5 ? 'stag' : r() < .6 ? 'table' : 'fan', big = 24 + r() * 20;
+          plant(hero, x, z, big, family[1]);
+          for (let k = 0; k < 3 + Math.floor(r() * 4); k++) {
+            const a = r() * TAU, d = big * (.55 + r() * 1.3), kind = ['stagB', 'table', 'fan', 'fingers', 'heads', 'table'][Math.floor(r() * 6)];
+            plant(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, 12 + r() * 11, family[Math.floor(r() * 3)]);
+          }
+          for (let k = 0; k < 8 + Math.floor(r() * 7); k++) {
+            const a = r() * TAU, d = big * (.3 + r() * 1.9), kind = r() < .45 ? 'fingers' : r() < .5 ? 'stagB' : 'heads';
+            plant(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, 5 + r() * 6, r() < .14 ? other[1] : family[Math.floor(r() * 3)]);
           }
         }
       }

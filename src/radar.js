@@ -2,7 +2,7 @@
 // the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
 (() => {
   'use strict';
-  const TAU = Math.PI * 2, SIZE = 168, REACH = 1500, CELLS = 26;
+  const TAU = Math.PI * 2, SIZE = 150, REACH = 1500, CELLS = 26;
   const WATERS = {
     shelf: [72, 176, 170], reef: [255, 150, 130], kelp: [58, 128, 84], shoal: [214, 200, 140], current: [44, 96, 170],
     trench: [22, 32, 74], mangrove: [96, 120, 62], ice: [214, 234, 244], volcano: [150, 52, 34], marsh: [128, 142, 76], canyon: [36, 66, 150],
@@ -13,7 +13,7 @@
     if (root || typeof document === 'undefined') return;
     const style = document.createElement('style');
     style.textContent = `#hud-radar{position:fixed;right:22px;bottom:22px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;z-index:6;pointer-events:none;
-      box-shadow:0 0 0 2px rgba(240,228,190,.55),0 0 0 6px rgba(16,26,34,.55),0 8px 26px rgba(0,0,0,.35);overflow:hidden;opacity:.92;transition:opacity .4s}
+      box-shadow:0 0 0 1.5px rgba(240,228,190,.42);overflow:hidden;opacity:.9;transition:opacity .4s}
       #hud-radar.off{opacity:0}#hud-radar canvas{width:100%;height:100%;display:block}`;
     document.head.appendChild(style);
     root = document.createElement('div');
@@ -44,15 +44,15 @@
     const put = (kind, x, y, extra) => { if (Math.hypot(x - b.x, y - b.y) < REACH * 1.05) out.push({ kind, x, y, ...extra }); };
     for (const c of state.creatures || []) {
       const d = species[c.species] || {};
-      if (d.boss) put('boss', c.x, c.y, { awake: !c.asleep });
+      if (d.boss) { if (!c.spent) { if (Math.hypot(c.x - b.x, c.y - b.y) < 620) met.add(c.species); put('boss', c.x, c.y, { awake: !c.asleep, species: c.species }); } }
       else if (d.hostile) put('foe', c.x, c.y);
       else if (c.vessel || c.species === 'merchant') put('port', c.x, c.y);
       else if ((c.shiny || d.rarity === 'Legend' || d.legend) && (c.shown || 0) > .4) put('odd', c.x, c.y);
     }
-    for (const m of state.landmarks || []) put(m.kind === 'gate' || m.kind === 'watchers' || m.kind === 'metropolis' ? 'lair' : 'odd', m.x, m.y);
-    for (const d of state.digs || []) if (!d.done) put('odd', d.x, d.y, { small: true });
-    for (const f of state.flotsam || []) put('odd', f.x, f.y, { small: true });
-    for (const i of state.islands || []) put(i.feature === 'fort' ? 'foe' : i.feature ? 'odd' : 'land', i.x, i.y, { size: i.size });
+    const lairKind = (kind) => kind === 'gate' || kind === 'watchers' || kind === 'metropolis' || Boolean(globalThis.HushLairs?.has?.(kind));
+    for (const m of state.landmarks || []) if (lairKind(m.kind)) put('lair', m.x, m.y);
+    for (const d of state.digs || []) if (!d.done && (d.marked || d.ghost || d.whirl)) put('odd', d.x, d.y);
+    for (const i of state.islands || []) { put('land', i.x, i.y, { size: i.size }); if (i.feature === 'fort') put('foe', i.x, i.y); else if (i.feature === 'trader') put('port', i.x, i.y); }
     if (state.event && Number.isFinite(state.event.x)) put('event', state.event.x, state.event.y);
     if (state.port) put('home', state.port.x, state.port.y);
     return out;
@@ -65,21 +65,24 @@
     g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.clip();
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     const ox = (sampled.x - b.x) * scale, oy = (sampled.y - b.y) * scale;
-    g.filter = 'blur(7px)';
+    g.filter = 'blur(9px)'; g.globalAlpha = .46;
     g.drawImage(small, ox - 8, oy - 8, W + 16, W + 16);
-    g.filter = 'none';
+    g.filter = 'none'; g.globalAlpha = 1;
     // Range rings: one screen, two screens.
     g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5;
-    for (const r of [.36, .72]) { g.beginPath(); g.arc(mid, mid, mid * r, 0, TAU); g.stroke(); }
+    g.beginPath(); g.arc(mid, mid, mid * .5, 0, TAU); g.stroke();
     const at = (p) => [mid + (p.x - b.x) * scale, mid + (p.y - b.y) * scale];
-    for (const s of spots) if (s.kind === 'land') { const [x, y] = at(s); g.fillStyle = '#e8d6a0'; g.beginPath(); g.arc(x, y, Math.max(4, (s.size || 80) * scale * .55), 0, TAU); g.fill(); }
+    for (const s of spots) if (s.kind === 'land') { const [x, y] = at(s); g.fillStyle = 'rgba(236,220,170,.8)'; g.beginPath(); g.arc(x, y, Math.max(4, (s.size || 80) * scale * .55), 0, TAU); g.fill(); }
     for (const s of spots) {
       const [x, y] = at(s), beat = .5 + .5 * Math.sin(pulse * 3 + x * .05);
       if (s.kind === 'boss' || s.kind === 'lair') {
         const hot = s.kind === 'boss', r = (hot ? 30 : 22) + beat * 12, glow = g.createRadialGradient(x, y, 0, x, y, r);
         glow.addColorStop(0, hot ? (s.awake ? 'rgba(255,60,40,.95)' : 'rgba(255,90,50,.8)') : 'rgba(255,240,230,.85)'); glow.addColorStop(1, 'rgba(255,60,40,0)');
         g.fillStyle = glow; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-        g.fillStyle = hot ? '#fff0e0' : '#d8241a'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+        // Once it has been seen, the hot spot wears its face.
+        const face = hot && met.has(s.species) ? faceOf(s.species) : null;
+        if (face) g.drawImage(face, x - 13, y - 13, 26, 26);
+        else { g.fillStyle = hot ? '#fff0e0' : '#d8241a'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill(); }
       } else if (s.kind === 'foe') {
         g.fillStyle = '#ff5a3a'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y + 5); g.lineTo(x - 6, y + 5); g.closePath(); g.fill();
       } else if (s.kind === 'odd' || s.kind === 'event') {
@@ -103,10 +106,18 @@
     g.restore();
     // A soft dark rim so the edge fades like an old chart.
     const rim = g.createRadialGradient(mid, mid, mid * .7, mid, mid, mid);
-    rim.addColorStop(0, 'rgba(10,18,26,0)'); rim.addColorStop(1, 'rgba(10,18,26,.55)');
+    rim.addColorStop(0, 'rgba(10,18,26,0)'); rim.addColorStop(1, 'rgba(10,18,26,.34)');
     g.fillStyle = rim; g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.fill();
   }
 
+  const met = new Set(), faces = new Map();
+  function faceOf(id) {
+    if (faces.has(id)) { const image = faces.get(id); return image && image.complete && image.naturalWidth ? image : null; }
+    const url = globalThis.HushPortrait?.(id);
+    if (!url) { faces.set(id, null); return null; }
+    const image = new Image(); image.src = url; faces.set(id, image);
+    return null;
+  }
   function update(world, hud, dt) {
     mount();
     if (!root || !world?.state) return;

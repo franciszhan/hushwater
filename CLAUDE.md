@@ -221,6 +221,33 @@ git push -u origin 3d-rebuild
   area level and what lives there (`docs/ecosystem.md`). HUD: `#hud-kit` bottom left (tool, neighbours, bait), wheel on Q or
   right mouse, 1-4 pick tools, `#hud-reel` strip, `#hud-area` danger chip.
 
+- Fishing is no longer the arrow-key reel: a weak animal lands at once; one above the player's level (or a legend, alpha,
+  Colossal) fights. `state.reel` = { id, species, level, pull:[dx,dy], stamina, tension, gap, ... }; the player sails AGAINST
+  `pull` to drain stamina and eases off when tension climbs; `world.reel()` is a no-op. Numbers: `docs/ecosystem.md` section 6.
+- One companion (`state.companion`, `state.friends`, `FLEET_MAX` = 1, `interact('companion', id)`); each species has a passive
+  skill (`HushWorld.companionSkill(id)`, 13 skills, section 11 of the ecosystem doc).
+- Trophy forge: big catches, bosses and pirates leave trophies (`state.trophies`); `HushWorld.forge` is four ladders of six
+  (`rod`, `hat`, `mask`, `robe`), built at a port (`interact('forge', id)`, `interact('wear', id)`, `state.worn`). The renderer
+  repaints the Lamplighter from the worn pieces (`crew.dress`): woven bowl hat with glass floats, carved mask under it (seen
+  when he tips his head back to show a catch), patterned robe.
+- Camera moments (`zoom`, `reveal` in `render3d.js`): in close for a small catch held to the camera, out for a giant lifted
+  overhead, out to about twice the view for the first sight of a lair, and out and leaning toward a boss for the whole fight.
+- `src/bosses3d.js` (`HushBosses.build(T, id, seed, { material })`): eleven bosses with their own bodies, animated attacks
+  (`slam`, `sweep`, `beam`, `charge`, `rain`, `ring`, `whirl`, `spit`), three damage phases and built-in effects. The renderer
+  keeps them in `titans` (not `swimmers`), scale `size * .44`, and feeds `update` from the entity (`asleep`, `hp`, `attack`).
+  `renderer.portrait(id)` / `HushPortrait(id)` shoots a boss once and returns an icon on a brushed seal.
+- `state.hazards` (telegraphed danger shapes: circle, line, ring, cone) are drawn on the water by `danger()` in the renderer.
+- `src/stage.js` (`HushStage`): letterbox bars and a brushed name card with the boss icon when a boss wakes or a lair comes
+  into sight; the three-chest spoils screen (`state.spoils`, `interact('spoil', n | 'done')`); the hunt tracker (three task
+  rows, top right); the boss face on the health bar. `src/radar.js` (`HushRadar`): the small see-through chart, bottom right.
+- Lairs: any landmark whose kind `HushLairs.has` gets a set piece; its `mood` (tint, fog, weather) is blended in by nearness
+  (`lairMood`, paint uniforms `uFog`, `uFogAmt`). The white sea of the gate is still `uPale`.
+- Paint pass extras: cloud shadows drifting over the sea (`uDrift`, `uSpan`) and a nine-minute day (`uSky`, `uNight`: gold
+  before dusk, a blue night with the lantern's pool round the boat, rose dawn). `?verify&hour=.8` holds the clock.
+  A NaN fix lives here too: colours are clamped before `pow`, or deep blue turns the frame black.
+- Reef scenery is a planted coral garden (`coralKit` in `scenery3d.js`: staghorn, table, fan, pillar, brain), one colour family
+  per stretch of reef, each stand one big growth, a few middling, many small.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

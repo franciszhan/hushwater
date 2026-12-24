@@ -1,0 +1,169 @@
+// The stage: the few moments the game stops being a chart and becomes a scene. Letterbox bars close in, a name is
+// brushed across the frame, and (after a boss falls) three chests are set out to choose from.
+(() => {
+  'use strict';
+  const PLACES = {
+    gate: ['The Pale Gate', 'Something white is kept behind it'], watchers: ['The Watchers', 'Ninety-nine small stones, and one that is not'],
+    metropolis: ['The Drowned City', 'The old world, whole, under the keel'],
+  };
+  let root = null, card = null, title = null, sub = null, seal = null, spoils = null, until = 0, clock = 0, lastStage = null, lastBoss = null;
+  const seen = new Set();
+
+  function mount() {
+    if (root || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #stage{position:fixed;inset:0;z-index:7;pointer-events:none;font-family:Georgia,'Times New Roman',serif}
+      #stage .bar{position:absolute;left:0;right:0;height:11vh;background:#07090c;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+      #stage .bar.top{top:0;transform:translateY(-101%)}#stage .bar.low{bottom:0;transform:translateY(101%)}
+      #stage.on .bar{transform:none}
+      #stage-card{position:absolute;left:9vw;bottom:27vh;opacity:0;transform:translateX(-24px);transition:opacity .7s,transform .9s cubic-bezier(.2,.7,.2,1)}
+      #stage.on #stage-card{opacity:1;transform:none;transition-delay:.35s}
+      #stage-title{position:relative;font-size:clamp(34px,5.4vw,76px);letter-spacing:.06em;color:#fbf5e4;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 34px rgba(0,0,0,.6);padding:0 .35em .08em .1em}
+      #stage-title::before{content:'';position:absolute;left:-.3em;right:-.2em;bottom:.02em;height:.42em;z-index:-1;
+        background:linear-gradient(90deg,rgba(200,36,26,0),rgba(200,36,26,.92) 8%,rgba(200,36,26,.85) 70%,rgba(200,36,26,0));
+        clip-path:polygon(0 38%,6% 12%,22% 24%,41% 6%,63% 20%,82% 4%,100% 30%,97% 78%,80% 94%,58% 82%,37% 100%,17% 84%,3% 92%);transform:skewX(-8deg)}
+      #stage.place #stage-title::before{background:linear-gradient(90deg,rgba(240,228,190,0),rgba(240,228,190,.5) 10%,rgba(240,228,190,.4) 70%,rgba(240,228,190,0))}
+      #stage-sub{margin-top:.5em;font-size:clamp(13px,1.3vw,18px);letter-spacing:.34em;text-transform:uppercase;color:rgba(251,245,228,.82);text-shadow:0 2px 8px #000}
+      #stage-seal{position:absolute;left:-3.2em;top:.1em;width:2.5em;height:2.5em;display:grid;place-items:center;background:#c8241a;color:#fff3e0;font-size:clamp(13px,1.4vw,20px);
+        font-weight:bold;border-radius:.18em;transform:rotate(-6deg);box-shadow:0 2px 0 rgba(0,0,0,.4);line-height:1.05;text-align:center}
+      #stage.place #stage-seal{display:none}
+      #stage-face{position:absolute;left:-8.6em;top:-2.2em;width:8em;height:8em;font-size:clamp(13px,1.4vw,20px);display:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+      #stage.faced #stage-face{display:block}#stage.faced #stage-card{left:calc(9vw + 9em)}#stage.faced #stage-seal{left:-2.6em;top:3.4em}
+      #hud-track{position:fixed;right:16px;top:66px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none;font-family:Georgia,serif;transition:opacity .4s}
+      #hud-track.off{opacity:0}
+      #hud-track .row{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:3px 8px 3px 10px;border-radius:20px;background:rgba(10,20,26,.34);backdrop-filter:blur(2px);color:#f4ecd4;font-size:12px;letter-spacing:.04em}
+      #hud-track .row.bump{animation:trackbump .7s}
+      #hud-track .row.done{background:rgba(200,160,50,.5)}
+      #hud-track .pic{width:30px;height:30px;border-radius:50%;background:rgba(244,236,212,.14);display:grid;place-items:center;overflow:hidden;flex:none}
+      #hud-track .pic img{width:130%;height:130%;object-fit:contain}
+      #hud-track .pic svg{width:18px;height:18px}
+      #hud-track .pips{display:flex;gap:3px}#hud-track .pips i{width:7px;height:7px;border-radius:50%;border:1.5px solid rgba(244,236,212,.75)}#hud-track .pips i.on{background:#f4d470;border-color:#f4d470}
+      @keyframes trackbump{0%{transform:scale(1)}30%{transform:scale(1.14);background:rgba(240,200,80,.6)}100%{transform:scale(1)}}
+      #hud-boss-face{position:absolute;left:-34px;top:50%;width:76px;height:76px;transform:translateY(-50%);pointer-events:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}
+      #spoils{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(8,12,18,.35),rgba(8,12,18,.86));font-family:Georgia,serif;pointer-events:auto}
+      #spoils.on{display:grid}
+      #spoils h2{margin:0 0 .2em;color:#fbf5e4;font-weight:normal;font-size:clamp(22px,3vw,40px);letter-spacing:.14em;text-align:center}
+      #spoils p{margin:0 0 1.6em;color:rgba(251,245,228,.7);letter-spacing:.3em;text-transform:uppercase;font-size:12px;text-align:center}
+      #spoils .row{display:flex;gap:4vw;justify-content:center}
+      #spoils button{all:unset;cursor:pointer;width:clamp(110px,15vw,190px);aspect-ratio:1/1.15;position:relative;display:grid;place-items:center;transition:transform .25s}
+      #spoils button:hover{transform:translateY(-10px) scale(1.04)}
+      #spoils button svg{width:100%;height:100%;filter:drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+      #spoils button.open{pointer-events:none}#spoils button.shut{opacity:.28;pointer-events:none;transform:scale(.92)}
+      #spoils .prize{position:absolute;inset:auto 0 -4.4em 0;text-align:center;color:#fbf5e4;font-size:15px;letter-spacing:.06em;opacity:0;transition:opacity .5s .3s}
+      #spoils .open .prize{opacity:1}#spoils .prize b{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:.3em}
+      #spoils .lid{transform-origin:50% 46%;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}#spoils .open .lid{transform:translateY(-16px) rotate(-14deg)}
+      #spoils .glow{opacity:0;transition:opacity .5s}#spoils .open .glow{opacity:1}`;
+    document.head.appendChild(style);
+    root = document.createElement('div');
+    root.id = 'stage';
+    root.innerHTML = '<div class="bar top"></div><div class="bar low"></div><div id="stage-card"><img id="stage-face" alt=""><div id="stage-seal"></div><div id="stage-title"></div><div id="stage-sub"></div></div>';
+    document.body.appendChild(root);
+    card = root.querySelector('#stage-card'); title = root.querySelector('#stage-title'); sub = root.querySelector('#stage-sub'); seal = root.querySelector('#stage-seal');
+    spoils = document.createElement('div');
+    spoils.id = 'spoils';
+    document.body.appendChild(spoils);
+  }
+
+  function show(name, line, level, seconds, place, face) {
+    mount();
+    if (!root) return;
+    const picture = face ? globalThis.HushPortrait?.(face) : null;
+    root.classList.toggle('faced', Boolean(picture));
+    if (picture) root.querySelector('#stage-face').src = picture;
+    title.textContent = name; sub.textContent = line || '';
+    seal.innerHTML = level ? 'Lv<br>' + level : '';
+    seal.style.visibility = level ? 'visible' : 'hidden';
+    root.classList.toggle('place', Boolean(place));
+    root.classList.add('on');
+    until = clock + seconds;
+  }
+
+  const RARE = { common: ['#cfd6dc', 'Common'], fine: ['#7fd6a0', 'Fine'], rare: ['#6fb4ff', 'Rare'], epic: ['#c58aff', 'Epic'], mythic: ['#ffcf4a', 'Mythic'] };
+  const chest = (tint) => `<svg viewBox="0 0 100 115"><ellipse class="glow" cx="50" cy="52" rx="44" ry="30" fill="${tint}" opacity=".0"/>
+    <g class="lid"><path d="M10 50 Q10 18 50 18 Q90 18 90 50 Z" fill="#8a5a2c" stroke="#2a1a0c" stroke-width="3"/><path d="M10 50 Q10 26 50 26 Q90 26 90 50" fill="none" stroke="#c89a4a" stroke-width="4"/>
+    <rect x="44" y="18" width="12" height="32" fill="#e0b85a" stroke="#2a1a0c" stroke-width="2"/></g>
+    <rect x="10" y="50" width="80" height="46" rx="4" fill="#6f4622" stroke="#2a1a0c" stroke-width="3"/><rect x="10" y="50" width="80" height="9" fill="#c89a4a" stroke="#2a1a0c" stroke-width="2"/>
+    <rect x="43" y="52" width="14" height="18" rx="2" fill="#f0cf6a" stroke="#2a1a0c" stroke-width="2"/><circle cx="50" cy="61" r="2.5" fill="#2a1a0c"/>
+    <path d="M22 59 V96 M78 59 V96" stroke="#c89a4a" stroke-width="4"/></svg>`;
+
+  // state.spoils = { boss, name, chests: 3, picked: null | index, item: null | { name, slot, rarity, text } }
+  function drawSpoils(world) {
+    const s = world.state.spoils;
+    if (!s) { if (spoils.classList.contains('on')) { spoils.classList.remove('on'); spoils.dataset.key = ''; } return; }
+    const key = s.boss + '|' + (s.picked ?? '-');
+    if (spoils.dataset.key === key) return;
+    spoils.dataset.key = key;
+    spoils.classList.add('on');
+    const tier = RARE[s.item?.rarity] || RARE.common;
+    spoils.innerHTML = `<div><h2>${s.name || 'Spoils'}</h2><p>${s.picked == null ? 'Choose one' : 'Click to go on'}</p><div class="row">${[0, 1, 2].map(i =>
+      `<button data-i="${i}" class="${s.picked == null ? '' : s.picked === i ? 'open' : 'shut'}">${chest(s.picked === i ? tier[0] : '#ffe9a8')}${s.picked === i && s.item ?
+        `<div class="prize"><b style="color:${tier[0]}">${tier[1]}${s.item.slot ? ' · ' + s.item.slot : ''}</b>${s.item.name}</div>` : ''}</button>`).join('')}</div></div>`;
+    spoils.onclick = (e) => {
+      const button = e.target.closest('button');
+      if (world.state.spoils?.picked == null) { if (button) world.interact('spoil', String(button.dataset.i)); }
+      else world.interact('spoil', 'done');
+    };
+  }
+
+  // The hunt list: what the tasks ask for, as pictures, always in the corner of the eye.
+  const GLYPH = {
+    sink: '<svg viewBox="0 0 20 20"><circle cx="10" cy="11" r="6" fill="#f4ecd4"/><path d="M13 5l3-3" stroke="#f4ecd4" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="2" r="1.6" fill="#ffb347"/></svg>',
+    raise: '<svg viewBox="0 0 20 20"><rect x="3" y="9" width="14" height="8" rx="1.5" fill="#f4ecd4"/><path d="M3 9q0-5 7-5t7 5" fill="none" stroke="#f4ecd4" stroke-width="2"/><rect x="9" y="8" width="2" height="4" fill="#0e1a20"/></svg>',
+    net: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#f4ecd4" stroke-width="2"/><path d="M4 7h12M4 13h12M7 4v12M13 4v12" stroke="#f4ecd4" stroke-width="1.2"/></svg>',
+  };
+  let track = null, trackKey = '';
+  const haves = new Map();
+  function drawTrack(world, hud) {
+    if (!track) { track = document.createElement('div'); track.id = 'hud-track'; document.body.appendChild(track); }
+    const state = world.state, quests = Array.isArray(state.quests) ? state.quests.slice(0, 3) : [];
+    track.classList.toggle('off', Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || root?.classList.contains('on') || !quests.length));
+    const key = quests.map(q => q.id + ':' + q.have + ':' + (q.done ? 1 : 0)).join('|');
+    if (key === trackKey) return;
+    trackKey = key;
+    track.innerHTML = quests.map(q => {
+      const need = Math.max(1, q.need | 0), got = Math.min(need, q.have | 0), art = q.species && globalThis.HushAssets?.[q.species];
+      const bump = haves.has(q.id) && haves.get(q.id) !== got;
+      haves.set(q.id, got);
+      const pips = need <= 8 ? '<span class="pips">' + Array.from({ length: need }, (_, i) => '<i class="' + (i < got ? 'on' : '') + '"></i>').join('') + '</span>' : '<span>' + got + ' / ' + need + '</span>';
+      return '<div class="row' + (bump ? ' bump' : '') + (got >= need ? ' done' : '') + '">' + pips + '<span class="pic">' + (art ? '<img src="' + art + '" alt="">' : GLYPH[q.kind] || GLYPH.net) + '</span></div>';
+    }).join('');
+  }
+
+  function update(world, hud, dt) {
+    mount();
+    if (!root || !world?.state) return;
+    clock += dt || 0;
+    const state = world.state, species = globalThis.HushWorld?.species || {}, b = state.boat;
+    // A boss wakes: its name and level, once per waking.
+    const boss = state.boss, stage = boss?.stage || null, id = boss?.id || boss?.species || null;
+    if (stage === 'fight' && (lastStage !== 'fight' || id !== lastBoss)) {
+      const data = species[boss.species] || {};
+      show(boss.name || data.name || 'It wakes', data.title || data.habitat || '', boss.level || data.level || '', 4.6, false, boss.species);
+    }
+    lastStage = stage; lastBoss = id;
+    // Its face sits on the end of the health bar for as long as it is hunting or fighting.
+    {
+      const bar = document.getElementById('hud-boss'), picture = boss ? globalThis.HushPortrait?.(boss.species) : null;
+      let face = document.getElementById('hud-boss-face');
+      if (bar && picture) {
+        if (!face) { face = document.createElement('img'); face.id = 'hud-boss-face'; face.alt = ''; bar.appendChild(face); if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative'; }
+        if (face.dataset.of !== boss.species) { face.dataset.of = boss.species; face.src = picture; }
+        face.hidden = false;
+      } else if (face) face.hidden = true;
+    }
+    // A lair comes into sight: its name, once per visit.
+    for (const mark of state.landmarks || []) {
+      const place = PLACES[mark.kind];
+      if (!place) continue;
+      const d = Math.hypot(mark.x - b.x, mark.y - b.y);
+      if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 5.2, true); }
+      else if (d > 1100) seen.delete(mark.id);
+    }
+    if (root.classList.contains('on') && (clock > until || hud?.isPaused?.() || hud?.isDocked?.())) root.classList.remove('on');
+    drawSpoils(world);
+    drawTrack(world, hud);
+  }
+
+  globalThis.HushStage = { update, show, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
+})();

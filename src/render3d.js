@@ -26,6 +26,8 @@
   // Debug switch, read once: Hushwater.html?verify&biome=volcano (or marsh, canyon, ice, or any id in WATERS) makes the
   // renderer treat every place as that water, whatever world.biomeAt says. It does nothing without ?verify, and it only
   // changes the look: the rules in world.js still spawn what they would have.
+  // ?verify&hour=.8 holds the clock at one hour of the day (0 to 1), for looking at dusk or night.
+  const HOUR = (() => { try { const v = new URLSearchParams(globalThis.location?.search || '').get('hour'); return v === null || v === '' ? NaN : Number(v); } catch (error) { return NaN; } })();
   const FORCED = (() => {
     try {
       const query = new URLSearchParams(globalThis.location?.search || ''), id = query.get('biome');
@@ -1843,9 +1845,9 @@
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -1880,13 +1882,30 @@
           color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
+          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.60,.84),uDread*.40)*(1.-uDread*.17);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
-          color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));   // a boosted deep blue can dip under zero; a negative base is not a colour
+          // Cloud shadow drifts over the sea: big soft shapes that give the water scale, with sun between them.
+          {
+            vec2 sea = uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan;
+            float cloud = smoothstep(.50,.80, vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
+            color *= mix(1.035, .865, cloud*(1.-uNight*.7));
+          }
+          color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));
+          // The hour: gold before dusk, rose at dawn, and at night a blue dark with the lantern's pool round the boat.
+          color *= uSky*uMood;
+          {
+            float glow = smoothstep(.62,1.05,max(color.r,max(color.g,color.b)));
+            vec3 dark = mix(color*vec3(.40,.52,.90)*.66, color, glow);
+            vec2 q = (vUv-vec2(.5,.52))*vec2(uAspect,1.25);
+            float pool = exp(-dot(q,q)*13.);
+            dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
+            color = mix(color, dark, uNight);
+          }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
+          { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); color = mix(color, uFog*(.42+fl*1.05), uFogAmt*.62*(1.-lit)); color += color*lit*uFogAmt*.25; }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
@@ -2112,6 +2131,66 @@
       emote.material.needsUpdate = true;
       emoteAt = time; emoteRank = rank;
     }
+    // A hunter's icon for each of the great ones: the real body, shot once on a small stage, laid over a brushed seal of
+    // its own colour. The interface uses them on the name card, the health bar, the chart and the field book.
+    const SEALS = { hundredth: '#e0b050', keptone: '#c8322a', custodian: '#e3b02e', hydra: '#d9a83a', gravecrab: '#2fa8a0', hearthback: '#3b5f96',
+      spiralking: '#7d52c8', knotmother: '#e2bd48', lilyking: '#e86a8a', palewalker: '#e8843a', frostwing: '#3a4f96' };
+    const portraits = new Map();
+    function portrait(id) {
+      if (portraits.has(id)) return portraits.get(id);
+      let url = null;
+      try {
+        const body = globalThis.HushBosses?.has(id) ? globalThis.HushBosses.build(T, id, 7, {}) : null;
+        if (body && typeof document !== 'undefined') {
+          const px = 192, stage = new T.Scene(), target = new T.WebGLRenderTarget(px, px);
+          stage.add(new T.HemisphereLight('#ffffff', '#5a6a86', 1.9));
+          const key = new T.DirectionalLight('#fff0d0', 2.4); key.position.set(2, 4, 3); stage.add(key);
+          stage.add(body.group);
+          body.update(.016, { time: 1.3, awake: 1, hp: 1, phase: 1, hurt: 0, attack: null, pace: 0, turn: 0 });
+          body.group.traverse(o => { if (o.isMesh && (o.material.transparent || o.material.blending === T.AdditiveBlending) && !o.material.map) o.visible = false; });
+          body.group.updateMatrixWorld(true);
+          const box = new T.Box3();
+          body.group.traverse(o => { if (o.isMesh && o.visible && o.geometry) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+          box.min.y = Math.max(box.min.y, -.12);
+          const mid = box.getCenter(new T.Vector3()), far = box.getSize(new T.Vector3()).length() * .5;
+          const eye = new T.PerspectiveCamera(26, 1, .05, 60);
+          eye.position.copy(mid).add(new T.Vector3(1.5, 1.25, 1.7).normalize().multiplyScalar(far / Math.tan(13 * Math.PI / 180) * .86));
+          eye.lookAt(mid);
+          const was = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+          renderer.setRenderTarget(target); renderer.setClearColor('#000000', 0); renderer.clear(); renderer.render(stage, eye);
+          const raw = new Uint8Array(px * px * 4);
+          renderer.readRenderTargetPixels(target, 0, 0, px, px, raw);
+          renderer.setRenderTarget(was); renderer.setClearColor(color, alpha);
+          const shot = document.createElement('canvas'); shot.width = shot.height = px;
+          const sg = shot.getContext('2d'), image = sg.createImageData(px, px);
+          for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+            const from = ((px - 1 - y) * px + x) * 4, to = (y * px + x) * 4;
+            for (let c = 0; c < 3; c++) image.data[to + c] = Math.round(255 * Math.pow(raw[from + c] / 255, 1 / 2.2));
+            image.data[to + 3] = raw[from + 3];
+          }
+          sg.putImageData(image, 0, 0);
+          const out = document.createElement('canvas'); out.width = out.height = px;
+          const g = out.getContext('2d'), tone = SEALS[id] || '#8a2a22';
+          // The seal: a few fat dry strokes, not a clean disc.
+          g.translate(px / 2, px / 2);
+          for (let i = 0; i < 26; i++) {
+            const a = randomAt(i, 3.3) * TAU, r0 = px * (.30 + randomAt(i, 9) * .12);
+            g.fillStyle = tone; g.globalAlpha = .34 + randomAt(i, 5) * .3;
+            g.beginPath(); g.ellipse(Math.cos(a) * px * .07, Math.sin(a) * px * .07, r0, r0 * (.72 + randomAt(i, 2) * .25), a, 0, TAU); g.fill();
+          }
+          g.globalAlpha = .9; g.strokeStyle = '#f4ead0'; g.lineWidth = px * .018; g.beginPath(); g.arc(0, 0, px * .445, .3, TAU - .5); g.stroke();
+          g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
+          g.shadowColor = 'rgba(10,14,20,.55)'; g.shadowBlur = 0; g.shadowOffsetX = px * .012; g.shadowOffsetY = px * .02;
+          g.drawImage(shot, px * .04, px * .02, px * .92, px * .92);
+          url = out.toDataURL('image/png');
+          target.dispose(); body.dispose();
+        }
+      } catch (error) { console.warn('portrait', id, error); }
+      portraits.set(id, url);
+      return url;
+    }
+    globalThis.HushPortrait = portrait;
+
     function event(e) {
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
@@ -2119,7 +2198,7 @@
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
-      if (e.type === 'boss') shake = 7;
+      if (e.type === 'boss') { shake = 7; if (Number.isFinite(e.x) && Number.isFinite(e.y)) reveal = { at: time - .2, x: e.x, y: e.y, life: 4.6 }; }
       if (e.type === 'catch' && e.species) {
         // He stands, lifts it over his head and shows it to the sky.
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
@@ -2143,7 +2222,8 @@
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
     if (weather) scene.add(weather.group);
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
-    const seenLairs = new Set(), handAt = new T.Vector3();
+    const seenLairs = new Set(), handAt = new T.Vector3(), lairMood = { near: 0, mood: null }, titans = new Map();
+    let nightNow = 0;
     // Where a boss is about to strike is painted on the water: an outline at once, a fill that grows until it lands.
     const dangers = new Map();
     const dangerShapes = {
@@ -2276,8 +2356,16 @@
         if (cheer) want = cheer.big ? clamp(.75 + cheer.long / 330, 1, 1.75) : .55;
         if (reveal) {
           const t = time - reveal.at;
-          if (t > 6.5) reveal = null;
-          else { const k = clamp(t / .6, 0, 1) * clamp((6.5 - t) / 1.2, 0, 1); want = Math.max(want, 1 + k * 1.05); tx2 = (reveal.x - b.x) * .5 * k; tz2 = (reveal.y - b.y) * .5 * k; }
+          const life = reveal.life || 6.5;
+          if (t > life) reveal = null;
+          else { const k = clamp(t / .6, 0, 1) * clamp((life - t) / 1.2, 0, 1); want = Math.max(want, 1 + k * 1.05); tx2 = (reveal.x - b.x) * .5 * k; tz2 = (reveal.y - b.y) * .5 * k; }
+        }
+        // A fight with one of the great ones is framed for both: the camera stands back and leans toward it.
+        const foe = state.boss && (state.creatures || []).find(c => c.id === state.boss.id);
+        if (foe && !foe.asleep && !cheer) {
+          const d = Math.hypot(foe.x - b.x, foe.y - b.y), k = clamp(1 - (d - 520) / 420, 0, 1);
+          want = Math.max(want, 1 + k * clamp(.62 + (foe.size || 300) / 620, .9, 1.25));
+          tx2 += (foe.x - b.x) * .34 * k; tz2 += (foe.y - b.y) * .34 * k;
         }
         if (yardOn) want = 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
@@ -2406,6 +2494,17 @@
         dread = state.dread ?? 0;
         shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
+        // One day lasts nine minutes; a quarter of it is night.
+        const hour = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;
+        const keys = [[0, 1, 1, 1, 0], [.50, 1, 1, 1, 0], [.60, 1.10, .97, .82, 0], [.67, 1.08, .84, .84, .25], [.72, .96, .92, 1.04, 1], [.90, .96, .92, 1.04, 1], [.95, 1.08, .90, .90, .3], [1, 1, 1, 1, 0]];
+        let k0 = keys[0], k1 = keys[1];
+        for (let i = 1; i < keys.length; i++) if (hour <= keys[i][0]) { k0 = keys[i - 1]; k1 = keys[i]; break; }
+        const kt = clamp((hour - k0[0]) / Math.max(1e-4, k1[0] - k0[0]), 0, 1), ks = kt * kt * (3 - 2 * kt);
+        sky.set(k0[1] + (k1[1] - k0[1]) * ks, k0[2] + (k1[2] - k0[2]) * ks, k0[3] + (k1[3] - k0[3]) * ks);
+        paint.uniforms.uNight.value = (k0[4] + (k1[4] - k0[4]) * ks) * (1 - pale) * (yardOn ? .4 : 1);
+        paint.uniforms.uSpan.value = 1.15 * zoom;
+        paint.uniforms.uDrift.value.set(b.x / 780 + time * .011, b.y / 780 + time * .004);
+        nightNow = paint.uniforms.uNight.value;
       }
       extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ, world);
       const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
@@ -2553,22 +2652,38 @@
         }
         // Lairs stand where the world put them; the sea goes white round the gate.
         {
-          const here = new Set(); let near = 0;
+          const here = new Set(); let near = 0, moodNear = 0, mood = null;
+          const hasLair = (kind) => kind === 'gate' || kind === 'watchers' || Boolean(globalThis.HushLairs?.has?.(kind));
           for (const mark of state.landmarks || []) {
-            const d = Math.hypot(mark.x - b.x, mark.y - b.y), lairish = mark.kind === 'gate' || mark.kind === 'watchers' || mark.kind === 'metropolis';
+            const d = Math.hypot(mark.x - b.x, mark.y - b.y), lairish = hasLair(mark.kind) || mark.kind === 'metropolis';
             // First sight of a lair: the camera pulls right back for a few seconds to show the place.
             if (lairish) { if (d < (mark.kind === 'gate' ? 560 : 430) && !seenLairs.has(mark.id) && !state.boss) { seenLairs.add(mark.id); reveal = { at: time, x: mark.x, y: mark.y }; } else if (d > 1100) seenLairs.delete(mark.id); }
-            if (mark.kind !== 'gate' && mark.kind !== 'watchers') continue;
+            if (!hasLair(mark.kind)) continue;
             if (mark.kind === 'gate') near = Math.max(near, clamp(1 - (d - 420) / 1700, 0, 1));
             if (d > 2700 || !globalThis.HushLairs) continue;
             here.add(mark.id);
             let lair = lairs.get(mark.id);
             if (!lair) {
-              lair = globalThis.HushLairs.build(T, mark.kind, Math.abs(Math.round(mark.x * 7 + mark.y * 13)) % 9973);
+              lair = globalThis.HushLairs.build(T, mark.kind, Math.abs(Math.round(mark.x * 7 + mark.y * 13)) % 9973, mark.kind === 'gate' || mark.kind === 'watchers' ? undefined : (m) => aquatic(m, { rock: false }));
               lair.group.position.set(mark.x, 0, mark.y); lair.group.rotation.y = -(mark.angle || 0); lair.group.scale.setScalar((mark.scale || 1) * (mark.kind === 'gate' ? .42 : 1));
               scene.add(lair.group); lairs.set(mark.id, lair);
             }
-            lair.update(dt, time);
+            {
+              // The place answers to the boat and to what sleeps in it: lights flare when it wakes, go out when it is dead.
+              const reach = (lair.radius || 400) * (lair.group.scale.x || 1), close = clamp(1 - (d - reach * .5) / (reach * 2.4), 0, 1);
+              const keeper = (state.creatures || []).find(c => c.id === mark.id + '/boss' || (speciesInfo()[c.species]?.boss && Math.hypot(c.x - mark.x, c.y - mark.y) < 260));
+              lair.update(dt, time, { near: close, awake: keeper && !keeper.asleep ? 1 : 0, slain: Boolean(state.slain?.[mark.id] || state.slain?.[mark.id + '/boss']) });
+              if (lair.mood && close > moodNear) { moodNear = close; mood = lair.mood; }
+            }
+          }
+          lairMood.near += (moodNear - lairMood.near) * (1 - Math.exp(-dt * .7));
+          if (mood) lairMood.mood = mood;
+          {
+            const m = lairMood.mood, k = lairMood.near * lairMood.near * (3 - 2 * lairMood.near), fog = paint.uniforms.uFog.value;
+            if (m?.fog) fog.set(m.fog[0], m.fog[1], m.fog[2]);
+            paint.uniforms.uFogAmt.value = m?.fog ? k * clamp(m.fogAmount ?? .5, 0, 1) : 0;
+            const mood = paint.uniforms.uMood.value;
+            if (m?.tint) mood.set(1 + (m.tint[0] - 1) * k, 1 + (m.tint[1] - 1) * k, 1 + (m.tint[2] - 1) * k); else mood.set(1, 1, 1);
           }
           for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
           pale += (near * near * (3 - 2 * near) - pale) * (1 - Math.exp(-dt * .6));
@@ -2577,6 +2692,7 @@
             const sky = state.weather || {}, water = FORCED || state.biome;
             let kind = sky.kind && sky.kind !== 'clear' ? sky.kind : null, amount = sky.amount || 0;
             if (!state.weather) { const by = { ice: ['snow', .7], volcano: ['ash', .6], marsh: ['fireflies', .5], mangrove: ['rain', .5], reef: ['petals', .22], kelp: ['leaves', .2] }[water]; if (by) { kind = by[0]; amount = by[1]; } }
+            if (lairMood.mood?.weather && lairMood.mood.weather !== 'clear' && lairMood.near > .15) { kind = lairMood.mood.weather; amount = Math.max(amount, .25 + lairMood.near * .6); }
             if (pale > .06) { kind = 'mist'; amount = Math.max(.3, pale); }
             weather.update(dt, { focus: { x: b.x, z: b.y }, kind, amount, wind: sky.wind || [.8, .3], storm: sky.storm || 0 });
             paint.uniforms.uFlash.value = weather.flash;
@@ -2598,7 +2714,7 @@
         // What sleeps in the trench is not seen. Its eye is.
         const watched = new Set();
         for (const e of state.creatures) {
-          if (!speciesInfo()[e.species]?.boss || !e.asleep || e.visible === false || Math.hypot(e.x - b.x, e.y - b.y) > 760) continue;
+          if (!speciesInfo()[e.species]?.boss || !e.asleep || e.visible === false || globalThis.HushBosses?.has(e.species) || Math.hypot(e.x - b.x, e.y - b.y) > 760) continue;
           watched.add(e.id);
           let eye = eyes.get(e.id);
           if (!eye) {
@@ -2737,6 +2853,41 @@
           });
           continue;
         }
+        // The great ones are not built like the rest: each has its own body, its own moves and its own lights.
+        if (globalThis.HushBosses?.has(e.species)) {
+          let titan = titans.get(e.id);
+          if (!titan) {
+            const body = globalThis.HushBosses.build(T, e.species, Math.abs(Math.round(e.x * 3 + e.y * 7)) % 9973, { material: (m) => aquatic(m) });
+            if (body) {
+              body.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.blending !== T.AdditiveBlending) o.castShadow = true; });
+              scene.add(body.group);
+              titan = { body, awake: e.asleep ? 0 : 1, hp: e.hp, hurt: 0, heading: e.angle || 0, lastX: e.x, lastY: e.y };
+              titans.set(e.id, titan);
+            }
+          }
+          if (titan) {
+            titan.seen = time;
+            const data = speciesInfo()[e.species] || {}, full = e.maxHp || data.hp || e.hp || 1, S = (e.size || 300) * .44;
+            titan.awake += ((e.asleep ? 0 : 1) - titan.awake) * (1 - Math.exp(-dt * .9));
+            if (e.hp < titan.hp - 1e-6) titan.hurt = 1;
+            titan.hp = e.hp; titan.hurt = Math.max(0, titan.hurt - dt * 3);
+            let swing = (e.angle || 0) - titan.heading; swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+            titan.heading += swing * (1 - Math.exp(-dt * 4));
+            const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - titan.lastX, e.y - titan.lastY) / dt) : 0;
+            titan.lastX = e.x; titan.lastY = e.y;
+            const g = titan.body.group, ch = Math.cos(titan.heading), sh = Math.sin(titan.heading), frac = clamp(e.hp / full, 0, 1);
+            g.position.set(e.x, 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
+            let attack = null;
+            if (e.attack) {
+              const ax = (e.attack.x ?? b.x) - e.x, ay = (e.attack.y ?? b.y) - e.y;
+              attack = { kind: e.attack.kind, t: e.attack.t || 0, warn: e.attack.warn ?? .8, live: e.attack.live ?? .3, dx: (ax * ch + ay * sh) / S, dz: (-ax * sh + ay * ch) / S };
+            }
+            titan.body.update(dt, { time, awake: titan.awake, hp: frac, phase: e.phase === 1 || e.phase === 2 || e.phase === 3 ? e.phase : frac > .66 ? 1 : frac > .33 ? 2 : 3,
+              hurt: titan.hurt, attack, pace, turn: swing / Math.max(dt, .001) });
+            if (titan.awake > .2 && titan.awake < .95 && time > (titan.rise || 0)) { titan.rise = time + .35; ripple(e.x + (randomAt(time, 4) - .5) * S, e.y + (randomAt(4, time) - .5) * S, S * .5, 2.2, .9); }
+            continue;
+          }
+        }
         const item = swimmerFor(e);
         if (!item) continue;
         seen.add(e.id);
@@ -2813,6 +2964,7 @@
       for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
       for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); raiders.delete(id); }
+      for (const [id, titan] of titans) if (titan.seen !== time) { scene.remove(titan.body.group); titan.body.dispose(); titans.delete(id); }
 
       {
         const [chl, silt, abyss] = watersAt(b.x, b.y);
@@ -2878,7 +3030,7 @@
 
     return { ready, resize, draw, point, event, view, touchesIsland,
       yard: on => { yardOn = Boolean(on); },
-      style: () => {},
+      style: () => {}, portrait,
       hover: position => { hover = position; }, scene };
   }
 
