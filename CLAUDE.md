@@ -67,6 +67,7 @@ git push -u origin 3d-rebuild
   plan and extras (lure, whiskers, wings, moss...) from the species data and name. Each vertex carries its joint (`aHinge`,
   `aAxis`, `aBeat`), so the vertex shader moves fins, flippers, legs and tentacles while a wave bends the spine; `GAITS`
   holds how each plan swims. The posters are now only used in the journal and on catch cards.
+- Build order matters: `hero3d.js` must come before `render3d.js` (see the list in `build.cjs`).
 - `src/render.js`, `src/water-effects.js`: the old 2D renderer. Unused by the build now; kept for reference.
 - `assets/`: painted sprites. `assets/creatures/*.webp` are the creature posters the 3D bodies are made from.
   `assets/motion/` holds the old flipbook atlases, which the 3D renderer no longer uses.
@@ -267,6 +268,27 @@ git push -u origin 3d-rebuild
 - `stage.js` also holds the level-up banner (`HushStage.rise(level)`, shown when `state.level` goes up) and the first-voyage key hints
   (`#hud-coach`: sail, cast, field book, tools; progress in localStorage `hushwater-coach`).
 - The home pointer (anchor on the overlay canvas) rides an inner oval and carries a chevron; lair moods tint through `uMood` (never `uTint`).
+
+- Glade look (default): the frame is no longer smeared by one hard Kuwahara pass. `easel` keeps a depth texture; `GLADE_FILTER` in
+  `render3d.js` (built by `paintShader`) leaves what is above water crisp, softens by depth under water and by distance from the boat
+  (tilt-shift focus, `uFocus`), picks strokes by soft weights (no flicker), shades creases from depth and adds a small bloom (`bloomA/B`).
+  `?look=old`, F2 or `HushLook('old'|'glade')` switch back to the first look (`OLD_FILTER`). The easel is at full pixel ratio in glade.
+- `src/hero3d.js` (`HushHero.build(T, { oarLock })`): the Lamplighter as one 55-bone skinned figure (3 draw calls) with his own oar, rod,
+  harpoon, scarf and hanging gear. `heroFrame` in `render3d.js` picks one pose a frame from the state (`row idle dock cast wait bite fight
+  net harpoon gun show lift hurt swim`), dresses him from `state.worn` / `state.look` (`hero.dress`), puts the catch at `hero.hold`, starts
+  the line at `hero.rodTip` and the oar ripple at `hero.bladeTip`. He is drawn at 1.5 scale. When the boat sinks he is moved to the scene,
+  leaps and swims away (`heroSwim`), and is put back aboard after `washUp`. The old primitive figure remains as the fallback, hidden.
+- Small life (`keepLife` in `scenery3d.js`, five instanced meshes): frogs on lily pads (`padSpots`, filled by the scenery pass in
+  `render3d.js`) that leap away from the hull, dragonflies, a duck with her brood, fish that jump. Not in the rules.
+- Boss fights (rules in `world.js`, bodies in `bosses3d.js`): `state.boss = { stage, health, part (damage phase 1..3), attack, ... }`, moves
+  with telegraphs in `state.hazards`, three chests (`state.spoils`), one taming roll per kill (`interact('tame')`, `state.pets`, a pet as
+  `state.companion = 'pet:<id>'`), companion orders (`state.order`, `interact('order')`), seas atlas (`state.sea`, `world.atlasNear`).
+  Second-pass bodies: whole-body wind-ups, parts thrown off per phase. Per-boss battle music (`THEMES` in `music.js`).
+- Keys: X next pal, C pal order, F2 look. HUD: order chip `#hud-order`, tame button on the spoils screen, level banner, ribbon notices.
+- Shop art: `gearArt` (guns, sails, keels) and `forgeGlyph` (24 forge pieces) in `hud.js` are drawn SVG pictures; the bow gun is rebuilt
+  per tier (`dressGun`, `GUN_LOOKS`).
+- Sea turtles are the lab `turtle` kind rebuilt (one mesh: scuted teardrop shell, flight-stroke flippers, forms green, hawksbill,
+  loggerhead, leatherback, snapper, softshell); the `SMALL` table in `creatures3d.js` says which each species is.
 
 ## Direction the user has asked for
 
