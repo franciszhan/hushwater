@@ -1161,9 +1161,9 @@
   // Moves that reach the boat wherever it is; the rest happen round the body and are swapped for `far` when the boat is out of their reach.
   const RANGED = new Set(["slam", "beam", "charge", "rain", "spit"]);
   // Warnings get shorter as the fight goes on (by phase), and shorter again once it is enraged; never under WARN_LEAST.
-  const WARN_K = [1, 0.8, 0.64], WARN_LEAST = 0.55, RAGE_AT = 0.25, RAGE_WARN = 0.9, RAGE_HARM = 1.15, RAGE_PACE = 1.35, RAGE_REST = 0.5, RAGE_STAGGER = 1.3;
+  const WARN_K = [1, 0.85, 0.72], WARN_LEAST = 0.55, RAGE_AT = 0.25, RAGE_WARN = 0.9, RAGE_HARM = 1.1, RAGE_PACE = 1.35, RAGE_REST = 0.5, RAGE_STAGGER = 1.3;
   // What a boss's blow weighs beside the shares in `MOVES` (it was 1), and a chief's.
-  const BOSS_HARM = 1.8, CHIEF_HARM = 0.9;
+  const BOSS_HARM = 1.6, CHIEF_HARM = 0.9;
   // How often, by phase, a move is aimed ahead of the boat instead of at it, and the furthest ahead it will aim.
   const LEAD_ODDS = [0.25, 0.6, 0.85], LEAD_MOST = 420;
   // The dash (`world.dash()`): how long the burst lasts, how many times the boat's speed, and how long until the next.
@@ -1273,7 +1273,24 @@
   const pirateHarm = (kind, level, what = "shell") => Math.max(what === "ram" ? RAM_HARM : species[kind].harm, Math.round(kitAt(level).hull * PIRATES[kind][what]));
   // Pirate water: this share of the seas of ring 2 and beyond. Each holds one patrol (a cutter and two raiders on a
   // beat) and, half the time, one fort. Nothing else hostile is dealt anywhere.
-  const PIRATE_SEAS = 0.24, FORT_RATE = 0.5, PATROL_BEAT = 380;
+  const PIRATE_SEAS = 0.24, FORT_RATE = 1, PATROL_BEAT = 380, BASE_TOUGH = 3, BASE_OVER = 2;
+  // Crews (see `crewOf` in the atlas). CREW_FIRST is three sets of nine: the place in the set goes by the sea's place
+  // in a three-by-three tile, so seas that touch never share a first word; CREW_MAIN goes the same way. None of the
+  // main colours is the player's red.
+  const CREW_FIRST = ["Saltwidow", "Brass Gull", "Black Kettle", "Drowned Bell", "Ashen Tide", "Marrow", "Gilt Eel", "Hollow Sun", "Thornback",
+    "Pale Anchor", "Ninefinger", "Greywater", "Cinder Crab", "Lantern Jaw", "Wormwood", "Blue Tallow", "Iron Heron", "Fogborn",
+    "Splitkeel", "Tarred Hand", "Bonefish", "Quiet Key", "Verdigris", "Longshadow", "Salt Thorn", "Hungry Gull", "Stormglass"];
+  const CREW_LAST = ["Reavers", "Company", "Brotherhood", "Wreckers", "Fleet", "Hands", "Sons", "Wake", "Tithe", "Dogs", "Free Sail", "Cutters", "Kin", "Raiders"];
+  const CREW_PLAIN = new Set(["Company", "Free Sail", "Kin"]);
+  const CREW_RANK = ["Captain", "Captain", "Captain", "Mother", "Old", "Commodore", "Red-Handed", "Black"];
+  const CREW_NAMES = ["Morrow", "Sarn", "Vex", "Odalie", "Brann", "Quill", "Hesper", "Tolliver", "Ysolde", "Crake", "Marrin", "Dace", "Ottoline", "Skerry", "Vane", "Halloran", "Peake", "Zubiri", "Linnet", "Garrow"];
+  const CREW_SHIPS = ["Gallows Tide", "Widow's Purse", "Long Patience", "Black Tithe", "Second Drowning", "Unpaid Debt", "Gull's Laugh", "Quiet Knife", "Last Lantern", "Salt Verdict", "Cold Supper", "Ninth Wave"];
+  const CREW_HOLDS = ["Roost", "Hold", "Stack", "Keep", "Nest", "Rock", "Teeth", "Anchorage", "Watch", "Den"];
+  const CREW_MAIN = ["#1f2a44", "#e0a526", "#1d6b5a", "#6a2c8c", "#d9d2c2", "#23262b", "#2f8fc4", "#c4621a", "#5d7a1f"];
+  const CREW_TRIM = ["#f0e6d0", "#c9a23a", "#17181c", "#7fd0c0", "#e0a526", "#d9d2c2"];
+  const CREW_SAIL = ["#cdbf9c", "#3a3a40", "#55607a", "#b98a3c", "#8a9a8a"];
+  const CREW_EMBLEMS = ["skull", "gull", "anchor", "eel", "sun", "hand", "crab", "key", "eye", "thorn"];
+  const CREW_PATTERNS = ["plain", "stripes", "halves", "quarter", "border", "chevron"];
 
   // ---- chiefs: the field's own small bosses ------------------------------------------------------------------------
   // A chief is a named alpha of an ordinary species: at most one to a sea, well away from its port and its lair. It
@@ -1598,13 +1615,35 @@
       return null;
     }
     const pirateSea = (base) => base.ring >= 2 && hash(base.i * 127 + 5, base.j * 131 - 8, seed ^ 81103) < PIRATE_SEAS;
+    // The crew of a pirate sea: one to a sea, grown from the sea's place in the grid so it is always the same. The
+    // first word of its name and its main colour go by the cell's place in a three-by-three tile, so no two seas that
+    // touch share either. Its base is a fort on a rock of its own (in the shallows if the sea has any that will do).
+    const crews = new Map();
+    function crewOf(i, j) {
+      const base = baseOf(i, j);
+      return memo(crews, base.key, () => {
+        if (!pirateSea(base)) return null;
+        const roll = (n) => hash(i * (307 + n * 6) + n, j * (311 + n * 10) - n, seed ^ (81307 + n * 24));
+        const pick = (list, n) => list[Math.min(list.length - 1, Math.floor(roll(n) * list.length))];
+        const tile = ((i % 3) + 3) % 3 + 3 * (((j % 3) + 3) % 3);
+        const first = CREW_FIRST[tile + 9 * Math.min(CREW_FIRST.length / 9 - 1, Math.floor(roll(1) * CREW_FIRST.length / 9))], last = pick(CREW_LAST, 2);
+        const name = (CREW_PLAIN.has(last) ? "" : "The ") + first + " " + last;
+        const main = CREW_MAIN[tile], trims = CREW_TRIM.filter((hex) => hex !== main);
+        const fixed = [lairOf(i, j), portOf(i, j)], stages = stagesNear(i, j);
+        const fits = (x, y) => apart(x, y, fixed, 800) && apart(x, y, stages, 600);
+        const spot = spotIn(base, 81139, 1300, 300, (x, y, biome) => SHALLOWS.includes(biome) && fits(x, y)) || spotIn(base, 81331, 1300, 300, fits) || { x: base.site.x, y: base.site.y };
+        const captain = pick(CREW_RANK, 3) + " " + pick(CREW_NAMES, 4);
+        return { id: "sea:" + base.key + "/crew", sea: base.key, name, short: first, captain, flagship: "The " + pick(CREW_SHIPS, 5),
+          colors: [main, pick(trims, 6), pick(CREW_SAIL, 7)], emblem: pick(CREW_EMBLEMS, 8), pattern: pick(CREW_PATTERNS, 9),
+          base: { x: spot.x, y: spot.y }, baseName: first + " " + pick(CREW_HOLDS, 10), raiders: roll(11) < 0.5 ? 2 : 1 };
+      });
+    }
+    // The base: every pirate sea has the one.
     function fortOf(i, j) {
       const base = baseOf(i, j);
       return memo(forts, base.key, () => {
-        if (!pirateSea(base) || hash(i * 179 + 6, j * 181 - 7, seed ^ 81137) >= FORT_RATE) return null;
-        const fixed = [lairOf(i, j), portOf(i, j)], stages = stagesNear(i, j);
-        const spot = spotIn(base, 81139, 1300, 300, (x, y, biome) => SHALLOWS.includes(biome) && apart(x, y, fixed, 800) && apart(x, y, stages, 600));
-        return spot && { id: "sea:" + base.key + "/fort", sea: base.key, x: spot.x, y: spot.y, size: 150, angle: hash(i * 191 + 8, j * 193 - 9, seed ^ 81149) * TAU };
+        const crew = crewOf(i, j);
+        return crew && { id: "sea:" + base.key + "/fort", sea: base.key, x: crew.base.x, y: crew.base.y, size: 150, angle: hash(i * 191 + 8, j * 193 - 9, seed ^ 81149) * TAU, crew };
       });
     }
     function patrolOf(i, j) {
@@ -1614,7 +1653,7 @@
         const fixed = [lairOf(i, j), portOf(i, j)], fort = [fortOf(i, j)], stages = stagesNear(i, j);
         const fits = (x, y) => apart(x, y, fixed, 1000) && apart(x, y, fort, 500) && apart(x, y, stages, 700);
         const spot = spotIn(base, 81151, 1300, 500, (x, y, biome) => !SHALLOW_WATER.has(biome) && fits(x, y)) || spotIn(base, 81157, 1300, 400, fits);
-        return spot && { id: "sea:" + base.key + "/patrol", sea: base.key, x: spot.x, y: spot.y, angle: hash(i * 197 + 1, j * 199 - 2, seed ^ 81163) * TAU };
+        return spot && { id: "sea:" + base.key + "/patrol", sea: base.key, x: spot.x, y: spot.y, angle: hash(i * 197 + 1, j * 199 - 2, seed ^ 81163) * TAU, crew: crewOf(i, j) };
       });
     }
     function chiefOf(i, j) {
@@ -1656,13 +1695,13 @@
       if (base.ring === 0) notes.push("Home water. Nothing here means the boat harm.");
       if (port.kind === "island") notes.push("A trader's landing stands here."); else if (port.kind === "teahouse") notes.push("The Kettle & Shell works this water.");
       if (lair) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
-      const pirate = pirateSea(base), trial = trialOf(i, j), chief = chiefOf(i, j), npc = npcOf(i, j);
+      const pirate = pirateSea(base), trial = trialOf(i, j), chief = chiefOf(i, j), npc = npcOf(i, j), crew = crewOf(i, j);
       if (trial) notes.push("The way to it is held: " + trial.name + ".");
       if (chief) notes.push("A chief keeps this water: " + chief.name + ".");
-      if (pirate) notes.push("Pirate water.");
+      if (pirate) notes.push("Pirate water: " + crew.name + " sail from " + crew.baseName + ".");
       sea = { id: base.key, name, cx: base.site.x, cy: base.site.y, ring: base.ring, level: survey.level, theme: survey.theme,
         lair: lair && { kind: lair.kind, boss: lair.boss, x: lair.x, y: lair.y, level: lair.level, id: lair.bossId },
-        port: { x: port.x, y: port.y, kind: port.kind }, pirates: pirate ? 1 : 0, pirate,
+        port: { x: port.x, y: port.y, kind: port.kind }, pirates: pirate ? 1 : 0, pirate, crew,
         chief: chief && { id: chief.id, x: chief.x, y: chief.y, species: chief.species, name: chief.name, level: chief.level },
         trial: trial && { id: trial.id, name: trial.name, x: trial.x, y: trial.y, stages: trial.stages.map((stage) => ({ id: stage.id, x: stage.x, y: stage.y, species: stage.species, name: stage.name, level: stage.level })) },
         npc: npc && { id: npc.id, npc: npc.npc, x: npc.x, y: npc.y, name: npc.name }, notes };
@@ -1704,7 +1743,7 @@
       }
       return [...found.values()];
     }
-    const atlas = { locate, edgeAt, seaOf, seaAt, lairOf, portOf, trialOf, fortOf, patrolOf, chiefOf, npcOf, around, touching, siteOf, forced };
+    const atlas = { locate, edgeAt, seaOf, seaAt, lairOf, portOf, trialOf, fortOf, patrolOf, chiefOf, npcOf, crewOf, around, touching, siteOf, forced };
     if (atlasCache.size >= 6) atlasCache.delete(atlasCache.keys().next().value);
     atlasCache.set(seed, atlas);
     return atlas;
@@ -1818,6 +1857,9 @@
         .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
       quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
       use: { cool: 0, max: USE_COOL, horn: 0 },
+      // The flags of crews whose bases have been broken ({ id, name, colors, emblem, pattern }).
+      flags: (Array.isArray(save?.flags) ? save.flags : []).filter((flag) => flag && typeof flag.id === "string" && Array.isArray(flag.colors) && flag.colors.length === 3)
+        .map((flag) => ({ id: flag.id, name: String(flag.name || ""), colors: flag.colors.map(String), emblem: String(flag.emblem || "skull"), pattern: String(flag.pattern || "plain") })),
       marks: (Array.isArray(save?.pins) ? save.pins : []).filter((pin) => pin && typeof pin.id === "string" && Number.isFinite(pin.x) && Number.isFinite(pin.y)).slice(0, 12)
         .map((pin) => ({ id: pin.id, kind: String(pin.kind || "lair"), x: pin.x, y: pin.y, name: String(pin.name || "") })),
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
@@ -1864,7 +1906,8 @@
     const { rotation, outlets, biomeAt, livelyAt } = watersOf(seed);
     const atlas = atlasOf(seed);
     // Pirate water is a whole sea or none of it (`PIRATE_SEAS`): 1 inside one, 0 everywhere else.
-    const piracyAt = (x, y) => (atlas.seaAt(x, y).pirate ? 1 : 0);
+    // (Pirate water whose crew has lost its base is pirate water no longer.)
+    const piracyAt = (x, y) => { const sea = atlas.seaAt(x, y); return sea.pirate && !marks.has("broken:" + sea.crew.id) ? 1 : 0; };
     if (BLESSINGS[save?.blessing?.key] && save.blessing.left > 0) {
       const left = Math.min(BLESSING_SECONDS, Number(save.blessing.left));
       state.blessing = { key: save.blessing.key, name: BLESSINGS[save.blessing.key].name, text: BLESSINGS[save.blessing.key].text, until: state.time + left, left };
@@ -2131,6 +2174,13 @@
         cleared: stages.every((stage) => stage.cleared) };
     }
     // Shut: a stage whose stage before still stands, or the boss at the end while any of the three does.
+    // A ship or a fort under a crew's colours: `crew` is the crew's id, `crewLook` the crew itself (name, colors,
+    // emblem, pattern, base...). And whether that crew's base has been broken on this voyage.
+    function flyColours(item, crew) {
+      if (crew) { item.crew = crew.id; item.crewLook = crew; }
+      return item;
+    }
+    function crewBroken(crew) { return Boolean(crew) && marks.has("broken:" + crew.id); }
     function sealedNow(item) { return item.chief ? item.stage > 0 && !stageDone(item.trial, item.stage - 1) : ![0, 1, 2].every((n) => stageDone(item.trial, n)); }
     // One mark on an ordinary animal or a pirate (see `MARKS`): a name, a level or two, and it is up to be seen.
     function brand(item, key) {
@@ -2191,18 +2241,30 @@
       for (const chief of fixed.chiefs) if (here(chief)) cells.creatures.push(makeChief(chief));
       for (const npc of fixed.npcs) if (here(npc)) cells.creatures.push(Object.assign(entity(npc.id, npc.species, npc.x, npc.y, npc.angle, seed), { npc: npc.npc, name: npc.name }));
       // Pirates live only in pirate water (`PIRATE_SEAS`): one patrol on its beat, and now and then a fort on a rock of its own.
+      // Each pirate sea has one crew (`crewOf`): its base, a fort on a rock, and its patrol, which sails out from the
+      // base and round by its beat and back. A crew whose base has been broken is gone for the voyage.
       for (const fort of fixed.forts) {
-        if (!here(fort)) continue;
-        cells.islands.push({ id: fort.id, x: fort.x, y: fort.y, size: fort.size, angle: fort.angle, radius: fort.size * 0.33, variant: 1, feature: "fort" });
-        const guns = entity(fort.id + "/fort", "fort", fort.x, fort.y, fort.angle, seed);
+        if (!here(fort) || crewBroken(fort.crew)) continue;
+        cells.islands.push({ id: fort.id, x: fort.x, y: fort.y, size: fort.size, angle: fort.angle, radius: fort.size * 0.33, variant: 1, feature: "fort", crew: fort.crew.id, name: fort.crew.baseName });
+        const guns = flyColours(entity(fort.id + "/fort", "fort", fort.x, fort.y, fort.angle, seed), fort.crew);
         guns.size = fort.size * 0.8;
+        guns.base = true;
+        guns.name = fort.crew.baseName;
+        // (A base is three times as stout as a fort was, and two levels over its water.)
+        guns.level = Math.min(MAX_LEVEL, guns.level + BASE_OVER);
+        guns.hp = guns.maxHp = Math.round(pirateHealth("fort", guns.level) * BASE_TOUGH);
         cells.creatures.push(guns);
       }
       for (const patrol of fixed.patrols) {
-        if (!here(patrol)) continue;
-        const beat = { x: patrol.x, y: patrol.y, r: PATROL_BEAT };
-        ["corsair", "raider", "raider"].forEach((kind, k) => {
-          const a = patrol.angle + k * 2.1, ship = entity(patrol.id + "/" + k, kind, patrol.x + Math.cos(a) * (k ? 130 : 0), patrol.y + Math.sin(a) * (k ? 130 : 0), patrol.angle, seed);
+        if (!here(patrol) || crewBroken(patrol.crew)) continue;
+        // The beat is a round that touches the base at one end and the patrol's station at the other.
+        const home = patrol.crew.base, span = Math.hypot(patrol.x - home.x, patrol.y - home.y);
+        const beat = { x: (patrol.x + home.x) / 2, y: (patrol.y + home.y) / 2, r: Math.max(PATROL_BEAT, span / 2 - 110) };
+        // (Slow enough round that the cutter, at its patrol pace, keeps to the round however wide it is.)
+        beat.rate = Math.min(0.07, species.corsair.speed * 0.36 / beat.r);
+        ["corsair", "raider", "raider"].slice(0, 1 + patrol.crew.raiders).forEach((kind, k) => {
+          const a = patrol.angle + k * 2.1, ship = flyColours(entity(patrol.id + "/" + k, kind, patrol.x + Math.cos(a) * (k ? 130 : 0), patrol.y + Math.sin(a) * (k ? 130 : 0), patrol.angle, seed), patrol.crew);
+          if (!k) ship.name = patrol.crew.captain + " of " + (patrol.crew.name.startsWith("The ") ? "the " + patrol.crew.name.slice(4) : patrol.crew.name);
           ship.beat = beat;
           ship.slot = k;
           // One patrol in three has a marked ship in it (see `MARKS`).
@@ -2568,6 +2630,24 @@
       const over = item.level - state.level, aloof = over >= THREAT_RED && !item.provoked, timid = over <= -THREAT_UNDER && !item.provoked;
       if (!safe && range < sight && !aloof) item.alert = true;
       if (safe || range > sight * 1.7) item.alert = false;
+      // Its crew: met for the first time (a ship that has seen the boat, or the base come into view), and where home is.
+      const crew = item.crewLook, home = crew && !crewBroken(crew) ? crew.base : null;
+      if (crew && !item.routed) {
+        if (!data.speed && item.base && range < 760 && !marks.has("seen:" + crew.id)) {
+          marks.add("seen:" + crew.id);
+          signal("crew", crew.baseName + ": " + crew.name + " sail from here.", { stage: "base", id: crew.id, name: crew.name, crew, level: item.level, x: item.x, y: item.y });
+        }
+        if (data.speed && item.alert && !marks.has("met:" + crew.id)) {
+          marks.add("met:" + crew.id);
+          signal("crew", crew.name + ". " + crew.captain + " commands them.", { stage: "sight", id: crew.id, name: crew.name, crew, level: item.level, x: item.x, y: item.y });
+        }
+      }
+      // Its base is gone: it runs from the boat, and once out of sight it is gone too.
+      if (item.routed && data.speed) {
+        steer(item, item.x - dx, item.y - dy, data.speed, dt);
+        if (range > 1000) mark(item);
+        return;
+      }
       // What one of its shells weighs: a share of a hull of its own level, the level rule, and a third more if it carries a mark.
       const shell = () => Math.max(1, Math.round(pirateHarm(item.species, item.level) * levelEdge(item.level, state.level).harm * (item.mark ? MARK_HARM : 1)));
       if (item.alert && item.mark) markTrick(item, dt);
@@ -2585,7 +2665,7 @@
       if (!item.alert) {
         // A patrol sails its beat, the cutter leading; anything else idles round where it was put.
         if (item.beat) {
-          const a = state.time * 0.07 - (item.slot || 0) * 0.3;
+          const a = state.time * (item.beat.rate ?? 0.07) - (item.slot || 0) * 0.3;
           steer(item, item.beat.x + Math.cos(a) * item.beat.r, item.beat.y + Math.sin(a) * item.beat.r, data.speed * 0.45, dt);
           return;
         }
@@ -2597,6 +2677,9 @@
         steer(item, item.x - dx, item.y - dy, data.speed * (item.mark === "gilded" ? 1.15 : 1), dt);
         return;
       }
+      // Badly hurt, it falls back on its base (where the fort's guns cover it); one with guns keeps firing as it goes.
+      const retreat = home && item.hp < item.maxHp * 0.4 && distance(item, home) > 220;
+      if (retreat && !data.guns) { steer(item, home.x, home.y, data.speed, dt); return; }
       if (!data.guns) {
         if (state.time < (item.veer ?? 0)) steer(item, item.x - dx, item.y - dy, data.speed, dt);
         else steer(item, boat.x, boat.y, data.speed, dt);
@@ -2608,7 +2691,8 @@
         return;
       }
       const side = item.phase > Math.PI ? 1 : -1;
-      steer(item, boat.x - dx / range * data.reach - dy / range * side * 130, boat.y - dy / range * data.reach + dx / range * side * 130, data.speed, dt);
+      if (retreat) steer(item, home.x, home.y, data.speed, dt);
+      else steer(item, boat.x - dx / range * data.reach - dy / range * side * 130, boat.y - dy / range * data.reach + dx / range * side * 130, data.speed, dt);
       if (range < data.reach * 1.7 && state.time > (item.attackAt ?? state.time + 1.2)) {
         item.attackAt = state.time + data.reload;
         const flight = 1.25 + range / 620;
@@ -3031,6 +3115,7 @@
         item.brood = (item.brood || 0) + 1;
         const a = chance(item) * TAU, young = guest("b" + (++eventSeq), "raider", item.x + Math.cos(a) * 70, item.y + Math.sin(a) * 70, a);
         young.alert = true;
+        flyColours(young, item.crewLook);
         young.hp = young.maxHp = Math.max(1, Math.round(young.maxHp * 0.5));
         young.size *= 0.7;
         guests.creatures.push(young);
@@ -3101,7 +3186,8 @@
       if (prize) parts.push("a trophy");
       // The last ship of an announced fleet: the sea pays for the whole of it.
       const fleet = state.event?.kind === "fleet" && state.event.foes.includes(item.id) ? state.event : null;
-      signal("sunk", (item.name || data.name) + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size, trophy: prize, level, mark: item.mark });
+      signal("sunk", (item.name || data.name) + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size, trophy: prize, level, mark: item.mark, crew: item.crew });
+      if (item.base && item.crewLook) breakCrew(item);
       if (fleet && --fleet.left <= 0) {
         const crowns = 200 + state.level * 20;
         state.credits += crowns;
@@ -3110,6 +3196,20 @@
       }
     }
 
+    // A crew's base has gone down. The crew is finished for the voyage: what is left of it runs and is not dealt again,
+    // no fleet forms in its sea, and the boat keeps its flag (`state.flags`) with a purse and the base's stores.
+    function breakCrew(item) {
+      const crew = item.crewLook, level = item.level || 1;
+      marks.add("broken:" + crew.id);
+      const crowns = 300 + level * 25, gained = [["salvage", 6], ["plate", 4]];
+      state.credits += crowns;
+      for (const [id, n] of gained) state.materials[id] += n;
+      if (!state.flags.some((flag) => flag.id === crew.id)) state.flags.push({ id: crew.id, name: crew.name, colors: [...crew.colors], emblem: crew.emblem, pattern: crew.pattern });
+      for (const other of state.creatures) if (other.crew === crew.id && other !== item) { other.routed = true; other.alert = true; }
+      const xp = gainXp(xpFor(120 + 10 * level, level) * firstOf("base"));
+      signal("crew", crew.baseName + " is broken. " + crew.name + " will not sail this water again · +" + crowns + " crowns · +6 salvage · +4 plates · their flag",
+        { stage: "broken", id: crew.id, name: crew.name, crew, crowns, gained, xp, flag: true, x: item.x, y: item.y });
+    }
     // What a marked thing leaves when it is sunk or landed: its mark's own drop. A gilded one pays in crowns, and only
     // if it was stopped inside thirty seconds of first being seen. Returns the words for the message.
     function markDrop(item) {
@@ -3528,6 +3628,9 @@
       for (const item of state.creatures) {
         const data = species[item.species];
         if (!item.visible || !(data.hostile ? item.alert : fighting(item))) continue;
+        // (It holds its fire on a grey ship that is only running away, and on one whose base has been broken:
+        // the player can still shoot those by hand, and a grey one shot at turns and fights.)
+        if (data.hostile && (item.routed || (item.level - state.level <= -THREAT_UNDER && !item.provoked))) continue;
         const range = distance(item, state.boat);
         if (range < nearest) { best = item; nearest = range; }
       }
@@ -3974,8 +4077,10 @@
     }
     // For the radar: the sea the point is in, and the lair and port of every sea a circle round it touches.
     function atlasNear(x, y, radius = 1500) {
-      const lairs = [], ports = [], chiefs = [], trials = [];
+      const lairs = [], ports = [], chiefs = [], trials = [], crews = [];
       for (const sea of atlas.touching(x, y, radius)) {
+        // (A crew: who they are, where their base is, and whether it still stands.)
+        if (sea.crew) crews.push({ ...sea.crew, sea: sea.id, broken: marks.has("broken:" + sea.crew.id), met: marks.has("met:" + sea.crew.id), seen: marks.has("seen:" + sea.crew.id) });
         if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: sea.lair.level, slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
           sealed: Boolean(sea.trial) && ![0, 1, 2].every((n) => stageDone(sea.trial.id, n)) });
         ports.push({ x: sea.port.x, y: sea.port.y, kind: sea.port.kind, sea: sea.id });
@@ -3983,7 +4088,7 @@
         if (sea.trial) trials.push({ id: sea.trial.id, name: sea.trial.name, x: sea.trial.x, y: sea.trial.y, sea: sea.id,
           stages: sea.trial.stages.map((stage, n) => ({ x: stage.x, y: stage.y, name: stage.name, level: stage.level, cleared: stageDone(sea.trial.id, n) })) });
       }
-      return { sea: atlas.seaAt(x, y), lairs, ports, chiefs, trials, marks: state.marks };
+      return { sea: atlas.seaAt(x, y), lairs, ports, chiefs, trials, crews, marks: state.marks };
     }
 
     function maintainIslands() {
@@ -4587,13 +4692,15 @@
       } else if (kind === "fleet") {
         // The Gallows Tide with a cutter and three raiders: no longer part of the sea's furniture, but an occasion.
         const ev = beginEvent(kind, spot, 180, "Sails on the horizon. A pirate fleet is forming up.", { radius: 320, foes: [], left: 0 });
+        const crew = atlas.seaAt(boat.x, boat.y).crew;
         ["flagship", "corsair", "raider", "raider", "raider"].forEach((ship, k) => {
-          const a = spot.a + 1.6 + k * 1.3, r = k ? 110 + k * 24 : 0, foe = guest("p" + k, ship, spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r, spot.a + Math.PI);
+          const a = spot.a + 1.6 + k * 1.3, r = k ? 110 + k * 24 : 0, foe = flyColours(guest("p" + k, ship, spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r, spot.a + Math.PI), crew);
+          if (!k && crew) foe.name = crew.flagship + ", " + crew.captain + "'s flagship";
           guests.creatures.push(foe);
           ev.foes.push(foe.id);
         });
         ev.left = ev.foes.length;
-        signal("fleet", "A pirate fleet is forming ahead", { x: spot.x, y: spot.y, ships: ev.foes.length });
+        signal("fleet", crew ? crew.name + " are forming up ahead" : "A pirate fleet is forming ahead", { x: spot.x, y: spot.y, ships: ev.foes.length, crew: crew?.id, name: crew?.name });
       } else {
         // The trading junk, with raiders on it. One already near is the one in trouble; otherwise one sails in.
         let junk = state.creatures.find((item) => item.visible && species[item.species].vessel && !species[item.species].npc && distance(item, boat) < 1300);
@@ -5503,7 +5610,7 @@
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
         sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
-        curios: Object.keys(state.curios), raised: state.raised,
+        curios: Object.keys(state.curios), raised: state.raised, flags: state.flags.map((flag) => ({ ...flag, colors: [...flag.colors] })),
         look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
     }
@@ -5513,7 +5620,9 @@
     // An empty quick wheel is filled with whatever is aboard, in the order of the list.
     if (state.quick.every((one) => !one)) for (const row of ITEM_LIST) if (itemCount(row.id) > 0) slotFor(row.id);
     const seaAt = (x, y) => atlas.seaAt(x, y);
-    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, itemCount, adjustLine, interact, serialize };
+    // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
+    const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -5542,8 +5651,10 @@
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
     items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL,
+    // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
+    crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
-    rules: { DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+    rules: { BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),

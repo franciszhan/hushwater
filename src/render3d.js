@@ -252,7 +252,7 @@
             float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
             if(!(net < 3.)) net = 0.;   // the ripple sum can run away to infinity on a seam; an unreadable value is no light
             net *= exp(-below*.016) * smoothstep(0.,6.,below);
-            vec3 seen = gl_FragColor.rgb * (1. + net*2.6);
+            vec3 seen = gl_FragColor.rgb * (1. + .32*exp(-below*.035)) + gl_FragColor.rgb*vec3(1.06,1.,.84)*net*3.5;
             vec3 through = exp(-below*(absorb+murk));
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
@@ -704,6 +704,16 @@
             + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22
             + uStorm*(sin(dot(p,vec2(.021,-.013))-uTime*1.7)*.75 + vnoise(p*.05+vec2(-uTime*.9,uTime*.6))*.9);
         }
+        // A spark of sun off one small facet of the water: a point with a short cross of flare that flashes and is gone.
+        float sparkle(vec2 p, float size, float density, float salt) {
+          vec2 q = p/size, cell = floor(q);
+          float a = hash21(cell+salt), b = hash21(cell+salt+31.7), c = hash21(cell-salt+67.3);
+          float on = smoothstep(.5,.95,sin(uTime*(2.4+b*5.)+c*6.2831));
+          vec2 d = (fract(q)-.5-(vec2(b,c)-.5)*.5)*vec2(.75,1.25);
+          float core = smoothstep(.17,.03,length(d));
+          float flare = smoothstep(.36,0.,abs(d.x)*7.+abs(d.y)) + smoothstep(.30,0.,abs(d.y)*7.+abs(d.x));
+          return step(a,density)*on*clamp(core+flare*.55,0.,1.);
+        }
         // One touch of a loaded brush per cell: a small soft-ended oval that swells, holds and is gone.
         float touches(vec2 p, vec2 size, float density, float salt) {
           vec2 q = p/size;
@@ -733,8 +743,11 @@
           // They gather on the backs of the swells, so there is always open water between them to see down through.
           float road = pow(max(dot(vec3(0.,1.,0.),H),0.),13.);
           float gather = smoothstep(.34,.72,vnoise(p*vec2(.013,.030)+vec2(uTime*.05,-uTime*.09)));
-          float density = road*road*gather*.80 + road*.035 + .004;
-          float dab = max(touches(p,vec2(14.,6.6),density,3.),touches(p,vec2(8.,4.2),density,11.));
+          // Sunlight comes back off the water as sparks, crowded on the lit backs of the swells along the sun's road and thin elsewhere,
+          // with a few long thin dashes of light among them.
+          float crest = smoothstep(.25,.85,h);
+          float density = clamp(road*road*gather*1.5 + road*.22 + .035, 0., 1.)*mix(.25,1.,crest);
+          float dab = max(max(sparkle(p,3.4,density,3.), sparkle(p*1.37+17.,2.6,density*.8,11.)), touches(p,vec2(11.,1.7),density*.22,5.));
           // Cat's paws: where a gust is passing the surface ruffles, goes a shade darker and breaks the light into small sparks.
           float paw = gustAt(p,uWind,uTime)*smoothstep(.30,.62,vnoise(p*.045+vec2(uTime*.4,0.)));
           dab = max(dab, touches(p,vec2(5.2,2.6),paw*(.05+road*.4),31.));
@@ -785,7 +798,7 @@
     const speciesInfo = () => globalThis.HushWorld.species;
 
     scene.add(new T.HemisphereLight('#c4e6fb', '#2a7f86', 1.18));
-    const sun = new T.DirectionalLight('#ffe7b4', 3.7);
+    const sun = new T.DirectionalLight('#ffe7b4', 4.1);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -.0006;
@@ -2066,8 +2079,10 @@
             vec2 sea = (uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*mix(1.,1.9,sun);
             float cloud = smoothstep(mix(.50,.56,sun),mix(.80,.72,sun), vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
             // In the fine look the sun falls in pools: warm where it lands, cool and deeper in the shade between.
-            color *= mix(mix(vec3(1.035),vec3(1.14,1.08,.96),sun), mix(vec3(.865),vec3(.72,.81,.95),sun), cloud*(1.-uNight*.7));
+            color *= mix(mix(vec3(1.035),vec3(1.32,1.23,1.05),sun), mix(vec3(.865),vec3(.80,.87,.98),sun), cloud*(1.-uNight*.7));
           }
+          // Drama: in the fine look the darks go deeper and the lights lighter, so sun and shade pull apart.
+          if(sun > .5) { vec3 c1 = clamp(color,0.,1.); color = mix(color, c1*c1*(3.-2.*c1), .42); }
           color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));
           // The hour: gold before dusk, rose at dawn, and at night a blue dark with the lantern's pool round the boat.
           color *= uSky*uMood;
@@ -2087,6 +2102,7 @@
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
           if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
+          else if(sun > .5) { vec3 over = max(color - .86, 0.); color = min(color, vec3(.86)) + over/(1.+over*2.6); }
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
         }`;
@@ -2118,7 +2134,7 @@
           // Only the very rim of the frame falls out of focus, and gently.
           float rimAt = min(min(vUv.y,1.-vUv.y), min(vUv.x,1.-vUv.x)*1.5);
           float blur = 1.-smoothstep(0.,.11,rimAt);
-          float r = mix(mix(.55, .80, smoothstep(8., 44., -W.y)), .32, above)*mix(1., 1.28, blur);
+          float r = mix(mix(.66, .96, smoothstep(8., 44., -W.y)), .38, above)*mix(1., 1.28, blur);
           // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
           float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
