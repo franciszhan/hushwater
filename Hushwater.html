@@ -415,7 +415,8 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       <span><kbd>WASD</kbd> Sail</span><i></i>
       <span><kbd>Click</kbd> Fish</span><i></i>
       <span><kbd>Scroll</kbd> Depth</span><i></i>
-      <span><kbd>Hold RMB</kbd> Tackle</span>
+      <span><kbd>Hold RMB</kbd> Tackle</span><i></i>
+      <span><kbd>RMB + Click</kbd> Fire</span>
     </div>
   </div>
   <div id="hud-radial" class="hud-radial" hidden aria-label="Quick tackle">
@@ -4555,6 +4556,319 @@ three/build/three.module.js:
 }());
 
 // PROTOTYPE - NOT FOR PRODUCTION
+// Legend creatures: one-of-a-kind animals that haunt ruins. Each takes its body plan from an old bestiary
+// (docs/bestiary.md says which, and why) and is painted here at load time, seen from above and facing right
+// like the other posters, so the 3D renderer can raise it into a body the same way.
+(() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const MID = 160;
+
+  const legend = (name, myth, description, water, bait, material, extra) => ({
+    name, myth, description, rarity: 'Legend', habitat: 'Ruins and old bones', water, bait, material,
+    amount: 4, value: 130, salvage: 60, companion: null, requiredRod: 2, chance: 0.12, depth: 0.6,
+    rare: true, legend: true, tug: 4.2, motion: 'fish', size: 120, ...extra,
+  });
+
+  const catalog = {
+    wenyao: legend('Wenyao', '文鳐鱼 · Shanhaijing',
+      'A carp that grew wings. It crosses the whole sea in a night, and a year it is seen in is a year of good harvests.',
+      ['shelf', 'kelp', 'shoal'], 'worm', 'scale', { size: 130, motion: 'ray', requiredRod: 1, value: 110 }),
+    chiru: legend('Chiru', '赤鱬 · Shanhaijing',
+      'A red fish with a sleeping human face. Its call sounds like a pair of ducks somewhere out of sight.',
+      ['shelf', 'kelp'], 'glow', 'fiber', { size: 96, value: 120 }),
+    ranyi: legend('Ranyi', '冉遗鱼 · Shanhaijing',
+      'A fish with a snake\'s head, six feet and ears where eyes should be. Whoever keeps one is said to stop dreaming.',
+      ['kelp', 'shoal'], 'shrimp', 'fiber', { size: 132, motion: 'newt', value: 140 }),
+    xuangui: legend('Xuangui', '旋龟 · Shanhaijing',
+      'A black tortoise with a bird\'s head and a viper for a tail. Its voice is the sound of wood splitting.',
+      ['shelf', 'shoal', 'kelp'], 'shrimp', 'plate', { size: 150, motion: 'shell', amount: 6, value: 150, tug: 5 }),
+    zhubie: legend('Zhubie', '珠蟞鱼 · Shanhaijing',
+      'Shaped like a pair of lungs, with four eyes and six feet. It breathes out pearls.',
+      ['kelp', 'shoal'], 'glow', 'pearl', { size: 88, motion: 'jelly', amount: 6, value: 170 }),
+    xixi: legend('Xixi', '鳛鳛鱼 · Shanhaijing',
+      'A fish like a magpie with ten wings, each feather tipped with scales. Fire will not come near it.',
+      ['shelf', 'current'], 'worm', 'scale', { size: 112, motion: 'ray', amount: 6, value: 140 }),
+    heluo: legend('Heluo', '何罗鱼 · Shanhaijing',
+      'One head and ten bodies, and it barks. The ten bodies never agree on which way to flee.',
+      ['current', 'trench', 'kelp'], 'shrimp', 'fiber', { size: 190, motion: 'coil', amount: 7, value: 190, tug: 5.2 }),
+    kun: legend('Kun', '鲲 · Zhuangzi',
+      'A fish so large nobody has measured it. The old book says one day it will leave the water as a bird.',
+      ['current', 'trench'], 'glow', 'plate', { size: 880, motion: 'leviathan', requiredRod: 3, amount: 12, value: 320, tug: 6.5, chance: 0.08, depth: 0.7 }),
+    dagonet: legend('Dagonet', 'Deep Ones · Lovecraft',
+      'Something between a frog and a man that never blinks. It looks at the boat the way you look at a fish.',
+      ['current', 'trench'], 'glow', 'pearl', { size: 140, motion: 'newt', value: 200, tug: 5 }),
+    tidespawn: legend('Tidespawn', 'Star-spawn · Lovecraft',
+      'A soft head, a beard of feelers and wings too small to be for flying. It is clearly the young of something.',
+      ['trench', 'current'], 'glow', 'pearl', { size: 104, motion: 'jelly', value: 210 }),
+    eyebloom: legend('Eyebloom', 'Shoggoth · Lovecraft',
+      'It has no shape of its own. It grows eyes when it wants to look at you and loses them when it is done.',
+      ['trench', 'kelp'], 'none', 'pearl', { size: 160, motion: 'jelly', amount: 7, value: 230, tug: 5.5 }),
+    kettlepuff: legend('Kettlepuff', 'An object-animal, after Pokémon\'s method',
+      'A puffer shaped like a teapot. When it is frightened the spout whistles and it sinks in a cloud of bubbles.',
+      ['shelf', 'shoal'], 'worm', 'scale', { size: 72, value: 100, requiredRod: 1 }),
+  };
+
+  // ---- a small paintbox --------------------------------------------------------------------------------------------
+  const lin = (c, x0, y0, x1, y1, stops) => {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach((stop, i) => g.addColorStop(i / (stops.length - 1), stop));
+    return g;
+  };
+  const rad = (c, x, y, r, stops) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    stops.forEach((stop, i) => g.addColorStop(i / (stops.length - 1), stop));
+    return g;
+  };
+  // A closed curve drawn through a ring of points.
+  const shape = (c, pts, fill) => {
+    const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    c.beginPath();
+    c.moveTo(...mid(pts[0], pts[1]));
+    for (let i = 1; i <= n; i++) c.quadraticCurveTo(...pts[i % n], ...mid(pts[i % n], pts[(i + 1) % n]));
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  const dot = (c, x, y, r, fill, squash = 1) => { c.beginPath(); c.ellipse(x, y, r, r * squash, 0, 0, TAU); c.fillStyle = fill; c.fill(); };
+  const eye = (c, x, y, r, iris = '#f2cf5b') => { dot(c, x, y, r, iris); dot(c, x + r * .15, y, r * .5, '#11161a'); dot(c, x + r * .4, y - r * .3, r * .2, '#ffffff'); };
+  // A tapering strap from a thick end to a point: a limb, a feeler, a tail.
+  const strap = (c, x1, y1, x0, y0, w, fill, sag = 0) => {
+    const dx = x0 - x1, dy = y0 - y1, n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n;
+    const mx = (x1 + x0) / 2 + nx * sag, my = (y1 + y0) / 2 + ny * sag;
+    c.beginPath();
+    c.moveTo(x1 + nx * w, y1 + ny * w);
+    c.quadraticCurveTo(mx + nx * w * .8, my + ny * w * .8, x0, y0);
+    c.quadraticCurveTo(mx - nx * w * .8, my - ny * w * .8, x1 - nx * w, y1 - ny * w);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  // The body of a fish seen from above: nose at x1, tail root at x0.
+  const torso = (c, x0, x1, half, fill, belly = .6) => {
+    const L = x1 - x0;
+    shape(c, [[x1, MID], [x1 - L * .14, MID - half * .72], [x0 + L * belly, MID - half], [x0 + L * .28, MID - half * .55], [x0, MID - half * .14],
+      [x0, MID + half * .14], [x0 + L * .28, MID + half * .55], [x0 + L * belly, MID + half], [x1 - L * .14, MID + half * .72]], fill);
+  };
+  const fluke = (c, x, spread, fill) => shape(c, [[x + 16, MID], [x - spread * .8, MID - spread], [x - spread * .2, MID], [x - spread * .8, MID + spread]], fill);
+  // Draw the same thing on both sides of the spine.
+  const both = (c, draw) => { draw(); c.save(); c.translate(0, MID * 2); c.scale(1, -1); draw(); c.restore(); };
+  // Anything drawn inside lands only on paint that is already there.
+  const over = (c, draw) => { c.save(); c.globalCompositeOperation = 'source-atop'; draw(); c.restore(); };
+  // Loose light and dark strokes over the finished body, so it reads as brushwork and not as flat vector shapes.
+  const brush = (c, seed) => over(c, () => {
+    let s = seed * 9301 + 49297;
+    const next = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    c.lineCap = 'round';
+    for (let i = 0; i < 170; i++) {
+      const x = next() * 480, y = next() * 320, len = 10 + next() * 34, lean = (next() - .5) * .9;
+      c.strokeStyle = next() > .5 ? `rgba(255,250,235,${.04 + next() * .09})` : `rgba(8,18,30,${.04 + next() * .10})`;
+      c.lineWidth = 3 + next() * 9;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(lean) * len, y + Math.sin(lean) * len); c.stroke();
+    }
+  });
+
+  const painters = {
+    wenyao(c) {
+      both(c, () => shape(c, [[318, 148], [262, 58], [176, 16], [96, 22], [150, 52], [84, 62], [156, 88], [104, 104], [190, 122], [236, 142]],
+        lin(c, 0, 14, 0, 150, ['#f7f1e3', '#b9cbd8', '#6f8fab'])));
+      fluke(c, 62, 46, '#d8472d');
+      torso(c, 56, 432, 44, lin(c, 56, 0, 432, 0, ['#27405c', '#4f7898', '#8fb0c4']));
+      over(c, () => { for (let i = 0; i < 7; i++) strap(c, 120 + i * 38, MID - 50, 132 + i * 38, MID + 50, 5, '#1c2f47'); });
+      shape(c, [[436, MID], [404, MID - 30], [362, MID - 34], [350, MID], [362, MID + 34], [404, MID + 30]], '#f3efe6');
+      shape(c, [[452, MID], [430, MID - 9], [424, MID], [430, MID + 9]], '#d8402b');
+      both(c, () => eye(c, 398, MID - 22, 7, '#e9b93a'));
+      brush(c, 1);
+    },
+    chiru(c) {
+      both(c, () => { shape(c, [[300, 132], [262, 78], [214, 70], [236, 112]], '#f08a4a'); shape(c, [[178, 138], [150, 100], [120, 104], [146, 140]], '#f08a4a'); });
+      fluke(c, 78, 60, lin(c, 20, 0, 90, 0, ['#f7c08a', '#e2552d']));
+      torso(c, 70, 400, 52, lin(c, 70, 0, 400, 0, ['#b9281f', '#e2472a', '#ef7a45']));
+      over(c, () => { for (let i = 0; i < 46; i++) dot(c, 110 + (i % 12) * 22 + (i > 11 ? 11 : 0), MID - 36 + Math.floor(i / 12) * 24, 7, 'rgba(120,20,16,.35)'); });
+      shape(c, [[322, MID], [338, MID - 46], [392, MID - 42], [424, MID], [392, MID + 42], [338, MID + 46]], '#1b1518');   // hair
+      shape(c, [[348, MID], [362, MID - 34], [404, MID - 30], [436, MID], [404, MID + 30], [362, MID + 34]], lin(c, 348, 0, 436, 0, ['#e8d2be', '#f6e8d8']));
+      both(c, () => { strap(c, 398, MID - 20, 384, MID - 8, 2.4, '#3a2a2a', 3); strap(c, 410, MID - 24, 394, MID - 26, 1.6, '#3a2a2a'); });
+      dot(c, 422, MID, 4, '#b5483f', 1.6);
+      strap(c, 408, MID, 394, MID, 2, '#d9bca6');
+      brush(c, 2);
+    },
+    ranyi(c) {
+      both(c, () => {
+        for (const [x, reach] of [[300, 54], [226, 62], [150, 52]]) {
+          strap(c, x, MID - 26, x + 22, MID - 26 - reach, 11, '#5f8a5c', -8);
+          for (let k = -1; k <= 1; k++) strap(c, x + 22, MID - 24 - reach, x + 34 + k * 12, MID - 40 - reach, 3, '#d7e0a8');
+        }
+      });
+      strap(c, 92, MID, 18, MID - 30, 16, '#3f6a52', 14);
+      torso(c, 80, 352, 44, lin(c, 0, MID - 44, 0, MID + 44, ['#d6dea6', '#4f8060', '#2f5a4c', '#4f8060', '#d6dea6']));
+      strap(c, 342, MID, 418, MID, 17, '#3f6f56');                                                    // neck
+      shape(c, [[468, MID], [440, MID - 22], [404, MID - 12], [404, MID + 12], [440, MID + 22]], '#2f5a4c');
+      both(c, () => { shape(c, [[430, MID - 14], [414, MID - 44], [398, MID - 40], [410, MID - 12]], '#e6c9a0'); dot(c, 448, MID - 9, 3.4, '#f2d95e'); });
+      over(c, () => { for (let i = 0; i < 9; i++) dot(c, 110 + i * 28, MID, 9, 'rgba(20,48,40,.45)', 1.5); });
+      brush(c, 3);
+    },
+    xuangui(c) {
+      both(c, () => { shape(c, [[322, 118], [356, 66], [330, 54], [286, 100]], '#27323f'); shape(c, [[176, 118], [138, 62], [112, 74], [150, 124]], '#27323f'); });
+      c.lineCap = 'round'; c.strokeStyle = '#3f5a3a'; c.lineWidth = 11;
+      c.beginPath(); c.moveTo(134, MID); c.bezierCurveTo(84, MID - 50, 60, MID + 50, 22, MID - 8); c.stroke();
+      shape(c, [[30, MID - 8], [14, MID - 20], [6, MID - 6], [16, MID + 4]], '#5c7a3c');
+      dot(c, 240, MID, 118, rad(c, 240, MID, 118, ['#3a4656', '#1a212b', '#10151c']), .78);
+      over(c, () => {
+        c.strokeStyle = 'rgba(214,170,74,.8)'; c.lineWidth = 3.5;
+        for (const r of [34, 66, 96]) { c.beginPath(); c.ellipse(240, MID, r, r * .78, 0, 0, TAU); c.stroke(); }
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; c.beginPath(); c.moveTo(240 + Math.cos(a) * 34, MID + Math.sin(a) * 26); c.lineTo(240 + Math.cos(a) * 118, MID + Math.sin(a) * 92); c.stroke(); }
+      });
+      strap(c, 342, MID, 398, MID, 17, '#2a3440');
+      shape(c, [[436, MID], [412, MID - 22], [388, MID - 14], [388, MID + 14], [412, MID + 22]], '#e9e3d0');
+      shape(c, [[470, MID], [438, MID - 10], [430, MID], [438, MID + 10]], '#e7a52c');
+      both(c, () => eye(c, 414, MID - 12, 5, '#d8402b'));
+      brush(c, 4);
+    },
+    zhubie(c) {
+      both(c, () => {
+        for (const x of [330, 250, 172]) strap(c, x, MID - 60, x + 12, MID - 104, 9, '#c98a90', 6);
+        shape(c, [[392, MID - 8], [372, MID - 74], [270, MID - 96], [130, MID - 78], [88, MID - 34], [150, MID - 10], [300, MID - 6]],
+          lin(c, 0, MID - 96, 0, MID, ['#e9b9b4', '#f3d6cc', '#d9938f']));
+      });
+      strap(c, 400, MID, 110, MID, 6, '#b96f74');
+      over(c, () => {
+        c.strokeStyle = 'rgba(150,70,80,.45)'; c.lineWidth = 3;
+        both(c, () => { for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(340 - i * 40, MID - 12); c.quadraticCurveTo(320 - i * 40, MID - 52, 280 - i * 40, MID - 80); c.stroke(); } });
+      });
+      both(c, () => { eye(c, 384, MID - 30, 8, '#f6edd0'); eye(c, 362, MID - 58, 6.5, '#f6edd0'); });
+      for (const [x, y, r] of [[424, MID, 11], [448, MID - 16, 7], [454, MID + 10, 5], [300, MID - 40, 6], [226, MID + 46, 7], [180, MID - 52, 5]]) {
+        dot(c, x, y, r, rad(c, x - r * .3, y - r * .3, r * 1.2, ['#ffffff', '#e8eef4', '#b9c6d8']));
+      }
+      brush(c, 5);
+    },
+    xixi(c) {
+      both(c, () => {
+        for (let i = 0; i < 5; i++) {
+          const x = 318 - i * 52, len = 96 - Math.abs(i - 1.6) * 14;
+          shape(c, [[x, MID - 16], [x - 14, MID - 30 - len * .5], [x - 40, MID - 26 - len], [x - 58, MID - 20 - len], [x - 46, MID - 30 - len * .4], [x - 30, MID - 18]], '#12161d');
+          over(c, () => { for (let k = 0; k < 4; k++) dot(c, x - 34 - k * 6, MID - 20 - len + k * 5, 5, k % 2 ? '#3aa0d8' : '#69d2c4'); });
+        }
+      });
+      fluke(c, 70, 44, '#12161d');
+      torso(c, 62, 420, 34, '#161b24');
+      over(c, () => { shape(c, [[330, MID], [300, MID - 30], [180, MID - 26], [150, MID], [180, MID + 26], [300, MID + 30]], '#f2efe6'); });
+      shape(c, [[462, MID], [424, MID - 9], [414, MID], [424, MID + 9]], '#20242c');
+      both(c, () => eye(c, 398, MID - 14, 5, '#e8e2c8'));
+      brush(c, 6);
+    },
+    heluo(c) {
+      for (let i = 0; i < 10; i++) {
+        const t = (i - 4.5) / 4.5, tx = 42 + Math.abs(t) * 56, ty = MID + t * 132;
+        strap(c, 346, MID + t * 26, tx, ty, 15, i % 2 ? '#d75a2f' : '#e9a23c', t * -26);
+        shape(c, [[tx + 8, ty], [tx - 22, ty - 14], [tx - 10, ty], [tx - 22, ty + 14]], '#f3d8a0');
+      }
+      shape(c, [[452, MID], [424, MID - 44], [368, MID - 52], [326, MID - 30], [318, MID], [326, MID + 30], [368, MID + 52], [424, MID + 44]],
+        rad(c, 380, MID, 70, ['#e7683a', '#b9351f']));
+      shape(c, [[470, MID], [448, MID - 16], [430, MID], [448, MID + 16]], '#8f2416');
+      both(c, () => { eye(c, 404, MID - 28, 9, '#f6e7a6'); strap(c, 440, MID - 12, 462, MID - 34, 2.5, '#f3d8a0', 4); });
+      brush(c, 7);
+    },
+    kun(c) {
+      both(c, () => shape(c, [[330, MID - 66], [300, MID - 150], [214, MID - 156], [150, MID - 118], [222, MID - 100], [262, MID - 62]], lin(c, 0, 4, 0, 100, ['#31506f', '#16283d'])));
+      fluke(c, 60, 92, '#13243a');
+      torso(c, 50, 456, 92, lin(c, 0, MID - 92, 0, MID + 92, ['#3f6585', '#16283d', '#0d1a2a', '#16283d', '#3f6585']), .66);
+      over(c, () => {
+        let s = 7;
+        for (let i = 0; i < 150; i++) { s = (s * 9301 + 49297) % 233280; const x = 70 + s / 233280 * 370; s = (s * 9301 + 49297) % 233280; const y = MID - 84 + s / 233280 * 168; dot(c, x, y, 1.2 + (i % 5) * .5, 'rgba(232,240,236,.75)'); }
+        strap(c, 430, MID, 96, MID, 5, 'rgba(120,170,200,.45)');
+      });
+      both(c, () => eye(c, 418, MID - 44, 6, '#cfe0e8'));
+      brush(c, 8);
+    },
+    dagonet(c) {
+      both(c, () => {
+        strap(c, 312, MID - 40, 372, MID - 122, 13, '#52705e', -14);
+        shape(c, [[366, MID - 110], [402, MID - 148], [388, MID - 118], [416, MID - 118], [384, MID - 100]], '#a9c09a');
+        strap(c, 150, MID - 30, 60, MID - 100, 17, '#476452', 22);
+        shape(c, [[64, MID - 90], [22, MID - 130], [44, MID - 96], [14, MID - 92], [50, MID - 76]], '#a9c09a');
+      });
+      torso(c, 96, 372, 62, lin(c, 96, 0, 372, 0, ['#3d5a4c', '#5f8068', '#7b997c']), .7);
+      over(c, () => { for (let i = 0; i < 8; i++) shape(c, [[306 - i * 26, MID], [296 - i * 26, MID - 10], [280 - i * 26, MID], [296 - i * 26, MID + 10]], '#22362e'); });
+      shape(c, [[444, MID], [426, MID - 62], [366, MID - 70], [338, MID - 34], [338, MID + 34], [366, MID + 70], [426, MID + 62]], '#6b8a70');
+      both(c, () => { dot(c, 404, MID - 46, 19, '#e3dfb4'); dot(c, 408, MID - 46, 8, '#0c1012'); });
+      strap(c, 442, MID - 26, 442, MID + 26, 2.4, '#1f2e28');
+      brush(c, 9);
+    },
+    tidespawn(c) {
+      both(c, () => {
+        shape(c, [[250, MID - 40], [228, MID - 126], [150, MID - 138], [176, MID - 96], [140, MID - 84], [186, MID - 56]], '#1f4a3c');
+        strap(c, 170, MID - 26, 60, MID - 62, 9, '#2c5c48', 12);
+        for (let k = 0; k < 4; k++) strap(c, 360, MID - 6 - k * 9, 452 - k * 14, MID - 14 - k * 22, 7, k % 2 ? '#3f7a5a' : '#57946a', -10);
+      });
+      strap(c, 180, MID, 40, MID, 13, '#2c5c48');
+      shape(c, [[376, MID], [352, MID - 62], [270, MID - 70], [190, MID - 44], [168, MID], [190, MID + 44], [270, MID + 70], [352, MID + 62]],
+        rad(c, 290, MID, 110, ['#6faf7f', '#2f6a50', '#17382e']));
+      both(c, () => { for (let k = 0; k < 3; k++) dot(c, 336 - k * 26, MID - 30 - k * 4, 6 - k, '#f0d94a'); });
+      brush(c, 10);
+    },
+    eyebloom(c) {
+      const lobes = [];
+      for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, r = 104 + Math.sin(a * 3 + 1) * 26 + Math.sin(a * 7) * 14 + (i % 2) * 16; lobes.push([240 + Math.cos(a) * r * 1.5, MID + Math.sin(a) * r]); }
+      shape(c, lobes, rad(c, 240, MID, 200, ['#2a2f3d', '#141722', '#0a0b12']));
+      over(c, () => { for (let i = 0; i < 24; i++) dot(c, 90 + (i * 53) % 300, 60 + (i * 97) % 200, 16 + (i % 4) * 7, `rgba(${60 + i * 5},${110 + (i % 3) * 30},130,.14)`); });
+      [[330, 130, 22], [262, 196, 17], [196, 118, 19], [300, 220, 11], [140, 176, 14], [236, 150, 9], [370, 180, 12], [178, 220, 9], [286, 88, 10], [110, 130, 8], [350, 96, 7]].forEach(([x, y, r], i) => {
+        dot(c, x, y, r * 1.25, '#05060a', .8);
+        dot(c, x, y, r, i % 3 ? '#b9e06a' : '#e8e6a0', .72);
+        dot(c, x + r * .2, y, r * .36, '#05060a', 1.5);
+      });
+      brush(c, 11);
+    },
+    kettlepuff(c) {
+      c.lineWidth = 15; c.strokeStyle = '#2c7f86';
+      c.beginPath(); c.ellipse(96, MID, 44, 34, 0, 0, TAU); c.stroke();                                      // the handle
+      both(c, () => shape(c, [[280, MID - 96], [250, MID - 132], [214, MID - 122], [232, MID - 90]], '#f0e2bf'));
+      dot(c, 248, MID, 124, rad(c, 220, MID - 30, 150, ['#7fd0c8', '#3fa3a6', '#216d78']), .86);
+      over(c, () => {
+        c.strokeStyle = '#f3ead2'; c.lineWidth = 16; c.beginPath(); c.ellipse(248, MID, 96, 82, 0, 0, TAU); c.stroke();
+        c.strokeStyle = 'rgba(20,70,80,.4)'; c.lineWidth = 2;
+        for (let i = 0; i < 9; i++) { const a = i * 2.4; c.beginPath(); c.moveTo(248 + Math.cos(a) * 20, MID + Math.sin(a) * 18); c.lineTo(248 + Math.cos(a + .4) * 84, MID + Math.sin(a + .4) * 72); c.stroke(); }
+      });
+      dot(c, 248, MID, 40, '#f3ead2'); dot(c, 248, MID, 15, '#d8a23a');                                      // the lid and its knob
+      shape(c, [[430, MID], [398, MID - 20], [356, MID - 26], [356, MID + 26], [398, MID + 20]], '#2c7f86');   // the spout
+      dot(c, 430, MID, 9, '#123f48', 1.5);
+      both(c, () => eye(c, 338, MID - 54, 10, '#fff6d8'));
+      for (const [x, y, r] of [[454, MID - 22, 6], [466, MID + 6, 4], [450, MID + 26, 5]]) dot(c, x, y, r, 'rgba(240,252,250,.9)');
+      brush(c, 12);
+    },
+    // Journal portraits only: the renderer builds these two in 3D.
+    knotmother(c) {
+      for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2; strap(c, 240 + Math.cos(a) * 50, MID + Math.sin(a) * 40, 240 + Math.cos(a + .5) * 230, MID + Math.sin(a + .5) * 150, 20, i % 2 ? '#3a1626' : '#4a1d30', 34); }
+      dot(c, 240, MID, 96, rad(c, 240, MID, 96, ['#5a2438', '#2a0f1c']), .8);
+      shape(c, [[320, MID], [240, MID - 40], [160, MID], [240, MID + 40]], '#d9d08a');
+      dot(c, 240, MID, 30, '#b9801c'); dot(c, 240, MID, 30, '#0a0608', .26);
+      brush(c, 13);
+    },
+    palechoir(c) {
+      const lobes = [];
+      for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, r = 110 + Math.sin(a * 4) * 20 + (i % 2) * 14; lobes.push([240 + Math.cos(a) * r * 1.5, MID + Math.sin(a) * r]); }
+      shape(c, lobes, rad(c, 240, MID, 190, ['#e6dcd8', '#bfa9ad', '#8a6f78']));
+      for (let i = 0; i < 26; i++) {
+        const x = 96 + (i * 67) % 290, y = 70 + (i * 41) % 180, r = 8 + (i % 4) * 3;
+        if (i % 5 === 0) { dot(c, x, y, r * 1.3, '#2a0d14'); continue; }
+        dot(c, x, y, r, '#f4efe2', .6); dot(c, x, y, r * .5, '#a32a22', .9); dot(c, x, y, r * .22, '#0a0608');
+      }
+      brush(c, 14);
+    },
+  };
+
+  const assets = globalThis.HushAssets || (globalThis.HushAssets = {});
+  for (const [id, paint] of Object.entries(painters)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 320;
+    paint(canvas.getContext('2d'));
+    assets[id] = canvas.toDataURL('image/png');
+  }
+
+  globalThis.HushLegends = { catalog };
+})();
+
+// PROTOTYPE - NOT FOR PRODUCTION
 // Question: Can quiet fishing make the sight of a huge creature feel exciting?
 // Date: 2026-12-07
 (function () {
@@ -4573,6 +4887,7 @@ three/build/three.module.js:
     fiber: { name: "Reef fiber", description: "Tough, flexible strands for advanced gear" },
     pearl: { name: "Tide pearls", description: "Rare pearls found in elusive creatures" },
     plate: { name: "Shell plates", description: "Dense, sea-worn armor" },
+    salvage: { name: "Salvage", description: "Iron and timber taken from sunk raiders" },
   };
 
   const baits = {
@@ -4603,9 +4918,14 @@ three/build/three.module.js:
       name: "Keel", description: "Braces the little boat for the darkest water.",
       levels: [{ name: "Braced Keel", description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 20, scale: 4, fiber: 2 } }],
     },
-    harpoon: {
-      name: "Harpoon", description: "A deck launcher for the creatures that attack the boat.",
-      levels: [{ name: "Harpoon Rig", description: "Click a nearby Drowncoil to strike. Requires a Braced Keel.", cost: { credits: 24, scale: 4, fiber: 2 } }],
+    cannon: {
+      name: "Ship's gun", description: "Hold the right mouse button and click to fire. Built from rare catches and pirate salvage.",
+      levels: [
+        { name: "Swivel Gun", description: "A small bow gun. Enough to answer a raider.", cost: {} },
+        { name: "Deck Cannon", description: "Hits twice as hard and reaches further.", cost: { credits: 26, plate: 3, salvage: 2 } },
+        { name: "Long Nine", description: "A heavy gun for flagships and for what sleeps in the trench.", cost: { credits: 48, pearl: 2, salvage: 6 } },
+        { name: "Clockwork Loader", description: "Loads and fires by itself at any enemy in range.", cost: { credits: 80, pearl: 4, plate: 6, salvage: 12 } },
+      ],
     },
     sounder: {
       name: "Field lens", description: "Identify nearby creatures and fill out the field journal.",
@@ -4666,7 +4986,21 @@ three/build/three.module.js:
       description: "Its pale frills show above the water a moment before the hull takes a blow.",
       habitat: "Blackglass Trench", water: ["trench"], bait: "none",
       material: "plate", amount: 6, value: 90, salvage: 48,
-      companion: null, requiredRod: 4, size: 560, chance: 0, boss: true, depth: 0.81,
+      companion: null, requiredRod: 4, size: 560, chance: 0, boss: true, depth: 0.81, hp: 12, strike: { every: 2.1, count: 1, radius: 62, warn: 1.0, harm: 22 }, pace: 74,
+    },
+    knotmother: {
+      name: "Knotmother", rarity: "Apex",
+      description: "One eye the width of the boat, and more arms than anyone has finished counting. It was asleep until the hook touched it.",
+      habitat: "The floor of the Blackglass Trench", water: ["trench"], bait: "none",
+      material: "pearl", amount: 8, value: 160, salvage: 70,
+      companion: null, requiredRod: 4, size: 760, chance: 0, boss: true, depth: 0.9, motion: "jelly", hp: 18, strike: { every: 2.4, count: 2, radius: 46, warn: 1.25, harm: 18 }, pace: 34,
+    },
+    palechoir: {
+      name: "Pale Choir", rarity: "Apex",
+      description: "A drift of white flesh, all mouths and red eyes. The mouths open together and no sound comes out.",
+      habitat: "The floor of the Blackglass Trench", water: ["trench"], bait: "none",
+      material: "pearl", amount: 8, value: 150, salvage: 66,
+      companion: null, requiredRod: 4, size: 640, chance: 0, boss: true, depth: 0.9, motion: "jelly", hp: 15, strike: { every: 2.9, count: 3, radius: 58, warn: 1.7, harm: 16 }, pace: 46,
     },
     raider: {
       name: "Wreckrunner", rarity: "Hostile",
@@ -4674,11 +5008,47 @@ three/build/three.module.js:
       habitat: "Ravel Current", water: ["current"], bait: "none",
       material: null, amount: 0, value: 0, salvage: 0,
       companion: null, requiredRod: 4, size: 69, chance: 0, hostile: true, depth: 0,
+      hp: 2, sight: 330, speed: 118, loot: { salvage: 1, credits: 6 },
+    },
+    corsair: {
+      name: "Corsair Cutter", rarity: "Hostile",
+      description: "A raider captain's boat. It keeps its distance and uses its gun.",
+      habitat: "Ravel Current", water: ["current"], bait: "none",
+      material: null, amount: 0, value: 0, salvage: 0,
+      companion: null, requiredRod: 4, size: 128, chance: 0, hostile: true, depth: 0,
+      hp: 8, sight: 470, speed: 98, guns: 1, reach: 235, reload: 2.7, harm: 9, bar: true, loot: { salvage: 4, credits: 30 },
+    },
+    flagship: {
+      name: "The Gallows Tide", rarity: "Hostile",
+      description: "The flagship of the raider fleet. Three guns to a side.",
+      habitat: "Ravel Current", water: ["current"], bait: "none",
+      material: null, amount: 0, value: 0, salvage: 0,
+      companion: null, requiredRod: 4, size: 250, chance: 0, hostile: true, depth: 0,
+      hp: 24, sight: 560, speed: 62, guns: 3, reach: 290, reload: 3.6, harm: 11, bar: true, loot: { salvage: 10, credits: 120, pearl: 2 },
     },
   };
 
+  // What each level of the ship's gun does.
+  const weapon = [
+    { damage: 1, reload: 1.15, range: 330, blast: 44 },
+    { damage: 2, reload: 0.95, range: 380, blast: 50 },
+    { damage: 3, reload: 0.75, range: 430, blast: 58 },
+    { damage: 3, reload: 0.5, range: 470, blast: 60, auto: true },
+  ];
+
   const fauna = globalThis.HushCreatureCatalog || {};
-  const species = { ...legacySpecies, ...fauna };
+  const legends = globalThis.HushLegends?.catalog || {};
+  const legendIds = Object.keys(legends);
+  const species = { ...legacySpecies, ...fauna, ...legends };
+
+  // How a creature takes the boat: calm ones ignore it, skittish ones dart off a little way,
+  // elusive ones dive and outrun a hull that comes at them fast.
+  function temperOf(data) {
+    if (data.boss || data.hostile) return "calm";
+    if (data.rare && data.size < 400) return "elusive";
+    if (data.size > 30 && ["fish", "ray", "coil"].includes(data.motion)) return "skittish";
+    return "calm";
+  }
 
   // Keep legacy slots stable so older saves can still resolve lines and spent encounters.
   const originalPools = Object.fromEntries(Object.keys(biomes).map((biome) => [biome,
@@ -4765,8 +5135,8 @@ three/build/three.module.js:
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
       return rng / 4294967296;
     };
-    const ranks = counts(gear, { rod: 1 }, save?.gear);
-    for (const id of Object.keys(gear)) ranks[id] = clamp(ranks[id], id === "rod" ? 1 : 0, gear[id].levels.length);
+    const ranks = counts(gear, { rod: 1, cannon: 1 }, save?.gear);
+    for (const id of Object.keys(gear)) ranks[id] = clamp(ranks[id], id === "rod" || id === "cannon" ? 1 : 0, gear[id].levels.length);
     const maxHull = 100 + ranks.keel * 34 + ranks.draft * 12;
     const marks = new Set(Array.isArray(save?.marks) ? save.marks.filter((id) => typeof id === "string") : []);
     const tamed = records(species, save?.tamed);
@@ -4786,7 +5156,7 @@ three/build/three.module.js:
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
       companion: tamed[save?.companion] ? save.companion : null, tow: null,
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
-      line: null, boss: null, wrecked: 0, catches: Math.max(0, coordinate(save?.catches)),
+      line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
     };
 
@@ -4797,8 +5167,9 @@ three/build/three.module.js:
     let lastGate = "";
     let gateNoticeAt = -10;
     const openWater = { x: 0, y: 0 };
-    let harpoonAt = -10;
-    let savedBoss = save?.boss;
+    let fireAt = -10;
+    let shotId = 0;
+    let stillHint = -100;
 
     const rotation = hash(11, -9, seed) * TAU;
     const outlets = ["kelp", "shoal", "current", "trench"].map((id, index) => {
@@ -4828,8 +5199,14 @@ three/build/three.module.js:
     const fixedCreatures = [
       entity("first-cairnback", "cairnback", deepHome.x, deepHome.y, 0.65, seed),
       { ...entity("shelf-ribbonscale", "ribbonscale", 200, 194, -0.72, seed), starts: 17.5 },
-      entity("trench-drowncoil", "drowncoil", trench.x * 0.91, trench.y * 0.91, 2.5, seed),
+      entity("trench-drowncoil", "knotmother", trench.x * 0.91, trench.y * 0.91, 2.5, seed),
     ];
+    // Two things to find early: a ring of standing stones near home, and old bones over the first sleeper.
+    const fixedLandmarks = [
+      { id: "home-ring", kind: "ring", x: 372, y: -268, angle: 0.4, scale: 1 },
+      { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
+    ];
+    if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
 
     refreshNeighborhood();
     if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
@@ -4881,11 +5258,21 @@ three/build/three.module.js:
       const data = species[kind];
       const variation = Math.sin(phase) * 0.032;
       const depth = data.hostile ? 0 : clamp(data.depth + variation, 0, 1);
-      return { id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase };
+      const item = {
+        id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase,
+        goalX: x, goalY: y, wanderIn: 0, alarm: 0, shown: 0, rs: ((phase * 683565275) >>> 0) || 1,
+        temper: temperOf(data),
+        // The share of its time it spends up where it can be seen and hooked.
+        showing: data.rare ? 0.3 : data.size <= 40 ? 0.72 : 0.45,
+        period: 12 + (phase / TAU) * 14 + Math.min(12, data.size * 0.02),
+      };
+      if (data.hp) item.hp = item.maxHp = data.hp;
+      if (data.boss) item.asleep = true;
+      return item;
     }
 
     function generateChunk(cx, cy) {
-      const cells = { schools: [], creatures: [], islands: [] };
+      const cells = { schools: [], creatures: [], islands: [], landmarks: [] };
       const room = (index, salt) => hash(cx * 93 + index * 113, cy * 77 + index * 357, seed ^ salt);
       for (let i = 0; i < 5; i++) {
         const x = (cx + 0.10 + room(i, 2168) * 0.80) * CHUNK;
@@ -4895,13 +5282,22 @@ three/build/three.module.js:
         const draw = room(i, 4099);
         const heading = room(i, 864) * TAU;
         const id = cx + "/" + cy + "/" + i;
+        const beside = (suffix, kind, k) => entity(id + suffix, kind, x + Math.cos(heading + k * 1.3) * (120 + k * 22), y + Math.sin(heading + k * 1.3) * (120 + k * 22), heading, seed);
         if (i === 4 && draw > 0.28 && ["shelf", "kelp", "shoal"].includes(biome)) {
           const size = 62 + room(i, 642) * 180;
           cells.islands.push({ id, x, y, size, angle: heading, radius: size * 0.33, variant: draw < 0.56 ? 0 : 1 });
         } else if (i === 3 && draw > 0.44 && biome === "current") {
+          // Raiders alone, a captain's cutter with an escort, or the whole fleet around its flagship.
+          if (draw > 0.88) {
+            cells.creatures.push(entity(id, "flagship", x, y, heading, seed), beside("/c", "corsair", 1));
+            for (let k = 2; k < 6; k++) cells.creatures.push(beside("/r" + k, "raider", k));
+          } else if (draw > 0.72) {
+            cells.creatures.push(entity(id, "corsair", x, y, heading, seed), beside("/r1", "raider", 1));
+          } else {
+            cells.creatures.push(entity(id, "raider", x, y, heading, seed));
+          }
+        } else if (i === 3 && draw > 0.8 && biome === "kelp" && Math.hypot(x, y) > 1500) {
           cells.creatures.push(entity(id, "raider", x, y, heading, seed));
-        } else if (i === 3 && draw > 0.88 && biome === "trench" && Math.hypot(x, y) > 1900) {
-          cells.creatures.push(entity(id, "drowncoil", x, y, heading, seed));
         } else if (i === 2 && draw > 0.75) {
           const deepWater = biome === "current" || biome === "trench";
           if (deepWater || biome === "kelp") {
@@ -4911,6 +5307,36 @@ three/build/three.module.js:
         } else if (i < 4) {
           const pool = originalPools[biome];
           if (pool.length > 0) cells.schools.push(entity(id, pool[Math.floor(draw * pool.length)], x, y, heading, seed));
+        }
+      }
+      // Every stretch of trench has something asleep in it. One sleeper to each two-by-two block of chunks.
+      if ((cx & 1) === 0 && (cy & 1) === 0) {
+        for (let k = 0; k < 9; k++) {
+          const x = (cx + 0.35 + (k % 3) * 0.65 + (room(30 + k, 77) - 0.5) * 0.3) * CHUNK;
+          const y = (cy + 0.35 + Math.floor(k / 3) * 0.65 + (room(30 + k, 78) - 0.5) * 0.3) * CHUNK;
+          if (Math.hypot(x, y) < 1500 || biomeAt(x, y) !== "trench") continue;
+          const kind = ["knotmother", "palechoir", "drowncoil"][Math.floor(room(40, 311) * 3)];
+          cells.creatures.push(entity(cx + "/" + cy + "/sleeper", kind, x, y, room(41, 5) * TAU, seed));
+          if (room(42, 9) < 0.6) cells.landmarks.push({ id: cx + "/" + cy + "/grave", kind: "bones", x: x + 70, y: y - 40, angle: room(43, 2) * TAU, scale: 1.1 + room(44, 3) * 0.5 });
+          break;
+        }
+      }
+      // Things left on the sea floor, and the one-of-a-kind animals that keep to them.
+      if (room(21, 911) < 0.4) {
+        const x = (cx + 0.2 + room(22, 17) * 0.6) * CHUNK;
+        const y = (cy + 0.2 + room(22, 29) * 0.6) * CHUNK;
+        const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 150);
+        if (clear && x * x + y * y > 640 * 640) {
+          const biome = biomeAt(x, y);
+          const deep = biome === "current" || biome === "trench";
+          const kinds = deep ? ["bones", "city", "colossus", "city", "bones"] : biome === "shoal" ? ["arch", "ring", "wreck"] : ["colossus", "arch", "wreck", "ring", "city", "bones"];
+          const kind = kinds[Math.floor(room(23, 41) * kinds.length)];
+          cells.landmarks.push({ id: cx + "/" + cy + "/mark", kind, x, y, angle: room(24, 5) * TAU, scale: 0.85 + room(25, 6) * 0.5 });
+          const haunt = legendIds.filter((legend) => legends[legend].water.includes(biome));
+          if (haunt.length && room(26, 73) < 0.6) {
+            const legend = haunt[Math.floor(room(27, 19) * haunt.length)];
+            cells.creatures.push(entity(cx + "/" + cy + "/legend", legend, x + 40, y + 30, room(28, 3) * TAU, seed));
+          }
         }
       }
       addFauna(cells, cx, cy, room);
@@ -4952,6 +5378,7 @@ three/build/three.module.js:
       state.schools = [...fixedSchools];
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
+      state.landmarks = [...fixedLandmarks];
       for (let y = cy - 2; y <= cy + 2; y++) {
         for (let x = cx - 2; x <= cx + 2; x++) {
           const key = x + "," + y;
@@ -4960,6 +5387,7 @@ three/build/three.module.js:
           state.schools.push(...cells.schools);
           state.creatures.push(...cells.creatures);
           state.islands.push(...cells.islands);
+          state.landmarks.push(...cells.landmarks);
         }
       }
       if (chunks.size > 190) {
@@ -4976,40 +5404,222 @@ three/build/three.module.js:
       }
     }
 
-    function moveEntity(item, dt) {
-      const data = species[item.species];
-      const swim = swimProfiles[data.motion];
-      const pace = swim?.pace ?? (data.boss ? 0.25 : data.size > 200 ? 0.19 : 0.34);
-      const angle = state.time * pace + item.phase;
-      const span = data.boss ? 43 : Math.min(38, data.size * 0.48) * (swim?.span ?? 1);
-      const chase = (data.boss || data.hostile) && distance(item, state.boat) < (data.boss ? 422 : 244);
-      if (chase) {
-        const dx = state.boat.x - item.x;
-        const dy = state.boat.y - item.y;
-        const range = Math.hypot(dx, dy);
-        const keep = data.boss ? 159 : 66;
-        if (range > keep) {
-          const speed = data.boss && state.boss?.phase === "lunge" ? 192 : data.boss ? 51 : 92;
-          item.x += dx / range * speed * dt;
-          item.y += dy / range * speed * dt;
-        }
-        turn(item, Math.atan2(dy, dx), dt, 1.85);
+    function chance(item) {
+      item.rs = (Math.imul(item.rs, 1664525) + 1013904223) >>> 0;
+      return item.rs / 4294967296;
+    }
+
+    function advance(item, aim, speed, dt, agility) {
+      turn(item, aim, dt, agility);
+      const x = item.x + Math.cos(item.angle) * speed * dt;
+      const y = item.y + Math.sin(item.angle) * speed * dt;
+      if (state.islands.some((island) => Math.hypot(x - island.x, y - island.y) < island.radius + 26)) {
+        item.wanderIn = 0;
+        item.angle += dt * 2.4;
         return;
       }
-      const x = item.baseX + (Math.sin(angle) - Math.sin(item.phase)) * span;
-      const y = item.baseY + (Math.cos(angle * 0.85) - Math.cos(item.phase * 0.85)) * span * 0.74;
-      if (data.boss || data.hostile) {
-        item.x += (x - item.x) * (1 - Math.exp(-dt * 0.75));
-        item.y += (y - item.y) * (1 - Math.exp(-dt * 0.75));
-      } else {
-        item.x = x;
-        item.y = y;
+      item.x = x;
+      item.y = y;
+    }
+
+    // Life wanders its own patch of water. It notices a hull bearing down on it.
+    function moveEntity(item, dt) {
+      const data = species[item.species];
+      if (data.hostile) return prowl(item, data, dt);
+      if (data.boss) return lurk(item, data, dt);
+      const swim = swimProfiles[data.motion];
+      const cruise = 14 + (swim?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
+      const boat = state.boat;
+      const hooked = state.line?.targetId === item.id;
+      if (!hooked && item.temper !== "calm" && state.wrecked <= 0) {
+        const wary = item.temper === "elusive" ? 190 : 105;
+        if (distance(item, boat) < wary && Math.hypot(boat.vx, boat.vy) > 58) item.alarm = item.temper === "elusive" ? 3.2 : 1.4;
       }
-      item.angle = item.heading + Math.sin(angle) * (swim?.turn ?? (data.size > 200 ? 0.088 : 0.21));
+      item.alarm = Math.max(0, item.alarm - dt);
+      if (hooked) {
+        advance(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
+        return;
+      }
+      if (item.alarm > 0) {
+        const away = Math.atan2(item.y - boat.y, item.x - boat.x) + Math.sin(state.time * 1.7 + item.phase) * 0.5;
+        advance(item, away, item.temper === "elusive" ? Math.max(168, cruise * 3) : cruise * 2.1 + 30, dt, 4.6);
+        item.baseX += (item.x - item.baseX) * (1 - Math.exp(-dt * 0.5));
+        item.baseY += (item.y - item.baseY) * (1 - Math.exp(-dt * 0.5));
+        item.wanderIn = 0;
+        return;
+      }
+      item.wanderIn -= dt;
+      if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
+        const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
+        const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
+        item.goalX = item.baseX + Math.cos(angle) * reach;
+        item.goalY = item.baseY + Math.sin(angle) * reach;
+        item.wanderIn = 4 + chance(item) * 7;
+      }
+      const glide = 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
+      advance(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide, dt, 0.8 + (swim?.turn ?? 0.15) * 4);
+    }
+
+    function steer(item, x, y, speed, dt) {
+      if (Math.hypot(x - item.x, y - item.y) < 10) return;
+      advance(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2);
+    }
+
+    // Raiders ram. Boats with guns hold off, circle and shell the water where the hull is heading.
+    function prowl(item, data, dt) {
+      const boat = state.boat;
+      const dx = boat.x - item.x, dy = boat.y - item.y, range = Math.hypot(dx, dy) || 1;
+      const safe = atPort() || state.wrecked > 0;
+      if (!safe && range < data.sight) item.alert = true;
+      if (safe || range > data.sight * 1.7) item.alert = false;
+      if (!item.alert) {
+        const a = state.time * 0.12 + item.phase;
+        steer(item, item.baseX + Math.cos(a) * 90, item.baseY + Math.sin(a) * 90, data.speed * 0.4, dt);
+        return;
+      }
+      if (!data.guns) {
+        if (state.time < (item.veer ?? 0)) steer(item, item.x - dx, item.y - dy, data.speed, dt);
+        else steer(item, boat.x, boat.y, data.speed, dt);
+        if (range < 62 && state.time > (item.attackAt ?? 0)) {
+          item.attackAt = state.time + 3;
+          item.veer = state.time + 1.7;
+          damage(8, item, "A raider rammed the hull");
+        }
+        return;
+      }
+      const side = item.phase > Math.PI ? 1 : -1;
+      steer(item, boat.x - dx / range * data.reach - dy / range * side * 130, boat.y - dy / range * data.reach + dx / range * side * 130, data.speed, dt);
+      if (range < data.reach * 1.7 && state.time > (item.attackAt ?? state.time + 1.2)) {
+        item.attackAt = state.time + data.reload;
+        const flight = 1.25 + range / 620;
+        for (let k = 0; k < data.guns; k++) {
+          const off = (k - (data.guns - 1) / 2) * 62;
+          lob({ kind: "shell", fromX: item.x, fromY: item.y, x: boat.x + boat.vx * flight * 0.8 - dy / range * off, y: boat.y + boat.vy * flight * 0.8 + dx / range * off,
+            life: flight + k * 0.16, radius: 36, damage: data.harm, enemy: true, species: item.species });
+        }
+        signal("volley", "", { x: item.x, y: item.y, species: item.species });
+      } else if (item.attackAt === undefined) item.attackAt = state.time + 1.2;
+    }
+
+    // A sleeper lies still on the floor until a hook wakes it. Awake, it keeps under the boat and strikes up through the water.
+    function lurk(item, data, dt) {
+      if (item.asleep) {
+        item.angle = item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25;
+        return;
+      }
+      const boat = state.boat, range = distance(item, boat);
+      if (range > 90) steer(item, boat.x, boat.y, data.pace * (item.hp < item.maxHp / 2 ? 1.3 : 1), dt);
+      if (state.time < item.strikeAt) return;
+      const plan = data.strike, angry = item.hp < item.maxHp / 2;
+      item.strikeAt = state.time + plan.every * (angry ? 0.72 : 1);
+      for (let k = 0; k < plan.count + (angry ? 1 : 0); k++) {
+        const a = chance(item) * TAU, r = k === 0 ? 0 : 60 + chance(item) * 110;
+        lob({ kind: "limb", fromX: item.x, fromY: item.y, x: boat.x + boat.vx * plan.warn * (k === 0 ? 0.85 : 0.4) + Math.cos(a) * r, y: boat.y + boat.vy * plan.warn * (k === 0 ? 0.85 : 0.4) + Math.sin(a) * r,
+          life: plan.warn + k * 0.22, radius: plan.radius, damage: state.gear.keel ? plan.harm : plan.harm * 1.4, enemy: true, species: item.species });
+      }
+    }
+
+    function lob(shot) {
+      state.shots.push({ id: ++shotId, age: 0, ...shot });
+    }
+
+    function maintainShots(dt) {
+      for (let i = state.shots.length - 1; i >= 0; i--) {
+        const shot = state.shots[i];
+        shot.age += dt;
+        if (shot.age < shot.life) continue;
+        state.shots.splice(i, 1);
+        if (shot.enemy) {
+          const struck = distance(shot, state.boat) < shot.radius;
+          signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
+          if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
+          continue;
+        }
+        let struck = false;
+        for (const item of entities.values()) {
+          const data = species[item.species];
+          if (!item.visible) continue;
+          const range = distance(shot, item);
+          if (!data.hostile && !data.boss) {
+            if (range < 220 && item.temper !== "calm") item.alarm = 2.4;
+            continue;
+          }
+          if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
+          if (data.boss && item.asleep) continue;
+          struck = true;
+          wound(item, data, shot.damage);
+        }
+        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck });
+      }
+    }
+
+    function wound(item, data, amount) {
+      item.hp = Math.max(0, item.hp - amount);
+      item.alert = true;
+      item.hurtAt = state.time;
+      if (item.hp > 0) return signal("hit", "", { x: item.x, y: item.y, species: item.species });
+      mark(item);
+      state.sunk++;
+      if (data.boss) {
+        state.inventory[item.species]++;
+        state.seen[item.species] = state.known[item.species] = true;
+        state.materials.pearl += 3;
+        state.materials.plate += 4;
+        state.shots = state.shots.filter((shot) => shot.kind !== "limb");
+        return signal("slain", "The " + data.name + " sinks, and the water goes quiet · +3 pearls · +4 plates", { x: item.x, y: item.y, species: item.species });
+      }
+      const loot = data.loot;
+      const parts = [];
+      for (const [id, n] of Object.entries(loot)) {
+        if (id === "credits") { state.credits += n; parts.push("+" + n + " crowns"); }
+        else { state.materials[id] += n; parts.push("+" + n + " " + materials[id].name.toLowerCase()); }
+      }
+      signal("sunk", data.name + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size });
+    }
+
+    function fire(x, y) {
+      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
+      const stats = weapon[state.gear.cannon - 1];
+      const boat = state.boat;
+      const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
+      const reach = Math.min(range, stats.range);
+      fireAt = state.time + stats.reload;
+      const toX = boat.x + dx / range * reach, toY = boat.y + dy / range * reach;
+      lob({ kind: "ball", fromX: boat.x, fromY: boat.y, x: toX, y: toY, life: 0.26 + reach / 780, radius: stats.blast, damage: stats.damage, enemy: false });
+      signal("fire", "", { x: boat.x, y: boat.y, toX, toY });
+      return true;
+    }
+
+    function maintainWeapon() {
+      const stats = weapon[state.gear.cannon - 1];
+      state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
+      if (!stats.auto || state.time < fireAt || state.wrecked > 0) return;
+      let best = null, nearest = stats.range;
+      for (const item of state.creatures) {
+        const data = species[item.species];
+        if (!item.visible || !(data.hostile ? item.alert : data.boss && !item.asleep)) continue;
+        const range = distance(item, state.boat);
+        if (range < nearest) { best = item; nearest = range; }
+      }
+      if (best) fire(best.x, best.y);
     }
 
     function visible(item) {
-      return !!item && !marks.has(item.id) && state.time >= (item.starts ?? 0);
+      return !!item && !marks.has(item.id) && !marks.has("legend:" + item.species) && state.time >= (item.starts ?? 0);
+    }
+
+    function surface(item, data, dt) {
+      let goal;
+      if (data.hostile) goal = 1;
+      else if (data.boss) goal = item.asleep ? 0.06 : 1;
+      else if (state.line?.targetId === item.id) goal = 1;
+      else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
+      else goal = (state.time / item.period + item.phase) % 1 > 1 - item.showing ? 1 : 0;
+      item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
+    }
+
+    function catchable(item) {
+      return species[item.species].boss ? true : item.shown > 0.3;
     }
 
     function maintainEncounters(dt) {
@@ -5017,27 +5627,28 @@ three/build/three.module.js:
         item.visible = visible(item);
         item.spent = marks.has(item.id);
         if (!item.visible) continue;
-        moveEntity(item, dt);
-        const range = distance(item, state.boat);
         const data = species[item.species];
+        moveEntity(item, dt);
+        surface(item, data, dt);
+        const range = distance(item, state.boat);
         if (data.rare && item.species !== "cairnback") {
-          if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 38);
+          if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 75);
           if (state.time >= (rareClock.get(item.id) ?? Infinity) && state.line?.targetId !== item.id) {
             mark(item);
             if (range < 425) signal("escape", "The rare shape slipped below", { x: item.x, y: item.y, species: item.species });
             continue;
           }
         }
-        if (range > 425) continue;
+        if (data.boss && item.asleep && range < 250 && state.time - stillHint > 45 && state.wrecked <= 0) {
+          stillHint = state.time;
+          signal("omen", "The water here is too still. Something very large is asleep below. A hook would wake it.", { x: item.x, y: item.y, species: item.species });
+        }
+        if (range > 425 || (data.boss && item.asleep) || item.shown < 0.25) continue;
         const firstSight = !state.seen[item.species];
         state.seen[item.species] = true;
         if (state.gear.sounder && !state.known[item.species]) identify(item.species, item);
         if (data.rare && firstSight && item.species !== "cairnback" && !state.gear.sounder) {
           signal("discovery", "Rare movement under the surface", { x: item.x, y: item.y, species: item.species });
-        }
-        if (data.hostile && !atPort() && range < 132 && state.time > (item.attackAt ?? 0)) {
-          item.attackAt = state.time + 3.2;
-          damage(13, item, "A Wreckrunner clipped the hull");
         }
       }
       maintainBoss();
@@ -5057,32 +5668,39 @@ three/build/three.module.js:
       body.angle += delta * (1 - Math.exp(-dt * speed));
     }
 
+    // The fight on the boss bar: a woken sleeper, or the nearest raider captain that has seen the boat.
     function maintainBoss() {
-      const boat = state.boat;
-      const activeItem = entities.get(state.boss?.id);
-      if (!visible(activeItem) || distance(activeItem, boat) > 575) state.boss = null;
-      if (!state.boss && state.wrecked <= 0) {
-        const item = state.creatures.find((entry) => species[entry.species].boss && visible(entry) && distance(entry, boat) < 411);
-        if (item) {
-          const maxHealth = 5;
-          state.boss = {
-            id: item.id, health: clamp(savedBoss?.id === item.id ? (savedBoss.health ?? maxHealth) : maxHealth, 1, maxHealth),
-            maxHealth, active: true, phase: "circling", attackAt: state.time + 2.6,
-          };
-          savedBoss = null;
-          signal("boss", state.gear.harpoon ? "A Drowncoil is circling" : "A Drowncoil is circling. Give it room.", {
-            x: item.x, y: item.y, species: item.species,
-          });
+      let foe = null, nearest = Infinity;
+      for (const item of state.creatures) {
+        const data = species[item.species];
+        if (!item.visible) continue;
+        const range = distance(item, state.boat);
+        if (data.boss && !item.asleep) {
+          if (range > 760 || state.wrecked > 0) {
+            item.asleep = true;
+            item.hp = item.maxHp;
+            state.shots = state.shots.filter((shot) => shot.kind !== "limb");
+            if (state.wrecked <= 0) signal("notice", "The " + data.name + " sinks back into the dark", { x: item.x, y: item.y });
+            continue;
+          }
+          foe = item;
+          nearest = -1;
+        } else if (data.bar && item.alert && range < nearest) {
+          foe = item;
+          nearest = range;
         }
       }
-      const boss = state.boss;
-      if (!boss || state.wrecked > 0) return;
-      const item = entities.get(boss.id);
-      const range = distance(boat, item);
-      boss.phase = state.time > boss.attackAt - 0.82 && range < 350 ? "lunge" : "circling";
-      if (state.time < boss.attackAt) return;
-      boss.attackAt = state.time + 2.75;
-      if (range < 270) damage(state.gear.keel ? 30 : 48, item, "The Drowncoil struck the hull");
+      state.boss = foe && { id: foe.id, species: foe.species, health: foe.hp, maxHealth: foe.maxHp, active: true, phase: "awake" };
+    }
+
+    function provoke(item) {
+      const data = species[item.species];
+      item.asleep = false;
+      item.hp = item.maxHp;
+      item.strikeAt = state.time + 2.6;
+      state.seen[item.species] = true;
+      signal("boss", "The hook has caught on something alive. The " + data.name + " is coming up.", { x: item.x, y: item.y, species: item.species });
+      return true;
     }
 
     function damage(amount, source, message) {
@@ -5090,19 +5708,43 @@ three/build/three.module.js:
       state.boat.hull = Math.max(0, state.boat.hull - amount);
       signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species });
       if (state.boat.hull > 0) return;
-      if (state.line) endLine("The encounter was lost", "wrecked");
+      if (state.line) endLine("The line went slack", "wrecked");
       const boat = state.boat;
-      boat.x = state.port.x + 207;
-      boat.y = state.port.y + 42;
       boat.vx = 0;
       boat.vy = 0;
-      boat.angle = -2.95;
-      boat.hull = Math.round(boat.maxHull * 0.48);
+      state.shots.length = 0;
       state.boss = null;
-      state.wrecked = 2.0;
       state.blocked = null;
+      state.drift.x = state.drift.y = 0;
+      state.wrecked = 4.4;
+      state.sinking = true;
+      signal("wreck", "The boat is going down", { x: boat.x, y: boat.y });
+    }
+
+    // After a wreck the sea puts the boat down somewhere else, whole. Nothing is taken.
+    function washUp() {
+      const boat = state.boat;
+      const from = { x: boat.x, y: boat.y };
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const angle = random() * TAU, reach = 800 + random() * 1500;
+        const x = from.x + Math.cos(angle) * reach, y = from.y + Math.sin(angle) * reach;
+        const need = biomes[biomeAt(x, y)].gear;
+        if (attempt < 20 && need && !state.gear[need]) continue;
+        boat.x = x;
+        boat.y = y;
+        currentChunk = "";
+        refreshNeighborhood();
+        const crowded = state.islands.some((island) => distance(island, boat) < island.size * 0.5 + 90) ||
+          state.creatures.some((item) => item.visible && (species[item.species].hostile || species[item.species].boss) && distance(item, boat) < 520);
+        if (!crowded || attempt === 23) break;
+      }
+      boat.angle = random() * TAU;
+      boat.hull = boat.maxHull;
+      openWater.x = boat.x;
+      openWater.y = boat.y;
+      state.sinking = false;
       state.biome = biomeAt(boat.x, boat.y);
-      signal("wreck", "You drifted back beside the mooring. The boat can still paddle.", { x: boat.x, y: boat.y });
+      signal("adrift", "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y });
     }
 
     function updateSailing(dt, axes) {
@@ -5179,9 +5821,12 @@ three/build/three.module.js:
       if (!dt) return;
       state.time += dt;
       state.wrecked = Math.max(0, state.wrecked - dt);
+      if (state.sinking && !state.wrecked) washUp();
       if (!state.wrecked) updateSailing(dt, axes);
       refreshNeighborhood();
       maintainEncounters(dt);
+      maintainShots(dt);
+      maintainWeapon();
       maintainLine(dt);
       const docked = atPort();
       if (docked && !state.nearPort) signal("dock", "Mosslight Mooring", { x: state.port.x, y: state.port.y });
@@ -5225,6 +5870,7 @@ three/build/three.module.js:
       return !gate || state.gear[gate];
     }
 
+    let tooDeep = null;
     function chooseTarget(x, y) {
       const point = { x, y };
       const boat = state.boat;
@@ -5232,6 +5878,7 @@ three/build/three.module.js:
       let direct = null;
       let directDistance = Infinity;
       let score = Infinity;
+      tooDeep = null;
       for (const item of entities.values()) {
         if (!visible(item) || species[item.species].hostile) continue;
         if (distance(boat, item) > (species[item.species].boss ? 430 : 298 + state.equippedRod * 27)) continue;
@@ -5239,6 +5886,8 @@ three/build/three.module.js:
         const selected = fromClick - Math.min(125, item.size * 0.20);
         if (fromClick > Math.max(124, item.size * (species[item.species].boss ? 0.47 : 0.34))) continue;
         if (state.time < (item.restUntil ?? 0)) continue;
+        // Only what has come up can be hooked.
+        if (!catchable(item)) { tooDeep = item; continue; }
         if (fromClick < 34 && fromClick < directDistance) {
           direct = item;
           directDistance = fromClick;
@@ -5252,7 +5901,7 @@ three/build/three.module.js:
       if (!best) return null;
       if (score > 42) {
         for (const item of state.schools) {
-          if (!visible(item) || species[item.species].bait !== state.equippedBait || state.time < (item.restUntil ?? 0)) continue;
+          if (!visible(item) || !catchable(item) || species[item.species].bait !== state.equippedBait || state.time < (item.restUntil ?? 0)) continue;
           if (distance(boat, item) > 270 || distance(point, item) > 141) continue;
           if (distance(point, item) - 43 < score) {
             best = item;
@@ -5269,10 +5918,15 @@ three/build/three.module.js:
       const target = chooseTarget(x, y);
       const maxRange = 250 + state.equippedRod * 29;
       const point = { x, y };
-      if (target && species[target.species].boss) return harpoon(target.id);
+      if (target && species[target.species].boss) {
+        if (!target.asleep) return refuse("A line will not hold it. Hold the right mouse button and click to fire.", { x: target.x, y: target.y });
+        signal("cast", "", { x: target.x, y: target.y, species: target.species });
+        return provoke(target);
+      }
       if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
         return refuse("Move closer to cast there", { x, y });
       }
+      if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
       if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
       const data = species[target.species];
       if (state.equippedRod < data.requiredRod) {
@@ -5383,25 +6037,8 @@ three/build/three.module.js:
       state.inventory[target.species]++;
       state.seen[target.species] = true;
       state.known[target.species] = true;
-      if (target.species === "drowncoil") state.materials.pearl += 2;
+      if (data.legend) marks.add("legend:" + target.species);
       signal("catch", data.name + " caught", { x: target.x, y: target.y, species: target.species, quality });
-      return true;
-    }
-
-    function harpoon(id) {
-      const boss = state.boss;
-      const target = entities.get(id ?? boss?.id);
-      if (!boss || target?.id !== boss.id || !visible(target)) return refuse("The Drowncoil is out of reach");
-      if (!state.gear.harpoon) return refuse("A Harpoon Rig can bring down a Drowncoil", { x: target.x, y: target.y, species: target.species });
-      if (distance(target, state.boat) > 365) return refuse("Sail closer to the Drowncoil", { x: target.x, y: target.y, species: target.species });
-      if (state.time < harpoonAt) return false;
-      harpoonAt = state.time + 0.67;
-      boss.health = Math.max(0, boss.health - 1);
-      signal("harpoon", "", { x: target.x, y: target.y, fromX: state.boat.x, fromY: state.boat.y, hit: true, species: target.species });
-      if (!boss.health) {
-        state.boss = null;
-        land(target, 1);
-      }
       return true;
     }
 
@@ -5432,8 +6069,6 @@ three/build/three.module.js:
       switch (action) {
         case "cancelLine":
           return endLine("Line reeled in", "reeled");
-        case "harpoon":
-          return harpoon(id);
         case "identify":
           return identify(id);
         case "selectBait":
@@ -5486,7 +6121,6 @@ three/build/three.module.js:
         case "buyGear": {
           const level = Object.hasOwn(gear, id) ? gear[id].levels[state.gear[id]] : null;
           if (!level) return false;
-          if (id === "harpoon" && !state.gear.keel) return refuse("Install a Braced Keel before the Harpoon Rig");
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
           if (id === "rod") state.equippedRod = state.gear.rod;
@@ -5519,15 +6153,514 @@ three/build/three.module.js:
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
         companion: state.companion, passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && { ...state.line },
-        boss: state.boss && { id: state.boss.id, health: state.boss.health },
+        sunk: state.sunk,
       };
     }
 
-    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, adjustLine, interact, serialize };
+    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, biomes, materials, baits, gear, species };
+  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon };
 }());
+
+// PROTOTYPE - NOT FOR PRODUCTION
+// Things the 3D renderer shows that are not water, boat or fish: ruins on the sea floor, birds overhead,
+// shot and shell, the arms of whatever is under the boat, and the planks left when something sinks.
+(() => {
+  'use strict';
+  const T = globalThis.THREE;
+  const TAU = Math.PI * 2;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple }) {
+    const lambert = color => new T.MeshLambertMaterial({ color });
+    const stone = aquatic(lambert('#f0ead8'), { rock: true });
+    const slate = aquatic(lambert('#c3cfd9'), { rock: true });
+    const roof = aquatic(lambert('#7fa39a'));
+    const bone = aquatic(lambert('#eceacf'));
+    const hollow = aquatic(lambert('#1a2326'));
+    const timber = aquatic(lambert('#6a5139'));
+    const growth = ['#6da544', '#e0795a', '#e6c152', '#c56a98', '#f0ece0'].map(color => aquatic(lambert(color)));
+
+    const unit = {
+      box: new T.BoxGeometry(1, 1, 1).translate(0, .5, 0),
+      column: new T.CylinderGeometry(.5, .56, 1, 10).translate(0, .5, 0),
+      spire: new T.ConeGeometry(.5, 1, 10).translate(0, .5, 0),
+      pyramid: new T.ConeGeometry(.7, 1, 4).rotateY(Math.PI / 4).translate(0, .5, 0),
+      ball: new T.SphereGeometry(.5, 10, 8),
+      arch: new T.TorusGeometry(1, .11, 6, 14, Math.PI),
+      rib: new T.TorusGeometry(1, .06, 5, 14, Math.PI),
+      rocks: [11, 12, 13].map(boulderGeometry),
+      tufts: [3, 7].map(tuftGeometry),
+    };
+
+    // ---- building a landmark: pieces are collected, then fused into one mesh per material --------------------------
+    const seeded = (x, y) => {
+      let s = (Math.imul(Math.round(x) ^ 9781, 73856093) ^ Math.imul(Math.round(y) + 331, 19349663)) >>> 0 || 1;
+      return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    };
+    const pose = new T.Object3D();
+    function plan() {
+      const pieces = [];
+      const put = (geometry, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+        pose.position.set(x, y, z);
+        pose.rotation.set(rx, ry, rz);
+        pose.scale.set(sx, sy, sz);
+        pose.updateMatrix();
+        pieces.push({ geometry, material, matrix: pose.matrix.clone() });
+      };
+      const sprout = (r, x, y, z, s) => put(unit.tufts[r() < .5 ? 0 : 1], growth[Math.floor(r() * growth.length)], x, y, z, s, s * (.5 + r() * .5), s, 0, r() * TAU);
+      const finish = (lean = null) => {
+        const group = new T.Group(), inner = new T.Group(), own = [];
+        if (lean) inner.rotation.set(...lean);
+        group.add(inner);
+        const byMaterial = new Map();
+        for (const piece of pieces) {
+          if (!byMaterial.has(piece.material)) byMaterial.set(piece.material, []);
+          byMaterial.get(piece.material).push(piece);
+        }
+        for (const [material, list] of byMaterial) {
+          const positions = [], normals = [];
+          for (const { geometry, matrix } of list) {
+            const copy = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix);
+            positions.push(copy.attributes.position.array);
+            normals.push(copy.attributes.normal.array);
+            copy.dispose();
+          }
+          const size = positions.reduce((sum, a) => sum + a.length, 0);
+          const position = new Float32Array(size), normal = new Float32Array(size);
+          let at = 0;
+          positions.forEach((a, i) => { position.set(a, at); normal.set(normals[i], at); at += a.length; });
+          const fused = new T.BufferGeometry();
+          fused.setAttribute('position', new T.BufferAttribute(position, 3));
+          fused.setAttribute('normal', new T.BufferAttribute(normal, 3));
+          const mesh = new T.Mesh(fused, material);
+          mesh.castShadow = mesh.receiveShadow = true;
+          inner.add(mesh);
+          own.push(fused);
+        }
+        group.userData.own = own;
+        return group;
+      };
+      return { put, sprout, finish };
+    }
+
+    const builders = {
+      // A circle of standing stones, some down, two still carrying their lintel.
+      ring(r) {
+        const { put, sprout, finish } = plan();
+        const tops = [];
+        for (let k = 0; k < 9; k++) {
+          const a = k / 9 * TAU + (r() - .5) * .12, h = 48 + r() * 26, x = Math.cos(a) * 74, z = Math.sin(a) * 74;
+          if (r() < .22) { put(unit.rocks[k % 3], stone, x * 1.12, 6, z * 1.12, h * .5, 7, 9, 0, a + 1.2); tops.push(null); continue; }
+          put(unit.rocks[k % 3], stone, x, h * .48, z, 10, h * .52, 8, 0, -a);
+          tops.push([x, h, z]);
+          if (r() < .5) sprout(r, x, h * .96, z, 7);
+        }
+        for (let k = 0; k < 9; k++) {
+          const a = tops[k], b = tops[(k + 1) % 9];
+          if (!a || !b || r() < .55) continue;
+          put(unit.box, stone, (a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 3, (a[2] + b[2]) / 2, Math.hypot(b[0] - a[0], b[2] - a[2]) + 12, 7, 10, 0, -Math.atan2(b[2] - a[2], b[0] - a[0]));
+        }
+        put(unit.rocks[0], stone, 0, 3, 0, 20, 6, 14);
+        sprout(r, 0, 8, 0, 9);
+        for (let k = 0; k < 7; k++) { const a = r() * TAU, d = 20 + r() * 80; sprout(r, Math.cos(a) * d, 0, Math.sin(a) * d, 5 + r() * 6); }
+        return { group: finish(), height: 78 };
+      },
+      // A colonnade: a row of arches, most of them still standing.
+      arch(r) {
+        const { put, sprout, finish } = plan();
+        put(unit.box, stone, 0, 0, 0, 330, 5, 92);
+        put(unit.box, stone, 0, 4, 0, 306, 4, 74);
+        for (let k = 0; k < 6; k++) {
+          const x = -125 + k * 50, h = 52 + r() * 6, broken = r() < .3;
+          for (const side of [-1, 1]) {
+            const stub = broken && r() < .6 ? h * (.25 + r() * .4) : h;
+            put(unit.column, stone, x, 8, side * 27, 10, stub, 10);
+            put(unit.box, stone, x, 8 + stub, side * 27, 14, 3, 14);
+            if (stub < h) put(unit.column, stone, x + 14 + r() * 20, 12, side * (44 + r() * 14), 9.5, h * .5, 9.5, 0, r() * TAU, Math.PI / 2);
+            else if (r() < .4) sprout(r, x, 10 + stub, side * 27, 7);
+          }
+          if (!broken) put(unit.arch, stone, x, 8 + h, 0, 27, 24, 27, 0, Math.PI / 2);
+        }
+        for (let k = 0; k < 9; k++) sprout(r, -150 + r() * 300, 7, (r() - .5) * 70, 5 + r() * 7);
+        return { group: finish(), height: 92 };
+      },
+      // A fallen giant on its back, looking up through the water.
+      colossus(r) {
+        const { put, sprout, finish } = plan();
+        put(unit.rocks[0], stone, 0, 26, -6, 66, 36, 38);                                     // shoulders
+        put(unit.column, stone, 0, 48, -4, 34, 26, 30);                                       // neck
+        put(unit.rocks[1], stone, 0, 108, 0, 31, 48, 33);                                     // head
+        put(unit.box, stone, 0, 118, 24, 54, 10, 16);                                         // brow
+        put(unit.box, stone, 0, 84, 28, 12, 34, 16, -.14);                                    // nose
+        put(unit.box, hollow, -14, 106, 27, 13, 8, 8);
+        put(unit.box, hollow, 14, 106, 27, 13, 8, 8);
+        put(unit.box, hollow, 0, 71, 27, 28, 4, 8);                                           // mouth
+        for (const side of [-1, 1]) put(unit.box, stone, side * 31, 86, 2, 7, 38, 14);        // ears
+        put(unit.column, stone, 78, 4, 30, 20, 70, 20, .9, 0, -.2);                           // a raised forearm
+        put(unit.rocks[2], stone, 92, 50, 86, 17, 15, 17);                                    // and its fist
+        sprout(r, 0, 154, 0, 16); sprout(r, -40, 56, 10, 12); sprout(r, 36, 60, 14, 10); sprout(r, 92, 62, 86, 9);
+        return { group: finish([-1.02, 0, .08]), height: 96 };
+      },
+      // The roofs of a drowned town.
+      city(r) {
+        const { put, sprout, finish } = plan();
+        put(unit.rocks[0], slate, 0, -4, 0, 200, 24, 160);
+        const towers = [];
+        for (let k = 0; k < 20; k++) {
+          const a = r() * TAU, d = Math.sqrt(r()) * 150, x = Math.cos(a) * d, z = Math.sin(a) * d * .78;
+          if (towers.some(t => Math.hypot(t[0] - x, t[2] - z) < 30)) continue;
+          const w = 15 + r() * 15, h = (60 + r() * 95) * (1.08 - d / 300), round = r() < .4, turn = r() * TAU;
+          put(round ? unit.column : unit.box, slate, x, 8, z, w, h, w, 0, turn);
+          let top = 8 + h;
+          if (r() < .45) { put(round ? unit.column : unit.box, slate, x, top, z, w * .64, h * .32, w * .64, 0, turn); top += h * .32; put(round ? unit.spire : unit.pyramid, roof, x, top, z, w * .8, w * .9, w * .8, 0, turn); }
+          else if (r() < .7) put(round ? unit.spire : unit.pyramid, roof, x, top, z, w * 1.15, w * (.8 + r() * .9), w * 1.15, 0, turn);
+          else { put(unit.box, slate, x, top, z, w * 1.14, 3, w * 1.14, 0, turn); if (r() < .6) sprout(r, x, top + 2, z, w * .45); }
+          towers.push([x, 8 + h, z, w]);
+        }
+        for (let k = 1; k < towers.length; k++) {
+          const a = towers[k], b = towers[k - 1], span = Math.hypot(b[0] - a[0], b[2] - a[2]);
+          if (span > 90 || r() < .5) continue;
+          put(unit.box, slate, (a[0] + b[0]) / 2, Math.min(a[1], b[1]) * .55, (a[2] + b[2]) / 2, span, 4, 6, 0, -Math.atan2(b[2] - a[2], b[0] - a[0]));
+        }
+        for (let k = 0; k < 10; k++) { const a = r() * TAU, d = 40 + r() * 140; sprout(r, Math.cos(a) * d, 6, Math.sin(a) * d * .78, 6 + r() * 8); }
+        return { group: finish(), height: 172 };
+      },
+      // What is left of something much bigger than the boat.
+      bones(r) {
+        const { put, sprout, finish } = plan();
+        const N = 46, bend = .8 + r() * .5, wave = r() * TAU;
+        const at = i => { const u = i / (N - 1); return [-290 + u * 580, Math.sin(u * 3.3 * bend + wave) * 62 * (.35 + u * .65)]; };
+        for (let i = 0; i < N; i++) {
+          const u = i / (N - 1), [x, z] = at(i), [nx, nz] = at(Math.min(N - 1, i + 1)), heading = Math.atan2(nz - z, nx - x);
+          const girth = Math.sin(Math.PI * clamp((u - .04) / .62, 0, 1)), R = 12 + girth * 46;
+          const fat = 5 + 8 * Math.sin(Math.PI * Math.min(1, u * 1.25 + .1));
+          put(unit.ball, bone, x, u < .7 ? R * .86 : 9, z, fat * 1.5, fat, fat * 1.2, 0, -heading);
+          if (u < .7) put(unit.box, bone, x, R * .86, z, fat * .5, fat * 1.9, fat * .5, 0, -heading);
+          if (u > .06 && u < .68 && i % 2 === 0 && r() > .1) put(unit.rib, bone, x, 0, z, R, R * .9, R, 0, Math.PI / 2 - heading, r() < .15 ? .5 : 0);
+        }
+        const [hx, hz] = at(0), [h2x, h2z] = at(2), face = Math.atan2(hz - h2z, hx - h2x);
+        const head = (dx, dy, dz) => [hx + Math.cos(face) * dx - Math.sin(face) * dz, dy, hz + Math.sin(face) * dx + Math.cos(face) * dz];
+        put(unit.rocks[1], bone, ...head(26, 20, 0), 46, 20, 30, 0, -face);
+        put(unit.spire, bone, ...head(52, 20, 0), 34, 76, 46, 0, -face, -Math.PI / 2);
+        put(unit.spire, bone, ...head(40, 6, 0), 16, 80, 38, 0, -face, -Math.PI / 2 - .1);
+        for (const side of [-1, 1]) {
+          put(unit.ball, hollow, ...head(34, 28, side * 15), 15, 12, 11);
+          put(unit.spire, bone, ...head(4, 26, side * 20), 10, 62, 10, 0, -face + side * .5, Math.PI / 2 + .35);
+        }
+        for (let k = 0; k < 5; k++) put(unit.spire, bone, ...head(52 + k * 13, 14, (k % 2 ? 1 : -1) * (15 - k * 2.4)), 4, 15, 4, Math.PI);
+        for (let k = 0; k < 10; k++) { const [x, z] = at(Math.floor(r() * N)); sprout(r, x + (r() - .5) * 110, 0, z + (r() - .5) * 110, 6 + r() * 8); }
+        return { group: finish(), height: 64 };
+      },
+      // A ship that went down a long time ago.
+      wreck(r) {
+        const { put, sprout, finish } = plan();
+        put(unit.box, timber, 0, 0, 0, 170, 6, 7);
+        for (let k = 0; k < 11; k++) {
+          const u = k / 10, R = 10 + Math.sin(Math.PI * u) * 22, x = -80 + u * 160;
+          if (r() < .14) continue;
+          put(unit.arch, timber, x, R + 2, 0, R, R, R, 0, Math.PI / 2, Math.PI);
+          if (k % 2 && r() < .7) put(unit.box, timber, x + 8, R * .6, R * .78, 34, 5, 1.6, .5);
+          if (k % 2 === 0 && r() < .5) put(unit.box, timber, x + 8, R * .6, -R * .78, 34, 5, 1.6, -.5);
+        }
+        put(unit.column, timber, -18, 4, 0, 5, 104, 5, .5, 0, .3);
+        put(unit.column, timber, 6, 54, 44, 3, 60, 3, 0, .3, Math.PI / 2);
+        put(unit.column, timber, 46, 4, 0, 4, 40, 4, -.2, 0, -.4);
+        put(unit.box, timber, 90, 4, 0, 30, 5, 5, 0, 0, .7);
+        for (let k = 0; k < 8; k++) sprout(r, -80 + r() * 160, 4 + r() * 12, (r() - .5) * 46, 5 + r() * 6);
+        return { group: finish([.32, 0, 0]), height: 70 };
+      },
+    };
+
+    const spread = { ring: 1.9, arch: 1.9, colossus: 2.3, city: 1.9, bones: 1.25, wreck: 1.7 };
+    const standing = new Map();
+    function keepLandmarks(state, ax, az) {
+      const live = new Set();
+      for (const mark of state.landmarks || []) {
+        if (Math.hypot(mark.x - ax, mark.y - az) > 1250 || !builders[mark.kind]) continue;
+        live.add(mark.id);
+        if (standing.has(mark.id)) continue;
+        const built = builders[mark.kind](seeded(mark.x, mark.y));
+        const floor = bedAt(mark.x, mark.y);
+        // In the shallows it stands on the bottom and is cut to fit; over deep water its top stays just under the keel
+        // and the rest of it goes down out of sight.
+        // It keeps its full spread either way: these are meant to be far bigger than the boat.
+        const wide = mark.scale * (spread[mark.kind] || 1.8);
+        const tall = Math.min(wide, (floor - 7) / built.height);
+        built.group.scale.set(wide, tall, wide);
+        built.group.position.set(mark.x, -Math.min(floor, built.height * tall + 11), mark.y);
+        built.group.rotation.y = -mark.angle;
+        scene.add(built.group);
+        standing.set(mark.id, built.group);
+      }
+      for (const [id, group] of standing) {
+        if (live.has(id)) continue;
+        scene.remove(group);
+        group.userData.own.forEach(geometry => geometry.dispose());
+        standing.delete(id);
+      }
+    }
+
+    // ---- birds: a skein of white cranes crossing over the water ----------------------------------------------------
+    const white = new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#6f7772', side: T.DoubleSide });
+    const ink = new T.MeshLambertMaterial({ color: '#15191c', side: T.DoubleSide });
+    const wingShape = new T.BufferGeometry();
+    wingShape.setAttribute('position', new T.Float32BufferAttribute([2.6, 0, 0, -3.2, 0, 0, -1.6, 0, 11, 2.6, 0, 0, -1.6, 0, 11, 1.4, 0, 12], 3));
+    wingShape.computeVertexNormals();
+    const tipShape = new T.BufferGeometry();
+    tipShape.setAttribute('position', new T.Float32BufferAttribute([-1.6, .05, 11, 1.4, .05, 12, -1.2, .05, 17.5, -1.6, .05, 11, -4.2, .05, 13.5, -1.2, .05, 17.5], 3));
+    tipShape.computeVertexNormals();
+    const flock = new T.Group();
+    const cranes = [];
+    for (let k = 0; k < 9; k++) {
+      const bird = new T.Group();
+      const body = new T.Mesh(unit.ball, white);
+      body.scale.set(13, 2.3, 2.7);
+      const neck = new T.Mesh(unit.ball, white);
+      neck.scale.set(9, 1.1, 1.1);
+      neck.position.set(9, .4, 0);
+      const legs = new T.Mesh(unit.ball, ink);
+      legs.scale.set(9, .6, .9);
+      legs.position.set(-9, -.3, 0);
+      const wings = [1, -1].map(side => {
+        const wing = new T.Group();
+        const feather = new T.Mesh(wingShape, white), tip = new T.Mesh(tipShape, ink);
+        feather.castShadow = tip.castShadow = true;
+        wing.add(feather, tip);
+        wing.scale.z = side;
+        bird.add(wing);
+        return wing;
+      });
+      body.castShadow = true;
+      bird.add(body, neck, legs);
+      const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
+      bird.position.set(-row * 26 + (k * 7.3 % 5), (k * 3.7) % 6, side * row * 21);
+      bird.userData = { wings, beat: k * 1.7 };
+      cranes.push(bird);
+      flock.add(bird);
+    }
+    flock.visible = false;
+    scene.add(flock);
+    let flight = null, nextFlight = 9;
+    function keepBirds(time, dt, ax, az) {
+      if (!flight && time > nextFlight) {
+        const heading = (Math.sin(time * 12.9898) * 43758.5453 % 1 + 1) % 1 * TAU;
+        const aside = ((Math.sin(time * 78.233) * 12543.21 % 1 + 1) % 1 - .5) * 260;
+        flight = { heading, x: ax - Math.cos(heading) * 820 - Math.sin(heading) * aside, z: az - 60 - Math.sin(heading) * 820 + Math.cos(heading) * aside, gone: 0, high: 62 + Math.abs(aside) * .1 };
+        flock.visible = true;
+      }
+      if (!flight) return;
+      flight.x += Math.cos(flight.heading) * 96 * dt;
+      flight.z += Math.sin(flight.heading) * 96 * dt;
+      flight.gone += dt;
+      flock.position.set(flight.x, flight.high, flight.z);
+      flock.rotation.y = -flight.heading;
+      for (const bird of cranes) {
+        const beat = Math.sin(time * 4.1 + bird.userData.beat);
+        bird.userData.wings[0].rotation.x = -beat * .62 - .08;
+        bird.userData.wings[1].rotation.x = beat * .62 + .08;
+        bird.position.y += Math.cos(time * 4.1 + bird.userData.beat) * dt * 2.2;
+      }
+      if (flight.gone > 18) { flight = null; flock.visible = false; nextFlight = time + 34 + (time * 7.1 % 38); }
+    }
+
+    // ---- shot, shell and the arms from below -------------------------------------------------------------------------
+    const pool = (n, make) => Array.from({ length: n }, () => { const mesh = make(); mesh.visible = false; scene.add(mesh); return mesh; });
+    const iron = new T.MeshLambertMaterial({ color: '#23282c' });
+    const balls = pool(14, () => { const m = new T.Mesh(unit.ball, iron); m.scale.setScalar(6); m.castShadow = true; return m; });
+    const flat = geometry => geometry.rotateX(-Math.PI / 2);
+    const ringShape = flat(new T.RingGeometry(.84, 1, 44)), discShape = flat(new T.CircleGeometry(1, 36));
+    const basic = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
+    const warnings = pool(14, () => { const m = new T.Mesh(ringShape, basic('#ffe2a8')); m.renderOrder = 7; return m; });
+    const shadows = pool(10, () => { const m = new T.Mesh(discShape, basic('#020b10')); m.renderOrder = 5; return m; });
+    const spouts = pool(12, () => new T.Mesh(unit.spire, basic('#f4fffb')));
+    const flashes = pool(6, () => new T.Mesh(unit.ball, basic('#ffc070')));
+    const plank = new T.MeshLambertMaterial({ color: '#8a6540' });
+    const planks = pool(16, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
+
+    const limbShape = (() => {
+      const curve = new T.CatmullRomCurve3([[0, -40, 0], [0, 0, 0], [5, 34, 0], [12, 62, 2], [8, 86, 5], [-8, 100, 7], [-24, 96, 8], [-30, 82, 8]].map(p => new T.Vector3(...p)));
+      const segments = 30, around = 8;
+      const tube = new T.TubeGeometry(curve, segments, 9, around, false);
+      const at = tube.attributes.position, centre = new T.Vector3();
+      for (let i = 0; i <= segments; i++) {
+        curve.getPointAt(i / segments, centre);
+        const taper = 1 - .86 * Math.pow(i / segments, 1.3);
+        for (let j = 0; j <= around; j++) {
+          const n = i * (around + 1) + j;
+          at.setXYZ(n, centre.x + (at.getX(n) - centre.x) * taper, centre.y + (at.getY(n) - centre.y) * taper, centre.z + (at.getZ(n) - centre.z) * taper);
+        }
+      }
+      tube.computeVertexNormals();
+      return tube;
+    })();
+    const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')) };
+    const limbs = pool(18, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
+    const strikes = [], splashes = [], bursts = [], debris = [];
+    let bubbleAt = 0;
+
+    const take = (list, busy) => list.find(mesh => !busy.some(item => item.mesh === mesh));
+    function splash(x, z, radius, tall) {
+      const mesh = take(spouts, splashes);
+      if (mesh) splashes.push({ mesh, x, z, radius, tall, age: 0 });
+      ripple(x, z, radius * 2.6, 1.5, .95);
+      ripple(x, z, radius * 1.4, 1.0, .9);
+    }
+    function scatter(x, z, count, spread) {
+      for (let k = 0; k < count; k++) {
+        const mesh = take(planks, debris);
+        if (!mesh) return;
+        const a = k * 2.4 + x, speed = spread * (.4 + (k * .37 % 1));
+        debris.push({ mesh, x, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, spin: (k % 2 ? 1 : -1) * (.6 + k * .13), turn: a, length: 9 + (k * 5 % 11), age: 0, life: 5 + (k % 3) });
+      }
+    }
+
+    function event(e) {
+      if (e.type === 'splash') {
+        if (e.kind === 'limb') {
+          const mesh = take(limbs, strikes);
+          if (mesh) { mesh.material = flesh[e.species] || flesh.knotmother; strikes.push({ mesh, x: e.x, z: e.y, age: 0, turn: (e.x * .37 + e.y * .11) % TAU }); }
+          splash(e.x, e.y, 20, 34);
+        } else {
+          splash(e.x, e.y, e.struck ? 15 : 9, e.struck ? 44 : 30);
+          if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
+        }
+      } else if (e.type === 'fire' || e.type === 'volley') {
+        const mesh = take(flashes, bursts);
+        if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true });
+        ripple(e.x, e.y, 34, .8, .7);
+      } else if (e.type === 'sunk') {
+        scatter(e.x, e.y, Math.min(12, 4 + Math.round((e.size || 60) / 30)), 26);
+        splash(e.x, e.y, 26, 50);
+      } else if (e.type === 'wreck') {
+        scatter(e.x, e.y, 9, 20);
+      } else if (e.type === 'slain') {
+        for (let k = 0; k < 5; k++) splash(e.x + Math.cos(k * 1.26) * 90, e.y + Math.sin(k * 1.26) * 70, 22, 46);
+      }
+    }
+
+    function keepShots(state, time, dt) {
+      let nBall = 0, nWarn = 0, nShadow = 0;
+      for (const shot of state.shots || []) {
+        const t = clamp(shot.age / shot.life, 0, 1);
+        if (shot.kind === 'limb') {
+          const mesh = shadows[nShadow++];
+          if (!mesh) continue;
+          mesh.visible = true;
+          mesh.position.set(shot.x, .5, shot.y);
+          mesh.scale.setScalar(shot.radius * (.35 + t * .75));
+          mesh.material.opacity = .15 + t * .6;
+          if (time > bubbleAt) ripple(shot.x + Math.sin(time * 31 + shot.id) * shot.radius * .5, shot.y + Math.cos(time * 23 + shot.id) * shot.radius * .5, 9, .7, .8);
+          continue;
+        }
+        const ball = balls[nBall++];
+        if (ball) {
+          const reach = Math.hypot(shot.x - shot.fromX, shot.y - shot.fromY);
+          ball.visible = true;
+          ball.scale.setScalar(shot.enemy ? 7 : 5.5);
+          ball.position.set(shot.fromX + (shot.x - shot.fromX) * t, 11 + Math.sin(Math.PI * t) * (26 + reach * (shot.enemy ? .2 : .07)) - t * 11, shot.fromY + (shot.y - shot.fromY) * t);
+        }
+        if (shot.enemy) {
+          const mesh = warnings[nWarn++];
+          if (!mesh) continue;
+          mesh.visible = true;
+          mesh.position.set(shot.x, .6, shot.y);
+          mesh.scale.setScalar(shot.radius * (1.5 - t * .5));
+          mesh.material.opacity = .25 + t * .65;
+        }
+      }
+      if (time > bubbleAt) bubbleAt = time + .16;
+      for (let i = nBall; i < balls.length; i++) balls[i].visible = false;
+      for (let i = nWarn; i < warnings.length; i++) warnings[i].visible = false;
+      for (let i = nShadow; i < shadows.length; i++) shadows[i].visible = false;
+
+      // An arm comes up through the surface where the shadow was, hangs there, curls, and goes back down.
+      for (let i = strikes.length - 1; i >= 0; i--) {
+        const strike = strikes[i];
+        strike.age += dt;
+        const t = strike.age;
+        if (t > 2.1) { strike.mesh.visible = false; strikes.splice(i, 1); continue; }
+        const up = t < .22 ? t / .22 : t > 1.5 ? 1 - (t - 1.5) / .6 : 1;
+        strike.mesh.visible = true;
+        strike.mesh.position.set(strike.x, -104 + 104 * (1 - (1 - up) ** 2), strike.z);
+        strike.mesh.rotation.set(Math.sin(time * 2.3 + strike.turn) * .12, strike.turn + Math.sin(time * 1.1) * .3, Math.sin(time * 1.7 + strike.turn) * .16 - (t > .3 ? Math.min(.5, (t - .3) * .9) : 0));
+        strike.mesh.scale.setScalar(1.15);
+      }
+      for (let i = splashes.length - 1; i >= 0; i--) {
+        const s = splashes[i];
+        s.age += dt;
+        const t = s.age / .75;
+        if (t >= 1) { s.mesh.visible = false; splashes.splice(i, 1); continue; }
+        s.mesh.visible = true;
+        s.mesh.position.set(s.x, 0, s.z);
+        s.mesh.scale.set(s.radius * (.6 + t * .9), s.tall * Math.sin(Math.PI * Math.min(1, t * 1.25)) + .01, s.radius * (.6 + t * .9));
+        s.mesh.material.opacity = .9 * (1 - t) ** .7;
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const burst = bursts[i];
+        burst.age += dt;
+        const t = burst.age / (burst.small ? .16 : .3);
+        if (t >= 1) { burst.mesh.visible = false; bursts.splice(i, 1); continue; }
+        burst.mesh.visible = true;
+        burst.mesh.position.set(burst.x, burst.small ? 14 : 10, burst.z);
+        burst.mesh.scale.setScalar((burst.small ? 9 : 22) * (.5 + t));
+        burst.mesh.material.opacity = (1 - t) * .95;
+      }
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const piece = debris[i];
+        piece.age += dt;
+        const t = piece.age / piece.life;
+        if (t >= 1) { piece.mesh.visible = false; debris.splice(i, 1); continue; }
+        const slow = Math.exp(-piece.age * 1.1);
+        piece.x += piece.vx * slow * dt;
+        piece.z += piece.vz * slow * dt;
+        piece.mesh.visible = true;
+        piece.mesh.position.set(piece.x, .4 + Math.sin(time * 2 + piece.turn) * .5 - Math.max(0, t - .6) * 30, piece.z);
+        piece.mesh.rotation.set(Math.sin(time * 1.3 + piece.turn) * .2, piece.turn + piece.spin * (1 - slow), Math.max(0, t - .6) * 1.6);
+        piece.mesh.scale.set(piece.length, 1.2, 3);
+      }
+    }
+
+    // ---- what is under the boat ---------------------------------------------------------------------------------------
+    // Awake, it keeps a ring of arms standing in the water around itself. Asleep, all it gives away is a few bubbles.
+    const arms = pool(7, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
+    let breathAt = 0, armsUp = 0;
+    function keepSleepers(state, speciesInfo, time, dt, ax, az) {
+      let awake = null;
+      for (const item of state.creatures) {
+        if (item.visible === false || !speciesInfo[item.species]?.boss || Math.hypot(item.x - ax, item.y - az) > 900) continue;
+        if (!item.asleep) { awake = item; continue; }
+        if (time > breathAt) {
+          const a = time * 3.7 % TAU, d = 20 + (time * 13.3 % 1) * item.size * .2;
+          ripple(item.x + Math.cos(a) * d, item.y + Math.sin(a) * d, 11, 2.4, .5);
+        }
+      }
+      if (time > breathAt) breathAt = time + 1.9;
+      armsUp += ((awake ? 1 : 0) - armsUp) * (1 - Math.exp(-dt * (awake ? .8 : 2.5)));
+      arms.forEach((arm, k) => {
+        if (!awake || armsUp < .02) { arm.visible = false; return; }
+        const a = k / arms.length * TAU + time * .11, d = awake.size * (.30 + .05 * Math.sin(k * 2.1));
+        arm.visible = true;
+        arm.material = flesh[awake.species] || flesh.knotmother;
+        arm.position.set(awake.x + Math.cos(a) * d, -112 + armsUp * (74 + Math.sin(time * .9 + k * 1.9) * 26), awake.y + Math.sin(a) * d * .8);
+        arm.rotation.set(Math.sin(time * .8 + k) * .22, -a + Math.PI + Math.sin(time * .5 + k * 1.3) * .5, Math.sin(time * 1.1 + k * 2.3) * .25);
+        arm.scale.setScalar(1.5 + (k % 3) * .25);
+      });
+    }
+
+    function update(state, speciesInfo, time, dt, ax, az) {
+      keepLandmarks(state, ax, az);
+      keepBirds(time, dt, ax, az);
+      keepShots(state, time, dt);
+      keepSleepers(state, speciesInfo, time, dt, ax, az);
+    }
+
+    return { update, event };
+  }
+
+  globalThis.HushScenery = { create };
+})();
 
 // PROTOTYPE - NOT FOR PRODUCTION
 // Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
@@ -5639,6 +6772,18 @@ three/build/three.module.js:
             vec3 mossTone = vec3(.05,.30,.20);
             vec3 siltTone = vec3(.04,.15,.13);
             diffuseColor.rgb = mix(mix(sandTone,mossTone,smoothstep(.34,.58,patchA)),siltTone,smoothstep(.50,.74,patchB)*.65);
+            // Sand lies combed into ripples; shell grit gathers in pale drifts; coralline crust blotches the open floor in
+            // rose and ochre; dark weed fills the hollows of the mossy ground.
+            float sandy = 1.-smoothstep(.34,.58,patchA);
+            float comb = sin(dot(vWp.xz,vec2(.31,.24)) + vnoise(vWp.xz*.018)*9. + vnoise(vWp.xz*.07)*2.);
+            diffuseColor.rgb *= 1. + comb*.11*sandy;
+            float grit = smoothstep(.78,.90,vnoise(vWp.xz*.95+3.))*smoothstep(.35,.6,vnoise(vWp.xz*.06+70.));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.88,.86,.76),grit*.6);
+            float crust = smoothstep(.60,.78,fbm2(vWp.xz*.027+120.));
+            vec3 crustTone = mix(vec3(.66,.34,.38),vec3(.74,.54,.24),vnoise(vWp.xz*.012+5.));
+            diffuseColor.rgb = mix(diffuseColor.rgb,crustTone*(.7+vnoise(vWp.xz*.3)*.5),crust*.6*sandy);
+            float weed = smoothstep(.55,.75,vnoise(vWp.xz*.16+33.))*smoothstep(.45,.7,patchA);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.02,.16,.10),weed*.55);
             diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}
           ${rock ? `{
             // Worn stone: mottled, seamed, furred with algae where it faces up underwater, sun-bleached above, dark where it is wet.
@@ -6309,6 +7454,9 @@ three/build/three.module.js:
     const islandRock = aquatic(new T.MeshLambertMaterial({ color: '#b3aa98' }), { rock: true });
     const islandMoss = aquatic(new T.MeshLambertMaterial({ color: '#6f9f42' }), { moss: true });
     const mossShapes = [2, 5, 9].map(tuftGeometry);
+    const canopy = ['#1f4f29', '#4a8833', '#9cc650'].map(color => aquatic(new T.MeshLambertMaterial({ color }), { moss: true }));
+    const islandTrunk = new T.MeshLambertMaterial({ color: '#6b4a2e' });
+    const trunkShape = new T.CylinderGeometry(.7, 1, 1, 6).translate(0, .5, 0);
     const islandSand = aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
     const islandShapes = [4, 5, 6].map(boulderGeometry);
     // Where the sea meets the island: a broken line of foam that creeps up the sand and slides back.
@@ -6394,6 +7542,29 @@ three/build/three.module.js:
           stone(k + j, x + Math.cos(b) * off, tall * (j ? .50 : .62), z + Math.sin(b) * off, s, s * .52, s * .9, r2 * TAU + j, islandMoss);
         }
       }
+      // A grove on anything big enough to hold soil: dark crowns underneath, lit crowns on the sunward side.
+      if (island.size > 96) {
+        const trees = 2 + Math.floor(island.size / 40);
+        for (let k = 0; k < trees; k++) {
+          const r1 = randomAt(island.x - k * 11, island.y + k * 5), r2 = randomAt(island.y - k * 3, island.x + k * 13);
+          const a = r1 * TAU * 3, d = reach * (.06 + r2 * .5);
+          const x = Math.cos(a) * d, z = Math.sin(a) * d;
+          const crown = 8 + r1 * 8 + reach * .07, tall = 12 + reach * .5 * (1 - d / reach) + r2 * 10;
+          const trunk = new T.Mesh(trunkShape, islandTrunk);
+          trunk.position.set(x, 0, z);
+          trunk.scale.set(1.5 + crown * .08, tall, 1.5 + crown * .08);
+          trunk.castShadow = true;
+          group.add(trunk);
+          [[0, 0, 0, 1, 0], [.34, .30, -.26, .74, 1], [.52, .54, -.42, .46, 2]].forEach(([ox, oy, oz, s, tone], j) => {
+            const leaf = new T.Mesh(mossShapes[(k + j) % 3], canopy[tone]);
+            leaf.position.set(x + ox * crown, tall + oy * crown - crown * .2, z + oz * crown);
+            leaf.scale.set(crown * s, crown * s * .62, crown * s * .92);
+            leaf.rotation.y = r2 * TAU + j;
+            leaf.castShadow = leaf.receiveShadow = true;
+            group.add(leaf);
+          });
+        }
+      }
       // Stones that have rolled down to the waterline break up the shore.
       for (let k = 0; k < 9; k++) {
         const r1 = randomAt(island.y - k * 3, island.x + k), r2 = randomAt(island.x - k, island.y + k * 5);
@@ -6450,8 +7621,9 @@ three/build/three.module.js:
       mast.visible = false;
       skiff.group.add(mast);
     }
-    const launcher = new T.Mesh(new T.BoxGeometry(14, 3, 4), new T.MeshLambertMaterial({ color: '#46565a' }));
-    launcher.position.set(27, 13, 0);
+    const launcher = new T.Mesh(new T.CylinderGeometry(1.5, 2.1, 13, 8).rotateZ(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#30383b' }));
+    launcher.position.set(27, 12.5, 0);
+    launcher.rotation.z = .16;
     launcher.visible = false;
     skiff.group.add(launcher);
 
@@ -6617,9 +7789,9 @@ three/build/three.module.js:
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -6654,7 +7826,8 @@ three/build/three.module.js:
           color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,uHue*.05,rim*.46);
+          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.74,.80),uDread*.45)*(1.-uDread*.22);
+          color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
         }`,
@@ -6773,13 +7946,15 @@ three/build/three.module.js:
       wakeInk.needsUpdate = true;
     }
     const pendingEvents = [];
+    const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple });
+    let dread = 0;
     const labels = [];
     const projector = new T.Vector3();
     const ray = new T.Raycaster();
     const surface = new T.Plane(new T.Vector3(0, 1, 0), 0);
     const hit = new T.Vector3();
 
-    const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil'];
+    const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil', 'knotmother', 'palechoir'];
     const ready = Promise.all(immediate.filter(key => sourceArt[key])
       .map(key => loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {})));
 
@@ -6814,6 +7989,9 @@ three/build/three.module.js:
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
+      if (e.type === 'adrift') flashDark = 1;
+      if (e.type === 'boss') shake = 7;
+      extras?.event(e);
     }
 
     // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
@@ -6824,7 +8002,7 @@ three/build/three.module.js:
       const turn = (time / period + seed * 7) % 1;
       const showing = size > 300 ? .30 : .34;
       const t = clamp((turn - (1 - showing)) / showing, 0, 1);
-      let up = Math.sin(Math.PI * t) ** .8;
+      let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
       if (entity === state.tow || entity.id === 'tamed') up = Math.max(up, .8);
@@ -6836,6 +8014,7 @@ three/build/three.module.js:
       else if (habit === 'ray') { hidden = floor - 5; shallow = Math.max(6, floor * .35); }
       else if (habit === 'jelly') { hidden = Math.min(floor - 4, 44); shallow = 4; }
       if (size > 300) { hidden = 100 + size * .05; shallow = 15 + size * .02; }
+      if (speciesInfo()[entity.species]?.boss) { hidden = 205; shallow = 30; }
       hidden = Math.max(shallow + 4, hidden);
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }
@@ -6898,7 +8077,27 @@ three/build/three.module.js:
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       mast.visible = Boolean(state.gear.sail);
-      launcher.visible = Boolean(state.gear.harpoon);
+      launcher.visible = Boolean(state.gear.cannon);
+      if (state.sinking) {
+        // Going down: she rolls onto her side, lifts her bow and slides under.
+        const t = clamp(1 - state.wrecked / 4.4, 0, 1);
+        skiff.group.position.y -= t * t * 52;
+        skiff.group.rotation.x += Math.min(1.3, t * 2.2);
+        skiff.group.rotation.z += t * .55;
+        if (t > .55) flashDark = Math.max(flashDark, (t - .55) / .45);
+        if (time > wakeAt) { wakeAt = time + .35; ripple(b.x, b.y, 40 + t * 40, 1.6, .9); }
+      }
+      {
+        let goal = state.sinking ? .7 : 0;
+        for (const e of state.creatures) {
+          if (e.visible === false || !speciesInfo()[e.species]?.boss) continue;
+          const range = Math.hypot(e.x - b.x, e.y - b.y);
+          goal = Math.max(goal, e.asleep ? .5 * clamp(1 - range / 420, 0, 1) : clamp(1.3 - range / 700, 0, 1));
+        }
+        dread += (goal - dread) * (1 - Math.exp(-dt * .9));
+        paint.uniforms.uDread.value = dread;
+      }
+      extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ);
       const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
       const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
       rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
@@ -7030,22 +8229,32 @@ three/build/three.module.js:
       if (state.tow) all.push(state.tow);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
-        if (e.species === 'raider') {
+        if (speciesInfo()[e.species]?.hostile) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft) {
-            craft = buildBoat(parts, { hull: '#4a4038', deck: '#6b5a48', trim: '#2c2c30', crew: false }).group;
-            const sailShape = new T.BufferGeometry();
-            sailShape.setAttribute('position', new T.Float32BufferAttribute([4, 46, 0, 4, 12, 0, -24, 13, 5], 3));
-            sailShape.computeVertexNormals();
-            craft.add(new T.Mesh(sailShape, new T.MeshLambertMaterial({ color: '#3e454d', side: T.DoubleSide })));
+            const grand = e.species === 'flagship', captain = e.species === 'corsair';
+            craft = buildBoat(parts, { hull: grand ? '#25201f' : '#4a4038', deck: '#6b5a48', trim: grand || captain ? '#8f2a22' : '#2c2c30', crew: false }).group;
+            const cloth = new T.MeshLambertMaterial({ color: grand ? '#17191d' : captain ? '#8f2a22' : '#3e454d', side: T.DoubleSide });
+            const spar = new T.MeshLambertMaterial({ color: '#3a2f27' });
+            for (const x of grand ? [-18, 4, 24] : [4]) {
+              const tall = grand && x === 4 ? 56 : 46;
+              const sailShape = new T.BufferGeometry();
+              sailShape.setAttribute('position', new T.Float32BufferAttribute([x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, 5, x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, -5], 3));
+              sailShape.computeVertexNormals();
+              const sail = new T.Mesh(sailShape, cloth);
+              const pole = new T.Mesh(new T.CylinderGeometry(.8, 1, tall, 6), spar);
+              pole.position.set(x, tall / 2 + 4, 0);
+              sail.castShadow = pole.castShadow = true;
+              craft.add(sail, pole);
+            }
             scene.add(craft);
             raiders.set(e.id, craft);
           }
-          const scale = e.size / 77;
-          craft.scale.setScalar(scale);
-          craft.position.set(e.x, 0, e.y);
-          craft.rotation.y = -e.angle;
+          craft.scale.setScalar(e.size / 77);
+          craft.rotation.order = 'YXZ';
+          craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
+          craft.rotation.set(Math.sin(time * 1.1 + (e.phase || 0)) * .06, -e.angle, Math.sin(time * .8 + (e.phase || 0)) * .03);
           continue;
         }
         const floor = bedAt(e.x, e.y);
@@ -7103,7 +8312,7 @@ three/build/three.module.js:
         const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
         if (target) {
           const known = state.known?.[target.species];
-          const name = target.species === 'raider' ? 'Raider' : known ? speciesInfo()[target.species]?.name : '?';
+          const name = speciesInfo()[target.species]?.hostile ? speciesInfo()[target.species].name : known ? speciesInfo()[target.species]?.name : '?';
           if (name) labels.push([target.x, 30, target.y - Math.min(60, target.size * .2), name, '#eae4c5']);
         }
       }
@@ -7277,9 +8486,9 @@ three/build/three.module.js:
       if (!e) return;
       if (e.type === "catch") {
         takeCatch(e.species);
-      } else if (!["cast", "bite", "tug", "passive"].includes(e.type)) {
-        const danger = ["damage", "escape", "wreck", "boss"].includes(e.type);
-        const good = ["harvest", "tame", "discovery", "purchase", "dock"].includes(e.type);
+      } else if (e.message && !["cast", "bite", "tug", "passive"].includes(e.type)) {
+        const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
+        const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain"].includes(e.type);
         toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
       }
     }
@@ -7318,14 +8527,14 @@ three/build/three.module.js:
       dockButton.classList.toggle("hud-at-port", w.atPort());
       el("hud-boss").hidden = !s.boss?.active;
       if (s.boss?.active) {
-        el("hud-boss-name").textContent = catalog().species.drowncoil.name;
+        el("hud-boss-name").textContent = catalog().species[s.boss.species]?.name || "";
         el("hud-boss-meter").style.transform = "scaleX(" + clamp(s.boss.health / s.boss.maxHealth, 0, 1) + ")";
       }
 
       if (s.line?.phase === "bite") showPrompt("A bite! Click to hook", "spark", "hud-biting");
       else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
-      else if (s.boss?.active && s.gear.harpoon > 0) showPrompt("Press H to harpoon", "harpoon", "hud-danger");
-      else if (s.boss?.active) showPrompt("Paddle back to calmer water", "wave", "hud-danger");
+      else if (s.sinking) showPrompt("The boat is going down", "wave", "hud-danger");
+      else if (s.boss?.active || s.shots?.some((shot) => shot.enemy)) showPrompt("Hold right mouse and click to fire · keep moving", "harpoon", "hud-danger");
       else if (s.line) showPrompt("Watch the float", "hook");
       else if (s.blocked) showPrompt("The current here is too strong for this hull", "lock");
       else if (w.atPort()) showPrompt("Open the outfitter with O", "anchor");
@@ -7554,7 +8763,7 @@ three/build/three.module.js:
         const description = next?.description || item.description;
         return row(label, [description, next && price(next.cost)].filter(Boolean).join(" · "),
           button(next ? "Fit" : "Fitted", "buyGear", id,
-            { disabled: !next || !atPort || !affordability(next.cost, s) || (id === "harpoon" && !s.gear.keel) }));
+            { disabled: !next || !atPort || !affordability(next.cost, s) }));
       }).join("");
       return html;
     }
@@ -7693,7 +8902,7 @@ three/build/three.module.js:
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
         definition("Click / Space", "Cast, then hook the fish when the float tugs") + definition("Scroll", "Raise or lower the line") +
         definition("Hold RMB / Q", "Quick tackle / open tackle") + definition("I / O", "Cargo hold / outfitter") +
-        definition("J", "Field journal") + definition("H", "Harpoon an active threat with the right gear") +
+        definition("J", "Field journal") + definition("Hold RMB + Click / F", "Fire the ship's gun where the cursor is") +
         definition("V", "Switch art style") + definition("Esc", "Close a panel or reel in") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
@@ -7849,9 +9058,6 @@ three/build/three.module.js:
       }));
       radialChoices.push({ label: "Switch rod", detail: gear.rod.levels[s.equippedRod - 1]?.name || "",
         action: "equipRod", id: nextRod, disabled: s.gear.rod < 2 });
-      if (s.gear.harpoon) radialChoices.push({
-        label: "Harpoon", detail: "H", action: "harpoon", id: "", disabled: !s.boss?.active
-      });
       el("hud-radial-items").innerHTML = radialChoices.map((choice, index) => {
         const angle = -Math.PI / 2 + Math.PI * 2 * index / radialChoices.length;
         choice.angle = angle;
@@ -7912,10 +9118,6 @@ three/build/three.module.js:
       if (hotkeys[key]) return open(hotkeys[key]);
       if (key === "v") {
         changeStyle(currentStyle === "pastel" ? "flat" : "pastel");
-        return true;
-      }
-      if (key === "h" && !dialog.open) {
-        action("harpoon", "");
         return true;
       }
       return false;
@@ -8083,7 +9285,10 @@ three/build/three.module.js:
       catch:[[440,402,.31,.18],[659,632,.38,.12]], escape:[[293,102,.23,.09]],
       damage:[[102,53,.47,.24]], purchase:[[393,360,.21,.13],[587,563,.27,.095]],
       tame:[[392,370,.31,.11],[523,496,.42,.09]], harpoon:[[148,73,.25,.17]],
-      wreck:[[92,41,.62,.23]],
+      wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
+      fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
+      sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
+      omen:[[82,73,1.8,.13],[55,52,2.2,.11]], slain:[[62,30,2.0,.28],[392,196,1.3,.10]], adrift:[[330,392,.6,.09],[440,494,.8,.07]],
     };
     const notes = palettes[event.type];
     if (!notes) return;
@@ -8107,7 +9312,7 @@ three/build/three.module.js:
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -8123,6 +9328,7 @@ three/build/three.module.js:
     save();
   }
 
+  let fired = false;
   function resetInput() {
     held.clear();
     rightDown = false;
@@ -8140,14 +9346,29 @@ three/build/three.module.js:
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } });
   document.addEventListener('pointerdown', unlockAudio, {capture:true});
   canvas.addEventListener('contextmenu', event => event.preventDefault());
+  // The ship's gun: with the right button held, a left click fires at the cursor. (A second button going down while one is
+  // already held does not raise pointerdown, so this listens for the mouse event.)
+  canvas.addEventListener('mousedown', event => {
+    if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
+    event.preventDefault();
+    if (hud.radialActive()) hud.setRadial(false);
+    if (hud.isBlocking()) return;
+    fired = true;
+    const at = renderer.point(event.clientX, event.clientY);
+    world.fire(at.x, at.y);
+  });
   canvas.addEventListener('pointerdown', event => {
     if (!ready || (event.button !== 0 && event.button !== 2) || hud.isBlocking()) return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
     if (event.button === 2) {
       rightDown = true;
-      hud.setRadial(true, event.clientX, event.clientY);
-    } else if (world.state.line) world.fish();
+      // In a fight the right button only aims the gun: the tackle wheel would stop the clock.
+      const state = world.state;
+      fired = Boolean(state.boss?.active) || state.shots.some(shot => shot.enemy) || state.creatures.some(item => item.alert && item.visible);
+      if (!fired) hud.setRadial(true, event.clientX, event.clientY);
+    } else if (rightDown) return;
+    else if (world.state.line) world.fish();
     else {
       const at = renderer.point(event.clientX, event.clientY);
       world.cast(at.x, at.y);
@@ -8160,7 +9381,8 @@ three/build/three.module.js:
   window.addEventListener('pointerup', event => {
     if (!rightDown || event.button !== 2) return;
     rightDown = false;
-    hud.commitRadial(event.clientX, event.clientY);
+    if (fired) { if (hud.radialActive()) hud.setRadial(false); }
+    else hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
   canvas.addEventListener('wheel', event => {
@@ -8176,6 +9398,13 @@ three/build/three.module.js:
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
+    }
+    if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
+      event.preventDefault();
+      const {x, y, angle} = world.state.boat;
+      const at = currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 220, y: y + Math.sin(angle) * 220};
+      world.fire(at.x, at.y);
+      return;
     }
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();

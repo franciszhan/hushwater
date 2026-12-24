@@ -89,7 +89,10 @@
       catch:[[440,402,.31,.18],[659,632,.38,.12]], escape:[[293,102,.23,.09]],
       damage:[[102,53,.47,.24]], purchase:[[393,360,.21,.13],[587,563,.27,.095]],
       tame:[[392,370,.31,.11],[523,496,.42,.09]], harpoon:[[148,73,.25,.17]],
-      wreck:[[92,41,.62,.23]],
+      wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
+      fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
+      sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
+      omen:[[82,73,1.8,.13],[55,52,2.2,.11]], slain:[[62,30,2.0,.28],[392,196,1.3,.10]], adrift:[[330,392,.6,.09],[440,494,.8,.07]],
     };
     const notes = palettes[event.type];
     if (!notes) return;
@@ -113,7 +116,7 @@
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -129,6 +132,7 @@
     save();
   }
 
+  let fired = false;
   function resetInput() {
     held.clear();
     rightDown = false;
@@ -146,14 +150,29 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } });
   document.addEventListener('pointerdown', unlockAudio, {capture:true});
   canvas.addEventListener('contextmenu', event => event.preventDefault());
+  // The ship's gun: with the right button held, a left click fires at the cursor. (A second button going down while one is
+  // already held does not raise pointerdown, so this listens for the mouse event.)
+  canvas.addEventListener('mousedown', event => {
+    if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
+    event.preventDefault();
+    if (hud.radialActive()) hud.setRadial(false);
+    if (hud.isBlocking()) return;
+    fired = true;
+    const at = renderer.point(event.clientX, event.clientY);
+    world.fire(at.x, at.y);
+  });
   canvas.addEventListener('pointerdown', event => {
     if (!ready || (event.button !== 0 && event.button !== 2) || hud.isBlocking()) return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
     if (event.button === 2) {
       rightDown = true;
-      hud.setRadial(true, event.clientX, event.clientY);
-    } else if (world.state.line) world.fish();
+      // In a fight the right button only aims the gun: the tackle wheel would stop the clock.
+      const state = world.state;
+      fired = Boolean(state.boss?.active) || state.shots.some(shot => shot.enemy) || state.creatures.some(item => item.alert && item.visible);
+      if (!fired) hud.setRadial(true, event.clientX, event.clientY);
+    } else if (rightDown) return;
+    else if (world.state.line) world.fish();
     else {
       const at = renderer.point(event.clientX, event.clientY);
       world.cast(at.x, at.y);
@@ -166,7 +185,8 @@
   window.addEventListener('pointerup', event => {
     if (!rightDown || event.button !== 2) return;
     rightDown = false;
-    hud.commitRadial(event.clientX, event.clientY);
+    if (fired) { if (hud.radialActive()) hud.setRadial(false); }
+    else hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
   canvas.addEventListener('wheel', event => {
@@ -182,6 +202,13 @@
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
+    }
+    if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
+      event.preventDefault();
+      const {x, y, angle} = world.state.boat;
+      const at = currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 220, y: y + Math.sin(angle) * 220};
+      world.fire(at.x, at.y);
+      return;
     }
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();

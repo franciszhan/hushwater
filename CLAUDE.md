@@ -51,6 +51,10 @@ git push -u origin 3d-rebuild
 - `src/hud.js`, `hud.html`, `hud.css`: the DOM interface.
 - `src/main.js`: input, game loop, audio, saving.
 - `src/creature-catalog.js`: the 50 catalogue species.
+- `src/legends.js`: twelve one-of-a-kind legend creatures and two boss portraits. Their posters are painted on a
+  canvas at load time and added to `HushAssets`, so they need no image files. `docs/bestiary.md` explains the sources.
+- `src/scenery3d.js`: ruins on the sea floor, the crane flock, cannon shot and shell, boss arms, wreck debris.
+  The renderer hands it a small kit (`aquatic`, `boulderGeometry`, `tuftGeometry`, `bedAt`, `ripple`).
 - `src/render.js`, `src/water-effects.js`: the old 2D renderer. Unused by the build now; kept for reference.
 - `assets/`: painted sprites. `assets/creatures/*.webp` are the creature posters the 3D bodies are made from.
   `assets/motion/` holds the old flipbook atlases, which the 3D renderer no longer uses.
@@ -78,6 +82,19 @@ git push -u origin 3d-rebuild
   boat goes, toward the last open water. Islands are the only solid thing and the hull slides along them.
 - Creatures over size 150 spawn only in `current` and `trench` water. The first giant moved out of the home shallows.
 - The radar and region banner are hidden in CSS. A small anchor at the screen edge points to the home dock.
+- Life roams and reacts (`moveEntity`): everything wanders its own patch; skittish fish dart off; elusive (rare) ones dive
+  and outrun a hull that comes at them faster than a drift. Surfacing is now a world value (`item.shown`), and only
+  what has come up can be hooked (`catchable`). Small common fish are up most of the time.
+- Ship's gun (`gear.cannon`, `weapon`, `fire`): hold right mouse and left click, or press F. Four levels bought with
+  plates, pearls and pirate salvage; the last one fires by itself. All projectiles live in `state.shots`.
+- Pirates (`prowl`): raiders ram; the Corsair Cutter (mini-boss) circles and shells; the flagship The Gallows Tide
+  sails with a cutter and four raiders. Sinking them gives salvage and crowns.
+- Sleepers (`lurk`, `provoke`): every two-by-two block of chunks that has trench water holds one hidden boss
+  (Knotmother, Pale Choir or Drowncoil). A cast wakes it; the gun fights it; it goes back to sleep if you leave.
+- Landmarks (`state.landmarks`): standing stones, colonnades, a fallen colossus, drowned towns, leviathan bones,
+  shipwrecks. No collision. A legend creature often keeps to one. Each legend can be caught once per voyage.
+- Shipwreck: at zero hull the boat sinks for a few seconds (`state.sinking`), then `washUp` puts it somewhere else
+  in open water with a whole hull. Nothing is taken.
 
 ## Direction the user has asked for
 
@@ -94,10 +111,11 @@ git push -u origin 3d-rebuild
 
 - Frame rate has only been measured on a Radeon VII (steady 60 fps). Weaker GPUs are untested. The paint filter (64 taps
   per pixel) and shadows are the likely costs; add a quality setting if it stutters.
-- The seabed between the boulders is still plainer than the reference.
 - Creature bodies are reliefs: flat underneath, and limbs do not articulate.
-- You can still hook a creature while it is hidden. Tying the catch to the moment it surfaces is a rules change
-  that has not been made (`chooseTarget` / `cast` in `world.js`).
+- Combat balance is a first guess. Enemy damage, gun costs and boss health have had one short play-test each.
+- Ruins are squashed in height to fit shallow water, so towers there are squat. They have no collision.
+- Holding the right mouse button outside a fight still opens the tackle wheel, which pauses the world.
+- Old saves keep working but lose the Harpoon Rig (replaced by the ship's gun, which everyone starts with).
 - Deep water with a hidden giant, the tea-stained and violet waters, and the push-back current have not been
   checked on screen, only in code or rule simulation.
 - `README.md` still describes the 2D game and its controls (WASD still sails; V toggles a low-res mode).

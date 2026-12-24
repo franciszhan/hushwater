@@ -108,6 +108,18 @@
             vec3 mossTone = vec3(.05,.30,.20);
             vec3 siltTone = vec3(.04,.15,.13);
             diffuseColor.rgb = mix(mix(sandTone,mossTone,smoothstep(.34,.58,patchA)),siltTone,smoothstep(.50,.74,patchB)*.65);
+            // Sand lies combed into ripples; shell grit gathers in pale drifts; coralline crust blotches the open floor in
+            // rose and ochre; dark weed fills the hollows of the mossy ground.
+            float sandy = 1.-smoothstep(.34,.58,patchA);
+            float comb = sin(dot(vWp.xz,vec2(.31,.24)) + vnoise(vWp.xz*.018)*9. + vnoise(vWp.xz*.07)*2.);
+            diffuseColor.rgb *= 1. + comb*.11*sandy;
+            float grit = smoothstep(.78,.90,vnoise(vWp.xz*.95+3.))*smoothstep(.35,.6,vnoise(vWp.xz*.06+70.));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.88,.86,.76),grit*.6);
+            float crust = smoothstep(.60,.78,fbm2(vWp.xz*.027+120.));
+            vec3 crustTone = mix(vec3(.66,.34,.38),vec3(.74,.54,.24),vnoise(vWp.xz*.012+5.));
+            diffuseColor.rgb = mix(diffuseColor.rgb,crustTone*(.7+vnoise(vWp.xz*.3)*.5),crust*.6*sandy);
+            float weed = smoothstep(.55,.75,vnoise(vWp.xz*.16+33.))*smoothstep(.45,.7,patchA);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.02,.16,.10),weed*.55);
             diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}
           ${rock ? `{
             // Worn stone: mottled, seamed, furred with algae where it faces up underwater, sun-bleached above, dark where it is wet.
@@ -778,6 +790,9 @@
     const islandRock = aquatic(new T.MeshLambertMaterial({ color: '#b3aa98' }), { rock: true });
     const islandMoss = aquatic(new T.MeshLambertMaterial({ color: '#6f9f42' }), { moss: true });
     const mossShapes = [2, 5, 9].map(tuftGeometry);
+    const canopy = ['#1f4f29', '#4a8833', '#9cc650'].map(color => aquatic(new T.MeshLambertMaterial({ color }), { moss: true }));
+    const islandTrunk = new T.MeshLambertMaterial({ color: '#6b4a2e' });
+    const trunkShape = new T.CylinderGeometry(.7, 1, 1, 6).translate(0, .5, 0);
     const islandSand = aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }));
     const islandShapes = [4, 5, 6].map(boulderGeometry);
     // Where the sea meets the island: a broken line of foam that creeps up the sand and slides back.
@@ -863,6 +878,29 @@
           stone(k + j, x + Math.cos(b) * off, tall * (j ? .50 : .62), z + Math.sin(b) * off, s, s * .52, s * .9, r2 * TAU + j, islandMoss);
         }
       }
+      // A grove on anything big enough to hold soil: dark crowns underneath, lit crowns on the sunward side.
+      if (island.size > 96) {
+        const trees = 2 + Math.floor(island.size / 40);
+        for (let k = 0; k < trees; k++) {
+          const r1 = randomAt(island.x - k * 11, island.y + k * 5), r2 = randomAt(island.y - k * 3, island.x + k * 13);
+          const a = r1 * TAU * 3, d = reach * (.06 + r2 * .5);
+          const x = Math.cos(a) * d, z = Math.sin(a) * d;
+          const crown = 8 + r1 * 8 + reach * .07, tall = 12 + reach * .5 * (1 - d / reach) + r2 * 10;
+          const trunk = new T.Mesh(trunkShape, islandTrunk);
+          trunk.position.set(x, 0, z);
+          trunk.scale.set(1.5 + crown * .08, tall, 1.5 + crown * .08);
+          trunk.castShadow = true;
+          group.add(trunk);
+          [[0, 0, 0, 1, 0], [.34, .30, -.26, .74, 1], [.52, .54, -.42, .46, 2]].forEach(([ox, oy, oz, s, tone], j) => {
+            const leaf = new T.Mesh(mossShapes[(k + j) % 3], canopy[tone]);
+            leaf.position.set(x + ox * crown, tall + oy * crown - crown * .2, z + oz * crown);
+            leaf.scale.set(crown * s, crown * s * .62, crown * s * .92);
+            leaf.rotation.y = r2 * TAU + j;
+            leaf.castShadow = leaf.receiveShadow = true;
+            group.add(leaf);
+          });
+        }
+      }
       // Stones that have rolled down to the waterline break up the shore.
       for (let k = 0; k < 9; k++) {
         const r1 = randomAt(island.y - k * 3, island.x + k), r2 = randomAt(island.x - k, island.y + k * 5);
@@ -919,8 +957,9 @@
       mast.visible = false;
       skiff.group.add(mast);
     }
-    const launcher = new T.Mesh(new T.BoxGeometry(14, 3, 4), new T.MeshLambertMaterial({ color: '#46565a' }));
-    launcher.position.set(27, 13, 0);
+    const launcher = new T.Mesh(new T.CylinderGeometry(1.5, 2.1, 13, 8).rotateZ(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#30383b' }));
+    launcher.position.set(27, 12.5, 0);
+    launcher.rotation.z = .16;
     launcher.visible = false;
     skiff.group.add(launcher);
 
@@ -1086,9 +1125,9 @@
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -1123,7 +1162,8 @@
           color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,uHue*.05,rim*.46);
+          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.74,.80),uDread*.45)*(1.-uDread*.22);
+          color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
         }`,
@@ -1242,13 +1282,15 @@
       wakeInk.needsUpdate = true;
     }
     const pendingEvents = [];
+    const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple });
+    let dread = 0;
     const labels = [];
     const projector = new T.Vector3();
     const ray = new T.Raycaster();
     const surface = new T.Plane(new T.Vector3(0, 1, 0), 0);
     const hit = new T.Vector3();
 
-    const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil'];
+    const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil', 'knotmother', 'palechoir'];
     const ready = Promise.all(immediate.filter(key => sourceArt[key])
       .map(key => loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {})));
 
@@ -1283,6 +1325,9 @@
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
+      if (e.type === 'adrift') flashDark = 1;
+      if (e.type === 'boss') shake = 7;
+      extras?.event(e);
     }
 
     // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
@@ -1293,7 +1338,7 @@
       const turn = (time / period + seed * 7) % 1;
       const showing = size > 300 ? .30 : .34;
       const t = clamp((turn - (1 - showing)) / showing, 0, 1);
-      let up = Math.sin(Math.PI * t) ** .8;
+      let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
       if (entity === state.tow || entity.id === 'tamed') up = Math.max(up, .8);
@@ -1305,6 +1350,7 @@
       else if (habit === 'ray') { hidden = floor - 5; shallow = Math.max(6, floor * .35); }
       else if (habit === 'jelly') { hidden = Math.min(floor - 4, 44); shallow = 4; }
       if (size > 300) { hidden = 100 + size * .05; shallow = 15 + size * .02; }
+      if (speciesInfo()[entity.species]?.boss) { hidden = 205; shallow = 30; }
       hidden = Math.max(shallow + 4, hidden);
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }
@@ -1367,7 +1413,27 @@
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       mast.visible = Boolean(state.gear.sail);
-      launcher.visible = Boolean(state.gear.harpoon);
+      launcher.visible = Boolean(state.gear.cannon);
+      if (state.sinking) {
+        // Going down: she rolls onto her side, lifts her bow and slides under.
+        const t = clamp(1 - state.wrecked / 4.4, 0, 1);
+        skiff.group.position.y -= t * t * 52;
+        skiff.group.rotation.x += Math.min(1.3, t * 2.2);
+        skiff.group.rotation.z += t * .55;
+        if (t > .55) flashDark = Math.max(flashDark, (t - .55) / .45);
+        if (time > wakeAt) { wakeAt = time + .35; ripple(b.x, b.y, 40 + t * 40, 1.6, .9); }
+      }
+      {
+        let goal = state.sinking ? .7 : 0;
+        for (const e of state.creatures) {
+          if (e.visible === false || !speciesInfo()[e.species]?.boss) continue;
+          const range = Math.hypot(e.x - b.x, e.y - b.y);
+          goal = Math.max(goal, e.asleep ? .5 * clamp(1 - range / 420, 0, 1) : clamp(1.3 - range / 700, 0, 1));
+        }
+        dread += (goal - dread) * (1 - Math.exp(-dt * .9));
+        paint.uniforms.uDread.value = dread;
+      }
+      extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ);
       const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
       const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
       rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
@@ -1499,22 +1565,32 @@
       if (state.tow) all.push(state.tow);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
-        if (e.species === 'raider') {
+        if (speciesInfo()[e.species]?.hostile) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft) {
-            craft = buildBoat(parts, { hull: '#4a4038', deck: '#6b5a48', trim: '#2c2c30', crew: false }).group;
-            const sailShape = new T.BufferGeometry();
-            sailShape.setAttribute('position', new T.Float32BufferAttribute([4, 46, 0, 4, 12, 0, -24, 13, 5], 3));
-            sailShape.computeVertexNormals();
-            craft.add(new T.Mesh(sailShape, new T.MeshLambertMaterial({ color: '#3e454d', side: T.DoubleSide })));
+            const grand = e.species === 'flagship', captain = e.species === 'corsair';
+            craft = buildBoat(parts, { hull: grand ? '#25201f' : '#4a4038', deck: '#6b5a48', trim: grand || captain ? '#8f2a22' : '#2c2c30', crew: false }).group;
+            const cloth = new T.MeshLambertMaterial({ color: grand ? '#17191d' : captain ? '#8f2a22' : '#3e454d', side: T.DoubleSide });
+            const spar = new T.MeshLambertMaterial({ color: '#3a2f27' });
+            for (const x of grand ? [-18, 4, 24] : [4]) {
+              const tall = grand && x === 4 ? 56 : 46;
+              const sailShape = new T.BufferGeometry();
+              sailShape.setAttribute('position', new T.Float32BufferAttribute([x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, 5, x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, -5], 3));
+              sailShape.computeVertexNormals();
+              const sail = new T.Mesh(sailShape, cloth);
+              const pole = new T.Mesh(new T.CylinderGeometry(.8, 1, tall, 6), spar);
+              pole.position.set(x, tall / 2 + 4, 0);
+              sail.castShadow = pole.castShadow = true;
+              craft.add(sail, pole);
+            }
             scene.add(craft);
             raiders.set(e.id, craft);
           }
-          const scale = e.size / 77;
-          craft.scale.setScalar(scale);
-          craft.position.set(e.x, 0, e.y);
-          craft.rotation.y = -e.angle;
+          craft.scale.setScalar(e.size / 77);
+          craft.rotation.order = 'YXZ';
+          craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
+          craft.rotation.set(Math.sin(time * 1.1 + (e.phase || 0)) * .06, -e.angle, Math.sin(time * .8 + (e.phase || 0)) * .03);
           continue;
         }
         const floor = bedAt(e.x, e.y);
@@ -1572,7 +1648,7 @@
         const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
         if (target) {
           const known = state.known?.[target.species];
-          const name = target.species === 'raider' ? 'Raider' : known ? speciesInfo()[target.species]?.name : '?';
+          const name = speciesInfo()[target.species]?.hostile ? speciesInfo()[target.species].name : known ? speciesInfo()[target.species]?.name : '?';
           if (name) labels.push([target.x, 30, target.y - Math.min(60, target.size * .2), name, '#eae4c5']);
         }
       }

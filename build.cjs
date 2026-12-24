@@ -37,7 +37,7 @@ for (const id of ids) {
   if (!images[id] || !images[`motion-${id}`] || !motion[id]) throw new Error(`Missing poster or swim atlas for ${id}`);
 }
 const three = fs.readFileSync(path.join(__dirname,'vendor','three.min.js'),'utf8');
-const game = three + '\n' + ['creature-catalog.js','world.js','render3d.js','hud.js','main.js'].map(text).join('\n');
+const game = three + '\n' + ['creature-catalog.js','legends.js','world.js','scenery3d.js','render3d.js','hud.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?

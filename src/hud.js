@@ -123,9 +123,9 @@
       if (!e) return;
       if (e.type === "catch") {
         takeCatch(e.species);
-      } else if (!["cast", "bite", "tug", "passive"].includes(e.type)) {
-        const danger = ["damage", "escape", "wreck", "boss"].includes(e.type);
-        const good = ["harvest", "tame", "discovery", "purchase", "dock"].includes(e.type);
+      } else if (e.message && !["cast", "bite", "tug", "passive"].includes(e.type)) {
+        const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
+        const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain"].includes(e.type);
         toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
       }
     }
@@ -164,14 +164,14 @@
       dockButton.classList.toggle("hud-at-port", w.atPort());
       el("hud-boss").hidden = !s.boss?.active;
       if (s.boss?.active) {
-        el("hud-boss-name").textContent = catalog().species.drowncoil.name;
+        el("hud-boss-name").textContent = catalog().species[s.boss.species]?.name || "";
         el("hud-boss-meter").style.transform = "scaleX(" + clamp(s.boss.health / s.boss.maxHealth, 0, 1) + ")";
       }
 
       if (s.line?.phase === "bite") showPrompt("A bite! Click to hook", "spark", "hud-biting");
       else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
-      else if (s.boss?.active && s.gear.harpoon > 0) showPrompt("Press H to harpoon", "harpoon", "hud-danger");
-      else if (s.boss?.active) showPrompt("Paddle back to calmer water", "wave", "hud-danger");
+      else if (s.sinking) showPrompt("The boat is going down", "wave", "hud-danger");
+      else if (s.boss?.active || s.shots?.some((shot) => shot.enemy)) showPrompt("Hold right mouse and click to fire · keep moving", "harpoon", "hud-danger");
       else if (s.line) showPrompt("Watch the float", "hook");
       else if (s.blocked) showPrompt("The current here is too strong for this hull", "lock");
       else if (w.atPort()) showPrompt("Open the outfitter with O", "anchor");
@@ -400,7 +400,7 @@
         const description = next?.description || item.description;
         return row(label, [description, next && price(next.cost)].filter(Boolean).join(" · "),
           button(next ? "Fit" : "Fitted", "buyGear", id,
-            { disabled: !next || !atPort || !affordability(next.cost, s) || (id === "harpoon" && !s.gear.keel) }));
+            { disabled: !next || !atPort || !affordability(next.cost, s) }));
       }).join("");
       return html;
     }
@@ -539,7 +539,7 @@
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
         definition("Click / Space", "Cast, then hook the fish when the float tugs") + definition("Scroll", "Raise or lower the line") +
         definition("Hold RMB / Q", "Quick tackle / open tackle") + definition("I / O", "Cargo hold / outfitter") +
-        definition("J", "Field journal") + definition("H", "Harpoon an active threat with the right gear") +
+        definition("J", "Field journal") + definition("Hold RMB + Click / F", "Fire the ship's gun where the cursor is") +
         definition("V", "Switch art style") + definition("Esc", "Close a panel or reel in") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
@@ -695,9 +695,6 @@
       }));
       radialChoices.push({ label: "Switch rod", detail: gear.rod.levels[s.equippedRod - 1]?.name || "",
         action: "equipRod", id: nextRod, disabled: s.gear.rod < 2 });
-      if (s.gear.harpoon) radialChoices.push({
-        label: "Harpoon", detail: "H", action: "harpoon", id: "", disabled: !s.boss?.active
-      });
       el("hud-radial-items").innerHTML = radialChoices.map((choice, index) => {
         const angle = -Math.PI / 2 + Math.PI * 2 * index / radialChoices.length;
         choice.angle = angle;
@@ -758,10 +755,6 @@
       if (hotkeys[key]) return open(hotkeys[key]);
       if (key === "v") {
         changeStyle(currentStyle === "pastel" ? "flat" : "pastel");
-        return true;
-      }
-      if (key === "h" && !dialog.open) {
-        action("harpoon", "");
         return true;
       }
       return false;
