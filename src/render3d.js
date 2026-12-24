@@ -1925,34 +1925,24 @@
     // Every frame is repainted: each spot takes the colour of the calmest patch beside it (a Kuwahara filter), which lays the
     // picture down in flat loaded strokes; the stroke direction wanders across the canvas, and a little impasto grain sits on top.
     const easel = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
-    const paint = new T.ShaderMaterial({
-      depthTest: false, depthWrite: false,
-      uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
+    easel.depthTexture = new T.DepthTexture(2, 2);
+    // Two looks. 'glade' (the default): the scene at full size, what stands above the water kept crisp, what lies under it
+    // painted the looser the deeper it is, focus falling away from the boat, creases shaded, edges caught by light, a soft
+    // bloom. 'old': the first look, one heavy brush over everything. F2 or ?look=old switches, to compare.
+    let look = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('look') === 'old' ? 'old' : 'glade'; } catch (error) { return 'glade'; } })();
+    const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
+    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+      uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
+    const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
         varying vec2 vUv;
         ${noiseGLSL}
+        float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
+        vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj*vec4(uv*2.-1., d*2.-1., 1.); v /= v.w; return (uCamWorld*v).xyz; }
         void main() {
           vec2 canvasAt = vUv*vec2(uAspect,1.);
-          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
-          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
-          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
-          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
-          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
-            vec2 o = vec2(float(i)*1.8,float(j)*1.0);
-            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
-          }
-          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
-          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
-          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
-          vec3 color = m0; float least = v0;
-          if(v1 < least) { least = v1; color = m1; }
-          if(v2 < least) { least = v2; color = m2; }
-          if(v3 < least) { color = m3; }
+          ${filter}
           // Pull every colour a little toward the water's own hue, so the frame reads as shades of one colour.
           float value = dot(color,vec3(.25,.60,.15));
           float warm = smoothstep(.0,.10,color.r-max(color.g,color.b)*.9);
@@ -1961,8 +1951,8 @@
           // Bristle grain along the stroke, and the tooth of the canvas.
           vec2 along = turn*canvasAt*vec2(46.,330.);
           float bristle = vnoise(along)*.6 + vnoise(along*2.3)*.4;
-          color *= .955 + bristle*.09;
-          color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
+          color *= 1. - grain*.045 + bristle*.09*grain;
+          color *= 1. - grain*.015 + hash21(floor(gl_FragCoord.xy/1.5))*.03*grain;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.60,.84),uDread*.40)*(1.-uDread*.17);
@@ -1990,10 +1980,98 @@
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
           { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); color = mix(color, uFog*(.42+fl*1.05), uFogAmt*.62*(1.-lit)); color += color*lit*uFogAmt*.25; }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
+          // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
+          if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
-        }`,
-    });
+        }`;
+    const OLD_FILTER = `float grain = 1., roll = 0.;
+          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
+            vec2 o = vec2(float(i)*1.8,float(j)*1.0);
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
+          }
+          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
+          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
+          vec3 color = m0; float least = v0;
+          if(v1 < least) { least = v1; color = m1; }
+          if(v2 < least) { least = v2; color = m2; }
+          if(v3 < least) { color = m3; }
+`;
+    const GLADE_FILTER = `float grain = .4, roll = 1.;
+          float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
+          vec3 W = worldAt(vUv, d0);
+          float above = smoothstep(-3., 1., W.y), under = clamp(-W.y/70., 0., 1.);
+          float coc = (z-uFocus)/uFocus;
+          float soft = clamp(smoothstep(.16,.62,coc)*.85 + smoothstep(.10,.42,-coc), 0., 1.);
+          // The brush: next to nothing on what stands in the air and in focus, wider with depth under the surface and out of focus.
+          float r = mix(mix(.42, 1.55, sqrt(under)), 2.2, soft);
+          float lean = (vnoise(W.xz*.021)+vnoise(W.xz*.052+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 2; j++) for(int i = 0; i <= 2; i++) {
+            vec2 o = vec2(float(i)*1.5,float(j)*1.0)*r;
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uPixel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uPixel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uPixel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uPixel).rgb,0.,12.); m3 += c; s3 += c*c;
+          }
+          m0 /= 9.; m1 /= 9.; m2 /= 9.; m3 /= 9.;
+          float v0 = dot(abs(s0/9.-m0*m0),vec3(1.)), v1 = dot(abs(s1/9.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/9.-m2*m2),vec3(1.)), v3 = dot(abs(s3/9.-m3*m3),vec3(1.));
+          // The calmest patch wins, but by weight, not by a hard pick: a hard pick is what flickers.
+          v0 *= v0; v1 *= v1; v2 *= v2; v3 *= v3;
+          float w0 = 1./(1e-16+v0*v0*v0), w1 = 1./(1e-16+v1*v1*v1), w2 = 1./(1e-16+v2*v2*v2), w3 = 1./(1e-16+v3*v3*v3);
+          vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
+          vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), blurred = (m0+m1+m2+m3)*.25;
+          float crisp = above*(1.-soft);
+          color = mix(color, sharp, crisp*.6);
+          color += (sharp-blurred)*(.5*crisp + .12);
+          // A glint or a fleck of foam is never painted away.
+          color = mix(color, sharp, smoothstep(.10,.40,dot(sharp-color,vec3(.3,.6,.1)))*(.3+.5*above));
+          color = max(color, vec3(0.));
+          // Creases gather shade and outward edges catch the light, read from the shape of the depth around the spot.
+          {
+            vec2 reach = uPixel*clamp(9.*uFocus/z, 2., 22.);
+            float cav = 0.;
+            for(int k = 0; k < 4; k++) {
+              float ang = float(k)*.7854+.4; vec2 dir = vec2(cos(ang),sin(ang))*reach;
+              float za = linZ(texture2D(tDepth,vUv+dir).r), zb = linZ(texture2D(tDepth,vUv-dir).r), lim = z*.05+5.;
+              if(abs(z-za) < lim && abs(z-zb) < lim) cav += 2.*z-za-zb;
+            }
+            cav /= 4.*(z*.010+1.1);
+            color *= 1. - .46*clamp(cav,0.,1.);
+            color += color*.2*clamp(-cav,0.,1.)*above;
+          }
+          color += texture2D(tBloom,vUv).rgb*uBloom;
+`;
+    const paint = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(OLD_FILTER) });
+    const glade = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(GLADE_FILTER) });
+    const bloomMat = new T.ShaderMaterial({ depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: null }, uStep: { value: new T.Vector2() }, uCut: { value: 0 } }, vertexShader: paintVertex,
+      fragmentShader: `uniform sampler2D tMap; uniform vec2 uStep; uniform float uCut; varying vec2 vUv;
+        void main() {
+          vec3 c;
+          if(uCut > 0.) {
+            c = (min(texture2D(tMap,vUv+uStep*vec2(-1.,-1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep*vec2(1.,-1.)).rgb,vec3(6.))
+              + min(texture2D(tMap,vUv+uStep*vec2(-1.,1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep).rgb,vec3(6.)))*.25;
+            c *= smoothstep(uCut, uCut+.6, max(c.r,max(c.g,c.b)));
+          } else {
+            c = texture2D(tMap,vUv).rgb*.227 + (texture2D(tMap,vUv+uStep*1.385).rgb + texture2D(tMap,vUv-uStep*1.385).rgb)*.316
+              + (texture2D(tMap,vUv+uStep*3.231).rgb + texture2D(tMap,vUv-uStep*3.231).rgb)*.070;
+          }
+          gl_FragColor = vec4(max(c,vec3(0.)),1.);
+        }` });
+    const bloomScene = new T.Scene();
+    { const quad = new T.Mesh(new T.PlaneGeometry(2, 2), bloomMat); quad.frustumCulled = false; bloomScene.add(quad); }
     const paintScene = new T.Scene();
     const paintCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const paintQuad = new T.Mesh(new T.PlaneGeometry(2, 2), paint);
@@ -2154,13 +2232,16 @@
 
     function resize() {
       const bounds = canvas.getBoundingClientRect();
+      globalThis.HushLook = (name) => { look = name === 'old' ? 'old' : name === 'glade' ? 'glade' : look === 'glade' ? 'old' : 'glade'; resize(); return look; };
       view.width = Math.max(bounds.width, 1);
       view.height = Math.max(bounds.height, 1);
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
       renderer.setSize(view.width, view.height, false);
-      const strokes = (flat ? .5 : .82) * renderer.getPixelRatio();
+      const strokes = (flat ? .5 : look === 'glade' ? 1 : .82) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
+      bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
+      { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }
       const brush = clamp(view.height * strokes / 760, .75, 2.2);
       paint.uniforms.uTexel.value.set(brush / easel.width, brush / easel.height);
       paint.uniforms.uAspect.value = view.width / view.height;
@@ -3079,7 +3160,7 @@
               const ax = (e.attack.x ?? b.x) - e.x, ay = (e.attack.y ?? b.y) - e.y;
               attack = { kind: e.attack.kind, t: e.attack.t || 0, warn: e.attack.warn ?? .8, live: e.attack.live ?? .3, dx: (ax * ch + ay * sh) / S, dz: (-ax * sh + ay * ch) / S };
             }
-            titan.body.update(dt, { time, awake: titan.awake, hp: frac, phase: e.phase === 1 || e.phase === 2 || e.phase === 3 ? e.phase : frac > .66 ? 1 : frac > .33 ? 2 : 3,
+            titan.body.update(dt, { time, awake: titan.awake, hp: frac, phase: (state.boss && state.boss.id === e.id && (state.boss.part === 1 || state.boss.part === 2 || state.boss.part === 3) && state.boss.part) || (frac > .66 ? 1 : frac > .33 ? 2 : 3),
               hurt: titan.hurt, attack, pace, turn: swing / Math.max(dt, .001) });
             if (titan.awake > .2 && titan.awake < .95 && time > (titan.rise || 0)) { titan.rise = time + .35; ripple(e.x + (randomAt(time, 4) - .5) * S, e.y + (randomAt(4, time) - .5) * S, S * .5, 2.2, .9); }
             continue;
@@ -3171,6 +3252,17 @@
       }
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
+      if (look === 'glade') {
+        paintUniforms.uInvProj.value.copy(camera.projectionMatrixInverse); paintUniforms.uCamWorld.value.copy(camera.matrixWorld);
+        paintUniforms.uNearFar.value.set(camera.near, camera.far);
+        paintUniforms.uFocus.value = Math.hypot(camera.position.x - b.x, camera.position.y - 4, camera.position.z - b.y);
+        // Bloom: what is brightest, a quarter size, spread twice (a tight glow and a wide one).
+        const u = bloomMat.uniforms, pass = (from, to, x, y, cut) => { u.tMap.value = from.texture; u.uStep.value.set(x, y); u.uCut.value = cut; renderer.setRenderTarget(to); renderer.render(bloomScene, paintCamera); };
+        pass(easel, bloomA, 1 / easel.width, 1 / easel.height, .92);
+        pass(bloomA, bloomB, 1.2 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 1.2 / bloomA.height, 0);
+        pass(bloomA, bloomB, 2.6 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 2.6 / bloomA.height, 0);
+      }
+      paintQuad.material = look === 'glade' ? glade : paint;
       renderer.setRenderTarget(null);
       renderer.render(paintScene, paintCamera);
 

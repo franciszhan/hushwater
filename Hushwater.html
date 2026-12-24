@@ -5667,6 +5667,24 @@ three/build/three.module.js:
     B('hushwater', 'The Hushwater', 'The boat the sea is named after. Or the other way round.', { speed: 1.9, hull: 600, guns: 5, power: 4, luck: .3, quiet: .8 }, { credits: 3000, pearl: 49, glimmer: 6 }, { long: 2.2, beam: 1.4, hull: '#12283a', deck: '#d8e8e8', trim: '#7affd8', sails: 3, cloth: '#e8fff8', cannons: 4, lamps: 6, glow: true }),
   ].map((boat, index) => ({ ...boat, level: LEVELS[index] }));
 
+  // Hulls that cannot be built: each comes out of a chest left by one boss (`spoil: true`, `from` the boss). They reuse
+  // the shapes above with their own colours; `look.figurehead` says what should stand at the stem. `level` is past the
+  // cap so that no level ever "opens" one, and `cost` is empty: `buyBoat` refuses them.
+  const S = (id, from, name, blurb, stats, look) => ({ ...B(id, name, blurb, stats, {}, look), level: 99, spoil: true, from });
+  list.push(
+    S('ninetyninth', 'hundredth', 'The Ninety-Ninth', 'A stone barge with a bowl of fire at the bow. It was one of the Watchers, once.', { speed: 1.2, hull: 520, guns: 3, power: 2 }, { long: 1.7, beam: 1.5, hull: '#7c837b', deck: '#a2a596', trim: '#6f9a3a', lamps: 2, cannons: 2, figurehead: 'idol' }),
+    S('knotcutter', 'knotmother', 'The Knotted Cutter', 'Black sails, and rigging that ties itself.', { speed: 1.6, hull: 360, guns: 4, power: 3 }, { long: 1.9, beam: 1.2, sails: 3, cloth: '#3a1030', hull: '#1a1420', trim: '#f0a0b8', cannons: 4, figurehead: 'squid' }),
+    S('baroncarapace', 'gravecrab', "The Baron's Carapace", 'The Reef Baron\'s own shell, turned over and caulked. The coral came with it.', { speed: 1.15, hull: 420, guns: 3, power: 2 }, { long: 1.3, beam: 1.55, hull: '#c8553a', deck: '#f0b890', trim: '#3fd0c0', cannons: 2, figurehead: 'crab' }),
+    S('littlehearth', 'hearthback', 'The Little Hearth', 'The house from the Hearthback\'s shell, afloat. The chimney still smokes.', { speed: 1.3, hull: 480, luck: .24, quiet: .7 }, { long: 1.7, beam: 1.5, hull: '#5a7a4a', deck: '#c8d8a0', trim: '#7a3a2a', roof: true, lamps: 6, funnels: 1, figurehead: 'house' }),
+    S('lilythrone', 'lilyking', 'The Lily Throne', 'The pad the King sat on. Nothing in the water has ever minded it.', { speed: 1.35, hull: 300, luck: .2, quiet: .95 }, { mount: 'lilyraft', mountSize: 190, still: true, trim: '#f078a0', figurehead: 'frog' }),
+    S('sevenprow', 'hydra', 'Seven-Prow Galley', 'Seven carved heads at the stem. They face seven ways and none of them is back.', { speed: 1.75, hull: 440, guns: 4, power: 3 }, { long: 2.1, beam: 1.3, hull: '#2f5a3c', deck: '#a8d08a', trim: '#f2e24a', sails: 2, cloth: '#16281c', cannons: 4, dragon: true, figurehead: 'hydra' }),
+    S('stiltwalker', 'palewalker', 'The Stilt-Walker', 'A white hull under three pale kites. It hardly wets its keel.', { speed: 2.05, hull: 300, luck: .12 }, { long: 1.3, beam: .9, hull: '#f4f0e6', deck: '#d8d4c8', trim: '#ff6a4a', kites: 3, figurehead: 'crane' }),
+    S('chamberedboat', 'spiralking', 'The Chambered Boat', 'A boat built into one whorl of the King\'s shell. It rises and sinks a hand\'s breadth as it pleases.', { speed: 1.4, hull: 420, luck: .32 }, { long: 1.7, beam: 1.5, hull: '#f0e0c8', deck: '#e8d0b0', trim: '#8a3a22', bell: true, glow: true, figurehead: 'shell' }),
+    S('frostglider', 'frostwing', 'Frostwing Glider', 'Stand between the wings and do not look down.', { speed: 2.1, hull: 420, luck: .15, quiet: .6, guns: 2 }, { mount: 'skycloak', mountSize: 260, hull: '#bfe8f4', trim: '#ffffff', glow: true, figurehead: 'wing' }),
+    S('palebarque', 'keptone', 'The Pale Barque', 'White from stem to stern, with one red sail. The sea is quieter round it.', { speed: 1.95, hull: 560, guns: 4, power: 4, luck: .25, quiet: .7 }, { long: 2.2, beam: 1.4, hull: '#f6f4ee', deck: '#e8e4dc', trim: '#d8241a', sails: 3, cloth: '#d8241a', cannons: 4, lamps: 6, glow: true, figurehead: 'serpent' }),
+    S('lastengine', 'custodian', 'The Last Engine', 'What the Custodian was keeping the city for. Six guns, and it has not forgotten how.', { speed: 1.35, hull: 700, guns: 6, power: 4 }, { long: 2.2, beam: 1.6, hull: '#6f7f8a', deck: '#4a5058', trim: '#ff5a3a', funnels: 2, cannons: 6, glow: true, figurehead: 'engine' }),
+  );
+
   // Decorations are bought with glimmer, which only shiny catches give.
   const decos = {
     pennant: { name: 'Long Pennant', blurb: 'A red streamer from a pole at the stern.', cost: { glimmer: 1 } },
@@ -5934,6 +5952,29 @@ three/build/three.module.js:
     strike: { every: 1.9, count: 3, radius: 58, warn: 1.0, harm: 26 },
     palette: ["#6f7a5c", "#2c3626", "#a9b48a", "#ffb648"],
   };
+  // Seven more, each with a body, a lair and a way of fighting of its own (see `BOSSES`). The Drowncoil and the Pale
+  // Choir are retired: their rows stay so that old saves and journals load, but the sea no longer deals them.
+  {
+    const lord = (id, name, level, size, plan, material, palette, habitat, description) => {
+      legacySpecies[id] = { ...legacySpecies.knotmother, name, rarity: "Apex", description, habitat, water: [], material, amount: 12, value: 180 + level * 6, salvage: 60 + level * 2,
+        size, level, plan, motion: undefined, depth: 0.5, palette };
+    };
+    lord("hydra", "The Seven-Necked", 34, 320, "eel", "fiber", ["#3f6a4a", "#16281c", "#a8d08a", "#f2e24a"], "A nest of old bones in deep water",
+      "Seven heads on seven necks, and the only thing they have ever agreed about is the boat.");
+    lord("gravecrab", "The Reef Baron", 22, 310, "crab", "plate", ["#c8553a", "#5a1e14", "#f0b890", "#3fd0c0"], "A throne of coral in the bright shallows",
+      "A crab so old that a reef has grown over its back. The fish that live up there go to war when it does.");
+    lord("hearthback", "The Hearthback", 24, 340, "turtle", "plate", ["#5a7a4a", "#2a3a22", "#c8d8a0", "#ffb648"], "A small island that is not an island",
+      "A turtle with a house on its shell, smoke in the chimney and a light in the window. Nobody has ever come out.");
+    lord("spiralking", "The Spiral King", 36, 300, "nautilus", "pearl", ["#f0e0c8", "#8a3a22", "#ffffff", "#8fe8ff"], "A pit at the foot of the Stair",
+      "A nautilus the size of a chapel. Each chamber of its shell holds older water than the last.");
+    lord("lilyking", "The Lily King", 20, 260, "frog", "fiber", ["#6a9a3a", "#2a4a1a", "#d8e8a0", "#f078a0"], "A court of lily pads in the reeds",
+      "A frog as wide as a barn, under a lily pad it wears like a hat. It waits, and then it does not.");
+    lord("palewalker", "The Pale Walker", 32, 290, "crab", "plate", ["#eeeae0", "#9a968c", "#ffffff", "#ff6a4a"], "A field of white stakes in the shallows",
+      "It stands in the shallows on legs like masts, bone-white, and turns its small head to follow the sail.");
+    lord("frostwing", "The Frostwing", 42, 330, "ray", "pearl", ["#bfe8f4", "#3a6a8a", "#ffffff", "#8fe8ff"], "A nest of ice under the floes",
+      "Wings of ice a ship's length each. It flies under the water the way a hawk flies over a field.");
+    legacySpecies.drowncoil.retired = legacySpecies.palechoir.retired = true;
+  }
   for (const id of ["drowncoil", "knotmother", "palechoir", "custodian"]) legacySpecies[id].hp = Math.round(legacySpecies[id].hp * 1.5);
   // A friendly sail: a floating port. Come alongside and dock.
   legacySpecies.merchant = {
@@ -6068,6 +6109,12 @@ three/build/three.module.js:
     urchin: "pearlsense", shell: "pearlsense", croc: "warden", star: "mender", slug: "mender",
   };
   function companionSkill(id) {
+    // A tamed boss: the pet itself, or "pet:<id>" (looked up in the world made last). See `petSkill`.
+    if (id && typeof id === "object") return petSkill(id);
+    if (typeof id === "string" && id.startsWith("pet:")) {
+      const pet = latestWorld?.state.pets.find((one) => one.id === id.slice(4));
+      return pet ? petSkill(pet) : null;
+    }
     const data = Object.hasOwn(species, id) ? species[id] : null;
     if (!data) return null;
     const kind = data.plan || data.motion || "fish";
@@ -6081,6 +6128,101 @@ three/build/three.module.js:
 
   // The same table as plain data, for the interface.
   const skillTable = Object.fromEntries(Object.entries(skills).map(([key, skill]) => [key, { key, name: skill.name, icon: skill.icon, stat: skill.stat, value: skill.value, text: skill.text(skill.value) }]));
+
+  // ---- orders: what the companion is told to do ----------------------------------------------------------------
+  // `state.order`. `assist` multiplies the wait between its darts at a boss (0: it does not dart), `guards` is how
+  // many blows it takes for the boat in one fight and `guardOdds` the chance that it is in the way of any given one.
+  const ORDERS = {
+    follow: { name: "Follow", icon: "sail", assist: 1, guards: 1, guardOdds: 1,
+      text: "Keeps station off the quarter. In a boss fight it darts in about every five seconds and takes the first blow for the boat." },
+    hunt: { name: "Hunt", icon: "rod", assist: 0.75, guards: 1, guardOdds: 0.4, range: 260, luck: 0.12,
+      text: "Ranges out to the nearest animal that is up and worries it: +12% that a hook or a harpoon holds. Against a boss it darts a third more often, but is in the way of a blow only two times in five." },
+    guard: { name: "Guard", icon: "shield", assist: 1.7, guards: 2, guardOdds: 1,
+      text: "Stays tight to the hull. Takes two blows a fight for the boat, and darts at a boss far less often." },
+    stay: { name: "Stay", icon: "anchor", assist: 0, guards: 0, guardOdds: 0, leash: 700,
+      text: "Holds where it is until called. It neither darts nor guards, and comes after the boat by itself once it is 700 away." },
+  };
+  const ORDER_NAMES = Object.keys(ORDERS);
+
+  // ---- tamed bosses --------------------------------------------------------------------------------------------
+  // A boss that has just gone down can, now and then, be talked round (`interact("tame")` while the chests are up).
+  // What comes of it is a small one of its kind: `{ id, boss, name, seed, size, nature, traits, style }`, every part
+  // of it rolled from `seed` by `petOf`, so the same seed is always the same animal (and the renderer can grow its
+  // body from the same number). As the companion it brings what its style, nature and two traits add up to.
+  //   stats   added to the boat's numbers like any other perk (see `perksOf`); a style's are scaled by size
+  //   assist  multiplies what one dart at a boss takes off it      pace   multiplies the wait between darts
+  //   guards  blows more that it takes for the boat in a fight     daze   chance that a dart leaves the boss dazed
+  const PET_STYLES = {
+    brawler: { name: "Brawler", icon: "gun", stats: { damage: 0.12 }, assist: 1.5,
+      text: "Fights with its whole body: its darts at a boss hit half as hard again, and the gun crew take heart (+12% shot damage)." },
+    warden: { name: "Warden", icon: "shield", stats: { armor: 0.08, hullPct: 0.08 }, guards: 1,
+      text: "Puts itself between the boat and harm: one blow more taken for the boat in every boss fight, +8% hull, 8% off every blow." },
+    trickster: { name: "Trickster", icon: "luck", stats: { luck: 0.08 }, daze: 0.3,
+      text: "Never where it was a moment ago: +8% that a hook sets, and three darts in ten leave a boss dazed, open to the gun for a second and a half." },
+    hunter: { name: "Hunter", icon: "rod", stats: { reel: 0.3, luck: 0.05 },
+      text: "Works the fish, not the fight: a fish on the line tires 30% faster and +5% that a hook sets." },
+  };
+  const PET_NATURES = {
+    bold: { name: "Bold", pace: 0.8, text: "Goes in first. Darts at a boss a quarter more often." },
+    shy: { name: "Shy", pace: 1.25, stats: { quiet: 0.15 }, text: "Hangs back, so it darts less often; but wary animals let the boat 15% closer." },
+    greedy: { name: "Greedy", stats: { pearl: 0.1 }, text: "Noses through every catch: about one in ten comes with a pearl." },
+    loyal: { name: "Loyal", guards: 1, text: "Will not leave the hull to its fate: takes one blow more for the boat in every boss fight." },
+    moody: { name: "Moody", swing: 0.6, assist: 1.1, text: "Some days it barely bothers, some days it bites twice as hard: each dart does between two fifths and nearly double." },
+    playful: { name: "Playful", stats: { xp: 0.08 }, text: "Makes a game of everything. +8% experience." },
+    proud: { name: "Proud", assist: 1.25, hang: 15, text: "Hits a quarter harder, and sulks for fifteen seconds instead of ten after taking a blow." },
+    sleepy: { name: "Sleepy", pace: 1.3, stats: { mend: 0.2 }, text: "Dozes against the planking: darts less often, and the hull mends by 1 every 5 seconds." },
+  };
+  const PET_TRAITS = {
+    thickhide: { name: "Thick hide", stats: { hullPct: 0.05 }, text: "+5% hull" },
+    keeneye: { name: "Keen eye", stats: { sight: 0.2 }, text: "Rare animals are spotted from 20% further" },
+    swift: { name: "Swift", stats: { speed: 0.04 }, text: "+4% boat speed" },
+    strongjaw: { name: "Strong jaw", assist: 1.15, text: "Its darts hit 15% harder" },
+    softfoot: { name: "Soft foot", stats: { quiet: 0.1 }, text: "Wary animals let the boat 10% closer" },
+    lucky: { name: "Lucky", stats: { luck: 0.04 }, text: "+4% that a hook sets" },
+    tireless: { name: "Tireless", pace: 0.9, text: "Darts a tenth more often" },
+    scarred: { name: "Scarred", stats: { armor: 0.04 }, text: "4% off every blow" },
+    deepdiver: { name: "Deep diver", stats: { dig: 0.2 }, text: "The winch raises finds 20% faster" },
+    bright: { name: "Bright", stats: { xp: 0.05 }, text: "+5% experience" },
+    pearly: { name: "Pearly", stats: { pearl: 0.08 }, text: "About one catch in 12 comes with a pearl" },
+    stormborn: { name: "Stormborn", stats: { guard: 0.15 }, text: "Storm seas and rams do 15% less harm" },
+  };
+  for (const table of [PET_STYLES, PET_NATURES, PET_TRAITS]) for (const [key, row] of Object.entries(table)) row.key = key;
+  const PET_NAME_A = ["Mo", "Ka", "Ru", "Shi", "To", "Ne", "Ha", "Yu", "Ko", "Mi", "Bo", "Zu", "Ta", "O", "Su", "Chi"];
+  const PET_NAME_B = ["ko", "ru", "mi", "ta", "chi", "bo", "na", "ri", "shi", "zu", "ma", "ki"];
+  const TAME_BASE = 0.08, TAME_PER_LEVEL = 0.03, TAME_LEAST = 0.03, TAME_MOST = 0.6;
+  const tameChance = (level, bossLevel) => clamp(TAME_BASE + (level - bossLevel) * TAME_PER_LEVEL, TAME_LEAST, TAME_MOST);
+  // The animal a seed makes. `boss` is any boss id; `id`, if given, is kept (a saved one keeps its own).
+  function petOf(boss, seed, id) {
+    if (!Object.hasOwn(species, boss) || !species[boss].boss || !Number.isFinite(seed)) return null;
+    seed = seed >>> 0;
+    const roll = (n) => hash(n * 17 + 3, n * 29 - 11, seed);
+    const pickOf = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+    const traits = Object.keys(PET_TRAITS), first = pickOf(traits, roll(4));
+    return {
+      id: typeof id === "string" && id ? id : boss + "-" + seed.toString(36), boss,
+      name: pickOf(PET_NAME_A, roll(6)) + pickOf(PET_NAME_B, roll(7)), seed,
+      size: Math.round((0.6 + roll(1) * 0.8) * 100) / 100,
+      nature: pickOf(Object.keys(PET_NATURES), roll(2)),
+      traits: [first, pickOf(traits.filter((key) => key !== first), roll(5))],
+      style: pickOf(Object.keys(PET_STYLES), roll(3)),
+    };
+  }
+  // What a pet is good for, with everything it has added up. A big one's style counts for more (x0.8 at size 0.6,
+  // x1.2 at 1.4); no pet's dart is ever worth more than `PET_ASSIST_MOST` ordinary ones.
+  const PET_ASSIST = 0.009, PET_ASSIST_MOST = 1.8;
+  function petSkill(pet) {
+    const style = PET_STYLES[pet.style], nature = PET_NATURES[pet.nature], grown = 0.8 + 0.5 * (pet.size - 0.6);
+    const parts = [style, nature, ...pet.traits.map((key) => PET_TRAITS[key])];
+    const stats = {};
+    parts.forEach((part, at) => { for (const [stat, value] of Object.entries(part.stats || {})) stats[stat] = Math.round(((stats[stat] || 0) + value * (at === 0 ? grown : 1)) * 1000) / 1000; });
+    const times = (key) => parts.reduce((all, part) => all * (part[key] ?? 1), 1);
+    return {
+      key: pet.style, name: style.name, icon: style.icon, pet: true, stat: null, value: 0, stats,
+      text: style.text + " " + nature.name + ": " + nature.text + " " + pet.traits.map((key) => PET_TRAITS[key].name + " (" + PET_TRAITS[key].text + ")").join(", ") + ".",
+      assist: Math.round(Math.min(PET_ASSIST_MOST, times("assist") * grown) * 100) / 100, pace: Math.round(times("pace") * 100) / 100,
+      guards: parts.reduce((all, part) => all + (part.guards || 0), 0), daze: style.daze || 0, swing: nature.swing || 0, hang: nature.hang || 10,
+    };
+  }
 
   // ---- the trophy forge ----------------------------------------------------------------------------------------
   // The Lamplighter's four big pieces of kit: rod, hat, mask and robe, a ladder of six each. A rung is made from the
@@ -6099,7 +6241,7 @@ three/build/three.module.js:
     rung("rod", "rod-tassel", "Tassel-wound Rod", 11, 200, { fiber: 14 }, { stormtassel: 1 }, { reel: 0.2, luck: 0.03 }, ["#3f5f8a", "#e8d24a"], "Wound from butt to tip with the streamers of a Stormtassel.");
     rung("rod", "rod-sailspear", "Sailspear Bill Rod", 14, 450, { fiber: 18, plate: 6 }, { sailspear: 2 }, { reel: 0.3, luck: 0.05 }, ["#2a4a6a", "#c8d8e8"], "Two Sailspear bills spliced end to end. It does not bend much.");
     rung("rod", "rod-narwhal", "Narwhal Tusk Rod", 24, 900, { fiber: 24, pearl: 4 }, { narwhal: 1 }, { reel: 0.42, luck: 0.07 }, ["#f0ece0", "#8ab8d8"], "One spiral tusk, drilled for the line.");
-    rung("rod", "rod-drowncoil", "Drowncoil Sinew Rod", 30, 1600, { fiber: 30, pearl: 8 }, { drowncoil: 1 }, { reel: 0.55, luck: 0.1 }, ["#2a2a3a", "#7affd8"], "Strung with sinew from the Drowncoil. It pulls back by itself.");
+    rung("rod", "rod-drowncoil", "Seven-Necked Sinew Rod", 30, 1600, { fiber: 30, pearl: 8 }, { hydra: 1 }, { reel: 0.55, luck: 0.1 }, ["#2f5a3c", "#f2e24a"], "Strung with sinew from one of the Seven-Necked's necks. It pulls back by itself.");
     rung("rod", "rod-keptone", "Kept One's Whisker", 42, 2600, { pearl: 16, glimmer: 2 }, { keptone: 1 }, { reel: 0.75, luck: 0.14 }, ["#f6f4ee", "#d8241a"], "A single white whisker from behind the Pale Gate, as long as the boat.");
     // Hat: hull points and how much of every blow is turned.
     rung("hat", "hat-ribbon", "Ribbonscale Hat", 5, 80, { scale: 10 }, { ribbonscale: 1 }, { hull: 25 }, ["#4a8a8a", "#e8d8a0"], "The old straw hat, covered in Ribbonscale hide.");
@@ -6107,7 +6249,7 @@ three/build/three.module.js:
     rung("hat", "hat-leatherback", "Leatherback Helm", 16, 460, { plate: 20, fiber: 10 }, { leatherback: 1, tombshell: 1 }, { hull: 110, armor: 0.08 }, ["#2f3a44", "#a8b8b0"], "Leatherback hide over a Tombshell dome. It gives, and comes back.");
     rung("hat", "hat-rootcroc", "Rootcroc Scute Hat", 24, 920, { plate: 30, fiber: 16 }, { rootcroc: 2 }, { hull: 170, armor: 0.12 }, ["#4a5a2a", "#c8b860"], "Two Rootcrocs' worth of back armour, laid like roof tiles.");
     rung("hat", "hat-hundredth", "Hundredth Watcher's Bowl", 30, 1650, { plate: 40, pearl: 6 }, { hundredth: 1 }, { hull: 250, armor: 0.16 }, ["#6f7a5c", "#ffb648"], "The stone bowl the Hundredth Watcher held, worn upside down. It is heavier than it looks.");
-    rung("hat", "hat-choir", "Pale Choir Bell", 40, 2700, { plate: 50, pearl: 14 }, { palechoir: 1 }, { hull: 360, armor: 0.22 }, ["#f0eee8", "#c8241a"], "Whatever the Pale Choir was made of, cast into a bell. A blow on it makes no sound.");
+    rung("hat", "hat-choir", "Spiral King's Chamber", 40, 2700, { plate: 50, pearl: 14 }, { spiralking: 1 }, { hull: 360, armor: 0.22 }, ["#f0e0c8", "#8fe8ff"], "The innermost chamber of the Spiral King's shell, worn as a helm. A blow on it rings for a long time, a long way off.");
     // Mask: experience, how far off the rare ones are spotted, and how close wary animals let the boat come.
     rung("mask", "mask-plume", "Plumethread Veil", 5, 70, { fiber: 5 }, { plumethread: 1 }, { xp: 0.05, sight: 0.1 }, ["#e8e0d0", "#c86a8a"], "A veil of Plumethread hung from the brim.");
     rung("mask", "mask-bowrider", "Bowrider Mask", 10, 200, { fiber: 10, scale: 10 }, { bowrider: 2 }, { xp: 0.06, sight: 0.15, quiet: 0.1 }, ["#3a6a9a", "#f0f0e8"], "A smooth blue face cut from Bowrider hide. Fish take it for one of their own.");
@@ -6125,6 +6267,162 @@ three/build/three.module.js:
     return out;
   })();
   const forgeById = Object.fromEntries(forge.map((item) => [item.id, item]));
+
+  // ---- spoils: what a boss leaves ------------------------------------------------------------------------------
+  // Three chests come up when a boss goes down and the player opens one. Whatever is in it is drawn from that boss's
+  // pool: `spoils[boss]` is a list of { id, name, text, kind, slot, rarity, weight, stats, look, boss }.
+  //   relic   a worn piece that is in no forge ladder (`state.relics`, worn in the same four slots)
+  //   boat    a hull that cannot be built (`HushBoats`, flagged `spoil`)
+  //   gun     something fitted to the ship's gun for good (`state.gunMods`)
+  //   bundle  crowns and materials
+  // The chance of each rarity is fixed (half common ... one in fifty mythic) and shared evenly between the entries of
+  // that rarity, so `weight` sums to 1 over a pool. Every pool has exactly one mythic entry: the best that boss has.
+  const RARITY_SHARE = { common: 0.5, fine: 0.28, rare: 0.14, epic: 0.06, mythic: 0.02 };
+  // Something already owned comes out of the chest as crowns and glimmer instead.
+  const DUPLICATE = { common: [80, 1], fine: [150, 1], rare: [300, 2], epic: [600, 3], mythic: [1500, 6] };
+  const RELIC_STYLE = { common: 7, fine: 8, rare: 9, epic: 10, mythic: 12 };
+  const spoils = {}, relicById = {}, gunModById = {};
+  {
+    const pool = (boss, fill) => {
+      const list = [];
+      const put = (rarity, kind, id, name, text, extra) => list.push({ id, name, text, kind, slot: extra.slot || null, rarity, weight: 0, stats: extra.stats || {}, look: extra.look || null, boss });
+      fill({
+        relic: (rarity, slot, id, name, stats, colors, text) => put(rarity, "relic", id, name, text, { slot, stats, look: { style: rarity === "epic" && (slot === "hat" || slot === "mask") ? 11 : RELIC_STYLE[rarity], color: colors[0], accent: colors[1] } }),
+        boat: (rarity, id) => { const hull = boats.byId[id]; put(rarity, "boat", id, hull.name, hull.blurb, { stats: { speed: hull.speed, hull: hull.hull, luck: hull.luck, guns: hull.guns, power: hull.power, quiet: hull.quiet }, look: hull.look }); },
+        gun: (rarity, id, name, stats, text) => put(rarity, "gun", id, name, text, { stats }),
+        bundle: (id, name, stats, text) => put("common", "bundle", id, name, text, { stats }),
+      });
+      for (const item of list) {
+        item.weight = RARITY_SHARE[item.rarity] / list.filter((other) => other.rarity === item.rarity).length;
+        if (item.kind === "relic") relicById[item.id] = { id: item.id, slot: item.slot, name: item.name, text: item.text, stats: item.stats, look: item.look, rarity: item.rarity, boss };
+        if (item.kind === "gun") gunModById[item.id] = { id: item.id, name: item.name, text: item.text, stats: item.stats, rarity: item.rarity, boss };
+      }
+      spoils[boss] = list;
+    };
+    pool("hundredth", (p) => {
+      p.bundle("hundredth-offerings", "Ninety-nine Offerings", { crowns: 420 }, "Coins left in the small figures' bowls, green with age.");
+      p.bundle("hundredth-rubble", "Watcher's Rubble", { plate: 26, salvage: 8 }, "Cut stone and the iron pins that held it together.");
+      p.bundle("hundredth-embers", "Bowl of Embers", { pearl: 6, glimmer: 2 }, "Still warm. They look like pearls until they are held to the light.");
+      p.relic("fine", "hat", "relic-mosscap", "Watcher's Moss Cap", { hull: 160, mend: 0.2 }, ["#6f9a3a", "#a2a596"], "A cap of living moss from the Hundredth's shoulder. It goes on growing, and it mends what it sits on.");
+      p.gun("fine", "gun-coals", "Watcher's Coals", { damage: 0.12 }, "Shot heated in the Watcher's own bowl. Every ball hits a little harder.");
+      p.relic("rare", "robe", "relic-lichen", "Lichen Mantle", { speed: 0.08, damage: 0.28, armor: 0.05 }, ["#8f958a", "#ffb648"], "Grey-green and stiff as slate. The gun crew stand straighter for it.");
+      p.boat("epic", "ninetyninth");
+      p.relic("mythic", "mask", "relic-hundredface", "The Hundredth Face", { xp: 0.2, sight: 0.45, quiet: 0.3, armor: 0.1 }, ["#7c837b", "#ffd27a"], "The stone face itself, hollowed thin. Seen through its eyes the sea keeps few secrets.");
+    });
+    pool("knotmother", (p) => {
+      p.bundle("knot-purse", "Swallowed Purses", { crowns: 480 }, "Everything it ever took off a deck, in one knot.");
+      p.bundle("knot-ink", "Skein of Black Silk", { fiber: 30, pearl: 4 }, "What the Knotmother was knotted out of, by the armful.");
+      p.bundle("knot-beak", "Beak Shards", { plate: 20, salvage: 14, glimmer: 1 }, "Hard as shell and sharp on every edge.");
+      p.relic("fine", "rod", "relic-suckerrod", "Sucker-ring Rod", { reel: 0.45, luck: 0.08 }, ["#5a1e3a", "#f0a0b8"], "A rod ringed with suckers that have not let go yet.");
+      p.relic("fine", "mask", "relic-inkveil", "Ink-dipped Veil", { xp: 0.1, sight: 0.3, stealth: 0.2 }, ["#1a1420", "#b44ad0"], "Black from brim to chin. Raiders look straight past it.");
+      p.gun("rare", "gun-knotshot", "Knot-shot", { pierce: 1 }, "Shot bound in the Knotmother's silk. It goes through the first hull and on into the next.");
+      p.boat("epic", "knotcutter");
+      p.relic("mythic", "robe", "relic-eyecloak", "The Eye-Cloak", { speed: 0.18, damage: 0.55, stealth: 0.3 }, ["#3a1030", "#ffc23a"], "A cloak cut from round the one great eye. It still turns to look at whatever the gun is pointed at.");
+    });
+    pool("gravecrab", (p) => {
+      p.bundle("baron-tithe", "The Baron's Tithe", { crowns: 380 }, "What the reef paid it to be left alone.");
+      p.bundle("baron-shell", "Reef-crusted Plate", { plate: 30, scale: 20 }, "Carapace with the coral still on it.");
+      p.bundle("baron-pearls", "Garden Pearls", { pearl: 5, glimmer: 2 }, "Grown in the reef on its back, in clams nobody could reach.");
+      p.relic("fine", "hat", "relic-clawcap", "Baron's Claw-Cap", { hull: 150, armor: 0.08 }, ["#c8553a", "#f0b890"], "The small claw, worn like a helmet with the pincer for a crest.");
+      p.gun("fine", "gun-rammer", "Baron's Rammer", { damage: 0.08, blast: 0.18 }, "A rammer made from a leg joint. The charge goes in tighter and the burst comes out wider.");
+      p.relic("rare", "robe", "relic-reefcoat", "Reef-grown Coat", { speed: 0.08, damage: 0.22, dig: 0.4 }, ["#3fd0c0", "#ff9a7a"], "A coat with polyps along the hem. Whatever lies on the sea floor seems to want to come up to it.");
+      p.boat("epic", "baroncarapace");
+      p.relic("mythic", "hat", "relic-reefcrown", "The Reef Crown", { hull: 320, armor: 0.2, pearl: 0.2 }, ["#ff8a6a", "#3fd0c0"], "A whole living reef, the size of a hat. Small fish go on living in it, and now and then leave a pearl.");
+    });
+    pool("hearthback", (p) => {
+      p.bundle("hearth-savings", "Savings under the Floor", { crowns: 400 }, "A tin box from under a floorboard. Whoever saved it never came back for it.");
+      p.bundle("hearth-timber", "House Timber", { salvage: 24, plate: 14 }, "Good dry beams and a great many shell roof tiles.");
+      p.bundle("hearth-preserves", "Shelf of Preserves", { fiber: 26, pearl: 4, glimmer: 1 }, "Jars, labelled in a neat hand, of things that glow slightly.");
+      p.relic("fine", "mask", "relic-windowmask", "Window-glass Mask", { xp: 0.1, sight: 0.3, quiet: 0.15 }, ["#c8d8a0", "#ffb648"], "One pane from the lit window, in a wooden frame. Everything looks warmer through it.");
+      p.gun("fine", "gun-chimney", "Chimney Mortar", { range: 0.15 }, "The chimney pot, bored out. It throws further than a gun that size ought to.");
+      p.relic("rare", "hat", "relic-roofhat", "Roof-tile Hat", { hull: 200, armor: 0.12, mend: 0.15 }, ["#8a5a3a", "#5a7a4a"], "Shell tiles, moss in the joints, and a very small chimney.");
+      p.boat("epic", "littlehearth");
+      p.relic("mythic", "robe", "relic-hearthrobe", "The Hearth-keeper's Robe", { speed: 0.14, damage: 0.35, mend: 0.5, hullPct: 0.1 }, ["#7a3a2a", "#ffcf7a"], "It was hanging by the door, still warm. The boat it is worn aboard does not stay broken.");
+    });
+    pool("lilyking", (p) => {
+      p.bundle("lily-tribute", "Court Tribute", { crowns: 340 }, "Bright things the frogs brought it. Mostly buttons. Some crowns.");
+      p.bundle("lily-pads", "Royal Lily Fibre", { fiber: 30, scale: 16 }, "Stems as thick as rope and twice as strong.");
+      p.bundle("lily-spawn", "Glass Spawn", { pearl: 4, glimmer: 2 }, "Clear beads with a light in each. They are not going to hatch.");
+      p.relic("fine", "rod", "relic-tonguerod", "Tongue-line Rod", { reel: 0.35, luck: 0.08 }, ["#f078a0", "#6a9a3a"], "The line is a length of the King's tongue. It does not often miss.");
+      p.gun("fine", "gun-tonguespring", "Tongue-spring Loader", { reload: 0.1 }, "A loader that snaps the next ball home the way the King took flies.");
+      p.relic("rare", "mask", "relic-padshade", "Pad-shade Mask", { xp: 0.12, sight: 0.2, quiet: 0.35 }, ["#4a8a3a", "#d8e8a0"], "A green face under a green brim. From below it is one more lily pad.");
+      p.boat("epic", "lilythrone");
+      p.relic("mythic", "hat", "relic-lilycrown", "The Lily Crown", { hull: 240, armor: 0.14, xp: 0.15, quiet: 0.3 }, ["#5aa83a", "#f078a0"], "The pad the King wore, flower and all. It has not wilted and shows no sign of meaning to.");
+    });
+    pool("hydra", (p) => {
+      p.bundle("hydra-hoard", "Nest Hoard", { crowns: 560 }, "Seven heads collect seven times as much.");
+      p.bundle("hydra-sinew", "Neck Sinew", { fiber: 36, plate: 12 }, "Seven lengths, each as long as a mast.");
+      p.bundle("hydra-teeth", "A Jaw of Teeth", { pearl: 7, salvage: 12, glimmer: 1 }, "They grow back. These ones will not.");
+      p.relic("fine", "mask", "relic-secondhead", "Second-Head Mask", { xp: 0.12, sight: 0.35, quiet: 0.2 }, ["#3f6a4a", "#f2e24a"], "A face to wear over your own. Two heads see more than one.");
+      p.gun("rare", "gun-breech", "Seven-Throat Breech", { reload: 0.15 }, "A breech with seven chambers that turn. The gun is ready again almost before it has spoken.");
+      p.relic("rare", "hat", "relic-neckhelm", "Neck-scale Helm", { hull: 280, armor: 0.18 }, ["#2f5a3c", "#a8d08a"], "Overlapping scales from where the necks join. Nothing got through there.");
+      p.boat("epic", "sevenprow");
+      p.relic("mythic", "rod", "relic-seventhneck", "The Seventh Neck", { reel: 0.85, luck: 0.16, damage: 0.1 }, ["#1f4a2c", "#ffe85a"], "The last neck, dried straight, with the head still on the end of it. It strikes by itself.");
+    });
+    pool("palewalker", (p) => {
+      p.bundle("walker-salt", "Salt-white Coin", { crowns: 540 }, "Crowns bleached blank by wherever it had been standing.");
+      p.bundle("walker-bone", "Mast Bone", { plate: 34, fiber: 14 }, "Sections of leg, hollow, each longer than the boat.");
+      p.bundle("walker-eyes", "Small Bright Eyes", { pearl: 7, glimmer: 2 }, "It had more of them than it showed.");
+      p.relic("fine", "robe", "relic-stiltwrap", "Stilt-wrap Coat", { speed: 0.14, damage: 0.25 }, ["#eeeae0", "#9a968c"], "The bindings from its ankles, sewn into a long pale coat.");
+      p.gun("rare", "gun-walkersight", "Walker's Sight", { range: 0.2, damage: 0.1 }, "A sight made from the lens of its eye. The gun reaches as far as it could see.");
+      p.relic("rare", "mask", "relic-smallhead", "Small-Head Mask", { xp: 0.15, sight: 0.5, quiet: 0.25 }, ["#f4f0e6", "#ff6a4a"], "The whole of its face, which was not much. It turns, very slightly, to follow things.");
+      p.boat("epic", "stiltwalker");
+      p.relic("mythic", "robe", "relic-palestride", "The Pale Stride", { speed: 0.3, damage: 0.4, guard: 0.3 }, ["#ffffff", "#ff8a6a"], "Wearing it, the boat seems to step over the swell rather than climb it.");
+    });
+    pool("spiralking", (p) => {
+      p.bundle("spiral-chamber", "A Chamber of Old Coin", { crowns: 600 }, "One chamber of the shell had been used as a strongroom.");
+      p.bundle("spiral-nacre", "Sheets of Nacre", { plate: 32, pearl: 6 }, "Shell as thick as a door and bright on the inside.");
+      p.bundle("spiral-water", "Old Water", { pearl: 9, glimmer: 2 }, "Sealed in the innermost chamber. It has set hard and shines.");
+      p.relic("fine", "hat", "relic-chamberhat", "Chamber-shell Hat", { hull: 260, armor: 0.14 }, ["#f0e0c8", "#8a3a22"], "The outermost chamber, tiger-striped, worn point backwards.");
+      p.relic("rare", "rod", "relic-siphonrod", "Siphon Rod", { reel: 0.6, luck: 0.1, pearl: 0.15 }, ["#e8d0b0", "#8fe8ff"], "The King's siphon on a long butt. It draws the fish in, and sometimes a pearl with it.");
+      p.gun("epic", "gun-spiralbore", "Spiral Bore", { damage: 0.2, range: 0.1 }, "A barrel rifled along the shell's own curve. The shot spins, and bites.");
+      p.boat("epic", "chamberedboat");
+      p.relic("mythic", "mask", "relic-spiraleye", "The King's Spiral Eye", { xp: 0.3, sight: 0.6, quiet: 0.3, luck: 0.08 }, ["#fff4e0", "#5ad8ff"], "An eye with no lens, only a pinhole, and it saw everything for longer than there have been boats.");
+    });
+    pool("frostwing", (p) => {
+      p.bundle("frost-cache", "Ice-locked Chest", { crowns: 680 }, "It had been in the nest, under the ice, since before the ice.");
+      p.bundle("frost-pinions", "Fallen Pinions", { fiber: 34, plate: 20 }, "Each feather of ice has a quill of something tougher.");
+      p.bundle("frost-cores", "Rime Cores", { pearl: 10, glimmer: 2 }, "The cold hearts of the largest icicles. They do not melt.");
+      p.relic("fine", "mask", "relic-rimevisor", "Rime Visor", { xp: 0.14, sight: 0.4, quiet: 0.2 }, ["#bfe8f4", "#ffffff"], "A sliver of wing-ice with a slot to see through. No glare gets past it.");
+      p.relic("rare", "robe", "relic-pinioncloak", "Pinion Cloak", { speed: 0.2, damage: 0.45 }, ["#8fd0ea", "#3a6a8a"], "A cloak of ice feathers that ring against each other in a following wind.");
+      p.gun("epic", "gun-rime", "Rime Charge", { damage: 0.25, pierce: 1 }, "Powder cut with frost. The ball leaves a white line in the air and goes through what it hits.");
+      p.boat("epic", "frostglider");
+      p.relic("mythic", "hat", "relic-frostcrown", "The Frost Crown", { hull: 420, armor: 0.25, guard: 0.3 }, ["#e8fbff", "#5ac8ff"], "The crest from its brow: a crown of clear ice that breaks the sea before the sea reaches the hull.");
+    });
+    pool("keptone", (p) => {
+      p.bundle("kept-offerings", "Gate Offerings", { crowns: 720 }, "Left at the gate over a very long time, by people who knew what was behind it.");
+      p.bundle("kept-scales", "White Scale", { scale: 60, pearl: 6 }, "Each one the size of a plate, and no colour at all.");
+      p.bundle("kept-lamps", "Avenue Lamps", { pearl: 10, glimmer: 3 }, "The lamps from the avenue. They light when it gets dark, by themselves.");
+      p.relic("fine", "robe", "relic-shedskin", "Shed-skin Robe", { speed: 0.16, damage: 0.4 }, ["#f6f4ee", "#b8bcc6"], "One sloughed skin, whole, light as paper and much harder to tear.");
+      p.relic("rare", "hat", "relic-gatehelm", "Gate-bar Helm", { hull: 340, armor: 0.2 }, ["#a8322c", "#f6f4ee"], "Forged from a bar of the Pale Gate. It kept the Kept One in; it will keep most things out.");
+      p.gun("epic", "gun-palepowder", "Pale Powder", { damage: 0.3 }, "White powder that burns without smoke. Nothing that it hits is quite the same colour afterwards.");
+      p.relic("epic", "mask", "relic-colourless", "Colourless Mask", { xp: 0.25, sight: 0.5, quiet: 0.35, stealth: 0.2 }, ["#ffffff", "#d8241a"], "A white face with one red line. Fish do not see it. Neither do raiders.");
+      p.boat("mythic", "palebarque");
+    });
+    pool("custodian", (p) => {
+      p.bundle("custodian-vault", "City Vault", { crowns: 800 }, "It was keeping this. It had forgotten for whom.");
+      p.bundle("custodian-plate", "Old-world Plate", { salvage: 44, plate: 30 }, "Metal that has not rusted in all that time.");
+      p.bundle("custodian-cells", "Light Cells", { pearl: 12, glimmer: 3 }, "Small sealed lamps that are still, somehow, on.");
+      p.relic("fine", "mask", "relic-lensmask", "Lens-plate Mask", { xp: 0.18, sight: 0.5, quiet: 0.2 }, ["#6f7f8a", "#ff5a3a"], "A plate of its eye-glass with a strap. It marks what moves.");
+      p.relic("rare", "rod", "relic-cablerod", "Cable-wound Rod", { reel: 0.7, luck: 0.12 }, ["#3a444e", "#b9c7c9"], "Wound with cable from its arm. Nothing has broken that cable yet.");
+      p.gun("epic", "gun-custodianeye", "Custodian's Eye", { reload: 0.2, damage: 0.15 }, "Its one eye, mounted over the breech. It lays the gun before the crew can.");
+      p.relic("epic", "hat", "relic-shoulderhelm", "Shoulder-plate Helm", { hull: 400, armor: 0.24 }, ["#8a9aa6", "#232c36"], "One shoulder plate, beaten round. It is a little too big for anyone.");
+      p.boat("mythic", "lastengine");
+    });
+  }
+  // What the ship's gun gains from everything fitted to it: damage, range and blast are shares added to 1, reload a
+  // share taken off (never below half), pierce a count of hulls a shot goes through.
+  function gunBonus(mods) {
+    const sum = { damage: 0, range: 0, blast: 0, reload: 1, pierce: 0 };
+    for (const id of mods || []) {
+      const stats = gunModById[id]?.stats;
+      if (!stats) continue;
+      sum.damage += stats.damage || 0; sum.range += stats.range || 0; sum.blast += stats.blast || 0; sum.pierce += stats.pierce || 0;
+      sum.reload *= 1 - (stats.reload || 0);
+    }
+    sum.reload = Math.max(0.5, sum.reload);
+    return sum;
+  }
   // What an item still lacks, as short keys: `level`, `from` (the rung below), `port`, `crowns`, a material id, or
   // `trophy:<id>`. Owned items lack nothing.
   function forgeMissing(state, item) {
@@ -6148,11 +6446,13 @@ three/build/three.module.js:
   function perksOf(companion, worn) {
     const sum = { hull: 0, hullPct: 0, reel: 0, damage: 0, speed: 0, luck: 0, xp: 0, armor: 0, quiet: 0, guard: 0, dig: 0, sight: 0, stealth: 0, pearl: 0, ward: 0, mend: 0 };
     for (const slot of FORGE_SLOTS) {
-      const item = forgeById[worn?.[slot]];
-      if (item) for (const [stat, value] of Object.entries(item.stats)) sum[stat] += value;
+      const item = forgeById[worn?.[slot]] || relicById[worn?.[slot]];
+      if (item) for (const [stat, value] of Object.entries(item.stats)) sum[stat] = (sum[stat] || 0) + value;
     }
+    // (`companion` is a species id, or a tamed boss: the pet itself or "pet:<id>".)
     const skill = companion ? companionSkill(companion) : null;
-    if (skill) sum[skill.stat] += skill.value;
+    if (skill?.stats) for (const [stat, value] of Object.entries(skill.stats)) sum[stat] = (sum[stat] || 0) + value;
+    else if (skill) sum[skill.stat] += skill.value;
     return sum;
   }
   // What a trophy is called: an animal's name, or the ship it came off.
@@ -6191,7 +6491,10 @@ three/build/three.module.js:
   // How hot the sea floor must be for a vent field, and half the width of the Stair in units of its fault field.
   const HEAT_EDGE = 0.83, STAIR_HALF = 0.022;
   // One trading junk to every block of this many chunks each way; and how many groups a unit of water density deals.
-  const TRADE_CELL = 10, GROUPS_PER_SLOT = 0.6;
+  const GROUPS_PER_SLOT = 0.6;
+  // How many chunks each way of the boat's own are loaded: life (animals, hostiles, things to raise) and, a ring
+  // further, scenery (islands, landmarks, lairs). The nearest unloaded chunk is never less than 1220 and 1830 away.
+  const LIFE_REACH = 2, SCENERY_REACH = 3;
   const PORT = { x: -285, y: 105, name: "Mosslight Mooring", radius: 172 };
   const ISLANDS = [
     { id: "moss-cliff", x: -530, y: -80, size: 310, radius: 105, angle: -0.15, variant: 0, feature: "turtles" },
@@ -6339,11 +6642,22 @@ three/build/three.module.js:
     }),
   ]));
 
-  // The danger level of a place: 1 to 5 inside a thousand units of home, one more for every 250 after that, and the
-  // water's own shift. The first 600 are held down so that nothing there can be more than the first rod can learn on.
+  // The danger level of a place. Home waters are gentle: 1 at the mooring rising evenly to 3 at `HOME_CALM` (1500),
+  // whatever the water. From there it climbs in one smooth curve (no kink at either end) to join, at `HOME_JOIN`
+  // (4000), the long line of one level for every 250: 17 at 4000, 25 at 6000, 50 at 12,250. The water's own shift
+  // comes in gradually over the same stretch (none at 1500, all of it at 4000), so a trench just outside the calm
+  // is not suddenly four levels up. The steepest the level ever climbs is one in about 95 units (cinder water).
+  const HOME_CALM = 1500, HOME_JOIN = 4000;
+  function dangerBase(far) {
+    if (far <= HOME_CALM) return 1 + 2 * far / HOME_CALM;
+    if (far >= HOME_JOIN) return 5 + (far - 1000) / 250;
+    const span = HOME_JOIN - HOME_CALM, t = (far - HOME_CALM) / span, t2 = t * t, t3 = t2 * t;
+    // A cubic through (1500, 3) with the home slope and (4000, 17) with the far slope.
+    return (2 * t3 - 3 * t2 + 1) * 3 + (t3 - 2 * t2 + t) * span * (2 / HOME_CALM) + (3 * t2 - 2 * t3) * (5 + (HOME_JOIN - 1000) / 250) + (t3 - t2) * span / 250;
+  }
   function dangerAt(biome, far) {
-    const base = far < 1000 ? 1 + far / 250 : 5 + (far - 1000) / 250;
-    return clamp(Math.min(base + (WATER_SHIFT[biome] ?? 0), 3 + Math.max(0, far - 600) / 50), 1, MAX_LEVEL);
+    const fade = clamp((far - HOME_CALM) / (HOME_JOIN - HOME_CALM), 0, 1);
+    return clamp(dangerBase(far) + (WATER_SHIFT[biome] ?? 0) * fade * fade * (3 - 2 * fade), 1, MAX_LEVEL);
   }
   // Mutants: 3 in 100 near home, 12 in 100 far out, 20 in 100 in the cinder water.
   const mutantRateAt = (biome, far) => (biome === "volcano" ? 0.2 : 0.03 + 0.09 * clamp((far - 600) / 6000, 0, 1));
@@ -6397,6 +6711,433 @@ three/build/three.module.js:
   }
   // The world made last answers `HushWorld.ecology(x, y)`: which water lies at a point depends on its seed.
   let latestWorld = null;
+
+  // ---- the waters of a seed ------------------------------------------------------------------------------------
+  // Which water lies at a point, how lively it is and how piratical: all of it follows from the seed alone, so the
+  // atlas below can ask without a world. Kept for the last few seeds asked about.
+  const waterCache = new Map();
+  function watersOf(seed) {
+    const made = waterCache.get(seed);
+    if (made) return made;
+    const rotation = hash(11, -9, seed) * TAU;
+    const outlets = ["kelp", "shoal", "current", "trench"].map((id, index) => {
+      const angle = rotation + 1.5 * index + (hash(4, index, seed) - 0.5) * 0.6;
+      const radius = (id === "trench" ? 1190 : 925) + hash(index, 12, seed) * 245;
+      const width = id === "trench" ? 498 : 355 + hash(index, 43, seed) * 96;
+      return { id, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, width };
+    });
+    function biomeAt(x, y) {
+      const r2 = x * x + y * y;
+      if (r2 < 350 * 350) return "shelf";
+      const detail = noise(x / 310, y / 310, seed ^ 6703);
+      let outletBiome = "shelf";
+      let strongest = 0;
+      if (r2 < 1870 * 1870) {
+        for (const outlet of outlets) {
+          const depth = outlet.width + 128 * (detail - 0.5) - Math.hypot(x - outlet.x, y - outlet.y);
+          if (depth > strongest) {
+            strongest = depth;
+            outletBiome = outlet.id;
+          }
+        }
+      }
+      if (outletBiome !== "shelf") return outletBiome;
+      const depth = noise(x / 1020, y / 1020, seed ^ 56123) * 0.75 + detail * 0.25;
+      if (r2 < 640 * 640) return depth > 0.53 ? "kelp" : "shelf";
+      // A second, slower field: warm where it is low, cold where it is high. It decides which kind of shallows these are.
+      const clime = noise(x / 1500, y / 1500, seed ^ 99173);
+      // Cinderwater: hot spots in the sea floor, a few chunks across. None near home; they open up slowly past 2600
+      // and are as common as they get by 3800. A vent field is hot whatever lies round it, so it comes first.
+      if (r2 > 2600 * 2600) {
+        const heat = noise(x / 1700, y / 1700, seed ^ 77719) * 0.85 + detail * 0.15;
+        if (heat > HEAT_EDGE + clamp((3800 - Math.sqrt(r2)) / 1200, 0, 1) * 0.25) return "volcano";
+      }
+      if (depth < 0.28) return "trench";
+      if (clime > 0.69 && r2 > 2300 * 2300) return "ice";
+      if (depth < 0.40) return "current";
+      // Reedmere: where warm low water gets shallowest. It lies inside Rootwater, and takes the place of chalk shoal
+      // where the clime is low, so the way in is always shelf, then roots, then reeds.
+      if (depth > 0.72) return clime < 0.38 ? "marsh" : "shoal";
+      if (depth > 0.53 && clime < 0.41) return depth > 0.66 && clime < 0.34 ? "marsh" : "mangrove";
+      // The Sunken Stair: a fault. It follows one contour of a very slow field, so it is a long winding line a
+      // hundred or two units wide that runs on through shelf, reef and kelp alike and never has an end in open water.
+      if (r2 > 900 * 900 && Math.abs(noise(x / 2600, y / 2600, seed ^ 31337) - 0.5) < STAIR_HALF + 0.01 * detail) return "canyon";
+      if (depth > 0.53) return "kelp";
+      return clime > 0.55 && r2 > 900 * 900 ? "reef" : "shelf";
+    }
+    // How much lives in a stretch of water: a very slow field. About a fifth of the sea is quiet on purpose (a third
+    // of the usual life, few wrecks, no ruins) and about a fifth is rich. The first 1200 from home are never quiet.
+    function livelyAt(x, y) {
+      const lively = clamp(0.3 + (noise(x / 3100, y / 3100, seed ^ 8111) - 0.3) * 2.6, 0.3, 1.35);
+      return x * x + y * y < 1200 * 1200 ? Math.max(1, lively) : lively;
+    }
+    // Pirate waters, 0 to 1: patches a few thousand across, none inside 2600 of home and full strength from 3400.
+    function piracyAt(x, y) {
+      const far = Math.hypot(x, y);
+      return clamp((noise(x / 2300, y / 2300, seed ^ 4242) - 0.66) / 0.08, 0, 1) * clamp((far - 2600) / 800, 0, 1);
+    }
+    const waters = { rotation, outlets, biomeAt, livelyAt, piracyAt };
+    if (waterCache.size >= 6) waterCache.delete(waterCache.keys().next().value);
+    waterCache.set(seed, waters);
+    return waters;
+  }
+
+  // ---- what a player of a given level can be expected to sail --------------------------------------------------
+  // Boss health and the weight of a boss's blow are set against this, not against flat numbers: the keel, sail and
+  // gun that level has opened, the middle of the last four hulls on offer, and half way to the best-armed of them.
+  const kits = [];
+  function kitAt(level) {
+    level = clamp(Math.round(level) || 1, 1, MAX_LEVEL);
+    if (kits[level]) return kits[level];
+    const have = (kit) => gear[kit].levels.filter((item) => (item.level || 1) <= level).length;
+    const hulls = boats.list.filter((boat) => !boat.spoil && boat.level <= level), recent = hulls.slice(-4);
+    const mean = (key) => recent.reduce((sum, boat) => sum + boat[key], 0) / recent.length;
+    const armed = hulls.reduce((best, boat) => (boat.guns * (1 + boat.power) > best.guns * (1 + best.power) ? boat : best));
+    const gun = weapon[have("cannon") - 1];
+    const guns = (mean("guns") + armed.guns) / 2, power = (mean("power") + armed.power) / 2;
+    return (kits[level] = {
+      hull: Math.round(100 + keelHull[have("keel")] + have("draft") * 12 + mean("hull")),
+      dps: (gun.damage + power) * guns / gun.reload, speed: (146 + sailSpeed[have("sail")]) * mean("speed"), gun: have("cannon"),
+    });
+  }
+
+  // ---- bosses: what each one does ------------------------------------------------------------------------------
+  // A boss does not strike blindly. Each move paints its shape on the water first (`state.hazards`), waits `warn`
+  // seconds, and only then lands. The eight kinds:
+  //   slam    a circle where the boat is when it winds up (a leap carries the body there)
+  //   sweep   a cone from the body toward the boat
+  //   beam    a long line from the body through where the boat was; `sweep` turns it slowly once it is lit
+  //   charge  a line the body really travels down
+  //   rain    several small circles round the boat, landing one after another
+  //   ring    a band that grows out from the body, or (`closing`) starts round the boat and shuts on it
+  //   whirl   a wide circle on the body that drags the boat in while it lasts, with a core that harms
+  //   spit    a few circles laid ahead of the boat's course
+  // `harm` is a share of a hull of the boss's level (`kitAt`). A boss owns exactly three kinds, the three its body can
+  // make; `combos[phase - 1]` lists what it may chain, and phase 1 never uses the third.
+  const MOVES = {
+    slam: { warn: 1.45, live: 0.25, radius: 88, harm: 0.3 },
+    sweep: { warn: 1.35, live: 0.3, radius: 300, spread: 2, harm: 0.28 },
+    beam: { warn: 1.25, live: 0.45, length: 640, width: 58, harm: 0.32 },
+    charge: { warn: 1.3, width: 96, over: 170, reach: 600, harm: 0.34 },
+    rain: { warn: 1.3, live: 0.22, radius: 48, count: 6, gap: 0.22, harm: 0.22 },
+    ring: { warn: 1.35, live: 1.6, radius: 380, width: 46, harm: 0.26 },
+    whirl: { warn: 1.25, live: 3.4, radius: 360, core: 96, pull: 135, harm: 0.33 },
+    spit: { warn: 1.15, live: 0.25, radius: 66, count: 3, gap: 0.18, harm: 0.24 },
+  };
+  // Moves that reach the boat wherever it is; the rest happen round the body and are swapped for `far` when the boat is out of their reach.
+  const RANGED = new Set(["slam", "beam", "charge", "rain", "spit"]);
+  const WARN_K = [1, 0.88, 0.78], WARN_LEAST = 0.75;
+  // How often, by phase, a move is aimed ahead of the boat instead of at it, and the furthest ahead it will aim.
+  const LEAD_ODDS = [0.25, 0.6, 0.85], LEAD_MOST = 420;
+  // Seconds between the moves of a combo, seconds of rest after the stagger, by phase.
+  const COMBO_GAP = [0.5, 0.4, 0.3], COMBO_REST = [1.1, 0.8, 0.5];
+  const STAGGER = 2, STAGGER_HURT = 1.5, MERCY = 0.9, BOSS_ARMOR_CAP = 0.4;
+  // A boss fights in its lair. It walks no further than BOSS_TETHER from where it sleeps, a charge or a leap may carry
+  // it to BOSS_LUNGE, and it gives up and sleeps again when the boat is BOSS_LEASH from it or BOSS_HOME from the lair.
+  const BOSS_TETHER = 420, BOSS_LUNGE = 560, BOSS_LEASH = 900, BOSS_HOME = 1000;
+  const SHALLOWS = ["shelf", "kelp", "shoal", "reef", "marsh", "mangrove"];
+  const BOSSES = {
+    // Stone golem: a fist, an arm, and the burning oil from its bowl.
+    hundredth: { lair: "watchers", water: SHALLOWS, ring: 1, secs: 80, pace: 30, keep: 170, far: "slam",
+      moves: { slam: { radius: 94, warn: 1.5, harm: 0.32 }, sweep: { spread: 1.9, radius: 290, warn: 1.4 }, rain: { count: 6, radius: 50 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "slam", "sweep"], ["rain", "slam"], ["sweep", "rain"]]] },
+    // White serpent: it lunges through the boat, coils a ring round it and shuts it, and breathes a white line.
+    keptone: { lair: "gate", water: ["ice", "volcano", "canyon", "kelp", "reef"], ring: 2, secs: 100, pace: 96, keep: 250, far: "charge",
+      moves: { charge: { width: 92, warn: 1.25 }, ring: { closing: true, radius: 250, width: 50, warn: 1.4, live: 1.5, harm: 0.28 }, beam: { length: 660, width: 60, warn: 1.2, harm: 0.3 } },
+      combos: [[["charge"], ["ring"]], [["charge", "charge"], ["ring", "beam"], ["beam", "charge"]], [["charge", "beam", "charge"], ["ring", "charge"], ["beam", "ring", "beam"]]] },
+    // City machine: a turning lamp that burns, a piston foot, and mortars.
+    custodian: { lair: "metropolis", water: ["trench", "current"], ring: 2, secs: 105, pace: 22, keep: 260, far: "beam",
+      moves: { beam: { sweep: 0.5, live: 2.2, length: 700, width: 54, warn: 1.3, harm: 0.3 }, slam: { radius: 98, harm: 0.33 }, rain: { count: 7, radius: 52, warn: 1.25 } },
+      combos: [[["beam"], ["slam"]], [["slam", "beam"], ["rain"], ["slam", "slam"]], [["rain", "beam"], ["slam", "slam", "beam"], ["beam", "rain", "slam"]]] },
+    // The only kraken: arms that come down, an arm that sweeps, and a wave of ink.
+    knotmother: { lair: "bones", water: ["trench", "current"], ring: 1, secs: 85, pace: 34, keep: 190, far: "slam",
+      moves: { slam: { radius: 84, warn: 1.4, harm: 0.28 }, sweep: { spread: 2.4, radius: 290, warn: 1.4, harm: 0.27 }, ring: { radius: 380 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "slam"], ["sweep", "slam"], ["ring"]], [["slam", "slam", "slam"], ["sweep", "ring"], ["ring", "slam", "sweep"]]] },
+    // Seven heads: they spit ahead of the boat, sweep the water with their necks, and one of them lunges.
+    hydra: { lair: "hydranest", water: ["trench", "current"], ring: 2, secs: 95, pace: 40, keep: 230, far: "spit",
+      moves: { spit: { count: 3 }, sweep: { spread: 2.2, radius: 320 }, charge: { width: 80, reach: 520, harm: 0.32 } },
+      combos: [[["spit"], ["sweep"]], [["spit", "sweep"], ["charge"], ["spit", "spit"]], [["spit", "charge", "sweep"], ["charge", "charge"], ["sweep", "spit", "spit"]]] },
+    // Colossal crab: a claw brought down, a claw swung, and a sideways run.
+    gravecrab: { lair: "reefthrone", water: ["reef", "shelf", "shoal"], ring: 1, secs: 80, pace: 44, keep: 180, far: "slam",
+      moves: { slam: { radius: 98, harm: 0.32 }, sweep: { spread: 2, radius: 270, warn: 1.3, harm: 0.29 }, charge: { width: 116, warn: 1.35, harm: 0.35, side: true } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["charge"], ["sweep", "sweep"]], [["charge", "slam"], ["slam", "sweep", "charge"], ["charge", "charge"]]] },
+    // Turtle with a house: it turns and the sea turns with it, a flipper comes down, and the shell drops and sends a wave out.
+    hearthback: { lair: "hearthisle", water: ["kelp", "shelf", "mangrove"], ring: 1, secs: 90, pace: 26, keep: 200, far: "slam",
+      moves: { whirl: { radius: 360, core: 100 }, slam: { radius: 100, warn: 1.5 }, ring: { radius: 400, width: 48, warn: 1.45, live: 1.7 } },
+      combos: [[["slam"], ["whirl"]], [["slam", "slam"], ["whirl"], ["ring"]], [["whirl", "ring"], ["slam", "ring"], ["slam", "slam", "whirl"]]] },
+    // Giant nautilus: a jet from its siphon, ink spat ahead, and a spin that draws the boat in.
+    spiralking: { lair: "spiralpit", water: ["canyon", "trench"], ring: 2, secs: 95, pace: 36, keep: 260, far: "beam",
+      moves: { beam: { length: 680, width: 62 }, spit: { count: 3, radius: 68 }, whirl: { radius: 340, core: 92, pull: 140, live: 3.2 } },
+      rage: { beam: { sweep: 0.45, live: 2 } },
+      combos: [[["beam"], ["spit"]], [["spit", "beam"], ["whirl"], ["beam", "beam"]], [["whirl", "beam"], ["spit", "beam", "spit"], ["beam", "whirl"]]] },
+    // Giant frog: it leaps onto the boat, lashes its tongue out in a narrow cone, and the landing sends a ripple.
+    lilyking: { lair: "lilycourt", water: ["marsh", "mangrove"], ring: 1, secs: 75, pace: 20, keep: 220, far: "slam",
+      moves: { slam: { leap: true, hop: 460, radius: 104, warn: 1.5, harm: 0.33 }, sweep: { spread: 0.7, radius: 430, warn: 1.3, harm: 0.27 }, ring: { radius: 360, width: 44, warn: 1.3, live: 1.5, harm: 0.25 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "ring"], ["sweep", "sweep"], ["slam", "sweep"]], [["slam", "ring", "sweep"], ["slam", "slam"], ["sweep", "slam", "ring"]]] },
+    // Pale wader: a leg stamped down, a leg scythed round, and whatever it shakes off itself.
+    palewalker: { lair: "walkerfield", water: ["shoal", "ice"], ring: 2, secs: 90, pace: 52, keep: 210, far: "slam",
+      moves: { slam: { radius: 80, warn: 1.3, harm: 0.29 }, sweep: { spread: 2.6, radius: 280 }, rain: { count: 8, radius: 46, warn: 1.25 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "slam"], ["rain"], ["sweep", "slam"]], [["slam", "slam", "slam"], ["rain", "sweep"], ["sweep", "slam", "rain"]]] },
+    // Ice-winged leviathan: a long swoop, a breath that walks across the water, and icicles off its wings.
+    frostwing: { lair: "frostnest", water: ["ice"], ring: 2, secs: 100, pace: 110, keep: 300, far: "charge",
+      moves: { charge: { width: 120, warn: 1.3, reach: 700 }, beam: { sweep: 0.45, live: 2, length: 680, warn: 1.3, harm: 0.3 }, rain: { count: 9, radius: 46, warn: 1.2 } },
+      combos: [[["charge"], ["rain"]], [["charge", "rain"], ["beam"], ["charge", "charge"]], [["beam", "charge"], ["rain", "charge", "rain"], ["charge", "beam"]]] },
+  };
+  const bossIds = Object.keys(BOSSES);
+  for (const id of bossIds) BOSSES[id].kinds = Object.keys(BOSSES[id].moves);
+  // What it says when a mark lands on the hull.
+  const BLOW_TEXT = { slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
+  const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
+  // A boss is as strong as the water it sleeps in: five levels over the danger of the place, never under 14.
+  const bossLevelAt = (biome, far) => clamp(Math.round(dangerAt(biome, far)) + 5, 14, MAX_LEVEL);
+  // Health: `secs` seconds of a hull of its level firing without a pause, times BOSS_TOUGH. In a real fight the
+  // stagger bonus and the companion take some of it off and dodging puts some back; it comes out at 60 to 120 seconds.
+  const BOSS_TOUGH = 0.85;
+  const bossHealth = (id, level) => Math.max(60, Math.round(kitAt(level).dps * (BOSSES[id]?.secs ?? 85) * BOSS_TOUGH / 10) * 10);
+  // The table the interface and the tests read: for each boss its lair, waters, moves and combos.
+  const bossTable = Object.fromEntries(bossIds.map((id) => [id, { id, lair: BOSSES[id].lair, water: BOSSES[id].water, ring: BOSSES[id].ring, kinds: BOSSES[id].kinds,
+    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos }]));
+
+  // ---- the atlas: seas -------------------------------------------------------------------------------------------
+  // The endless sea is cut into seas: one grid point every `SEA` units, each pushed off its place by up to
+  // `SEA_JITTER` of a cell, and every point of the sea belongs to the nearest (so the borders are crooked, not a
+  // grid). The home sea's point is the mooring's own origin. A sea knows its ring (how far its point is from home),
+  // the water it mostly is, how dangerous it is, and holds exactly one port and at most one lair with a boss in it.
+  // Everything here follows from the seed alone and is worked out when first asked for.
+  //   lairs   never within LAIR_EDGE of a sea border, LAIR_HOME of home or LAIR_APART of another lair
+  //   ports   one to a sea, at least PORT_FROM_LAIR from its lair, in the sea's own water
+  const SEA = 3200, SEA_JITTER = 0.28;
+  const LAIR_EDGE = 900, LAIR_APART = 2600, LAIR_HOME = 2200, LAIR_CLEAR = 500, PORT_FROM_LAIR = 800;
+  // Ring 1 ends here, ring 2 here, ring 3 here; beyond is the edge. And how many seas of each ring get to roll a lair
+  // (the first Watchers, kraken, Pale Gate and Drowned City are placed on top of this, so ring 1 comes out near 35 in
+  // 100 and ring 2 near 55; some rolls find no room and are lost).
+  const RING_AT = [5000, 8300, 11600];
+  const LAIR_RATE = [0, 0.12, 0.47, 0.76, 0.72];
+  const SEA_FIRST = ["Hollow", "Saltmother", "Lantern", "Gull", "Quiet", "Amber", "Widow's", "Thousand-Oar", "Tallow", "Moss", "Bell", "Heron", "Sleeping", "Glass", "Ninefold", "Wicker",
+    "Longshadow", "Honeyed", "Old Man's", "Cormorant", "Paper", "Low Sun", "Threadbare", "Whistling", "Black Kettle", "Drowned Kite", "Seven Lamps", "Foxfire", "Slow", "Unmended",
+    "Grey Mare's", "Candlewick", "Half-Moon", "Tinker's", "Sorrel", "Blind Pilot's"];
+  const SEA_LAST = {
+    shelf: ["Reach", "Water", "Roads", "Sound"], kelp: ["Weald", "Tangle", "Greens", "Meadows"], shoal: ["Shoals", "Banks", "Flats", "Shallows"],
+    current: ["Run", "Race", "Passage", "Stream"], trench: ["Deep", "Gulf", "Trench", "Dark"], reef: ["Gardens", "Reefs", "Lagoon", "Coral"],
+    mangrove: ["Roots", "Backwater", "Creeks", "Thicket"], ice: ["Floes", "Ice", "Cold", "White"], volcano: ["Cinders", "Kiln", "Smoke", "Embers"],
+    marsh: ["Mere", "Reeds", "Fen", "Marsh"], canyon: ["Stair", "Cleft", "Narrows", "Fault"],
+  };
+  const atlasCache = new Map();
+  function atlasOf(seed) {
+    const made = atlasCache.get(seed);
+    if (made) return made;
+    const { biomeAt, piracyAt } = watersOf(seed);
+    const sites = new Map();
+    const siteOf = (i, j) => {
+      const key = i + "," + j;
+      let site = sites.get(key);
+      if (!site) {
+        site = i === 0 && j === 0 ? { i, j, key, x: 0, y: 0 } : { i, j, key,
+          x: (i + (hash(i * 7 + 3, j * 13 - 5, seed ^ 81001) - 0.5) * 2 * SEA_JITTER) * SEA,
+          y: (j + (hash(i * 11 - 7, j * 5 + 9, seed ^ 81013) - 0.5) * 2 * SEA_JITTER) * SEA };
+        sites.set(key, site);
+      }
+      return site;
+    };
+    // Which sea a point lies in: the nearest of the nine points round it.
+    function locate(x, y) {
+      const gi = Math.round(x / SEA), gj = Math.round(y / SEA);
+      let best = null, least = Infinity;
+      for (let j = gj - 1; j <= gj + 1; j++) for (let i = gi - 1; i <= gi + 1; i++) {
+        const site = siteOf(i, j), d = (x - site.x) * (x - site.x) + (y - site.y) * (y - site.y);
+        if (d < least) { least = d; best = site; }
+      }
+      return best;
+    }
+    // How far a point is from the nearest border of the sea it lies in.
+    function edgeAt(x, y, site = locate(x, y)) {
+      const own = (x - site.x) * (x - site.x) + (y - site.y) * (y - site.y);
+      let near = Infinity;
+      for (let j = site.j - 2; j <= site.j + 2; j++) for (let i = site.i - 2; i <= site.i + 2; i++) {
+        if (i === site.i && j === site.j) continue;
+        const other = siteOf(i, j);
+        near = Math.min(near, ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y) - own) / (2 * Math.hypot(other.x - site.x, other.y - site.y)));
+      }
+      return near;
+    }
+    // What a sea is before anything is put in it: its ring, its water, its danger, its pirates, and the spots a lair could go.
+    const bases = new Map();
+    function baseOf(i, j) {
+      const site = siteOf(i, j);
+      let base = bases.get(site.key);
+      if (base) return base;
+      const far = Math.hypot(site.x, site.y);
+      const ring = i === 0 && j === 0 ? 0 : far < RING_AT[0] ? 1 : far < RING_AT[1] ? 2 : far < RING_AT[2] ? 3 : 4;
+      base = { site, key: site.key, i, j, far, ring, rank: hash(i * 3 + 1, j * 5 - 2, seed ^ 81023), roll: hash(i * 5 - 4, j * 3 + 7, seed ^ 81031), spots: null, survey: null };
+      bases.set(site.key, base);
+      return base;
+    }
+    // A lattice of points over the sea: those that are its own say what water it mostly is, how dangerous, how piratical.
+    function surveyOf(base) {
+      if (base.survey) return base.survey;
+      const tally = {}, site = base.site;
+      let pirates = 0, lo = Infinity, hi = 0, n = 0;
+      for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
+        const x = site.x + u * 520, y = site.y + v * 520;
+        if (locate(x, y) !== site) continue;
+        const biome = biomeAt(x, y), level = Math.round(dangerAt(biome, Math.hypot(x, y)));
+        tally[biome] = (tally[biome] || 0) + 1;
+        pirates += piracyAt(x, y);
+        lo = Math.min(lo, level); hi = Math.max(hi, level); n++;
+      }
+      const theme = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || (a < b ? -1 : 1))[0];
+      return (base.survey = { theme, level: [lo, hi], pirates: Math.round(pirates / n * 100) / 100 });
+    }
+    function spotsOf(base) {
+      if (base.spots) return base.spots;
+      const spots = [], { site, i, j } = base;
+      for (let k = 0; k < 30; k++) {
+        const a = hash(i * 17 + k, j * 19 - k, seed ^ 81041) * TAU, r = Math.sqrt(hash(i * 23 - k, j * 29 + k, seed ^ 81043)) * 1500;
+        const x = site.x + Math.cos(a) * r, y = site.y + Math.sin(a) * r;
+        if (Math.hypot(x, y) < LAIR_HOME || locate(x, y) !== site || edgeAt(x, y, site) < LAIR_EDGE) continue;
+        spots.push({ x, y, biome: biomeAt(x, y) });
+      }
+      return (base.spots = spots);
+    }
+    const fits = (boss, biome) => !BOSSES[boss].water || BOSSES[boss].water.includes(biome);
+    const outranks = (a, b) => a.rank > b.rank || (a.rank === b.rank && a.key > b.key);
+    // The lair of a sea, or null. A sea gives way to every sea that outranks it: it takes the first of its spots that
+    // is far enough from the lairs those have already taken, so the answer never depends on the order of asking.
+    const forced = new Map(), lairs = new Map();
+    function lairOf(i, j) {
+      const base = baseOf(i, j), key = base.key;
+      if (lairs.has(key)) return lairs.get(key);
+      lairs.set(key, null);
+      const must = forced.get(key);
+      let lair = null;
+      if (base.ring > 0 && (must || base.roll < LAIR_RATE[base.ring])) {
+        const taken = [];
+        for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
+          if (!di && !dj) continue;
+          const other = baseOf(i + di, j + dj);
+          if (!outranks(other, base)) continue;
+          const theirs = lairOf(i + di, j + dj);
+          if (theirs) taken.push(theirs);
+        }
+        // Which boss: each sea has its own order of preference, and would rather not repeat a neighbour.
+        const order = must ? [must] : bossIds.filter((id) => BOSSES[id].ring <= base.ring)
+          .map((id, k) => [id, hash(i * 31 + k, j * 37 - k, seed ^ 81053) + (taken.some((other) => other.boss === id) ? 1 : 0)]).sort((a, b) => a[1] - b[1]).map((pair) => pair[0]);
+        pick: for (const boss of order) for (const spot of spotsOf(base)) {
+          if (!fits(boss, spot.biome) || taken.some((other) => Math.hypot(other.x - spot.x, other.y - spot.y) < LAIR_APART)) continue;
+          lair = { id: "sea:" + key + "/lair", bossId: "sea:" + key + "/boss", sea: key, boss, kind: BOSSES[boss].lair, x: spot.x, y: spot.y, biome: spot.biome,
+            angle: hash(i * 41 + 5, j * 43 - 9, seed ^ 81061) * TAU, level: bossLevelAt(spot.biome, Math.hypot(spot.x, spot.y)) };
+          break pick;
+        }
+      }
+      lairs.set(key, lair);
+      return lair;
+    }
+    // Four lairs that are always there to be found: the Watchers and the kraken in the nearest seas that have room and
+    // the right water for them, the Pale Gate and the Drowned City in the nearest seas of the second ring. They
+    // outrank every rolled lair and each other in that order.
+    {
+      const near = [];
+      for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (i || j) near.push(baseOf(i, j));
+      near.sort((a, b) => a.far - b.far || (a.key < b.key ? -1 : 1));
+      [["hundredth", 1], ["knotmother", 1], ["keptone", 2], ["custodian", 2]].forEach(([boss, ring], k) => {
+        for (const base of near) {
+          if (base.ring < ring || forced.has(base.key)) continue;
+          const rank = base.rank;
+          forced.set(base.key, boss);
+          base.rank = 2 - k * 0.1;
+          lairs.delete(base.key);
+          if (lairOf(base.i, base.j)) return;
+          forced.delete(base.key);
+          base.rank = rank;
+          lairs.delete(base.key);
+        }
+      });
+    }
+    // The one port of a sea: a trader's island where the water is shallow enough to stand one in, otherwise the
+    // water The Kettle & Shell works. Home's is the mooring.
+    const ports = new Map();
+    function portOf(i, j) {
+      const base = baseOf(i, j), key = base.key;
+      if (ports.has(key)) return ports.get(key);
+      let port = null;
+      if (base.ring === 0) port = { id: "home", sea: key, x: PORT.x, y: PORT.y, kind: "home" };
+      else {
+        const lair = lairOf(i, j), site = base.site;
+        const good = (x, y, margin) => Math.hypot(x, y) > 1500 && locate(x, y) === site && edgeAt(x, y, site) >= margin && !(lair && Math.hypot(lair.x - x, lair.y - y) < PORT_FROM_LAIR);
+        const make = (x, y, k) => {
+          const island = SHALLOWS.includes(biomeAt(x, y)) && hash(i * 47 + k, j * 53 - k, seed ^ 81071) < 0.6;
+          return { id: "sea:" + key + "/port", sea: key, x, y, kind: island ? "island" : "teahouse", angle: hash(i * 59 - 3, j * 61 + 4, seed ^ 81073) * TAU };
+        };
+        for (let k = 0; k < 24 && !port; k++) {
+          const a = hash(i * 67 + k, j * 71 - k, seed ^ 81077) * TAU, r = Math.sqrt(hash(i * 73 - k, j * 79 + k, seed ^ 81083)) * 1300;
+          const x = site.x + Math.cos(a) * r, y = site.y + Math.sin(a) * r;
+          if (good(x, y, 650)) port = make(x, y, k);
+        }
+        // No room found that far from the borders: try again nearer to them.
+        for (let k = 24; k < 56 && !port; k++) {
+          const a = hash(i * 67 + k, j * 71 - k, seed ^ 81077) * TAU, r = Math.sqrt(hash(i * 73 - k, j * 79 + k, seed ^ 81083)) * 1400;
+          const x = site.x + Math.cos(a) * r, y = site.y + Math.sin(a) * r;
+          if (good(x, y, 300)) port = make(x, y, k);
+        }
+        // Still none. A lair is LAIR_EDGE from every border, so a point 850 from it, on the side of the sea's own
+        // point, is certainly in this sea and clear of the lair. With no lair the sea's own point will do.
+        if (!port && lair) {
+          const d = Math.hypot(site.x - lair.x, site.y - lair.y), a = d > 1 ? Math.atan2(site.y - lair.y, site.x - lair.x) : hash(i, j, seed ^ 81079) * TAU;
+          port = make(lair.x + Math.cos(a) * 850, lair.y + Math.sin(a) * 850, 60);
+        }
+        if (!port) port = make(site.x, site.y, 60);
+      }
+      ports.set(key, port);
+      return port;
+    }
+    const seas = new Map();
+    function seaOf(i, j) {
+      const base = baseOf(i, j);
+      let sea = seas.get(base.key);
+      if (sea) return sea;
+      const lair = lairOf(i, j), port = portOf(i, j), survey = surveyOf(base);
+      const first = SEA_FIRST[Math.floor(hash(i * 83 + 1, j * 89 - 1, seed ^ 81089) * SEA_FIRST.length)];
+      const lasts = SEA_LAST[survey.theme] || SEA_LAST.shelf, last = lasts[Math.floor(hash(i * 97 - 2, j * 101 + 2, seed ^ 81091) * lasts.length)];
+      const name = base.ring === 0 ? "Mosslight Water" : (hash(i * 103 + 3, j * 107 - 3, seed ^ 81097) < 0.6 ? "The " : "") + first + " " + last;
+      const notes = [biomes[survey.theme].description];
+      if (base.ring === 0) notes.push("Home water. Nothing here means the boat harm.");
+      if (port.kind === "island") notes.push("A trader's landing stands here."); else if (port.kind === "teahouse") notes.push("The Kettle & Shell works this water.");
+      if (lair) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
+      if (survey.pirates > 0.25) notes.push("Pirate water.");
+      sea = { id: base.key, name, cx: base.site.x, cy: base.site.y, ring: base.ring, level: survey.level, theme: survey.theme,
+        lair: lair && { kind: lair.kind, boss: lair.boss, x: lair.x, y: lair.y, level: lair.level, id: lair.bossId },
+        port: { x: port.x, y: port.y, kind: port.kind }, pirates: survey.pirates, notes };
+      seas.set(base.key, sea);
+      return sea;
+    }
+    const seaAt = (x, y) => { const site = locate(x, y); return seaOf(site.i, site.j); };
+    // Every lair and port within `radius` of a point, wherever the borders run (good for radius up to half a sea).
+    function around(x, y, radius) {
+      const gi = Math.round(x / SEA), gj = Math.round(y / SEA), out = { lairs: [], ports: [] };
+      for (let j = gj - 2; j <= gj + 2; j++) for (let i = gi - 2; i <= gi + 2; i++) {
+        const lair = lairOf(i, j), port = portOf(i, j);
+        if (lair && Math.hypot(lair.x - x, lair.y - y) <= radius) out.lairs.push(lair);
+        if (port && Math.hypot(port.x - x, port.y - y) <= radius) out.ports.push(port);
+      }
+      return out;
+    }
+    // The seas a circle touches: the one at its middle and whichever others its rim and its half-way ring fall in.
+    function touching(x, y, radius) {
+      const found = new Map();
+      const add = (px, py) => { const site = locate(px, py); if (!found.has(site.key)) found.set(site.key, seaOf(site.i, site.j)); };
+      add(x, y);
+      for (let k = 0; k < 16; k++) {
+        const a = k * TAU / 16;
+        add(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
+        add(x + Math.cos(a + 0.2) * radius * 0.55, y + Math.sin(a + 0.2) * radius * 0.55);
+      }
+      return [...found.values()];
+    }
+    const atlas = { locate, edgeAt, seaOf, seaAt, lairOf, portOf, around, touching, siteOf, forced };
+    if (atlasCache.size >= 6) atlasCache.delete(atlasCache.keys().next().value);
+    atlasCache.set(seed, atlas);
+    return atlas;
+  }
 
   function makeSeed(raw) {
     if (Number.isFinite(raw)) return raw >>> 0;
@@ -6452,14 +7193,28 @@ three/build/three.module.js:
     const oldFleet = Array.isArray(save?.fleet) ? save.fleet : [];
     const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
       .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
-    const companion = Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
+    // Tamed bosses (see `petOf`): each is grown again from its seed, so only { id, boss, seed } has to be right.
+    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? petOf(one.boss, Number(one.seed), one.id) : null))
+      .filter((one, i, list) => one && list.findIndex((other) => other && other.id === one.id) === i);
+    const savedPet = typeof save?.companion === "string" && save.companion.startsWith("pet:") ? pets.find((one) => "pet:" + one.id === save.companion) || null : null;
+    const companion = savedPet ? save.companion : Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
       : oldFleet.find((id) => friends.includes(id)) ?? (friends.includes(save?.companion) ? save.companion : null);
     // The forge: what has been made, what is worn (one per slot), and the trophies still in the hold.
     const forged = (Array.isArray(save?.forged) ? save.forged : []).filter((id, i, list) => forgeById[id] && list.indexOf(id) === i);
-    const worn = Object.fromEntries(FORGE_SLOTS.map((slot) => { const id = save?.worn?.[slot]; return [slot, forged.includes(id) && forgeById[id].slot === slot ? id : null]; }));
+    // What bosses have left: relics (worn in the same four slots as forged pieces), things fitted to the gun, and
+    // which lairs are empty now (by the boss's own id, so each sea's is its own).
+    const relics = (Array.isArray(save?.relics) ? save.relics : []).filter((id, i, list) => relicById[id] && list.indexOf(id) === i);
+    const gunMods = (Array.isArray(save?.gunMods) ? save.gunMods : []).filter((id, i, list) => gunModById[id] && list.indexOf(id) === i);
+    const slain = Object.fromEntries(Object.entries(save?.slain && typeof save.slain === "object" ? save.slain : {}).filter(([id, kind]) => typeof id === "string" && species[kind]?.boss));
+    const worn = Object.fromEntries(FORGE_SLOTS.map((slot) => {
+      const id = save?.worn?.[slot];
+      return [slot, (forged.includes(id) && forgeById[id].slot === slot) || (relics.includes(id) && relicById[id].slot === slot) ? id : null];
+    }));
     const trophies = Object.fromEntries(Object.entries(save?.trophies && typeof save.trophies === "object" ? save.trophies : {})
       .filter(([id, n]) => (species[id] || trophyNames[id]) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.floor(n)]));
-    { const start = perksOf(companion, worn); maxHull = Math.round((maxHull + start.hull) * (1 + start.hullPct)); }
+    // The Drowncoil and the Pale Choir are gone from the sea; a trophy of either counts as the one that took its place at the forge.
+    for (const [old, now] of [["drowncoil", "hydra"], ["palechoir", "spiralking"]]) if (trophies[old]) { trophies[now] = (trophies[now] || 0) + trophies[old]; delete trophies[old]; }
+    { const start = perksOf(savedPet || companion, worn); maxHull = Math.round((maxHull + start.hull) * (1 + start.hullPct)); }
     const state = {
       seed, time: Math.max(0, coordinate(save?.time)),
       boat: {
@@ -6474,7 +7229,12 @@ three/build/three.module.js:
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      friends, companion, forged, worn, trophies, tow: null,
+      friends, companion, forged, worn, trophies, relics, gunMods, slain, tow: null,
+      // Tamed bosses, what the companion has been told to do (`ORDERS`; "stay" is not kept over a save, as where it
+      // was is not), and the animal a hunting companion is on just now ({ id, species, x, y, on } or null, not saved).
+      pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
+      // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
+      hazards: [], spoils: null, sea: null,
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
@@ -6515,14 +7275,9 @@ three/build/three.module.js:
     let digHint = -100;
     let towFresh = true;
 
-    const rotation = hash(11, -9, seed) * TAU;
-    const outlets = ["kelp", "shoal", "current", "trench"].map((id, index) => {
-      const angle = rotation + 1.5 * index + (hash(4, index, seed) - 0.5) * 0.6;
-      const radius = (id === "trench" ? 1190 : 925) + hash(index, 12, seed) * 245;
-      const width = id === "trench" ? 498 : 355 + hash(index, 43, seed) * 96;
-      return { id, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, width };
-    });
-    const trench = outlets.find((outlet) => outlet.id === "trench");
+    // The waters and the atlas follow from the seed alone (see `watersOf`, `atlasOf`).
+    const { rotation, outlets, biomeAt, livelyAt, piracyAt } = watersOf(seed);
+    const atlas = atlasOf(seed);
     // The nearest deep water to the mooring: the first giant lives there, not in the home shallows.
     const flow = outlets.find((outlet) => outlet.id === "current");
     const deepHome = { x: flow.x * 0.9, y: flow.y * 0.9 };
@@ -6540,34 +7295,16 @@ three/build/three.module.js:
         entity("sunwash-pearltoad", "pearltoad", -224, -167, -0.6, seed),
       );
     }
+    // Nothing with a boss bar is fixed here any more: every lair, the first Watchers, kraken, Pale Gate and Drowned
+    // City included, is placed by the atlas and dealt with its chunk (`generateChunk`), none inside 2200 of home.
     const fixedCreatures = [
       entity("first-cairnback", "cairnback", deepHome.x, deepHome.y, 0.65, seed),
       { ...entity("shelf-ribbonscale", "ribbonscale", 200, 194, -0.72, seed), starts: 17.5 },
-      entity("trench-drowncoil", "knotmother", trench.x * 0.91, trench.y * 0.91, 2.5, seed),
     ];
-    // Two things to find early: a ring of standing stones near home, and old bones over the first sleeper.
+    // One thing to find early: a ring of standing stones near home.
     const fixedLandmarks = [
       { id: "home-ring", kind: "ring", x: 372, y: -268, angle: 0.4, scale: 1 },
-      { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
     ];
-    // Two lairs with a fixed place, so they can be found: the Watchers across the home water, the Pale Gate far behind it.
-    {
-      const far = Math.hypot(trench.x, trench.y) || 1, ux = trench.x / far, uy = trench.y / far;
-      const lair = (id, kind, boss, x, y, angle) => {
-        fixedLandmarks.push({ id, kind, x, y, angle, scale: 1 });
-        fixedCreatures.push(entity(id + "/boss", boss, x + (kind === "gate" ? 70 * Math.sin(angle) : 0), y - (kind === "gate" ? 70 * Math.cos(angle) : 0), angle, seed));
-      };
-      lair("first-watchers", "watchers", "hundredth", -uy * 1900, ux * 1900, 0.6);
-      lair("first-gate", "gate", "keptone", -ux * 3600, -uy * 3600, Math.atan2(-ux, uy));
-    }
-    for (let k = 1.5; k < 4; k += 0.1) {
-      const x = trench.x * k, y = trench.y * k;
-      if (Math.hypot(x, y) < 3000 || !["trench", "current"].includes(biomeAt(x, y))) continue;
-      fixedLandmarks.push({ id: "old-city", kind: "metropolis", x, y, angle: 0.3, scale: 1 });
-      fixedCreatures.push(entity("old-city/custodian", "custodian", x + 126 * (Math.cos(0.3) - Math.sin(0.3)), y + 126 * (Math.sin(0.3) + Math.cos(0.3)), 1, seed));
-      for (let n = 0; n < 4; n++) fixedCreatures.push(entity("old-city/warden" + n, "rustwarden", x + Math.cos(n * 1.7) * 380, y + Math.sin(n * 1.7) * 380, n, seed));
-      break;
-    }
     // The water by the mooring is where the rod is learned: what lives there is up most of the time.
     for (const item of fixedSchools) item.showing = 0.85;
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
@@ -6594,8 +7331,28 @@ three/build/three.module.js:
     let perkKey = null, perkSum = null;
     function perks() {
       const key = (state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",");
-      if (key !== perkKey) { perkKey = key; perkSum = perksOf(state.companion, state.worn); }
+      if (key !== perkKey) { perkKey = key; perkSum = perksOf(petBy(state.companion) || state.companion, state.worn); }
       return perkSum;
+    }
+    // The tamed boss a companion string names ("pet:<id>"), or null; and what it is good for.
+    function petBy(key) {
+      return typeof key === "string" && key.startsWith("pet:") ? state.pets.find((one) => one.id === key.slice(4)) || null : null;
+    }
+    let craftKey = null, craftOf = null;
+    function petCraft() {
+      if (state.companion !== craftKey) { craftKey = state.companion; const pet = petBy(craftKey); craftOf = pet ? petSkill(pet) : null; }
+      return craftOf;
+    }
+    const huntLuck = (target) => (state.hunt?.on && state.hunt.id === target.id ? ORDERS.hunt.luck : 0);
+    // Tell the companion what to do. Staying, it holds the spot it is on.
+    function setOrder(name, why) {
+      if (!Object.hasOwn(ORDERS, name)) return false;
+      if (state.order === name) return true;
+      state.order = name;
+      const mate = state.escort[0];
+      if (mate) mate.hold = name === "stay" ? { x: mate.x, y: mate.y } : null;
+      signal("order", ORDERS[name].name, { order: name, value: name, why, x: state.boat.x, y: state.boat.y });
+      return true;
     }
     // The most hull the boat can have: keel, draft and the hull itself, the hat's points on top, then the companion's
     // share. `how` says what happens to the hull it has: "fill" mends it, "add" gives it the increase, and otherwise it
@@ -6646,56 +7403,6 @@ three/build/three.module.js:
       emit({ type, message, ...extra });
     }
 
-    function biomeAt(x, y) {
-      const r2 = x * x + y * y;
-      if (r2 < 350 * 350) return "shelf";
-      const detail = noise(x / 310, y / 310, seed ^ 6703);
-      let outletBiome = "shelf";
-      let strongest = 0;
-      if (r2 < 1870 * 1870) {
-        for (const outlet of outlets) {
-          const depth = outlet.width + 128 * (detail - 0.5) - Math.hypot(x - outlet.x, y - outlet.y);
-          if (depth > strongest) {
-            strongest = depth;
-            outletBiome = outlet.id;
-          }
-        }
-      }
-      if (outletBiome !== "shelf") return outletBiome;
-      const depth = noise(x / 1020, y / 1020, seed ^ 56123) * 0.75 + detail * 0.25;
-      if (r2 < 640 * 640) return depth > 0.53 ? "kelp" : "shelf";
-      // A second, slower field: warm where it is low, cold where it is high. It decides which kind of shallows these are.
-      const clime = noise(x / 1500, y / 1500, seed ^ 99173);
-      // Cinderwater: hot spots in the sea floor, a few chunks across. None near home; they open up slowly past 2600
-      // and are as common as they get by 3800. A vent field is hot whatever lies round it, so it comes first.
-      if (r2 > 2600 * 2600) {
-        const heat = noise(x / 1700, y / 1700, seed ^ 77719) * 0.85 + detail * 0.15;
-        if (heat > HEAT_EDGE + clamp((3800 - Math.sqrt(r2)) / 1200, 0, 1) * 0.25) return "volcano";
-      }
-      if (depth < 0.28) return "trench";
-      if (clime > 0.69 && r2 > 2300 * 2300) return "ice";
-      if (depth < 0.40) return "current";
-      // Reedmere: where warm low water gets shallowest. It lies inside Rootwater, and takes the place of chalk shoal
-      // where the clime is low, so the way in is always shelf, then roots, then reeds.
-      if (depth > 0.72) return clime < 0.38 ? "marsh" : "shoal";
-      if (depth > 0.53 && clime < 0.41) return depth > 0.66 && clime < 0.34 ? "marsh" : "mangrove";
-      // The Sunken Stair: a fault. It follows one contour of a very slow field, so it is a long winding line a
-      // hundred or two units wide that runs on through shelf, reef and kelp alike and never has an end in open water.
-      if (r2 > 900 * 900 && Math.abs(noise(x / 2600, y / 2600, seed ^ 31337) - 0.5) < STAIR_HALF + 0.01 * detail) return "canyon";
-      if (depth > 0.53) return "kelp";
-      return clime > 0.55 && r2 > 900 * 900 ? "reef" : "shelf";
-    }
-    // How much lives in a stretch of water: a very slow field. About a fifth of the sea is quiet on purpose (a third
-    // of the usual life, few wrecks, no ruins) and about a fifth is rich. The first 1200 from home are never quiet.
-    function livelyAt(x, y) {
-      const lively = clamp(0.3 + (noise(x / 3100, y / 3100, seed ^ 8111) - 0.3) * 2.6, 0.3, 1.35);
-      return x * x + y * y < 1200 * 1200 ? Math.max(1, lively) : lively;
-    }
-    // Pirate waters, 0 to 1: patches a few thousand across, none inside 2600 of home and full strength from 3400.
-    function piracyAt(x, y) {
-      const far = Math.hypot(x, y);
-      return clamp((noise(x / 2300, y / 2300, seed ^ 4242) - 0.66) / 0.08, 0, 1) * clamp((far - 2600) / 800, 0, 1);
-    }
     const ecology = (x, y) => {
       const here = ecologyOf(biomeAt(x, y), x, y), lively = livelyAt(x, y);
       return { ...here, lively, density: here.density * GROUPS_PER_SLOT * lively, pirates: piracyAt(x, y) };
@@ -6799,6 +7506,30 @@ three/build/three.module.js:
     function generateChunk(cx, cy) {
       const cells = { schools: [], creatures: [], islands: [], landmarks: [], digs: [] };
       const room = (index, salt) => hash(cx * 93 + index * 113, cy * 77 + index * 357, seed ^ salt);
+      // What the atlas has put in or near this chunk comes first: a sea's lair and its one port. Nothing dealt by
+      // chance may stand within LAIR_CLEAR of a lair (780 of a drowned city) or crowd a port.
+      const fixed = atlas.around((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK, CHUNK * 0.71 + 1100);
+      const here = (spot) => Math.floor(spot.x / CHUNK) === cx && Math.floor(spot.y / CHUNK) === cy;
+      const crowds = (x, y, pad = 0) => fixed.lairs.some((lair) => Math.hypot(lair.x - x, lair.y - y) < (lair.kind === "metropolis" ? 780 : LAIR_CLEAR) + pad) ||
+        fixed.ports.some((port) => port.kind !== "home" && Math.hypot(port.x - x, port.y - y) < 330 + pad);
+      for (const port of fixed.ports) {
+        if (!here(port) || port.kind === "home") continue;
+        if (port.kind === "island") cells.islands.push({ id: port.id, x: port.x, y: port.y, size: 176, angle: port.angle, radius: 176 * 0.33, variant: 0, feature: "trader", port: true });
+        else cells.creatures.push(entity(port.id, "merchant", port.x, port.y, port.angle, seed));
+      }
+      for (const lair of fixed.lairs) {
+        if (!here(lair)) continue;
+        const a = lair.angle;
+        cells.landmarks.push({ id: lair.id, kind: lair.kind, x: lair.x, y: lair.y, angle: a, scale: lair.kind === "bones" ? 1.25 : 1, lair: true, boss: lair.boss, sea: lair.sea });
+        // The Kept One lies behind its gate, the Custodian at the middle of its city with four wardens walking the streets.
+        const at = lair.kind === "gate" ? [lair.x + 70 * Math.sin(a), lair.y - 70 * Math.cos(a)] : lair.kind === "metropolis" ? [lair.x + 126 * (Math.cos(a) - Math.sin(a)), lair.y + 126 * (Math.sin(a) + Math.cos(a))] : [lair.x, lair.y];
+        const boss = entity(lair.bossId, lair.boss, at[0], at[1], a, seed);
+        boss.level = lair.level;
+        boss.hp = boss.maxHp = bossHealth(lair.boss, lair.level);
+        boss.lair = lair.id;
+        cells.creatures.push(boss);
+        if (lair.kind === "metropolis") for (let n = 0; n < 4; n++) cells.creatures.push(entity(lair.id + "/warden" + n, "rustwarden", lair.x + Math.cos(n * 1.7 + 1) * 380, lair.y + Math.sin(n * 1.7 + 1) * 380, n, seed));
+      }
       for (let i = 0; i < 5; i++) {
         const x = (cx + 0.10 + room(i, 2168) * 0.80) * CHUNK;
         const y = (cy + 0.10 + room(i, 5302) * 0.80) * CHUNK;
@@ -6815,7 +7546,9 @@ three/build/three.module.js:
           // (the nearest they can be is 1342), and never within 1100 of home.
           const pick = room(i, 7717);
           const fortChunk = cx % 3 === 0 && cy % 3 === 0 && Math.hypot(x, y) > 1100;
-          const feature = size < 96 ? null : pick < 0.14 ? "chest" : pick < 0.18 ? "trader" : pick < 0.36 ? "turtles" : pick < 0.72 && fortChunk ? "fort" : null;
+          // (A trader's landing is no longer left to chance: each sea has exactly one port, placed by the atlas.)
+          const feature = size < 96 ? null : pick < 0.14 ? "chest" : pick < 0.36 ? "turtles" : pick < 0.72 && fortChunk ? "fort" : null;
+          if (crowds(x, y, size * 0.5 + 60) || cells.islands.some((island) => distance(island, { x, y }) < island.radius + size * 0.33 + 90)) continue;
           cells.islands.push({ id, x, y, size, angle: heading, radius: size * 0.33, variant: draw < 0.56 ? 0 : 1, feature });
           if (feature === "fort") {
             const fort = entity(id + "/fort", "fort", x, y, heading, seed);
@@ -6830,7 +7563,7 @@ three/build/three.module.js:
       {
         const x = (cx + 0.2 + room(90, 11) * 0.6) * CHUNK, y = (cy + 0.2 + room(91, 17) * 0.6) * CHUNK;
         const far = Math.hypot(x, y), draw = room(92, 13), heading = room(93, 5) * TAU, id = cx + "/" + cy + "/p";
-        const open = !SHALLOW_WATER.has(biomeAt(x, y)) && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 160);
+        const open = !SHALLOW_WATER.has(biomeAt(x, y)) && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 160) && !crowds(x, y, 420);
         const beside = (suffix, kind, k) => entity(id + suffix, kind, x + Math.cos(heading + k * 1.3) * (120 + k * 22), y + Math.sin(heading + k * 1.3) * (120 + k * 22), heading, seed);
         if (far > 1100 && open) {
           if (piracyAt(x, y) > 0.5) {
@@ -6846,62 +7579,13 @@ three/build/three.module.js:
           } else if (draw < 0.0125) cells.creatures.push(entity(id, "raider", x, y, heading, seed));
         }
       }
-      // The Kettle & Shell: exactly one to every block of TRADE_CELL x TRADE_CELL chunks, in a chunk the block's
-      // own hash picks, so a floating shop is never more than a block's diagonal away.
-      {
-        const bx = Math.floor(cx / TRADE_CELL), by = Math.floor(cy / TRADE_CELL);
-        const pickX = bx * TRADE_CELL + Math.floor(hash(bx * 31 + 7, by * 17 - 3, seed ^ 60013) * TRADE_CELL);
-        const pickY = by * TRADE_CELL + Math.floor(hash(bx * 13 - 5, by * 29 + 11, seed ^ 60017) * TRADE_CELL);
-        if (cx === pickX && cy === pickY) {
-          let x = (cx + 0.3 + room(52, 3) * 0.4) * CHUNK, y = (cy + 0.3 + room(53, 5) * 0.4) * CHUNK;
-          // One dealt on top of home works the water just outside it instead.
-          const far = Math.hypot(x, y);
-          if (far < 1300) { const a = room(55, 9) * TAU; x = Math.cos(a) * 1500; y = Math.sin(a) * 1500; }
-          cells.creatures.push(entity(cx + "/" + cy + "/merchant", "merchant", x, y, room(54, 9) * TAU, seed));
-        }
-      }
-      // Few stretches of trench have something asleep in them: at most one sleeper to a two-by-two block of chunks.
-      if ((cx & 1) === 0 && (cy & 1) === 0) {
-        for (let k = 0; k < 9; k++) {
-          const x = (cx + 0.35 + (k % 3) * 0.65 + (room(30 + k, 77) - 0.5) * 0.3) * CHUNK;
-          const y = (cy + 0.35 + Math.floor(k / 3) * 0.65 + (room(30 + k, 78) - 0.5) * 0.3) * CHUNK;
-          if (room(45, 13) > 0.3 || Math.hypot(x, y) < 2200 || biomeAt(x, y) !== "trench") continue;
-          const kind = ["knotmother", "palechoir", "drowncoil"][Math.floor(room(40, 311) * 3)];
-          cells.creatures.push(entity(cx + "/" + cy + "/sleeper", kind, x, y, room(41, 5) * TAU, seed));
-          if (room(42, 9) < 0.6) cells.landmarks.push({ id: cx + "/" + cy + "/grave", kind: "bones", x: x + 70, y: y - 40, angle: room(43, 2) * TAU, scale: 1.1 + room(44, 3) * 0.5 });
-          break;
-        }
-      }
-      // The rarest water of all: a city of the old world, whole, under the keel.
-      if ((cx & 3) === 0 && (cy & 3) === 0 && room(60, 4441) < 0.1) {
-        const x = (cx + 1 + room(61, 3) * 2) * CHUNK, y = (cy + 1 + room(62, 5) * 2) * CHUNK;
-        if (Math.hypot(x, y) > 4200 && ["trench", "current"].includes(biomeAt(x, y))) {
-          const id = cx + "/" + cy + "/city";
-          cells.landmarks.push({ id, kind: "metropolis", x, y, angle: room(63, 7) * TAU, scale: 1 });
-          { const a = room(63, 7) * TAU; cells.creatures.push(entity(id + "/custodian", "custodian", x + 126 * (Math.cos(a) - Math.sin(a)), y + 126 * (Math.sin(a) + Math.cos(a)), 1, seed)); }
-          for (let n = 0; n < 4; n++) cells.creatures.push(entity(id + "/warden" + n, "rustwarden", x + Math.cos(n * 1.7 + 1) * 380, y + Math.sin(n * 1.7 + 1) * 380, n, seed));
-        }
-      }
-      // Lairs: the Pale Gate in any far water, the Watchers in the shallows. One block of sixteen chunks in eight or so.
-      if ((cx & 3) === 1 && (cy & 3) === 1) {
-        const x = (cx + 1 + room(71, 3) * 2) * CHUNK, y = (cy + 1 + room(72, 5) * 2) * CHUNK, far = Math.hypot(x, y), pick = room(70, 9001), a = room(73, 7) * TAU;
-        if (pick < 0.1 && far > 4200) {
-          const id = cx + "/" + cy + "/gate";
-          cells.landmarks.push({ id, kind: "gate", x, y, angle: a, scale: 1 });
-          cells.creatures.push(entity(id + "/boss", "keptone", x + 70 * Math.sin(a), y - 70 * Math.cos(a), a, seed));
-        } else if (pick > 0.86 && far > 2400 && ["shelf", "kelp", "shoal", "marsh", "mangrove", "reef"].includes(biomeAt(x, y))) {
-          const id = cx + "/" + cy + "/watchers";
-          cells.landmarks.push({ id, kind: "watchers", x, y, angle: a, scale: 1 });
-          cells.creatures.push(entity(id + "/boss", "hundredth", x, y, a, seed));
-        }
-      }
       // Things left on the sea floor, and the one-of-a-kind animals that keep to them.
       // (Three chunks in ten, fewer in quiet water; it was four in ten everywhere.)
       const lively = livelyAt((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK);
       if (room(21, 911) < 0.3 * Math.min(1, lively)) {
         const x = (cx + 0.2 + room(22, 17) * 0.6) * CHUNK;
         const y = (cy + 0.2 + room(22, 29) * 0.6) * CHUNK;
-        const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 150);
+        const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 150) && !crowds(x, y, 160);
         if (clear && x * x + y * y > 640 * 640) {
           const biome = biomeAt(x, y);
           const deep = biome === "current" || biome === "trench";
@@ -6923,7 +7607,7 @@ three/build/three.module.js:
         const far = Math.hypot(x, y);
         const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 110) &&
           !ISLANDS.some((island) => distance(island, { x, y }) < island.radius + 110) &&
-          !cells.landmarks.some((mark) => distance(mark, { x, y }) < 210);
+          !cells.landmarks.some((mark) => distance(mark, { x, y }) < 210) && !crowds(x, y, -120);
         if (clear && far > 720) {
           const pick = room(52, 19);
           const deep = ["current", "trench"].includes(biomeAt(x, y));
@@ -7001,15 +7685,18 @@ three/build/three.module.js:
       state.digs = [...fixedDigs, ...guests.digs];
       state.schools.push(...guests.schools);
       state.creatures.push(...guests.creatures);
-      for (let y = cy - 2; y <= cy + 2; y++) {
-        for (let x = cx - 2; x <= cx + 2; x++) {
+      // Rock and ruins are loaded from further off than life is (`SCENERY_REACH` chunks against `LIFE_REACH`), so that
+      // nothing solid is ever made inside what the camera can see, even pulled back over a lair.
+      for (let y = cy - SCENERY_REACH; y <= cy + SCENERY_REACH; y++) {
+        for (let x = cx - SCENERY_REACH; x <= cx + SCENERY_REACH; x++) {
           const key = x + "," + y;
           if (!chunks.has(key)) chunks.set(key, generateChunk(x, y));
           const cells = chunks.get(key);
-          state.schools.push(...cells.schools);
-          state.creatures.push(...cells.creatures);
           state.islands.push(...cells.islands);
           state.landmarks.push(...cells.landmarks);
+          if (Math.abs(x - cx) > LIFE_REACH || Math.abs(y - cy) > LIFE_REACH) continue;
+          state.schools.push(...cells.schools);
+          state.creatures.push(...cells.creatures);
           state.digs.push(...cells.digs);
         }
       }
@@ -7017,7 +7704,7 @@ three/build/three.module.js:
         if (marks.has("dig:" + dig.id)) { dig.done = true; dig.progress = 1; }
         if (charted.has(dig.id)) dig.marked = dig.found = true;
       }
-      if (chunks.size > 190) {
+      if (chunks.size > 260) {
         for (const key of chunks.keys()) {
           const [x, y] = key.split(",").map(Number);
           if (Math.abs(x - cx) > 6 || Math.abs(y - cy) > 6) chunks.delete(key);
@@ -7036,7 +7723,7 @@ three/build/three.module.js:
           }
         }
         item.visible = visible(item);
-        item.spent = marks.has(item.id);
+        item.spent = marks.has(item.id) || Boolean(state.slain[item.id]);
         entities.set(item.id, item);
       }
       // A fish on the line goes where the boat drags it, even out of the water it was dealt into.
@@ -7260,26 +7947,266 @@ three/build/three.module.js:
       } else if (item.attackAt === undefined) item.attackAt = state.time + 1.2;
     }
 
-    // A sleeper lies still on the floor until a hook wakes it. Awake, it keeps under the boat and strikes up through the water.
+    // A sleeper lies still until the boat lingers over it or a hook wakes it. Awake, it fights the way its body can.
     function lurk(item, data, dt) {
       if (item.asleep) {
         // Eased, so one that has just gone back to sleep turns to its resting place instead of snapping to it.
         turn(item, item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25, dt, 1.2, 0.6);
         item.v = 0;
-        // Watching, it drifts in under the hull.
-        if (item.stalking && distance(item, state.boat) > 60) steer(item, state.boat.x, state.boat.y, data.pace * 0.35, dt);
+        // Watching, it drifts in under the hull; left alone, it goes back to where it sleeps.
+        if (item.stalking) { if (distance(item, state.boat) > 60) steer(item, state.boat.x, state.boat.y, data.pace * 0.35, dt); }
+        else if (Math.hypot(item.baseX - item.x, item.baseY - item.y) > 30) steer(item, item.baseX, item.baseY, Math.max(30, data.pace * 0.6), dt);
         return;
       }
-      const boat = state.boat, range = distance(item, boat);
-      if (range > 90) steer(item, boat.x, boat.y, data.pace * (item.hp < item.maxHp / 2 ? 1.3 : 1), dt);
-      if (state.time < item.strikeAt) return;
-      const plan = data.strike, angry = item.hp < item.maxHp / 2;
-      item.strikeAt = state.time + plan.every * (angry ? 0.72 : 1);
-      for (let k = 0; k < plan.count + (angry ? 1 : 0); k++) {
-        const a = chance(item) * TAU, r = k === 0 ? 0 : 60 + chance(item) * 110;
-        lob({ kind: "limb", fromX: item.x, fromY: item.y, x: boat.x + boat.vx * plan.warn * (k === 0 ? 0.85 : 0.4) + Math.cos(a) * r, y: boat.y + boat.vy * plan.warn * (k === 0 ? 0.85 : 0.4) + Math.sin(a) * r,
-          life: plan.warn + k * 0.22, radius: plan.radius, damage: state.gear.keel ? plan.harm : plan.harm * 1.4, enemy: true, species: item.species });
+      bossFight(item, data, dt);
+    }
+
+    // ---- a boss awake: marks on the water --------------------------------------------------------------------
+    // `state.hazards` holds every mark: { id, kind, shape, x, y, radius, angle, length, width, spread, warn, t, live,
+    // harm, from }. Until `t` reaches `warn` a mark is only a warning; from then until `warn + live` the boat takes
+    // `harm` once if it is inside. The boss itself carries `attack` ({ kind, t, warn, live, x, y }: the move it is
+    // making and where it is aimed), `stagePhase` (1, 2, 3), `hurt` (1 when hit, fading) and `stagger` (seconds left).
+    let hazardId = 0, mercyUntil = 0, hangBackUntil = 0;
+    const bossPlan = (item) => BOSSES[item.species] || BOSSES.knotmother;
+    function hazard(item, kind, shape, spec) {
+      const made = { id: ++hazardId, kind, shape, x: item.x, y: item.y, radius: 0, angle: 0, length: 0, width: 0, spread: 0, warn: 1, t: 0, live: 0.25, harm: 0, from: item.id, species: item.species, born: state.time, ...spec };
+      state.hazards.push(made);
+      return made;
+    }
+    function inHazard(h, x, y) {
+      const dx = x - h.x, dy = y - h.y, off = Math.hypot(dx, dy);
+      if (h.shape === "circle") return off <= h.radius;
+      if (h.shape === "ring") return Math.abs(off - h.radius) <= h.width / 2;
+      if (h.shape === "cone") {
+        if (off > h.radius) return false;
+        if (off < 1) return true;
+        const aside = Math.atan2(dy, dx) - h.angle;
+        return Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) <= h.spread / 2;
       }
+      const ax = Math.cos(h.angle), ay = Math.sin(h.angle), along = dx * ax + dy * ay;
+      return along >= 0 && along <= h.length && Math.abs(dx * ay - dy * ax) <= h.width / 2;
+    }
+    // How far it can go from where it is along a bearing before it would leave its lair (never more than `most`).
+    function roomAlong(item, angle, most) {
+      const ox = item.x - item.baseX, oy = item.y - item.baseY, b = ox * Math.cos(angle) + oy * Math.sin(angle), c = ox * ox + oy * oy - BOSS_LUNGE * BOSS_LUNGE;
+      const disc = b * b - c;
+      if (disc <= 0 || (c > 0 && -b - Math.sqrt(disc) > 40)) return 0;
+      return clamp(-b + Math.sqrt(disc), 0, most);
+    }
+    // It begins a move: the marks go down on the water at once and `attack` says what the body is doing.
+    function startMove(item, name) {
+      const plan = bossPlan(item), boat = state.boat, phase = item.stagePhase || 1;
+      const specOf = (kind) => ({ ...MOVES[kind], ...plan.moves[kind], ...(phase >= 3 && plan.rage ? plan.rage[kind] : null) });
+      let kind = plan.moves[name] ? name : plan.far, spec = specOf(kind);
+      // A move made round the body is no use against a boat out of its reach: it makes the one that carries instead.
+      if (!RANGED.has(kind) && !spec.closing && distance(item, boat) > spec.radius * 1.1) { kind = plan.far; spec = specOf(kind); }
+      let warn = Math.max(WARN_LEAST, spec.warn * WARN_K[phase - 1]);
+      // Where it aims: at the boat, or (more and more often as the fight goes on) at where the boat will be when the
+      // blow lands if it holds its course. So neither sitting still nor sailing round and round is safe: the mark
+      // has to be read.
+      // (It follows the curve the boat is sailing, not just its heading, so a boat going round it in a circle is led too.)
+      const ahead = (secs) => {
+        const speed = Math.hypot(boat.vx, boat.vy), spin = item.spin || 0;
+        secs = Math.min(secs, LEAD_MOST / Math.max(1, speed));
+        let x = boat.x, y = boat.y, heading = Math.atan2(boat.vy, boat.vx);
+        for (let k = 0; k < 8; k++) {
+          heading += spin * secs / 8;
+          x += Math.cos(heading) * speed * secs / 8;
+          y += Math.sin(heading) * speed * secs / 8;
+        }
+        return [x, y];
+      };
+      const [tx, ty] = chance(item) < LEAD_ODDS[phase - 1] ? ahead(warn) : [boat.x, boat.y];
+      const dx = tx - item.x, dy = ty - item.y, range = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx);
+      // A charge or a leap has to have room to run inside the lair. With none, it does the other thing it knows by now.
+      let run = 0;
+      if (kind === "charge" || spec.leap) {
+        run = roomAlong(item, aim, kind === "charge" ? Math.min(spec.reach, range + spec.over) : Math.min(range, spec.hop ?? 300));
+        if (run < (kind === "charge" ? 150 : 60)) {
+          const known = plan.kinds.filter((other) => other !== kind && plan.combos[phase - 1].some((combo) => combo.includes(other)));
+          kind = known.find((other) => RANGED.has(other) || plan.moves[other].closing) || known[0];
+          spec = specOf(kind);
+          warn = Math.max(WARN_LEAST, spec.warn * WARN_K[phase - 1]);
+        }
+      }
+      // A share of a hull of its own level, and never less than three quarters of that share of the hull in front of it.
+      const harm = Math.max(1, Math.round(spec.harm * Math.max(kitAt(item.level).hull, boat.maxHull * 0.75)));
+      const attack = { kind, t: 0, warn, live: spec.live ?? 0.3, x: tx, y: ty, after: 0.35 };
+      if (kind === "slam") {
+        if (spec.leap) {
+          // The body goes with it: up at the end of the wind-up, down on the mark.
+          const hop = run;
+          attack.x = item.x + dx / range * hop;
+          attack.y = item.y + dy / range * hop;
+          attack.live = clamp(hop / 380, 0.3, 1.3);
+          Object.assign(attack, { leap: true, fromX: item.x, fromY: item.y });
+        }
+        hazard(item, kind, "circle", { x: attack.x, y: attack.y, radius: spec.radius, warn, live: attack.live, harm });
+      } else if (kind === "sweep") {
+        hazard(item, kind, "cone", { angle: aim, spread: spec.spread, radius: spec.radius, warn, live: attack.live, harm, follow: true });
+      } else if (kind === "beam") {
+        const length = Math.max(spec.length, range + 140);
+        // A turning beam is lit well ahead of its aim, on the side the boat is sailing toward, walks back through the
+        // aim and stops a little past it: the way out is back the way the beam is going, faster than it goes.
+        const way = spec.sweep ? (Math.hypot(boat.vx, boat.vy) < 20 ? (chance(item) < 0.5 ? 1 : -1) : dx * boat.vy - dy * boat.vx >= 0 ? 1 : -1) : 0;
+        hazard(item, kind, "line", { angle: aim + way * (spec.sweep || 0) * attack.live * 0.82, length, width: spec.width, warn, live: attack.live, harm, turn: -way * (spec.sweep || 0), follow: true });
+      } else if (kind === "charge") {
+        const length = run;
+        attack.live = Math.max(0.3, length / 380);
+        attack.x = item.x + Math.cos(aim) * length;
+        attack.y = item.y + Math.sin(aim) * length;
+        Object.assign(attack, { charge: true, angle: aim, length, side: Boolean(spec.side), fromX: item.x, fromY: item.y });
+        hazard(item, kind, "line", { angle: aim, length, width: spec.width, warn, live: attack.live, harm });
+      } else if (kind === "rain") {
+        // The first comes down on the boat; the rest land round it, one after another.
+        const count = Math.min(9, spec.count + (phase >= 3 ? 1 : 0));
+        for (let k = 0; k < count; k++) {
+          let x = tx, y = ty;
+          if (k) { const a = chance(item) * TAU, r = spec.radius * 1.7 + chance(item) * 150; x += Math.cos(a) * r + boat.vx * 0.4; y += Math.sin(a) * r + boat.vy * 0.4; }
+          hazard(item, kind, "circle", { x, y, radius: spec.radius, warn: warn + k * spec.gap, live: spec.live, harm });
+        }
+        attack.live = spec.live + (count - 1) * spec.gap;
+      } else if (kind === "ring") {
+        if (spec.closing) hazard(item, kind, "ring", { x: tx, y: ty, radius: spec.radius, width: spec.width, warn, live: spec.live, harm, grow: -spec.radius / spec.live, most: spec.radius });
+        else {
+          attack.x = item.x;
+          attack.y = item.y;
+          hazard(item, kind, "ring", { radius: 50, width: spec.width, warn, live: spec.live, harm, grow: (spec.radius - 50) / spec.live, most: spec.radius });
+        }
+      } else if (kind === "whirl") {
+        // Two marks: the wide water that turns and drags (no harm in it), and the core that grinds.
+        attack.x = item.x;
+        attack.y = item.y;
+        hazard(item, kind, "circle", { radius: spec.radius, warn, live: spec.live, harm: 0, drag: spec.pull * (phase >= 3 ? 1.15 : 1), follow: true });
+        hazard(item, kind, "circle", { radius: spec.core, warn: warn + 0.6, live: spec.live - 0.6, harm, follow: true, core: true });
+      } else {
+        // Spit: laid along the course the boat is on: where it will be, a little short of that, almost where it is now
+        // and (in the last phase) beyond. Holding the course, or just stopping, is what gets it hit: the way out is aside.
+        const count = Math.min(4, spec.count + (phase >= 3 ? 1 : 0));
+        for (let k = 0; k < count; k++) {
+          const land = warn + k * spec.gap, at = ahead(land * [1, 0.55, 0.12, 1.4][k]), a = chance(item) * TAU, r = k ? chance(item) * 24 : 0;
+          hazard(item, kind, "circle", { x: at[0] + Math.cos(a) * r, y: at[1] + Math.sin(a) * r, radius: spec.radius, warn: land, live: spec.live, harm });
+          if (!k) { attack.x = at[0]; attack.y = at[1]; }
+        }
+        attack.live = spec.live + (count - 1) * spec.gap;
+      }
+      item.attack = attack;
+    }
+    function bossFight(item, data, dt) {
+      const plan = bossPlan(item), boat = state.boat, range = distance(item, boat);
+      item.hurt = Math.max(0, (item.hurt || 0) - dt * 2.2);
+      item.stagger = Math.max(0, (item.stagger || 0) - dt);
+      // It watches how the boat is turning (radians a second, smoothed over about half a second).
+      if (Math.hypot(boat.vx, boat.vy) > 30 && dt > 0) {
+        const course = Math.atan2(boat.vy, boat.vx);
+        if (item.course !== undefined) {
+          const bend = Math.atan2(Math.sin(course - item.course), Math.cos(course - item.course)) / dt;
+          item.spin = clamp((item.spin || 0) + (clamp(bend, -3, 3) - (item.spin || 0)) * (1 - Math.exp(-dt * 2.2)), -2, 2);
+        }
+        item.course = course;
+      } else { item.course = undefined; item.spin = 0; }
+      const attack = item.attack;
+      if (attack) {
+        attack.t += dt;
+        const off = Math.hypot(attack.x - item.x, attack.y - item.y);
+        if (attack.charge || attack.leap) {
+          // The body waits out the warning where it is, facing down the mark, and travels only while the mark is lit.
+          if (attack.t < attack.warn) turn(item, (attack.charge ? attack.angle : Math.atan2(attack.y - item.y, attack.x - item.x)) + (attack.side ? Math.PI / 2 : 0), dt, 6, 4);
+          else {
+            const k = clamp((attack.t - attack.warn) / attack.live, 0, 1);
+            item.x = attack.fromX + (attack.x - attack.fromX) * k;
+            item.y = attack.fromY + (attack.y - attack.fromY) * k;
+            item.v = k < 1 ? 380 : 0;
+          }
+        } else if (off > 1) turn(item, Math.atan2(attack.y - item.y, attack.x - item.x), dt, 5, 3.2);
+        if (attack.t < attack.warn + attack.live + attack.after) return;
+        // The move is over. After the last of a combo it is winded for a moment: that is when to shoot.
+        item.attack = null;
+        const phase = item.stagePhase || 1;
+        if (!item.combo || item.step >= item.combo.length) {
+          item.combo = null;
+          item.stagger = STAGGER;
+          item.moveAt = state.time + STAGGER + COMBO_REST[phase - 1];
+        } else item.moveAt = state.time + COMBO_GAP[phase - 1];
+        return;
+      }
+      if (item.stagger > 0) { item.v = 0; return; }
+      // Between moves it closes to the distance it likes to fight at, but it does not leave its lair: past the tether
+      // it comes back first, and at the tether it goes along it.
+      const home = Math.hypot(item.x - item.baseX, item.y - item.baseY);
+      if (home > BOSS_TETHER + 12) {
+        // It backs straight home without turning its face from the boat.
+        const step = Math.min(home - BOSS_TETHER, Math.max(70, plan.pace * 1.8) * dt);
+        item.x += (item.baseX - item.x) / home * step;
+        item.y += (item.baseY - item.y) / home * step;
+        item.v = step / dt;
+        turn(item, Math.atan2(boat.y - item.y, boat.x - item.x), dt, 2, 1.5);
+      } else if (range > plan.keep) {
+        steer(item, boat.x, boat.y, plan.pace * (range > 520 ? 1.8 : 1), dt);
+        const out = Math.hypot(item.x - item.baseX, item.y - item.baseY);
+        if (out > BOSS_TETHER) { item.x = item.baseX + (item.x - item.baseX) / out * BOSS_TETHER; item.y = item.baseY + (item.y - item.baseY) / out * BOSS_TETHER; }
+      } else { item.v = 0; turn(item, Math.atan2(boat.y - item.y, boat.x - item.x), dt, 2, 1.5); }
+      if (state.time < (item.moveAt ?? 0) || state.wrecked > 0) return;
+      if (!item.combo || item.step >= item.combo.length) {
+        const list = plan.combos[(item.stagePhase || 1) - 1];
+        let pick = Math.floor(chance(item) * list.length);
+        if (list.length > 1 && pick === item.lastCombo) pick = (pick + 1) % list.length;
+        item.lastCombo = pick;
+        item.combo = list[pick];
+        item.step = 0;
+      }
+      startMove(item, item.combo[item.step++]);
+    }
+    // Asleep again, or just woken: nothing of the last fight is left on it or on the water.
+    function settle(item) {
+      item.attack = null;
+      item.combo = null;
+      item.step = 0;
+      item.stagger = 0;
+      item.hurt = 0;
+      item.stagePhase = 1;
+      item.fight = null;
+      state.hazards = state.hazards.filter((h) => h.from !== item.id);
+    }
+    function maintainHazards(dt) {
+      if (!state.hazards.length) return;
+      const boat = state.boat;
+      for (const h of [...state.hazards]) {
+        const owner = entities.get(h.from);
+        if (!owner || !owner.visible || owner.asleep) { h.gone = true; continue; }
+        // (Not on the step it was made in, so its clock and the clock of the body's `attack` always read the same.)
+        if (h.born !== state.time) h.t += dt;
+        if (h.follow) { h.x = owner.x; h.y = owner.y; }
+        if (h.t < h.warn) continue;
+        if (!h.landed) {
+          h.landed = true;
+          signal("strike", "", { kind: h.kind, shape: h.shape, x: h.x, y: h.y, radius: h.radius, angle: h.angle, length: h.length, species: h.species, id: h.id });
+        } else {
+          if (h.turn) h.angle += h.turn * dt;
+          if (h.grow) h.radius = clamp(h.radius + h.grow * dt, 0, h.most ?? Infinity);
+        }
+        if (h.t >= h.warn + h.live || h.struck || !(h.harm > 0) || state.wrecked > 0 || !inHazard(h, boat.x, boat.y)) continue;
+        // One blow at a time: for a moment after one lands, the rest pass over.
+        if (state.time < mercyUntil) continue;
+        h.struck = true;
+        mercyUntil = state.time + MERCY;
+        // Once in a fight the companion puts itself in the way, and then keeps well back for a while.
+        // How many blows a fight, and how surely, depends on what it has been told (`ORDERS`) and, for a tamed boss, on
+        // what it is like (`petSkill`): one, the first, when it simply follows.
+        const mate = state.escort[0], fight = owner.fight, rule = ORDERS[state.order], craft = petCraft();
+        const guards = mate && fight && rule.guards ? rule.guards + (craft?.guards || 0) : 0;
+        if (guards > (fight?.guards || 0) && state.time >= hangBackUntil && (rule.guardOdds >= 1 || random() < rule.guardOdds)) {
+          fight.guards = (fight.guards || 0) + 1;
+          fight.guarded = true;
+          hangBackUntil = state.time + (craft?.hang || 10);
+          // (It is not moved there: it breaks off whatever it was doing and comes in fast, and the renderer shows the rest.)
+          mate.errand = { out: false, guard: true };
+          signal("guard", (mate.pet ? mate.pet.name : species[mate.species].name) + " took the blow", { species: mate.species, pet: mate.pet?.id, x: boat.x, y: boat.y, kind: h.kind, from: h.species });
+          continue;
+        }
+        damage(h.harm, { species: h.species }, the(species[h.species]) + " " + (BLOW_TEXT[h.kind] || "struck the hull"), "boss");
+      }
+      state.hazards = state.hazards.filter((h) => !h.gone && h.t < h.warn + h.live);
     }
 
     function lob(shot) {
@@ -7297,7 +8224,7 @@ three/build/three.module.js:
         if (shot.flat) continue;
         const struck = distance(shot, state.boat) < shot.radius;
         signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
-        if (struck) damage(shot.damage, shot, shot.kind === "limb" ? "Something struck the hull from below" : "A shell hit the hull");
+        if (struck) damage(shot.damage, shot, "A shell hit the hull");
       }
     }
 
@@ -7327,7 +8254,11 @@ three/build/three.module.js:
         step -= reach;
         if (!first) break;
         wound(first, species[first.species], shot.damage);
-        if (!shot.pierce) { burst(shot, first); return true; }
+        // `pierce` is true for a gun that goes through everything, or a count of hulls it may still go through.
+        if (shot.pierce !== true) {
+          if (!(shot.pierce > 0)) { burst(shot, first); return true; }
+          shot.pierce--;
+        }
         (shot.hit ||= []).push(first.id);
         signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck: true, through: true, blast: shot.radius * 0.5 });
       }
@@ -7359,11 +8290,30 @@ three/build/three.module.js:
       state.trophies[id] = (state.trophies[id] || 0) + 1;
       return id;
     }
-    function wound(item, data, amount) {
+    // `how` is "assist" when the companion did it: that is counted apart and gets nothing from a stagger.
+    function wound(item, data, amount, how) {
+      if (data.boss) {
+        if (item.asleep) return;
+        // Winded after a combo, or dazed by a trickster's dart: the gun does half as much again.
+        if ((item.stagger > 0 || state.time < (item.dazed || 0)) && how !== "assist") amount *= STAGGER_HURT;
+        item.hurt = 1;
+        if (item.fight) { item.fight.dealt += Math.min(amount, item.hp); if (how === "assist") item.fight.assisted += Math.min(amount, item.hp); }
+      }
       item.hp = Math.max(0, item.hp - amount);
       item.alert = true;
       item.hurtAt = state.time;
-      if (item.hp > 0) return signal("hit", "", { x: item.x, y: item.y, species: item.species });
+      if (item.hp > 0) {
+        if (data.boss) {
+          // Two thirds gone, then one third: it changes how it fights.
+          const phase = item.hp <= item.maxHp * 0.33 ? 3 : item.hp <= item.maxHp * 0.66 ? 2 : 1;
+          if (phase > (item.stagePhase || 1)) {
+            item.stagePhase = phase;
+            item.combo = null;
+            signal("phase", phase === 2 ? the(data) + " is hurt, and angrier for it" : the(data) + " is fighting for its life", { species: item.species, phase, x: item.x, y: item.y });
+          }
+        }
+        return signal("hit", "", { x: item.x, y: item.y, species: item.species, stagger: Boolean(data.boss && (item.stagger > 0 || state.time < (item.dazed || 0))), assist: how === "assist" });
+      }
       mark(item);
       state.sunk++;
       questTick("sink");
@@ -7374,7 +8324,7 @@ three/build/three.module.js:
         state.credits += crowns;
         state.materials.pearl += 1;
         state.favour++;
-        endEvent("The Kettle & Shell is safe ? +" + crowns + " crowns ? +1 pearl ? your next repair is free", { crowns, gained: [["pearl", 1]], favour: 1 });
+        endEvent("The Kettle & Shell is safe · +" + crowns + " crowns · +1 pearl · your next repair is free", { crowns, gained: [["pearl", 1]], favour: 1 });
       }
       gainXp(data.boss ? 300 : item.species === "flagship" ? 150 : data.bar ? 50 : 15);
       if (data.boss) {
@@ -7382,9 +8332,17 @@ three/build/three.module.js:
         state.seen[item.species] = state.known[item.species] = true;
         state.materials.pearl += 3;
         state.materials.plate += 4;
-        state.shots = state.shots.filter((shot) => shot.kind !== "limb");
+        state.shots = state.shots.filter((shot) => !shot.enemy);
+        const fight = item.fight;
+        settle(item);
+        state.slain[item.id] = item.species;
+        // Three chests come up where it went down; the sea waits until one is opened (`interact("spoil", ...)`).
+        // And, once, it may be talked round (`interact("tame")`): likelier the further the player is above it.
+        if (spoils[item.species]) state.spoils = { boss: item.species, name: "Spoils of " + the(data), chests: 3, picked: null, item: null, x: item.x, y: item.y,
+          tame: { chance: Math.round(tameChance(state.level, item.level || data.level || 1) * 1000) / 1000, done: false } };
         const trophy = giveTrophy(item.species);
-        return signal("slain", "The " + data.name + " sinks, and the water goes quiet · +3 pearls · +4 plates · a trophy", { x: item.x, y: item.y, species: item.species, trophy, size: item.size });
+        if (fight) signal("fought", "", { species: item.species, seconds: Math.round((state.time - fight.began) * 10) / 10, dealt: Math.round(fight.dealt), assisted: Math.round(fight.assisted), guarded: fight.guarded });
+        return signal("slain", the(data) + " sinks, and the water goes quiet · +3 pearls · +4 plates · a trophy", { x: item.x, y: item.y, species: item.species, trophy, size: item.size });
       }
       const loot = data.loot;
       const parts = [];
@@ -7401,7 +8359,9 @@ three/build/three.module.js:
     function fire(x, y, auto = false) {
       if (state.reel && !auto) return false;
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
-      const stats = weapon[state.gear.cannon - 1];
+      const base = weapon[state.gear.cannon - 1], mods = gunPerks();
+      // What bosses have left fitted to the gun (`state.gunMods`) is on top of the gun's own numbers.
+      const stats = { ...base, reload: base.reload * mods.reload, range: base.range * (1 + mods.range), blast: base.blast * (1 + mods.blast) };
       const boat = state.boat;
       let dx = x - boat.x, dy = y - boat.y;
       const range = Math.hypot(dx, dy);
@@ -7415,14 +8375,20 @@ three/build/three.module.js:
         const off = (k - (guns - 1) / 2) * 11;
         const sx = fromX - dy * off, sy = fromY + dx * off;
         lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
-          radius: stats.blast, damage: Math.round((stats.damage + rig().power) * (1 + perks().damage) * 100) / 100, pierce: Boolean(stats.pierce), life: stats.range / stats.speed, age: -k * 0.03 });
+          radius: stats.blast, damage: Math.round((stats.damage + rig().power) * (1 + perks().damage) * (1 + mods.damage) * 100) / 100, pierce: stats.pierce ? true : mods.pierce, life: stats.range / stats.speed, age: -k * 0.03 });
       }
       signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
       return true;
     }
 
+    let modKey = -1, modSum = null;
+    function gunPerks() {
+      if (state.gunMods.length !== modKey) { modKey = state.gunMods.length; modSum = gunBonus(state.gunMods); }
+      return modSum;
+    }
     function maintainWeapon() {
-      const stats = weapon[state.gear.cannon - 1];
+      const base = weapon[state.gear.cannon - 1], mods = gunPerks();
+      const stats = { ...base, reload: base.reload * mods.reload, range: base.range * (1 + mods.range) };
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
       state.harpoonReady = clamp(1 - (harpoonAt - state.time) / HARPOON_COOLDOWN, 0, 1);
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
@@ -7441,7 +8407,8 @@ three/build/three.module.js:
       }
     }
     function visible(item) {
-      return !!item && !marks.has(item.id) && !marks.has("legend:" + item.species) && state.time >= (item.starts ?? 0);
+      // A boss that has been killed stays dead for the voyage; asleep, it is there to be seen (the renderer draws its sleeping shape).
+      return !!item && !marks.has(item.id) && !state.slain[item.id] && !marks.has("legend:" + item.species) && state.time >= (item.starts ?? 0);
     }
 
     function surface(item, data, dt) {
@@ -7472,7 +8439,7 @@ three/build/three.module.js:
     function maintainEncounters(dt) {
       for (const item of entities.values()) {
         item.visible = visible(item);
-        item.spent = marks.has(item.id);
+        item.spent = marks.has(item.id) || Boolean(state.slain[item.id]);
         if (!item.visible) continue;
         const data = species[item.species];
         const fromX = item.x, fromY = item.y;
@@ -7562,18 +8529,18 @@ three/build/three.module.js:
           }
           item.escape -= dt / 8;
           dread = Math.max(dread, 0.6 + (1 - item.escape) * 0.3);
-          if (item.escape <= 0) provoke(item);
+          if (item.escape <= 0) { provoke(item); foe = item; nearest = -1; stage = "fight"; dread = 1; }
           else { foe = item; nearest = -1; stage = "stalk"; }
           continue;
         }
         if (data.boss) {
-          if (range > 760 || state.wrecked > 0) {
+          if (range > BOSS_LEASH || Math.hypot(state.boat.x - item.baseX, state.boat.y - item.baseY) > BOSS_HOME || state.wrecked > 0) {
             item.asleep = true;
             item.stalking = false;
             item.watch = 0;
             item.hp = item.maxHp;
-            state.shots = state.shots.filter((shot) => shot.kind !== "limb");
-            if (state.wrecked <= 0) signal("notice", "The " + data.name + " sinks back into the dark", { x: item.x, y: item.y });
+            settle(item);
+            if (state.wrecked <= 0) signal("notice", the(data) + " sinks back into the dark", { x: item.x, y: item.y, species: item.species });
             continue;
           }
           foe = item;
@@ -7588,35 +8555,43 @@ three/build/three.module.js:
       }
       state.dread += (dread - state.dread) * (1 - Math.exp(-dt * (dread > state.dread ? 0.9 : 0.5)));
       const data = foe && species[foe.species];
-      state.boss = foe && { id: foe.id, species: foe.species, name: data.name, level: data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
-        health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake" };
+      // (`phase` here is the old word for "awake"; which of its three fighting phases a boss is in is `part`.)
+      state.boss = foe && { id: foe.id, species: foe.species, name: data.name, level: foe.level || data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
+        health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake", x: foe.x, y: foe.y,
+        part: data.boss ? foe.stagePhase || 1 : 1, stagger: data.boss ? foe.stagger || 0 : 0, attack: data.boss && foe.attack ? foe.attack.kind : null };
     }
 
-    function provoke(item) {
+    // `hooked`: a cast woke it. Otherwise the boat stayed over it too long.
+    function provoke(item, hooked = false) {
       const data = species[item.species];
       item.asleep = false;
       item.stalking = false;
       item.watch = 0;
       item.hp = item.maxHp;
-      item.strikeAt = state.time + 2.6;
+      settle(item);
+      item.moveAt = state.time + 2.4;
+      item.fight = { began: state.time, dealt: 0, assisted: 0, guarded: false, guards: 0, assistAt: state.time + 3 };
       state.seen[item.species] = true;
-      signal("boss", "The hook has caught on something alive. The " + data.name + " is coming up.", { x: item.x, y: item.y, species: item.species });
+      signal("boss", hooked ? "The hook has caught on something alive. " + the(data) + " is coming up." : the(data) + " has made up its mind.",
+        { x: item.x, y: item.y, species: item.species, level: item.level || data.level || 1, id: item.id });
       return true;
     }
 
     // `kind` is "ram" or "storm" for the blows a whale companion breaks; the hat turns a share of everything.
+    // A boss's blow (`kind` "boss") is turned by armour too, but never by more than `BOSS_ARMOR_CAP`.
     function damage(amount, source, message, kind) {
-      if (state.wrecked > 0) return;
-      const p = perks(), kept = (1 - Math.min(0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
+      if (state.wrecked > 0 || state.spoils) return;
+      const p = perks(), kept = (1 - Math.min(kind === "boss" ? BOSS_ARMOR_CAP : 0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
       if (kept < 1) amount = Math.max(1, Math.round(amount * kept));
       state.boat.hull = Math.max(0, state.boat.hull - amount);
-      signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species });
+      signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species, kind });
       if (state.boat.hull > 0) return;
       if (state.line) endLine("The line went slack", "wrecked");
       const boat = state.boat;
       boat.vx = 0;
       boat.vy = 0;
       state.shots.length = 0;
+      state.hazards = [];
       state.boss = null;
       state.blocked = null;
       state.drift.x = state.drift.y = 0;
@@ -7629,19 +8604,31 @@ three/build/three.module.js:
     function washUp() {
       const boat = state.boat;
       const from = { x: boat.x, y: boat.y };
-      for (let attempt = 0; attempt < 24; attempt++) {
+      // Somewhere else, in open water: at least 300 from any shore, 900 from any boss (asleep or not, loaded or
+      // not: the atlas knows where they all are) and 600 from anything hostile. The best of forty tries is taken.
+      let best = null, most = -Infinity;
+      for (let attempt = 0; attempt < 40; attempt++) {
         const angle = random() * TAU, reach = 800 + random() * 1500;
         const x = from.x + Math.cos(angle) * reach, y = from.y + Math.sin(angle) * reach;
-        const need = biomes[biomeAt(x, y)].gear;
-        if (attempt < 20 && need === "never") continue;
         boat.x = x;
         boat.y = y;
         currentChunk = "";
         refreshNeighborhood();
-        const crowded = state.islands.some((island) => distance(island, boat) < island.size * 0.5 + 90) ||
-          state.creatures.some((item) => item.visible && (species[item.species].hostile || species[item.species].boss) && distance(item, boat) < 520);
-        if (!crowded || attempt === 23) break;
+        let room = Infinity;
+        for (const island of state.islands) room = Math.min(room, distance(island, boat) - island.radius - 300);
+        for (const lair of atlas.around(x, y, 1500).lairs) if (!state.slain[lair.bossId]) room = Math.min(room, distance(lair, boat) - 900);
+        for (const item of state.creatures) {
+          const data = species[item.species];
+          if (!item.visible || !(data.hostile || data.boss || data.vessel)) continue;
+          room = Math.min(room, distance(item, boat) - (data.boss ? 900 : data.hostile ? 600 : 260));
+        }
+        if (room > most) { most = room; best = { x, y }; }
+        if (room >= 0) break;
       }
+      boat.x = best.x;
+      boat.y = best.y;
+      currentChunk = "";
+      refreshNeighborhood();
       boat.angle = random() * TAU;
       // The first few levels the sea gives everything back. After that it keeps something: the hull comes back half
       // mended, and a tenth of the purse (200 crowns at most) is gone with the wreck.
@@ -7719,6 +8706,15 @@ three/build/three.module.js:
           pullY = (oy / off + ox / off * 0.45) * pull;
         }
       }
+      // A boss that turns the sea draws the hull toward it: lightly while it winds up, fully once it is turning.
+      for (const h of state.hazards) {
+        if (!h.drag || h.t < h.warn * 0.5 || h.t >= h.warn + h.live) continue;
+        const ox = h.x - boat.x, oy = h.y - boat.y, off = Math.hypot(ox, oy);
+        if (off > h.radius || off < 1) continue;
+        const pull = h.drag * (h.t < h.warn ? 0.35 : 1);
+        pullX += (ox / off - oy / off * 0.3) * pull;
+        pullY += (oy / off + ox / off * 0.3) * pull;
+      }
       // A fish on the line leans on the boat a little, the way it is running.
       if (state.reel) {
         const lean = Math.min(22, 8 + state.reel.gap * 1.5) * state.reel.stamina;
@@ -7749,13 +8745,15 @@ three/build/three.module.js:
 
     function update(dt, axes = {}) {
       dt = clamp(Number(dt) || 0, 0, 0.12);
-      if (!dt) return;
+      // While the chests are up the sea waits: nothing moves and nothing can hurt the boat.
+      if (!dt || state.spoils) return;
       state.time += dt;
       state.wrecked = Math.max(0, state.wrecked - dt);
       if (state.sinking && !state.wrecked) washUp();
       if (!state.wrecked) updateSailing(dt, axes);
       refreshNeighborhood();
       maintainEncounters(dt);
+      maintainHazards(dt);
       maintainShots(dt);
       maintainWeapon();
       maintainNet(dt);
@@ -7769,6 +8767,31 @@ three/build/three.module.js:
       if (docked && !state.nearPort) signal("dock", distance(state.boat, state.port) <= state.port.radius ? "Mosslight Mooring" : "A trader's landing. Trade, repair and build here.", { x: state.boat.x, y: state.boat.y });
       state.nearPort = docked;
       maintainCompanion(dt);
+      maintainSea(dt);
+    }
+
+    // Which sea the boat is in. Crossing into another says so, once.
+    let seaIn = 0;
+    function enterSea(announce) {
+      const sea = atlas.seaAt(state.boat.x, state.boat.y);
+      if (state.sea?.id === sea.id) return;
+      state.sea = { id: sea.id, name: sea.name, ring: sea.ring, level: sea.level, theme: sea.theme };
+      if (announce) signal("sea", sea.name, { id: sea.id, name: sea.name, ring: sea.ring, level: sea.level, theme: sea.theme, x: state.boat.x, y: state.boat.y });
+    }
+    function maintainSea(dt) {
+      seaIn -= dt;
+      if (seaIn > 0) return;
+      seaIn = 0.25;
+      enterSea(true);
+    }
+    // For the radar: the sea the point is in, and the lair and port of every sea a circle round it touches.
+    function atlasNear(x, y, radius = 1500) {
+      const lairs = [], ports = [];
+      for (const sea of atlas.touching(x, y, radius)) {
+        if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: sea.lair.level, slain: Boolean(state.slain[sea.lair.id]), sea: sea.id });
+        ports.push({ x: sea.port.x, y: sea.port.y, kind: sea.port.kind, sea: sea.id });
+      }
+      return { sea: atlas.seaAt(x, y), lairs, ports };
     }
 
     function maintainIslands() {
@@ -7824,7 +8847,7 @@ three/build/three.module.js:
         return true;
       }
       const rod = state.equippedRod, under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck + perks().luck) * Math.pow(0.3, under), 0.02, 0.97);
+      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck + perks().luck + huntLuck(best)) * Math.pow(0.3, under), 0.02, 0.97);
       if (random() >= probability) {
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, best, "The " + data.name + " turned on the boat");
         scare(best, 3);
@@ -7976,7 +8999,7 @@ three/build/three.module.js:
           // It was bait: raiders come out from behind it.
           const foes = [];
           for (let k = 0; k < 2; k++) {
-            const a = random() * TAU, foe = entity("ev" + state.event.id + "/ambush" + k, k === 0 && state.level >= 12 ? "corsair" : "raider", site.x + Math.cos(a) * 240, site.y + Math.sin(a) * 240, a + Math.PI, seed);
+            const a = random() * TAU, foe = entity("ev" + state.event.id + "/ambush" + k, k === 0 && state.level >= 12 ? "corsair" : "raider", site.x + Math.cos(a) * 660, site.y + Math.sin(a) * 660, a + Math.PI, seed);
             foe.alert = true;
             foes.push(foe);
           }
@@ -7987,33 +9010,108 @@ three/build/three.module.js:
     }
     // The companion keeps station off the boat's quarter, and does what its kind does (see `skills`).
     let wardAt = 0;
+    // What one dart at a boss takes off it: under one part in a hundred of its health, more for a big companion
+    // and for a rare one. Over a fight that comes to a tenth or a fifth of the work. A tamed boss's dart is worth
+    // `PET_ASSIST` of the health, times what it is like (`petSkill`); a moody one's swings from dart to dart.
+    function assistHarm(id, foe) {
+      const craft = petCraft();
+      if (craft) return Math.max(1, Math.round(foe.maxHp * PET_ASSIST * craft.assist * (craft.swing ? 1 - craft.swing + random() * 2 * craft.swing : 1)));
+      const data = species[id];
+      const rare = data.legend ? 1.5 : data.rarity === "Rare" || data.rarity === "Colossal" || data.rare ? 1.3 : data.rarity === "Uncommon" ? 1.12 : 1;
+      return Math.max(1, Math.round(foe.maxHp * (0.0075 + 0.0025 * clamp(data.size / 160, 0.3, 1)) * rare));
+    }
+    // The animal a hunting companion goes for: the nearest to the boat that is up, inside the range of the order.
+    // It keeps to the one it has for as long as that one stays up and near.
+    function huntFor(mate, range) {
+      const boat = state.boat, fair = (item) => {
+        const data = species[item.species];
+        return item.visible && !item.spent && item.shown > 0.4 && !(item.buried > 0.5) && !data.boss && !data.hostile && !data.vessel && !data.machine;
+      };
+      const kept = mate.prey ? entities.get(mate.prey) : null;
+      if (kept && fair(kept) && distance(kept, boat) < range * 1.15) return kept;
+      let prey = null, nearest = range;
+      for (const list of [state.schools, state.creatures]) for (const item of list) {
+        if (!fair(item)) continue;
+        const off = distance(item, boat);
+        if (off < nearest) { prey = item; nearest = off; }
+      }
+      return prey;
+    }
     function maintainCompanion(dt) {
       state.tow = null;
+      state.hunt = null;
       const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
-      const id = state.companion, data = id ? species[id] : null;
-      state.escort = data ? state.escort.filter((mate) => mate.species === id).slice(0, 1) : [];
+      // (The companion is a species, or a tamed boss: "pet:<id>".)
+      const key = state.companion, pet = petBy(key), id = pet ? pet.boss : key, data = id ? species[id] : null;
+      state.escort = data ? state.escort.filter((mate) => mate.key === key).slice(0, 1) : [];
+      // Something that mends the hull (a companion, or a relic worn) works while the boat is at sea and whole enough to float.
+      if (state.wrecked <= 0) { const mend = perks().mend; if (mend && boat.hull > 0 && boat.hull < boat.maxHull) boat.hull = Math.min(boat.maxHull, boat.hull + mend * dt); }
       if (!data) { towFresh = false; return; }
-      const back = 30, side = 52 + Math.sin(state.time * 0.7) * 9;
-      const x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
+      const rule = ORDERS[state.order], craft = petCraft();
+      // After taking a blow for the boat it keeps well astern for a while. Told to guard, it swims at the hull's side.
+      const shy = state.time < hangBackUntil, tight = state.order === "guard";
+      const back = shy ? 150 : tight ? 6 : 30, side = shy ? 20 : tight ? 26 : 52 + Math.sin(state.time * 0.7) * 9;
+      let x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
       let mate = state.escort[0];
       if (!mate) {
         const far = towFresh ? 0 : 480;
-        mate = { id: "fleet-" + id, species: id, size: Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
-          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
+        mate = { id: "fleet-" + key, key, species: id, size: pet ? Math.round(64 * pet.size) : Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+          depth: pet ? 0.3 : Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
+        // A tamed boss is drawn as a small one of its kind, grown from its own seed.
+        if (pet) { mate.pet = pet; mate.seed = pet.seed; }
         state.escort.push(mate);
       }
-      const follow = 1 - Math.exp(-dt * 2.2);
+      // In a boss fight it darts at the boss every four to six seconds, wounds it, and comes back to its station.
+      const foe = state.boss?.stage === "fight" ? entities.get(state.boss.id) : null;
+      const fight = foe && species[foe.species].boss && !foe.asleep && foe.visible ? foe.fight : null;
+      let ranging = false;
+      if (state.order === "stay") {
+        // It holds the spot it was told to hold, until the boat has gone too far to be waited for.
+        if (!mate.hold) mate.hold = { x: mate.x, y: mate.y };
+        if (distance(mate.hold, boat) > rule.leash) setOrder("follow", "far");
+        else { x = mate.hold.x; y = mate.hold.y; }
+      } else if (state.order === "hunt" && !fight && !shy && state.wrecked <= 0) {
+        // It goes out to the nearest animal that is up and circles it; while it is on it, a hook holds better.
+        const prey = huntFor(mate, rule.range);
+        mate.prey = prey ? prey.id : null;
+        if (prey) {
+          const ring = 30 + prey.size * 0.3, turnAt = state.time * 0.9;
+          x = prey.x + Math.cos(turnAt) * ring;
+          y = prey.y + Math.sin(turnAt) * ring;
+          const off = Math.hypot(x - boat.x, y - boat.y);
+          if (off > rule.range) { x = boat.x + (x - boat.x) * rule.range / off; y = boat.y + (y - boat.y) * rule.range / off; }
+          ranging = true;
+          state.hunt = { id: prey.id, species: prey.species, x: prey.x, y: prey.y, on: distance(mate, prey) < ring + 45 };
+        }
+      }
+      if (!fight || state.wrecked > 0 || !rule.assist) mate.errand = null;
+      else if (!mate.errand && !shy && state.time >= fight.assistAt) mate.errand = { out: true, until: state.time + 2.2 };
+      if (mate.errand?.out) {
+        x = foe.x;
+        y = foe.y;
+        if (distance(mate, foe) < foe.size * 0.3 + 30 || state.time > mate.errand.until) {
+          mate.errand.out = false;
+          fight.assistAt = state.time + (3.75 + random() * 1.6) * rule.assist * (craft?.pace || 1);
+          const harm = assistHarm(id, foe);
+          // A trickster's dart sometimes leaves it dazed: for a moment the gun does as much as against a winded one.
+          const daze = Boolean(craft?.daze && random() < craft.daze);
+          if (daze) foe.dazed = state.time + 1.5;
+          signal("assist", "", { species: id, pet: pet?.id, x: foe.x, y: foe.y, damage: harm, target: foe.species, daze });
+          wound(foe, species[foe.species], harm, "assist");
+        }
+      } else if (mate.errand && Math.hypot(x - mate.x, y - mate.y) < 60) mate.errand = null;
+      mate.act = mate.errand ? "charge" : ranging ? "hunt" : state.order === "stay" && mate.hold ? "rest" : "cruise";
+      mate.target = mate.errand?.out || ranging ? { x, y } : null;
+      const follow = 1 - Math.exp(-dt * (mate.errand ? 9 : tight && !shy ? 6 : ranging ? 3.2 : 2.2));
       let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
-      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+      const stride = Math.hypot(stepX, stepY), most = (mate.errand ? 520 : (ranging ? 260 : 200) + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
       if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
       mate.x += stepX;
       mate.y += stepY;
-      turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5) * 0.15, dt, 3, 4);
+      turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5) * 0.15, dt, mate.errand ? 9 : 3, mate.errand ? 12 : 4);
       towFresh = false;
       if (state.wrecked > 0) return;
       const p = perks();
-      // A mender works on the hull while the boat is at sea and whole enough to float.
-      if (p.mend && boat.hull > 0 && boat.hull < boat.maxHull) boat.hull = Math.min(boat.maxHull, boat.hull + p.mend * dt);
       // A warden goes for the nearest raider that has seen the boat, every twelve seconds.
       if (p.ward && state.time >= wardAt) {
         let foe = null, nearest = 300;
@@ -8033,14 +9131,37 @@ three/build/three.module.js:
     }
 
     // Things adrift: a barrel, a crate, a corked bottle, now and then a sea chest. Sail over one to take it.
-    let flotsamId = 0;
+    // A parcel is what a carrier bird drops (`interact("gift", "x,y")`): at most one a minute, never further than
+    // `GIFT_REACH` from the boat, and worth four or five barrels.
+    const GIFT_REACH = 600, GIFT_EVERY = 60, GIFT_CROWNS = [25, 36], GIFT_GLIMMER = 0.2, GIFT_CURIO = 0.06;
+    let flotsamId = 0, giftAt = 0;
+    function dropGift(text) {
+      const [gx, gy] = String(text ?? "").split(",").map(Number);
+      if (!Number.isFinite(gx) || !Number.isFinite(gy) || state.wrecked > 0 || state.time < giftAt) return false;
+      if (Math.hypot(gx - state.boat.x, gy - state.boat.y) > GIFT_REACH) return false;
+      giftAt = state.time + GIFT_EVERY;
+      // (If the bird let go over land, it comes down in the water at the nearest shore.)
+      let x = gx, y = gy;
+      for (const island of state.islands) {
+        const off = Math.hypot(x - island.x, y - island.y), need = island.radius + 34;
+        if (off >= need) continue;
+        const a = off > 1 ? Math.atan2(y - island.y, x - island.x) : 0;
+        x = island.x + Math.cos(a) * need;
+        y = island.y + Math.sin(a) * need;
+      }
+      state.flotsam.push({ id: "f" + flotsamId++, kind: "parcel", x, y, angle: random() * TAU, phase: random() * TAU, gift: true });
+      signal("gift", "", { x, y });
+      return true;
+    }
     function maintainFlotsam() {
       const boat = state.boat;
       state.flotsam = state.flotsam.filter((item) => distance(item, boat) < 1500);
       // Three things adrift near the boat (it was five), one in quiet water.
       const adrift = livelyAt(boat.x, boat.y) < 0.6 ? 1 : 3;
       for (let tries = 0; state.flotsam.length < adrift && tries < 4; tries++) {
-        const a = random() * TAU, d = 400 + random() * 420, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
+        // Out of sight when it is put down (past 760), and more often ahead of the bow than astern, so it is come upon.
+        const moving = Math.hypot(boat.vx, boat.vy) > 30;
+        const a = moving ? Math.atan2(boat.vy, boat.vx) + (random() - 0.5) * 2.6 : random() * TAU, d = 760 + random() * 320, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
         if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40)) continue;
         const pick = random();
         state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
@@ -8048,13 +9169,25 @@ three/build/three.module.js:
       for (const item of state.flotsam) {
         if (distance(item, boat) > 36 || state.wrecked > 0) continue;
         const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), gained = [];
-        let crowns = 0, xp = 3;
+        let crowns = 0, xp = 3, bait = null, curio = null;
         const basic = ["scale", "fiber", "plate", "salvage"];
         const give = (material, n) => { state.materials[material] += n; gained.push([material, n]); };
         if (item.kind === "barrel") crowns = 4 + Math.floor(random() * (9 + far * 10));
         else if (item.kind === "crate") give(basic[Math.floor(random() * basic.length)], 1 + Math.floor(random() * (2 + far)));
         else if (item.kind === "bottle") { crowns = 2 + Math.floor(random() * 6); xp = 14 + Math.floor(far * 10); }
-        else {
+        else if (item.kind === "parcel") {
+          // What a carrier bird let fall: a purse, a few baits, sometimes glimmer, rarely a curio nobody has yet.
+          crowns = GIFT_CROWNS[0] + Math.floor(random() * (GIFT_CROWNS[1] + far * 40));
+          const which = ["worm", "shrimp", "glow"][Math.floor(random() * 3)], n = 2 + Math.floor(random() * 3);
+          state.bait[which] += n;
+          bait = [which, n];
+          if (random() < GIFT_GLIMMER) give("glimmer", 1);
+          if (random() < GIFT_CURIO) {
+            const missing = Object.keys(curios).filter((key) => !state.curios[key]);
+            if (missing.length) { curio = missing[Math.floor(random() * missing.length)]; state.curios[curio] = true; }
+          }
+          xp = 12;
+        } else {
           crowns = 30 + Math.floor(random() * (50 + far * 60));
           give(random() < 0.5 ? "pearl" : "plate", 1 + Math.floor(random() * 2));
           if (random() < 0.12) give("glimmer", 1);
@@ -8063,7 +9196,7 @@ three/build/three.module.js:
         if (item.message) openBottle(item);
         state.credits += crowns;
         item.taken = true;
-        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, xp: gainXp(xp) });
+        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, bait, curio, xp: gainXp(xp) });
       }
       state.flotsam = state.flotsam.filter((item) => !item.taken);
     }
@@ -8167,7 +9300,8 @@ three/build/three.module.js:
       const boat = state.boat, far = Math.hypot(boat.x, boat.y), level = state.level, water = state.biome;
       const here = ecologyOf(water, boat.x, boat.y);
       const small = here.species.filter((entry) => entry.role === "shoaler" || (PREY.has(entry.role) && species[entry.id].size < 60 && !species[entry.id].rare));
-      const large = (residents[water] || []).filter((id) => species[id].size >= 100 && !species[id].rare && species[id].level <= here.level + 6);
+      // (Not the ones that live on the bottom: a herd of them lies down and naps half way across.)
+      const large = (residents[water] || []).filter((id) => species[id].size >= 100 && !species[id].rare && species[id].level <= here.level + 6 && !bottomOf(species[id]));
       const rares = (residents[water] || []).filter((id) => species[id].rare && species[id].level <= level + 12);
       const open = !SHALLOW_WATER.has(water);
       const odds = {
@@ -8185,7 +9319,10 @@ three/build/three.module.js:
         if (!Object.hasOwn(odds, force) || (force === "frenzy" && !small.length) || (force === "migration" && !large.length)) return false;
         kind = force;
       } else if (!total) return false;
-      const spot = eventSpot();
+      // How far ahead it begins. Fish coming up may do so close by; a patch of light, a hulk, a turning sea or
+      // anything with guns begins out of sight, so that nothing is ever made on top of the boat.
+      const reach = { frenzy: [420, 520], migration: [420, 520], storm: [420, 520], bloom: [580, 700], bottle: [600, 780], ghost: [780, 960], whirlpool: [740, 900], merchantInTrouble: [840, 1000] }[kind] || [420, 520];
+      const spot = eventSpot(reach[0], reach[1]);
       if (!spot) return false;
       lastEvent = kind;
       const tier = clamp(1 + Math.floor(far / 3200), 1, 4);
@@ -8414,7 +9551,7 @@ three/build/three.module.js:
       if (target && species[target.species].boss) {
         if (!target.asleep) return refuse("A line will not hold it. Scroll to the gun and click to fire.", { x: target.x, y: target.y });
         signal("cast", "", { x: target.x, y: target.y, species: target.species });
-        return provoke(target);
+        return provoke(target, true);
       }
       if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
         return refuse("Move closer to cast there", { x, y });
@@ -8470,6 +9607,12 @@ three/build/three.module.js:
       return true;
     }
 
+    // The chance that a hook sets in this animal: its own, the timing (`quality` 0 to 1), the rod, the right bait,
+    // the hull's and the kit's luck, a hunting companion that is on it, a frenzy. Between 0.2 and 0.98.
+    function hookChance(target, quality = 1, rod = state.equippedRod, bait = state.equippedBait) {
+      const data = species[target.species], under = Math.max(0, data.requiredRod - rod);
+      return clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + (bait === data.bait ? 0.16 : 0) + rig().luck + perks().luck + huntLuck(target) - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
+    }
     function fish() {
       const line = state.line;
       if (!line || line.phase === "towing") return false;
@@ -8479,12 +9622,11 @@ three/build/three.module.js:
       if (age < -0.31) return endLine("Too early. Wait for the splash.", "early");
       const data = species[target.species];
       const quality = age < 0 ? 0.35 * (1 + age / 0.31) : clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
-      const baitBonus = line.bait === data.bait ? 0.16 : 0;
       const rod = line.rod ?? state.equippedRod;
       // You may try anything. Whether the hook sets is a small matter of luck and timing. What is no stronger than
       // you comes straight in; anything stronger has to be fought (see `startReel`).
       const under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + baitBonus + rig().luck + perks().luck - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
+      const probability = hookChance(target, quality, rod, line.bait);
       const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
       if (!firstCatch && random() >= probability) {
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, target, "The " + data.name + " turned on the boat");
@@ -8710,6 +9852,36 @@ three/build/three.module.js:
       return true;
     }
 
+    // What came out of the chest is given at once. Something already owned turns into crowns and glimmer.
+    function grantSpoil(entry) {
+      const item = { id: entry.id, name: entry.name, text: entry.text, slot: entry.slot, rarity: entry.rarity, kind: entry.kind };
+      const twice = () => {
+        const [crowns, glimmer] = DUPLICATE[entry.rarity];
+        state.credits += crowns;
+        state.materials.glimmer += glimmer;
+        Object.assign(item, { duplicate: true, crowns, gained: [["glimmer", glimmer]] });
+      };
+      if (entry.kind === "relic") {
+        if (state.relics.includes(entry.id)) twice();
+        else {
+          state.relics.push(entry.id);
+          // It goes on at once if nothing is worn there; otherwise it waits in the kit to be put on.
+          if (!state.worn[entry.slot]) { state.worn[entry.slot] = entry.id; item.worn = true; syncHull("add"); }
+        }
+      } else if (entry.kind === "boat") {
+        if (state.boats[entry.id]) twice(); else state.boats[entry.id] = true;
+      } else if (entry.kind === "gun") {
+        if (state.gunMods.includes(entry.id)) twice(); else state.gunMods.push(entry.id);
+      } else {
+        item.gained = [];
+        for (const [key, n] of Object.entries(entry.stats)) {
+          if (key === "crowns") { state.credits += n; item.crowns = n; }
+          else { state.materials[key] += n; item.gained.push([key, n]); }
+        }
+      }
+      return item;
+    }
+
     function interact(action, id) {
       const data = Object.hasOwn(species, id) ? species[id] : null;
       switch (action) {
@@ -8734,7 +9906,28 @@ three/build/three.module.js:
           state.credits += data.salvage;
           signal("harvest", "+" + data.salvage + " crowns", { species: id });
           return true;
+        // With the chests up and no id, `tame` is the one try at talking the fallen boss round; with a species id it
+        // is the old word for `befriend`.
         case "tame":
+          if (id === undefined || id === null || id === "") {
+            const loot = state.spoils;
+            if (!loot?.tame || loot.tame.done) return false;
+            loot.tame.done = true;
+            loot.tame.ok = random() < loot.tame.chance;
+            if (!loot.tame.ok) {
+              signal("tame", the(species[loot.boss]) + " would not be talked round", { ok: false, boss: loot.boss, chance: loot.tame.chance, x: state.boat.x, y: state.boat.y });
+              return true;
+            }
+            let pet = null;
+            do pet = petOf(loot.boss, Math.floor(random() * 4294967296)); while (state.pets.some((one) => one.id === pet.id));
+            state.pets.push(pet);
+            loot.tame.pet = pet;
+            // With nobody swimming at the quarter, it takes the place at once.
+            if (!state.companion) { state.companion = "pet:" + pet.id; syncHull(); }
+            signal("tame", pet.name + " will come with you", { ok: true, pet, boss: loot.boss, chance: loot.tame.chance, companion: state.companion === "pet:" + pet.id, x: state.boat.x, y: state.boat.y });
+            return true;
+          }
+        // falls through
         case "befriend":
           if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
           state.inventory[id]--;
@@ -8747,13 +9940,21 @@ three/build/three.module.js:
         case "companion":
         case "fleet": {
           const next = id === null || id === undefined || id === "" || (action === "fleet" && id === state.companion) ? null : id;
-          if (next && !state.friends.includes(next)) return false;
+          // A befriended species, or a tamed boss: "pet:<id>".
+          const pet = petBy(next);
+          if (next && !pet && !state.friends.includes(next)) return false;
           if (next === state.companion) return true;
           state.companion = next;
           syncHull();
-          signal("companion", "", { species: next, x: state.boat.x, y: state.boat.y });
+          signal("companion", "", { species: pet ? pet.boss : next, pet: pet || undefined, id: next, x: state.boat.x, y: state.boat.y });
           return true;
         }
+        // What the companion is told to do: a name sets it, no name goes to the next one round.
+        case "order":
+          return setOrder(id === undefined || id === null || id === "" ? ORDER_NAMES[(ORDER_NAMES.indexOf(state.order) + 1) % ORDER_NAMES.length] : String(id));
+        // A carrier bird's parcel has come down at "x,y" (the renderer says where).
+        case "gift":
+          return dropGift(id);
         case "wear": {
           // An owned item's id puts it on; "slot=" takes that slot off.
           const text = String(id ?? "");
@@ -8762,11 +9963,27 @@ three/build/three.module.js:
             if (!FORGE_SLOTS.includes(slot)) return false;
             state.worn[slot] = null;
           } else {
-            const item = forgeById[text];
-            if (!item || !state.forged.includes(item.id)) return false;
+            // A forged piece or a relic: whichever it is, it has to be owned.
+            const item = state.forged.includes(text) ? forgeById[text] : state.relics.includes(text) ? relicById[text] : null;
+            if (!item) return false;
             state.worn[item.slot] = item.id;
           }
           syncHull();
+          return true;
+        }
+        // The chests a boss leaves: "0", "1" or "2" opens that one (and only one may be opened); "done" puts them away.
+        case "spoil": {
+          const loot = state.spoils;
+          if (!loot) return false;
+          if (id === "done") {
+            if (loot.picked === null) return false;
+            state.spoils = null;
+            return true;
+          }
+          if (loot.picked !== null || !/^\d$/.test(String(id)) || Number(id) >= loot.chests) return false;
+          loot.picked = Number(id);
+          loot.item = grantSpoil(spoilAt(loot.boss, random()));
+          signal("spoil", loot.item.name, { item: loot.item, boss: loot.boss, chest: loot.picked, x: state.boat.x, y: state.boat.y });
           return true;
         }
         case "forge": {
@@ -8816,6 +10033,7 @@ three/build/three.module.js:
         case "buyBoat": {
           const boat = boats.byId[id];
           if (!boat || state.boats[id]) return false;
+          if (boat.spoil) return refuse("The " + boat.name.replace(/^The /, "") + " cannot be built. A boss has to give it up.");
           if (state.level < boat.level) return refuse("Reach level " + boat.level + " to build the " + boat.name);
           if (!atPort()) return refuse("Sail to the mooring or a trader's landing to build a boat");
           if (!pay(boat.cost)) return refuse("You need more materials or crowns");
@@ -8873,6 +10091,8 @@ three/build/three.module.js:
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
         companion: state.companion, friends: [...state.friends], forged: [...state.forged], worn: { ...state.worn }, trophies: { ...state.trophies },
+        relics: [...state.relics], gunMods: [...state.gunMods], slain: { ...state.slain },
+        pets: state.pets.map((one) => ({ ...one, traits: [...one.traits] })), order: state.order,
         passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
         sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
@@ -8883,16 +10103,29 @@ three/build/three.module.js:
     }
 
     syncRod(false);
-    const world = { state, update, biomeAt, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, adjustLine, interact, serialize };
+    enterSea(false);
+    const seaAt = (x, y) => atlas.seaAt(x, y);
+    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
 
-  globalThis.HushWorld = { create, roles: ROLES, mergedMaterials,
+  // The entry a roll `r` (0 to 1) takes out of a boss's pool.
+  function spoilAt(boss, r) {
+    const pool = spoils[boss] || spoils.knotmother;
+    let left = clamp(r, 0, 0.999999);
+    for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
+    return pool[0];
+  }
+  globalThis.HushWorld = { create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+    bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
+    // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
+    seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),
+    atlasRules: { SEA, LAIR_EDGE, LAIR_APART, LAIR_HOME, LAIR_CLEAR, PORT_FROM_LAIR, RING_AT, LAIR_RATE, LIFE_REACH, SCENERY_REACH, CHUNK, BOSS_LEASH },
     // What lives at a point: the water there, its danger level, the pyramid of roles, the species with their share of
     // spawn groups, and how many are mutants. It reads the water from the world made last (`world.ecology` is the
     // same thing on a world of your own); `ecologyOf(biome, x, y)` needs no world at all.
-    ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, companionSkill, skills: skillTable, forge, forgeState, forgeSlots: FORGE_SLOTS, trophyNames, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+    ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, companionSkill, skills: skillTable, orders: ORDERS, petStyles: PET_STYLES, petNatures: PET_NATURES, petTraits: PET_TRAITS, petOf, petSkill, tameChance, dangerAt, forge, forgeState, forgeSlots: FORGE_SLOTS, trophyNames, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());
 
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -18297,34 +19530,24 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Every frame is repainted: each spot takes the colour of the calmest patch beside it (a Kuwahara filter), which lays the
     // picture down in flat loaded strokes; the stroke direction wanders across the canvas, and a little impasto grain sits on top.
     const easel = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
-    const paint = new T.ShaderMaterial({
-      depthTest: false, depthWrite: false,
-      uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
+    easel.depthTexture = new T.DepthTexture(2, 2);
+    // Two looks. 'glade' (the default): the scene at full size, what stands above the water kept crisp, what lies under it
+    // painted the looser the deeper it is, focus falling away from the boat, creases shaded, edges caught by light, a soft
+    // bloom. 'old': the first look, one heavy brush over everything. F2 or ?look=old switches, to compare.
+    let look = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('look') === 'old' ? 'old' : 'glade'; } catch (error) { return 'glade'; } })();
+    const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
+    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+      uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
+    const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
         varying vec2 vUv;
         ${noiseGLSL}
+        float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
+        vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj*vec4(uv*2.-1., d*2.-1., 1.); v /= v.w; return (uCamWorld*v).xyz; }
         void main() {
           vec2 canvasAt = vUv*vec2(uAspect,1.);
-          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
-          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
-          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
-          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
-          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
-            vec2 o = vec2(float(i)*1.8,float(j)*1.0);
-            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
-          }
-          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
-          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
-          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
-          vec3 color = m0; float least = v0;
-          if(v1 < least) { least = v1; color = m1; }
-          if(v2 < least) { least = v2; color = m2; }
-          if(v3 < least) { color = m3; }
+          ${filter}
           // Pull every colour a little toward the water's own hue, so the frame reads as shades of one colour.
           float value = dot(color,vec3(.25,.60,.15));
           float warm = smoothstep(.0,.10,color.r-max(color.g,color.b)*.9);
@@ -18333,8 +19556,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           // Bristle grain along the stroke, and the tooth of the canvas.
           vec2 along = turn*canvasAt*vec2(46.,330.);
           float bristle = vnoise(along)*.6 + vnoise(along*2.3)*.4;
-          color *= .955 + bristle*.09;
-          color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
+          color *= 1. - grain*.045 + bristle*.09*grain;
+          color *= 1. - grain*.015 + hash21(floor(gl_FragCoord.xy/1.5))*.03*grain;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.60,.84),uDread*.40)*(1.-uDread*.17);
@@ -18362,10 +19585,98 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
           { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); color = mix(color, uFog*(.42+fl*1.05), uFogAmt*.62*(1.-lit)); color += color*lit*uFogAmt*.25; }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
+          // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
+          if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
-        }`,
-    });
+        }`;
+    const OLD_FILTER = `float grain = 1., roll = 0.;
+          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
+            vec2 o = vec2(float(i)*1.8,float(j)*1.0);
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
+          }
+          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
+          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
+          vec3 color = m0; float least = v0;
+          if(v1 < least) { least = v1; color = m1; }
+          if(v2 < least) { least = v2; color = m2; }
+          if(v3 < least) { color = m3; }
+`;
+    const GLADE_FILTER = `float grain = .4, roll = 1.;
+          float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
+          vec3 W = worldAt(vUv, d0);
+          float above = smoothstep(-3., 1., W.y), under = clamp(-W.y/70., 0., 1.);
+          float coc = (z-uFocus)/uFocus;
+          float soft = clamp(smoothstep(.16,.62,coc)*.85 + smoothstep(.10,.42,-coc), 0., 1.);
+          // The brush: next to nothing on what stands in the air and in focus, wider with depth under the surface and out of focus.
+          float r = mix(mix(.42, 1.55, sqrt(under)), 2.2, soft);
+          float lean = (vnoise(W.xz*.021)+vnoise(W.xz*.052+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 2; j++) for(int i = 0; i <= 2; i++) {
+            vec2 o = vec2(float(i)*1.5,float(j)*1.0)*r;
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uPixel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uPixel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uPixel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uPixel).rgb,0.,12.); m3 += c; s3 += c*c;
+          }
+          m0 /= 9.; m1 /= 9.; m2 /= 9.; m3 /= 9.;
+          float v0 = dot(abs(s0/9.-m0*m0),vec3(1.)), v1 = dot(abs(s1/9.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/9.-m2*m2),vec3(1.)), v3 = dot(abs(s3/9.-m3*m3),vec3(1.));
+          // The calmest patch wins, but by weight, not by a hard pick: a hard pick is what flickers.
+          v0 *= v0; v1 *= v1; v2 *= v2; v3 *= v3;
+          float w0 = 1./(1e-16+v0*v0*v0), w1 = 1./(1e-16+v1*v1*v1), w2 = 1./(1e-16+v2*v2*v2), w3 = 1./(1e-16+v3*v3*v3);
+          vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
+          vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), blurred = (m0+m1+m2+m3)*.25;
+          float crisp = above*(1.-soft);
+          color = mix(color, sharp, crisp*.6);
+          color += (sharp-blurred)*(.5*crisp + .12);
+          // A glint or a fleck of foam is never painted away.
+          color = mix(color, sharp, smoothstep(.10,.40,dot(sharp-color,vec3(.3,.6,.1)))*(.3+.5*above));
+          color = max(color, vec3(0.));
+          // Creases gather shade and outward edges catch the light, read from the shape of the depth around the spot.
+          {
+            vec2 reach = uPixel*clamp(9.*uFocus/z, 2., 22.);
+            float cav = 0.;
+            for(int k = 0; k < 4; k++) {
+              float ang = float(k)*.7854+.4; vec2 dir = vec2(cos(ang),sin(ang))*reach;
+              float za = linZ(texture2D(tDepth,vUv+dir).r), zb = linZ(texture2D(tDepth,vUv-dir).r), lim = z*.05+5.;
+              if(abs(z-za) < lim && abs(z-zb) < lim) cav += 2.*z-za-zb;
+            }
+            cav /= 4.*(z*.010+1.1);
+            color *= 1. - .46*clamp(cav,0.,1.);
+            color += color*.2*clamp(-cav,0.,1.)*above;
+          }
+          color += texture2D(tBloom,vUv).rgb*uBloom;
+`;
+    const paint = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(OLD_FILTER) });
+    const glade = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(GLADE_FILTER) });
+    const bloomMat = new T.ShaderMaterial({ depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: null }, uStep: { value: new T.Vector2() }, uCut: { value: 0 } }, vertexShader: paintVertex,
+      fragmentShader: `uniform sampler2D tMap; uniform vec2 uStep; uniform float uCut; varying vec2 vUv;
+        void main() {
+          vec3 c;
+          if(uCut > 0.) {
+            c = (min(texture2D(tMap,vUv+uStep*vec2(-1.,-1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep*vec2(1.,-1.)).rgb,vec3(6.))
+              + min(texture2D(tMap,vUv+uStep*vec2(-1.,1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep).rgb,vec3(6.)))*.25;
+            c *= smoothstep(uCut, uCut+.6, max(c.r,max(c.g,c.b)));
+          } else {
+            c = texture2D(tMap,vUv).rgb*.227 + (texture2D(tMap,vUv+uStep*1.385).rgb + texture2D(tMap,vUv-uStep*1.385).rgb)*.316
+              + (texture2D(tMap,vUv+uStep*3.231).rgb + texture2D(tMap,vUv-uStep*3.231).rgb)*.070;
+          }
+          gl_FragColor = vec4(max(c,vec3(0.)),1.);
+        }` });
+    const bloomScene = new T.Scene();
+    { const quad = new T.Mesh(new T.PlaneGeometry(2, 2), bloomMat); quad.frustumCulled = false; bloomScene.add(quad); }
     const paintScene = new T.Scene();
     const paintCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const paintQuad = new T.Mesh(new T.PlaneGeometry(2, 2), paint);
@@ -18526,13 +19837,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function resize() {
       const bounds = canvas.getBoundingClientRect();
+      globalThis.HushLook = (name) => { look = name === 'old' ? 'old' : name === 'glade' ? 'glade' : look === 'glade' ? 'old' : 'glade'; resize(); return look; };
       view.width = Math.max(bounds.width, 1);
       view.height = Math.max(bounds.height, 1);
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
       renderer.setSize(view.width, view.height, false);
-      const strokes = (flat ? .5 : .82) * renderer.getPixelRatio();
+      const strokes = (flat ? .5 : look === 'glade' ? 1 : .82) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
+      bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
+      { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }
       const brush = clamp(view.height * strokes / 760, .75, 2.2);
       paint.uniforms.uTexel.value.set(brush / easel.width, brush / easel.height);
       paint.uniforms.uAspect.value = view.width / view.height;
@@ -19451,7 +20765,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
               const ax = (e.attack.x ?? b.x) - e.x, ay = (e.attack.y ?? b.y) - e.y;
               attack = { kind: e.attack.kind, t: e.attack.t || 0, warn: e.attack.warn ?? .8, live: e.attack.live ?? .3, dx: (ax * ch + ay * sh) / S, dz: (-ax * sh + ay * ch) / S };
             }
-            titan.body.update(dt, { time, awake: titan.awake, hp: frac, phase: e.phase === 1 || e.phase === 2 || e.phase === 3 ? e.phase : frac > .66 ? 1 : frac > .33 ? 2 : 3,
+            titan.body.update(dt, { time, awake: titan.awake, hp: frac, phase: (state.boss && state.boss.id === e.id && (state.boss.part === 1 || state.boss.part === 2 || state.boss.part === 3) && state.boss.part) || (frac > .66 ? 1 : frac > .33 ? 2 : 3),
               hurt: titan.hurt, attack, pace, turn: swing / Math.max(dt, .001) });
             if (titan.awake > .2 && titan.awake < .95 && time > (titan.rise || 0)) { titan.rise = time + .35; ripple(e.x + (randomAt(time, 4) - .5) * S, e.y + (randomAt(4, time) - .5) * S, S * .5, 2.2, .9); }
             continue;
@@ -19543,6 +20857,17 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
+      if (look === 'glade') {
+        paintUniforms.uInvProj.value.copy(camera.projectionMatrixInverse); paintUniforms.uCamWorld.value.copy(camera.matrixWorld);
+        paintUniforms.uNearFar.value.set(camera.near, camera.far);
+        paintUniforms.uFocus.value = Math.hypot(camera.position.x - b.x, camera.position.y - 4, camera.position.z - b.y);
+        // Bloom: what is brightest, a quarter size, spread twice (a tight glow and a wide one).
+        const u = bloomMat.uniforms, pass = (from, to, x, y, cut) => { u.tMap.value = from.texture; u.uStep.value.set(x, y); u.uCut.value = cut; renderer.setRenderTarget(to); renderer.render(bloomScene, paintCamera); };
+        pass(easel, bloomA, 1 / easel.width, 1 / easel.height, .92);
+        pass(bloomA, bloomB, 1.2 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 1.2 / bloomA.height, 0);
+        pass(bloomA, bloomB, 2.6 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 2.6 / bloomA.height, 0);
+      }
+      paintQuad.material = look === 'glade' ? glade : paint;
       renderer.setRenderTarget(null);
       renderer.render(paintScene, paintCamera);
 
@@ -21749,7 +23074,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     if (key === orderKey) return;
     const changed = orderKey && orderKey.split('|')[1] !== order;
     orderKey = key;
-    orderChip.innerHTML = (art ? '<img src="' + art + '" alt="">' : '') + (ORDER[order] || ORDER.follow) + '<span>' + (globalThis.HushWorld?.orders?.[order]?.name || order[0].toUpperCase() + order.slice(1)) + '</span><kbd>C</kbd>';
+    orderChip.innerHTML = (art ? '<img src="' + art + '" alt="">' : '') + (ORDER[order] || ORDER.follow) + '<span>' + (globalThis.HushWorld?.orders?.[order]?.name || order[0].toUpperCase() + order.slice(1)) + '</span><kbd>C</kbd><kbd title="Next pal">X</kbd>';
     if (changed) { orderChip.classList.remove('bump'); void orderChip.offsetWidth; orderChip.classList.add('bump'); }
   }
 
@@ -22491,6 +23816,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       event.preventDefault();
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
+    }
+    // F2 switches between the two looks, to compare them.
+    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(globalThis.HushLook?.() === 'old' ? 'First look' : 'Glade look'); return; }
+    // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
+    if (event.code === 'KeyX' && !event.repeat && !hud.isBlocking()) {
+      const s = world.state, pals = [...(s.friends || []), ...(s.pets || []).map(pet => 'pet:' + pet.id)];
+      if (pals.length) {
+        event.preventDefault();
+        const at = pals.indexOf(s.companion), next = at + 1 < pals.length ? pals[at + 1] : (at < 0 ? pals[0] : '');
+        world.interact('companion', next);
+        if (!next) hud.toast?.('No pal');
+      }
     }
     // C tells the companion what to do next: follow, hunt, guard, stay.
     if (event.code === 'KeyC' && !event.repeat && !hud.isBlocking() && world.state.companion) { event.preventDefault(); world.interact('order'); }

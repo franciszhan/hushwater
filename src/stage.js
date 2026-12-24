@@ -161,7 +161,7 @@
     if (key === orderKey) return;
     const changed = orderKey && orderKey.split('|')[1] !== order;
     orderKey = key;
-    orderChip.innerHTML = (art ? '<img src="' + art + '" alt="">' : '') + (ORDER[order] || ORDER.follow) + '<span>' + (globalThis.HushWorld?.orders?.[order]?.name || order[0].toUpperCase() + order.slice(1)) + '</span><kbd>C</kbd>';
+    orderChip.innerHTML = (art ? '<img src="' + art + '" alt="">' : '') + (ORDER[order] || ORDER.follow) + '<span>' + (globalThis.HushWorld?.orders?.[order]?.name || order[0].toUpperCase() + order.slice(1)) + '</span><kbd>C</kbd><kbd title="Next pal">X</kbd>';
     if (changed) { orderChip.classList.remove('bump'); void orderChip.offsetWidth; orderChip.classList.add('bump'); }
   }
 

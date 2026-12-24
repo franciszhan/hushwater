@@ -398,6 +398,18 @@
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
+    // F2 switches between the two looks, to compare them.
+    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(globalThis.HushLook?.() === 'old' ? 'First look' : 'Glade look'); return; }
+    // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
+    if (event.code === 'KeyX' && !event.repeat && !hud.isBlocking()) {
+      const s = world.state, pals = [...(s.friends || []), ...(s.pets || []).map(pet => 'pet:' + pet.id)];
+      if (pals.length) {
+        event.preventDefault();
+        const at = pals.indexOf(s.companion), next = at + 1 < pals.length ? pals[at + 1] : (at < 0 ? pals[0] : '');
+        world.interact('companion', next);
+        if (!next) hud.toast?.('No pal');
+      }
+    }
     // C tells the companion what to do next: follow, hunt, guard, stay.
     if (event.code === 'KeyC' && !event.repeat && !hud.isBlocking() && world.state.companion) { event.preventDefault(); world.interact('order'); }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
