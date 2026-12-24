@@ -43,6 +43,28 @@
     glow: { name: "Glow Slug", description: "A faint light for unusual newts and creatures of the deep.", price: 6 },
   };
 
+  // Things carried and used (`state.items`, `interact("use", id)`, brewed at a port with `interact("brew", id)`).
+  // `kind`: "heal" mends, "buff" lasts `seconds`, "tool" does one thing at once, "bait" is one of the baits above
+  // (using it puts it on the hook, as `selectBait` does; its count is `state.bait[id]`). `glyph` and `tint` are for the
+  // wheel. `stats` are added to the boat's perks while the buff lasts. `level` is the player level it can be brewed at.
+  const ITEM_LIST = [
+    { id: "tar", name: "Hull Tar", kind: "heal", glyph: "tar", tint: "#4a382c", max: 5, level: 1, recipe: { fiber: 2, scale: 2 }, seconds: 6, heal: 0.35, text: "Mends 35% of the hull over six seconds." },
+    { id: "tea", name: "Kettle Tea", kind: "buff", glyph: "tea", tint: "#c98a3a", max: 5, level: 2, recipe: { fiber: 2 }, seconds: 45, stats: { speed: 0.2 }, text: "+20% speed for 45 seconds." },
+    { id: "baitoil", name: "Bait Oil", kind: "buff", glyph: "oil", tint: "#e8c85a", max: 5, level: 3, recipe: { scale: 3 }, seconds: 90, stats: { luck: 0.15 }, text: "Hooks hold better for 90 seconds." },
+    { id: "chum", name: "Chum", kind: "tool", glyph: "chum", tint: "#b4504a", max: 5, level: 4, recipe: { scale: 4 }, seconds: 25, radius: 460, text: "Brings the fish nearby up and in for 25 seconds." },
+    { id: "powder", name: "Gunner's Powder", kind: "buff", glyph: "powder", tint: "#5a5f6a", max: 5, level: 5, recipe: { plate: 2, salvage: 1 }, seconds: 40, stats: { damage: 0.25 }, text: "+25% shot damage for 40 seconds." },
+    { id: "lampoil", name: "Lamp Oil", kind: "buff", glyph: "flask", tint: "#ffd27a", max: 5, level: 6, recipe: { fiber: 1, pearl: 1 }, seconds: 30, radius: 520, text: "Shows what is down within 520 for 30 seconds." },
+    { id: "treat", name: "Pal Treat", kind: "buff", glyph: "chum", tint: "#7ac88a", max: 5, level: 7, recipe: { scale: 2, pearl: 1 }, seconds: 60, boost: 0.5, text: "Your pal's skill is half as strong again for a minute." },
+    { id: "ward", name: "Ward Charm", kind: "buff", glyph: "charm", tint: "#8ab4e8", max: 3, level: 8, recipe: { pearl: 2, plate: 1 }, seconds: 60, text: "Halves the next blow within a minute." },
+    { id: "horn", name: "Storm Horn", kind: "tool", glyph: "horn", tint: "#d8d2c0", max: 3, level: 12, recipe: { salvage: 3, pearl: 2 }, cooldown: 45, stagger: 2.5, reach: 700, text: "Staggers a chief or boss for 2.5 seconds. 45 seconds between blasts." },
+    { id: "worm", name: baits.worm.name, kind: "bait", glyph: "bait", tint: "#c97a6a", max: 99, level: 1, recipe: null, text: baits.worm.description },
+    { id: "shrimp", name: baits.shrimp.name, kind: "bait", glyph: "bait", tint: "#f0a070", max: 99, level: 1, recipe: null, text: baits.shrimp.description },
+    { id: "glow", name: baits.glow.name, kind: "bait", glyph: "bait", tint: "#9af0c8", max: 99, level: 1, recipe: null, text: baits.glow.description },
+  ];
+  const itemById = Object.fromEntries(ITEM_LIST.map((row) => [row.id, row]));
+  // One second between uses of anything; eight slots on the quick wheel; ten pals at most (friends and tamed bosses).
+  const USE_COOL = 1, QUICK_SLOTS = 8, PAL_SLOTS = 10;
+
   // Every gear level names the player level it opens at (`level`) and what it is built from.
   const gear = {
     rod: {
@@ -521,7 +543,7 @@
   }
   // What a pet is good for, with everything it has added up. A big one's style counts for more (x0.8 at size 0.6,
   // x1.2 at 1.4); no pet's dart is ever worth more than `PET_ASSIST_MOST` ordinary ones.
-  const PET_ASSIST = 0.009, PET_ASSIST_MOST = 1.8;
+  const PET_ASSIST = 0.009, PET_ASSIST_MOST = 1.8, ASSIST_BOSS = 0.45;
   function petSkill(pet) {
     const style = PET_STYLES[pet.style], nature = PET_NATURES[pet.nature], grown = 0.8 + 0.5 * (pet.size - 0.6);
     const parts = [style, nature, ...pet.traits.map((key) => PET_TRAITS[key])];
@@ -1788,6 +1810,14 @@
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
       // mapmaker has marked, a shrine's blessing, a wager under way and whoever is being carried to a port.
       foe: null, trial: null, hail: null, wager: null, blessing: null, passenger: null, dash: { t: 0, cool: 0, max: DASH_COOL, angle: 0 },
+      // What is carried ({ id: count }; a save from before there were items starts with two hull tar), what is at work
+      // ([{ id, t, max }]: seconds left and length), the quick wheel (QUICK_SLOTS ids or null), and the wait between
+      // uses ({ cool, max, horn }: `horn` is the Storm Horn's own wait).
+      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max) : row.id === "tar" ? 2 : 0])),
+      buffs: (Array.isArray(save?.buffs) ? save.buffs : []).filter((one, i, list) => one && itemById[one.id]?.seconds && one.t > 0 && list.findIndex((other) => other && other.id === one.id) === i)
+        .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
+      quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
+      use: { cool: 0, max: USE_COOL, horn: 0 },
       marks: (Array.isArray(save?.pins) ? save.pins : []).filter((pin) => pin && typeof pin.id === "string" && Number.isFinite(pin.x) && Number.isFinite(pin.y)).slice(0, 12)
         .map((pin) => ({ id: pin.id, kind: String(pin.kind || "lair"), x: pin.x, y: pin.y, name: String(pin.name || "") })),
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
@@ -1894,12 +1924,19 @@
     // What the companion and the worn kit add (see `perksOf`), worked out again only when one of them changes.
     let perkKey = null, perkSum = null;
     function perks() {
-      const key = (state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",") + "|" + (state.blessing?.key || "");
+      const key = (state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",") + "|" + (state.blessing?.key || "") + "|" + state.buffs.map((one) => one.id).join(",");
       if (key !== perkKey) {
         perkKey = key;
-        perkSum = perksOf(petBy(state.companion) || state.companion, state.worn);
+        const mate = petBy(state.companion) || state.companion;
+        perkSum = perksOf(mate, state.worn);
         // A shrine's blessing is on top of all that, while it lasts.
         if (state.blessing) for (const [stat, value] of Object.entries(BLESSINGS[state.blessing.key].stats)) perkSum[stat] = (perkSum[stat] || 0) + value;
+        // And whatever has been drunk, lit or fed: a buff's own numbers, and a treat's half again on the pal's skill.
+        for (const one of state.buffs) {
+          const row = itemById[one.id];
+          if (row.stats) for (const [stat, value] of Object.entries(row.stats)) perkSum[stat] = (perkSum[stat] || 0) + value;
+          if (row.boost && mate) for (const [stat, value] of Object.entries(perksOf(mate, null))) perkSum[stat] += value * row.boost;
+        }
       }
       return perkSum;
     }
@@ -2390,8 +2427,8 @@
 
     // Something frightened it: a hull coming fast, or shot landing close. Bottom animals dig in; the rest run.
     function scare(item, seconds) {
-      // (A chief is afraid of nothing.)
-      if (item.chief) return;
+      // (A chief is afraid of nothing, and nothing with chum in its nose minds the boat.)
+      if (item.chief || item.lured > state.time) return;
       if (item.bottom) {
         if ((item.hide ?? 0) < 1) item.hide = 3 + chance(item) * 3;
       } else if (item.temper !== "calm") {
@@ -3316,7 +3353,8 @@
         item.asks = (item.asks || 0) + 1;
         item.ask = null;
         item.waved = true;
-        say(true, BLESSINGS[key].name + ". " + BLESSINGS[key].text, { stage: "blessed", blessing: key, seconds: BLESSING_SECONDS });
+        // (And a charm from the shrine's own shelf, if there is room for one.)
+        say(true, BLESSINGS[key].name + ". " + BLESSINGS[key].text, { stage: "blessed", blessing: key, seconds: BLESSING_SECONDS, items: giveItem("ward", 1) ? [["ward", 1]] : [] });
       } else if (offer.npc === "tinker") {
         state.credits -= offer.cost.crowns;
         if (offer.retune) {
@@ -3329,7 +3367,9 @@
           say(true, gunModById[out].name + " is now " + gunModById[into].name + ".", { stage: "retuned", from: out, to: into });
         } else {
           for (const [bait, n] of Object.entries(offer.gives.bait)) state.bait[bait] += n;
-          say(true, "Mind the hooks.", { stage: "sold", bait: { ...offer.gives.bait } });
+          // (The tinker throws in something of its own making.)
+          const extra = state.level >= 5 ? "powder" : "tea";
+          say(true, "Mind the hooks.", { stage: "sold", bait: { ...offer.gives.bait }, items: giveItem(extra, 1) ? [[extra, 1]] : [] });
         }
       } else {
         state.passenger = { id: item.id, name: item.name, x: item.x, y: item.y, crowns: offer.gives.crowns };
@@ -3369,7 +3409,8 @@
         state.credits += fare.crowns;
         state.materials.pearl += 1;
         const text = fare.name + " steps ashore, and pays what was promised.";
-        signal("npc", text, { npc: "castaway", name: fare.name, text, ok: true, id: fare.id, stage: "home", crowns: fare.crowns, gained: [["pearl", 1]], xp: gainXp(40 + state.level * 4), x: boat.x, y: boat.y });
+        const tar = giveItem("tar", 2);
+        signal("npc", text, { npc: "castaway", name: fare.name, text, ok: true, id: fare.id, stage: "home", crowns: fare.crowns, gained: [["pearl", 1]], items: tar ? [["tar", tar]] : [], xp: gainXp(40 + state.level * 4), x: boat.x, y: boat.y });
       }
       hailIn -= dt;
       if (hailIn > 0) return;
@@ -3508,6 +3549,8 @@
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (item.chief && (item.engaged || item.downed)) goal = 1;
       else if (state.line?.targetId === item.id || state.reel?.id === item.id || item.ram) goal = 1;
+      // Lamp oil shows what is down within its pool of light; chum brings what it has called all the way up.
+      else if (!item.leaving && (item.lured > state.time || (lampOn && distance(item, state.boat) < lampOn))) goal = 1;
       else if (item.leaving || item.hide > 0 || item.nap > 0) goal = 0;
       else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
       else {
@@ -3687,9 +3730,14 @@
       if (state.wrecked > 0 || state.spoils) return;
       const p = perks(), kept = (1 - Math.min(kind === "boss" || kind === "chief" ? BOSS_ARMOR_CAP : 0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
       if (kept < 1) amount = Math.max(1, Math.round(amount * kept));
+      // A ward charm takes half of one blow, and is spent.
+      const warded = amount > 0 && Boolean(buffOf("ward"));
+      if (warded) { amount = Math.max(1, Math.round(amount / 2)); endBuff("ward", "spent"); }
       state.boat.hull = Math.max(0, state.boat.hull - amount);
-      signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species, kind });
+      signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species, kind, warded });
       if (state.boat.hull > 0) return;
+      // What was at work goes down with the hull.
+      for (const one of [...state.buffs]) endBuff(one.id, "wrecked");
       if (state.line) endLine("The line went slack", "wrecked");
       const boat = state.boat;
       boat.vx = 0;
@@ -3787,7 +3835,7 @@
       helm.x = dx; helm.y = dy; helm.on = magnitude > 0.2;
       const burst = state.dash;
       burst.max = dashCooldown();
-      burst.cool = Math.max(0, burst.cool - dt);
+      burst.cool = burst.cool - dt > 1e-6 ? burst.cool - dt : 0;
       if (burst.t > 0) {
         if (state.reel || state.sinking) burst.t = 0;
         else {
@@ -3905,6 +3953,7 @@
       state.nearPort = docked;
       maintainCompanion(dt);
       maintainNpcs(dt);
+      maintainItems(dt);
       maintainVariants();
       maintainSea(dt);
     }
@@ -3952,7 +4001,9 @@
         let extra = "";
         if (random() < 0.25) { state.materials.glimmer++; extra = " · +1 glimmer"; }
         gainXp(20);
-        signal("treasure", "A chest on the shore · +" + crowns + " crowns · +" + n + " " + materials[id].name.toLowerCase() + extra, { x: island.x, y: island.y });
+        const found = looseItem(0.5);
+        if (found) extra += " · " + itemById[found[0]].name;
+        signal("treasure", "A chest on the shore · +" + crowns + " crowns · +" + n + " " + materials[id].name.toLowerCase() + extra, { x: island.x, y: island.y, item: found });
       }
     }
 
@@ -4136,7 +4187,8 @@
       }
       state.credits += crowns;
       const xp = gainXp(20 + tier * 18);
-      signal("excavate", (site.ghost ? "Derelict searched" : digKinds[site.kind].name + " raised"), { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp, marked: Boolean(site.marked), ghost: Boolean(site.ghost) });
+      const found = looseItem(0.4);
+      signal("excavate", (site.ghost ? "Derelict searched" : digKinds[site.kind].name + " raised"), { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, item: found, xp, marked: Boolean(site.marked), ghost: Boolean(site.ghost) });
       charted.delete(site.id);
       if (state.event?.site === site.id) {
         if (ambush) {
@@ -4157,12 +4209,14 @@
     // What one dart at a boss takes off it: under one part in a hundred of its health, more for a big companion
     // and for a rare one. Over a fight that comes to a tenth or a fifth of the work. A tamed boss's dart is worth
     // `PET_ASSIST` of the health, times what it is like (`petSkill`); a moody one's swings from dart to dart.
+    // (A boss now has two and a half times the health it had and its fight lasts as much longer, so against a boss a
+    // dart is worth `ASSIST_BOSS` of that, and the share of the work stays what it was. A chief's fight is short.)
     function assistHarm(id, foe) {
-      const craft = petCraft();
-      if (craft) return Math.max(1, Math.round(foe.maxHp * PET_ASSIST * craft.assist * (craft.swing ? 1 - craft.swing + random() * 2 * craft.swing : 1)));
+      const craft = petCraft(), long = (foe.chief ? 1 : ASSIST_BOSS) * (buffOf("treat") ? 1 + itemById.treat.boost : 1);
+      if (craft) return Math.max(1, Math.round(foe.maxHp * PET_ASSIST * long * craft.assist * (craft.swing ? 1 - craft.swing + random() * 2 * craft.swing : 1)));
       const data = species[id];
       const rare = data.legend ? 1.5 : data.rarity === "Rare" || data.rarity === "Colossal" || data.rare ? 1.3 : data.rarity === "Uncommon" ? 1.12 : 1;
-      return Math.max(1, Math.round(foe.maxHp * (0.0075 + 0.0025 * clamp(data.size / 160, 0.3, 1)) * rare));
+      return Math.max(1, Math.round(foe.maxHp * (0.0075 + 0.0025 * clamp(data.size / 160, 0.3, 1)) * long * rare));
     }
     // The animal a hunting companion goes for: the nearest to the boat that is up, inside the range of the order.
     // It keeps to the one it has for as long as that one stays up and near.
@@ -4340,7 +4394,9 @@
         if (item.message) openBottle(item);
         state.credits += crowns;
         item.taken = true;
-        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, bait, curio, xp: gainXp(xp) });
+        // Now and then there is something to use in it: often in a chest or a parcel, seldom in a barrel.
+        const found = looseItem(item.kind === "chest" || item.kind === "parcel" ? 0.5 : item.kind === "crate" ? 0.25 : 0.12);
+        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, bait, curio, item: found, xp: gainXp(xp) });
       }
       state.flotsam = state.flotsam.filter((item) => !item.taken);
     }
@@ -5013,6 +5069,140 @@
       return false;
     }
 
+    // ---- items and buffs -----------------------------------------------------------------------------------------
+    const buffOf = (id) => state.buffs.find((one) => one.id === id) || null;
+    // How many of a thing are aboard (a bait's count is the bait tin's).
+    const itemCount = (id) => (itemById[id]?.kind === "bait" ? state.bait[id] || 0 : state.items[id] || 0);
+    // Put a thing on the quick wheel if it is not there and a slot is free.
+    function slotFor(id) {
+      if (state.quick.includes(id)) return;
+      const free = state.quick.indexOf(null);
+      if (free >= 0) state.quick[free] = id;
+    }
+    // Take `n` of a thing aboard: as many as there is room for. Returns how many were taken.
+    function giveItem(id, n = 1) {
+      const row = itemById[id];
+      if (!row) return 0;
+      if (row.kind === "bait") { state.bait[id] += n; slotFor(id); return n; }
+      const took = Math.min(n, row.max - state.items[id]);
+      if (took > 0) { state.items[id] += took; slotFor(id); }
+      return Math.max(0, took);
+    }
+    // Something found adrift, in a chest or on the bed: one of the things a player of this level could brew (or a little
+    // better), never a bait. Returns [id, n] or null if there was no room for it.
+    function looseItem(odds) {
+      if (random() >= odds) return null;
+      const pool = ITEM_LIST.filter((row) => row.kind !== "bait" && row.level <= state.level + 3);
+      const row = pool[Math.floor(random() * pool.length)];
+      return giveItem(row.id, 1) ? [row.id, 1] : null;
+    }
+    function startBuff(id) {
+      const row = itemById[id], had = buffOf(id);
+      if (had) had.t = had.max = row.seconds;
+      else state.buffs.push({ id, t: row.seconds, max: row.seconds });
+      perkKey = null;
+      if (row.boost) syncHull();
+      if (!had) signal("buff", row.name, { id, on: true, name: row.name, seconds: row.seconds, x: state.boat.x, y: state.boat.y });
+    }
+    function endBuff(id, why) {
+      const at = state.buffs.findIndex((one) => one.id === id);
+      if (at < 0) return;
+      state.buffs.splice(at, 1);
+      perkKey = null;
+      if (itemById[id].boost) syncHull();
+      signal("buff", "", { id, on: false, name: itemById[id].name, why, x: state.boat.x, y: state.boat.y });
+    }
+    // The boss or chief being fought just now, if it is within `reach`.
+    function foeInReach(reach) {
+      const foe = state.boss?.stage === "fight" ? entities.get(state.boss.id) : state.foe ? entities.get(state.foe.id) : null;
+      return foe && foe.visible && fighting(foe) && distance(foe, state.boat) <= reach ? foe : null;
+    }
+    let hornAt = 0, lampOn = 0, chumAt = 0;
+    function useItem(id) {
+      const row = itemById[id], boat = state.boat;
+      if (!row) return false;
+      // A bait goes on the hook, as it always has; nothing is used up until a cast.
+      if (row.kind === "bait") {
+        if (!state.bait[id]) return refuse("You're out of " + row.name);
+        state.equippedBait = id;
+        signal("use", row.name, { id, name: row.name, kind: row.kind, left: state.bait[id], x: boat.x, y: boat.y });
+        return true;
+      }
+      if (!(state.items[id] > 0) || state.use.cool > 0 || state.wrecked > 0 || state.sinking || state.spoils) return false;
+      if (id === "tar" && boat.hull >= boat.maxHull) return refuse("The hull is whole. The tar can wait.", { id });
+      if (id === "treat" && !state.companion) return refuse("There is no one swimming with you to give it to.", { id });
+      if (id === "horn") {
+        if (state.time < hornAt) return refuse("The horn has not got its breath back.", { id, left: hornAt - state.time });
+        const foe = foeInReach(row.reach);
+        if (!foe) return refuse("There is nothing here to startle.", { id });
+        // It stops what it was doing, and what it had begun on the water goes with it.
+        foe.stagger = Math.max(foe.stagger || 0, row.stagger);
+        foe.attack = null;
+        foe.combo = null;
+        for (const h of state.hazards) if (h.from === foe.id) h.gone = true;
+        hornAt = state.time + row.cooldown;
+        signal("horn", "", { x: boat.x, y: boat.y, target: foe.id, species: foe.species, seconds: row.stagger });
+      } else startBuff(id);
+      state.items[id]--;
+      state.use.cool = USE_COOL;
+      signal("use", row.name, { id, name: row.name, kind: row.kind, left: state.items[id], x: boat.x, y: boat.y });
+      return true;
+    }
+    // Brewed at any port, from what the hold has: `interact("brew", id)`.
+    function brew(id) {
+      const row = itemById[id];
+      if (!row || !row.recipe) return false;
+      if (!atPort()) return refuse("That is made at a port.", { id });
+      if (state.level < row.level) return refuse(row.name + " is made from level " + row.level + ".", { id, level: row.level });
+      if (state.items[id] >= row.max) return refuse("You have all the " + row.name + " the boat will carry.", { id, max: row.max });
+      const short = Object.entries(row.recipe).find(([material, n]) => state.materials[material] < n);
+      if (short) return refuse("Not enough " + materials[short[0]].name.toLowerCase() + " for " + row.name + ".", { id, material: short[0] });
+      for (const [material, n] of Object.entries(row.recipe)) state.materials[material] -= n;
+      giveItem(id, 1);
+      signal("brew", row.name, { id, name: row.name, count: state.items[id], x: state.boat.x, y: state.boat.y });
+      return true;
+    }
+    // `interact("quick", "slot=id")`: put a thing in a slot of the wheel ("slot=" empties it). One already on the wheel
+    // changes places with what was there.
+    function setQuick(text) {
+      const [slotText, id = ""] = String(text ?? "").split("="), slot = Number(slotText);
+      if (!Number.isInteger(slot) || slot < 0 || slot >= QUICK_SLOTS || (id && !itemById[id])) return false;
+      const was = state.quick[slot], from = id ? state.quick.indexOf(id) : -1;
+      if (from >= 0 && from !== slot) state.quick[from] = was;
+      state.quick[slot] = id || null;
+      signal("quick", "", { slot, id: id || null, quick: [...state.quick] });
+      return true;
+    }
+    // Every step: the wait between uses, the buffs' clocks, and what each buff does while it lasts.
+    function maintainItems(dt) {
+      const boat = state.boat, use = state.use;
+      use.cool = use.cool - dt > 1e-6 ? use.cool - dt : 0;
+      use.horn = Math.max(0, hornAt - state.time);
+      lampOn = 0;
+      for (const one of [...state.buffs]) {
+        const row = itemById[one.id];
+        one.t -= dt;
+        // Tar goes on steadily: the whole of its share over its whole time, whatever else is happening.
+        if (row.heal && state.wrecked <= 0 && boat.hull > 0) boat.hull = Math.min(boat.maxHull, boat.hull + boat.maxHull * row.heal / row.seconds * dt);
+        if (one.id === "lampoil") lampOn = row.radius;
+        // Chum: twice a second everything plain within reach is called up and in toward the boat.
+        if (one.id === "chum" && state.time >= chumAt) {
+          chumAt = state.time + 0.5;
+          for (const list of [state.schools, state.creatures]) for (const item of list) {
+            const data = species[item.species];
+            if (!item.visible || !data.role || data.rare || data.legend || item.chief || item.mark || distance(item, boat) > row.radius) continue;
+            item.lured = state.time + 1.2;
+            item.wanderIn = 2;
+            item.nap = item.hide = 0;
+            const a = item.phase * 7 + state.time * 0.3, r = 70 + (item.phase * 37 % 1) * 70;
+            item.goalX = boat.x + Math.cos(a) * r;
+            item.goalY = boat.y + Math.sin(a) * r;
+          }
+        }
+        if (one.t <= 0) endBuff(one.id, "spent");
+      }
+    }
+
     function pay(cost) {
       if (Object.entries(cost).some(([id, n]) => (id === "credits" ? state.credits : state.materials[id]) < n)) return false;
       for (const [id, n] of Object.entries(cost)) {
@@ -5090,6 +5280,8 @@
           if (id === undefined || id === null || id === "") {
             const loot = state.spoils;
             if (!loot?.tame || loot.tame.done) return false;
+            // (No try is spent on it while there is no room for another pal.)
+            if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep. Let one go first.", { full: true, slots: PAL_SLOTS });
             loot.tame.done = true;
             loot.tame.ok = random() < loot.tame.chance;
             if (!loot.tame.ok) {
@@ -5108,6 +5300,7 @@
         // falls through
         case "befriend":
           if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
+          if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep. Let one go first.", { full: true, slots: PAL_SLOTS, species: id });
           state.inventory[id]--;
           state.tamed[id] = true;
           if (!state.friends.includes(id)) state.friends.push(id);
@@ -5145,6 +5338,23 @@
           return hail(id === "no" ? "no" : "yes");
         case "dash":
           return dash();
+        // Items: use one, brew one at a port, put one on the quick wheel ("slot=id").
+        case "use":
+          return useItem(id);
+        case "brew":
+          return brew(id);
+        case "quick":
+          return setQuick(id);
+        // Let a pal go, to make room: a befriended species (it can be befriended again from the hold) or "pet:<id>".
+        case "release": {
+          const pet = petBy(id);
+          if (pet) state.pets = state.pets.filter((one) => one !== pet);
+          else if (state.friends.includes(id)) { state.friends = state.friends.filter((one) => one !== id); state.tamed[id] = false; }
+          else return false;
+          if (state.companion === id) { state.companion = null; syncHull(); }
+          signal("release", "", { id, species: pet ? pet.boss : id, pet: pet || undefined, x: state.boat.x, y: state.boat.y });
+          return true;
+        }
         case "wear": {
           // An owned item's id puts it on; "slot=" takes that slot off.
           const text = String(id ?? "");
@@ -5173,7 +5383,9 @@
           if (loot.picked !== null || !/^\d$/.test(String(id)) || Number(id) >= loot.chests) return false;
           loot.picked = Number(id);
           loot.item = grantSpoil(spoilAt(loot.boss, random(), loot.top || 1));
-          signal("spoil", loot.item.name, { item: loot.item, boss: loot.boss, chest: loot.picked, x: state.boat.x, y: state.boat.y });
+          // Under the prize, more often than not, something from its stores: a thing to use, and tar for the hull.
+          loot.extras = [looseItem(0.6), giveItem("tar", 1) ? ["tar", 1] : null].filter(Boolean);
+          signal("spoil", loot.item.name, { item: loot.item, boss: loot.boss, chest: loot.picked, extras: loot.extras, x: state.boat.x, y: state.boat.y });
           return true;
         }
         case "forge": {
@@ -5286,6 +5498,7 @@
         // (`marks` below is the voyage's own record of what is done; the chart's marks are saved as `pins`.)
         pins: state.marks.map((pin) => ({ ...pin })), blessing: state.blessing ? { key: state.blessing.key, left: state.blessing.left } : null,
         passenger: state.passenger ? { ...state.passenger } : null,
+        items: { ...state.items }, quick: [...state.quick], buffs: state.buffs.map((one) => ({ id: one.id, t: one.t })),
         passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
         sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
@@ -5297,8 +5510,10 @@
 
     syncRod(false);
     enterSea(false);
+    // An empty quick wheel is filled with whatever is aboard, in the order of the list.
+    if (state.quick.every((one) => !one)) for (const row of ITEM_LIST) if (itemCount(row.id) > 0) slotFor(row.id);
     const seaAt = (x, y) => atlas.seaAt(x, y);
-    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -5325,6 +5540,8 @@
   globalThis.HushWorld = { create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
+    // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
+    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
     rules: { DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },

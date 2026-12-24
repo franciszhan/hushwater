@@ -36,7 +36,7 @@
   })();
   const biomeOf = (world, x, z) => FORCED || world.biomeAt(x, z);
   const ZN = 40, ZCELL = 110;
-  const SUN = new T.Vector3(.50, .78, -.38).normalize();
+  const SUN = new T.Vector3(.58, .68, -.45).normalize();
   const zonePixels = new Uint8Array(ZN * ZN * 4), climePixels = new Uint8Array(ZN * ZN * 4);
   const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
   const climeTexture = new T.DataTexture(climePixels, ZN, ZN, T.RGBAFormat);
@@ -758,8 +758,8 @@
     const clipSpecs = globalThis.HushMotion || {};
     const speciesInfo = () => globalThis.HushWorld.species;
 
-    scene.add(new T.HemisphereLight('#d8f4f8', '#2f7a70', 1.25));
-    const sun = new T.DirectionalLight('#fff0cf', 3.3);
+    scene.add(new T.HemisphereLight('#c4e6fb', '#2a7f86', 1.18));
+    const sun = new T.DirectionalLight('#ffe7b4', 3.7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -.0006;
@@ -1998,11 +1998,12 @@
     // stands above the water, so small things keep their detail. 'old' is the first look untouched. 'glade' is the sharp experiment.
     let look = (() => { try { const want = new URLSearchParams(globalThis.location?.search || '').get('look'); return want === 'old' || want === 'glade' ? want : 'fine'; } catch (error) { return 'fine'; } })();
     const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
-    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+    const softA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), softB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
+    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
         uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -2026,9 +2027,10 @@
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           // Cloud shadow drifts over the sea: big soft shapes that give the water scale, with sun between them.
           {
-            vec2 sea = uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan;
-            float cloud = smoothstep(.50,.80, vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
-            color *= mix(1.035, .865, cloud*(1.-uNight*.7));
+            vec2 sea = (uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*mix(1.,1.9,sun);
+            float cloud = smoothstep(mix(.50,.56,sun),mix(.80,.72,sun), vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
+            // In the fine look the sun falls in pools: warm where it lands, cool and deeper in the shade between.
+            color *= mix(mix(vec3(1.035),vec3(1.14,1.08,.96),sun), mix(vec3(.865),vec3(.72,.81,.95),sun), cloud*(1.-uNight*.7));
           }
           color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));
           // The hour: gold before dusk, rose at dawn, and at night a blue dark with the lantern's pool round the boat.
@@ -2052,7 +2054,7 @@
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
         }`;
-    const OLD_FILTER = `float grain = 1., roll = 0.;
+    const OLD_FILTER = `float grain = 1., roll = 0., sun = 0.;
           float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
           vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
@@ -2072,13 +2074,16 @@
           if(v2 < least) { least = v2; color = m2; }
           if(v3 < least) { color = m3; }
 `;
-    const FINE_FILTER = `float grain = 1., roll = 0.;
+    const FINE_FILTER = `float grain = 1., roll = 0., sun = 1.;
           float d0 = texture2D(tDepth, vUv).r;
           vec3 W = worldAt(vUv, d0);
-          // The same brush, much smaller, on a canvas half as fine again: the picture is made of several times as many strokes.
-          // A quarter size on what stands in the air, under half on the water and what lies in it.
           float above = smoothstep(-.5, .6, W.y);
-          float r = mix(mix(.42, .62, smoothstep(8., 44., -W.y)), .25, above);
+          // The eye rests on the boat. There the brush is small (a third of the first look's on what stands in the air, about two
+          // thirds on the water); toward the far water at the top of the frame and the near water at the bottom it grows back
+          // past the broad strokes of the first look, and bright things swell into soft discs.
+          float zf = linZ(d0), coc = (zf-uFocus)/uFocus;
+          float blur = clamp(smoothstep(.15,.46,coc) + smoothstep(.07,.18,-coc), 0., 1.);
+          float r = mix(mix(.55, .80, smoothstep(8., 44., -W.y)), .32, above)*mix(1., 1.7, blur);
           // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
           float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
@@ -2098,13 +2103,17 @@
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
           float w0 = pow(least/(v0+1e-7),20.), w1 = pow(least/(v1+1e-7),20.), w2 = pow(least/(v2+1e-7),20.), w3 = pow(least/(v3+1e-7),20.);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
-          // What the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
+          // In focus, what the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
           vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
-          color = max(color + (sharp-soft)*mix(.42,.62,above), vec3(0.));
+          color = max(color + (sharp-soft)*mix(.30,.55,above)*(1.-blur), vec3(0.));
           // A glint or a fleck of foam is never painted away.
-          color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7);
+          color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7*(1.-blur*.6));
+          // Out of focus the paint goes soft, as through a lens: far water at the top of the frame, the nearest at the bottom.
+          color = mix(color, clamp(texture2D(tSoft,vUv).rgb,0.,12.), blur*.82);
+          // Shine: what is brightest glows, and out of focus it swells.
+          color += texture2D(tBloom,vUv).rgb*uBloom*(.34+.9*blur);
 `;
-    const GLADE_FILTER = `float grain = .4, roll = 1.;
+    const GLADE_FILTER = `float grain = .4, roll = 1., sun = 0.;
           float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
           vec3 W = worldAt(vUv, d0);
           float above = smoothstep(-3., 1., W.y), under = clamp(-W.y/70., 0., 1.);
@@ -2163,7 +2172,7 @@
           if(uCut > 0.) {
             c = (min(texture2D(tMap,vUv+uStep*vec2(-1.,-1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep*vec2(1.,-1.)).rgb,vec3(6.))
               + min(texture2D(tMap,vUv+uStep*vec2(-1.,1.)).rgb,vec3(6.)) + min(texture2D(tMap,vUv+uStep).rgb,vec3(6.)))*.25;
-            c *= smoothstep(uCut, uCut+.6, max(c.r,max(c.g,c.b)));
+            if(uCut < 5.) c *= smoothstep(uCut, uCut+.6, max(c.r,max(c.g,c.b)));
           } else {
             c = texture2D(tMap,vUv).rgb*.227 + (texture2D(tMap,vUv+uStep*1.385).rgb + texture2D(tMap,vUv-uStep*1.385).rgb)*.316
               + (texture2D(tMap,vUv+uStep*3.231).rgb + texture2D(tMap,vUv-uStep*3.231).rgb)*.070;
@@ -2342,6 +2351,7 @@
       const strokes = (flat ? .5 : look === 'old' ? .82 : look === 'fine' ? clamp(1600 / Math.max(1, view.height * renderer.getPixelRatio()), 1, 1.5) : 1) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
       bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
+      softA.setSize(bloomA.width, bloomA.height); softB.setSize(bloomA.width, bloomA.height);
       { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }
       const brush = clamp(view.height * strokes / 760, .75, 2.2);
       paint.uniforms.uTexel.value.set(brush / easel.width, brush / easel.height);
@@ -3461,13 +3471,15 @@
         paintUniforms.uInvProj.value.copy(camera.projectionMatrixInverse); paintUniforms.uCamWorld.value.copy(camera.matrixWorld);
         paintUniforms.uNearFar.value.set(camera.near, camera.far);
       }
-      if (look === 'glade') {
+      if (look !== 'old') {
         paintUniforms.uFocus.value = Math.hypot(camera.position.x - b.x, camera.position.y - 4, camera.position.z - b.y);
         // Bloom: what is brightest, a quarter size, spread twice (a tight glow and a wide one).
         const u = bloomMat.uniforms, pass = (from, to, x, y, cut) => { u.tMap.value = from.texture; u.uStep.value.set(x, y); u.uCut.value = cut; renderer.setRenderTarget(to); renderer.render(bloomScene, paintCamera); };
-        pass(easel, bloomA, 1 / easel.width, 1 / easel.height, .92);
+        pass(easel, bloomA, 1 / easel.width, 1 / easel.height, look === 'fine' ? .80 : .92);
         pass(bloomA, bloomB, 1.2 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 1.2 / bloomA.height, 0);
         pass(bloomA, bloomB, 2.6 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 2.6 / bloomA.height, 0);
+        // The whole frame, soft: what the far and the near water are painted from when they fall out of focus.
+        if (look === 'fine') { pass(easel, softA, 1 / easel.width, 1 / easel.height, 9); pass(softA, softB, 1.5 / softA.width, 0, 0); pass(softB, softA, 0, 1.5 / softA.height, 0); }
       }
       paintQuad.material = look === 'glade' ? glade : look === 'fine' ? fine : paint;
       renderer.setRenderTarget(null);
