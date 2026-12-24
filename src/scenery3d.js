@@ -922,6 +922,15 @@
         part(unit.box, paints.cloth[2], bx * .8 + 12, 1, bz * .8 + 8, 6, 6, 6, .4);
         part(unit.column, paints.wood, Math.cos(a) * (reach * .8 + 50), 2, Math.sin(a) * (reach * .8 + 50), 1.4, 22, 1.4);
         part(unit.ball, paints.lamp, Math.cos(a) * (reach * .8 + 50), 26, Math.sin(a) * (reach * .8 + 50), 6, 7, 6);
+      } else if (island.feature === 'fort' && globalThis.HushShips?.has('fort')) {
+        // The fort stands in the shallows off the island's shore, guns to seaward, joined to the land by its own dock.
+        const fort = globalThis.HushShips.build(T, 'fort', Math.floor(r() * 997), { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+        fort.group.position.set(Math.cos(a) * (reach * .7 + 52), 0, Math.sin(a) * (reach * .7 + 52));
+        fort.group.rotation.y = -a;
+        fort.group.scale.setScalar(clamp(reach / 30, 1.45, 1.9));
+        fort.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
+        group.add(fort.group);
+        entry.fort = fort; entry.fire = 0;
       } else if (island.feature === 'fort') {
         const tall = reach * 1.15 + 34, wide = Math.max(26, reach * .5);
         entry.keep = [
@@ -963,6 +972,14 @@
           entry.lid.rotation.x = -entry.open * 1.1;
           entry.glow.visible = entry.open > .3;
           entry.glow.position.y = 6.5 + Math.sin(time * 3) * .4;
+        }
+        if (entry.fort) {
+          const keeper = state.creatures.find(item => item.id === id + '/fort');
+          const standing = Boolean(keeper && !keeper.spent), full = keeper?.maxHp || keeper?.hp || 1;
+          for (const shot of state.shots || []) if (shot.age < .12 && Math.hypot(shot.x - island.x, shot.y - island.y) < island.size * .6 && Math.hypot(shot.x - state.boat.x, shot.y - state.boat.y) > 40) entry.fire = 1;
+          entry.fire = Math.max(0, entry.fire - dt * 2.2);
+          entry.fort.update(dt, { time, hp: standing ? clamp(keeper.hp / full, 0, 1) : .05, firing: standing ? entry.fire : 0, sinking: 0,
+            alert: standing && Math.hypot(state.boat.x - island.x, state.boat.y - island.y) < 520 });
         }
         if (entry.keep) {
           const standing = state.creatures.some(item => item.id === id + '/fort' && !item.spent);

@@ -2364,7 +2364,7 @@
         const foe = state.boss && (state.creatures || []).find(c => c.id === state.boss.id);
         if (foe && !foe.asleep && !cheer) {
           const d = Math.hypot(foe.x - b.x, foe.y - b.y), k = clamp(1 - (d - 520) / 420, 0, 1);
-          want = Math.max(want, 1 + k * clamp(.62 + (foe.size || 300) / 620, .9, 1.25));
+          want = Math.max(want, 1 + k * clamp(.12 + (foe.size || 300) / 330, .4, 1.2));
           tx2 += (foe.x - b.x) * .34 * k; tz2 += (foe.y - b.y) * .34 * k;
         }
         if (yardOn) want = 1;
@@ -2745,6 +2745,29 @@
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft && e.species === 'merchant') { craft = buildEatery(); scene.add(craft); raiders.set(e.id, craft); }
+          // Pirates sail real ships: a longboat, a war junk, and the black flagship with its lure.
+          if (!craft && globalThis.HushShips?.has(e.species)) {
+            const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
+            if (ship) {
+              ship.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
+              craft = ship.group; craft.userData.ship = ship; craft.userData.at = [e.x, e.y, e.angle || 0]; craft.userData.fire = 0;
+              scene.add(craft); raiders.set(e.id, craft);
+            }
+          }
+          if (craft?.userData.ship) {
+            const ship = craft.userData.ship, was = craft.userData.at, full = e.maxHp || speciesInfo()[e.species]?.hp || e.hp || 1;
+            const speed = dt > 0 ? Math.min(300, Math.hypot(e.x - was[0], e.y - was[1]) / dt) : 0;
+            let swing = (e.angle || 0) - was[2]; swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+            craft.userData.at = [e.x, e.y, e.angle || 0];
+            for (const shot of state.shots || []) if (shot.age < .12 && !shot.friendly && Math.hypot(shot.x - e.x, shot.y - e.y) < ship.length * .7 && Math.hypot(shot.x - b.x, shot.y - b.y) > 40) craft.userData.fire = 1;
+            craft.userData.fire = Math.max(0, craft.userData.fire - dt * 2.2);
+            craft.scale.setScalar(Math.max(.75, (e.size || ship.length) / ship.length) * (e.species === 'raider' ? 1.12 : 1));
+            craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
+            craft.rotation.set(0, -(e.angle || 0), 0);
+            ship.update(dt, { time, speed, turn: swing / Math.max(dt, .001), hp: clamp(e.hp / full, 0, 1), firing: craft.userData.fire, sinking: 0,
+              alert: Boolean(e.alert || e.hunting || Math.hypot(e.x - b.x, e.y - b.y) < 420), wind: state.weather?.wind || [.8, .3] });
+            continue;
+          }
           if (!craft) {
             const grand = e.species === 'flagship', captain = e.species === 'corsair';
             const junk = e.species === 'merchant';
@@ -2963,7 +2986,7 @@
       drawPuffs(dt);
       for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
       for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
-      for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); raiders.delete(id); }
+      for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); craft.userData.ship?.dispose(); raiders.delete(id); }
       for (const [id, titan] of titans) if (titan.seen !== time) { scene.remove(titan.body.group); titan.body.dispose(); titans.delete(id); }
 
       {
