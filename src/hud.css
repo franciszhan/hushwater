@@ -649,3 +649,22 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .hud-card-art.hud-art-gear > svg.hud-gear-art { width: auto !important; height: 92% !important; aspect-ratio: 160 / 96; stroke: none; fill: none; }
 .hud-tile-gear > svg.hud-gear-art { width: 92% !important; height: auto !important; aspect-ratio: 160 / 96; stroke: none; fill: none; }
 #hush-hud svg.hud-gear-art *, .hud-dialog svg.hud-gear-art * { vector-effect: none; }
+
+/* Notices as brushed ribbons: a stroke of ink that fades at both ends, a brass hairline under it, wiped on from the middle. */
+.hud-pill {
+  position: relative; min-height: 30px; padding: 4px 34px; border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(90deg, #0b222600, #0b2226d9 22%, #0b2226d9 78%, #0b222600);
+  animation: hud-ribbon 1.6s cubic-bezier(.2,.8,.3,1) both;
+}
+.hud-pill::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, #e5c78a00, #e5c78ab3 30%, #e5c78ab3 70%, #e5c78a00); }
+.hud-pill > b { font: 600 13px/1.3 Georgia, "Times New Roman", serif; letter-spacing: .09em; }
+#hush-hud .hud-pill > svg { width: 19px; height: 19px; }
+.hud-pill[data-tone="danger"] { background: linear-gradient(90deg, #3a1c1800, #3a1c18e0 22%, #3a1c18e0 78%, #3a1c1800); }
+.hud-pill[data-tone="danger"]::after { background: linear-gradient(90deg, #e6937000, #e69370cc 30%, #e69370cc 70%, #e6937000); }
+.hud-pill[data-tone="good"]::after { background: linear-gradient(90deg, #a7d8a900, #a7d8a9cc 30%, #a7d8a9cc 70%, #a7d8a900); }
+@keyframes hud-ribbon {
+  0% { opacity: 0; clip-path: inset(0 50% 0 50%); }
+  14% { opacity: 1; clip-path: inset(0 0 0 0); }
+  70% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); transform: translateY(-10px); }
+}
