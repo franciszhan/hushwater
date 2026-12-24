@@ -1765,9 +1765,9 @@
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread; uniform vec3 uTint;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -1805,6 +1805,10 @@
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           color = pow(color, vec3(1.) / max(uTint, vec3(.5)));
+          // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
+          float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
+          color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
+          color = mix(color,vec3(.96,.97,1.),uFlash*.55);
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
@@ -2055,6 +2059,10 @@
       current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22],
       volcano: [1.06, .88, .84], marsh: [1.08, 1.08, .78], canyon: [.88, 1.0, 1.24] };
     const adrift = new Map(), eyes = new Map();
+    // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
+    const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
+    if (weather) scene.add(weather.group);
+    let pale = 0;
     const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const eyeMaps = new Map();
     function eyeMap(colour) {
@@ -2404,6 +2412,36 @@
         // Each water has its own light. The grade drifts toward the water under the keel.
         const want = TINTS[FORCED || state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
         tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
+        // Lairs stand where the world put them; the sea goes white round the gate.
+        {
+          const here = new Set(); let near = 0;
+          for (const mark of state.landmarks || []) {
+            if (mark.kind !== 'gate' && mark.kind !== 'watchers') continue;
+            const d = Math.hypot(mark.x - b.x, mark.y - b.y);
+            if (mark.kind === 'gate') near = Math.max(near, clamp(1 - (d - 420) / 1700, 0, 1));
+            if (d > 2700 || !globalThis.HushLairs) continue;
+            here.add(mark.id);
+            let lair = lairs.get(mark.id);
+            if (!lair) {
+              lair = globalThis.HushLairs.build(T, mark.kind, Math.abs(Math.round(mark.x * 7 + mark.y * 13)) % 9973);
+              lair.group.position.set(mark.x, 0, mark.y); lair.group.rotation.y = -(mark.angle || 0); lair.group.scale.setScalar((mark.scale || 1) * (mark.kind === 'gate' ? .42 : 1));
+              scene.add(lair.group); lairs.set(mark.id, lair);
+            }
+            lair.update(dt, time);
+          }
+          for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
+          pale += (near * near * (3 - 2 * near) - pale) * (1 - Math.exp(-dt * .6));
+          paint.uniforms.uPale.value = pale;
+          if (weather) {
+            const sky = state.weather || {}, water = FORCED || state.biome;
+            let kind = sky.kind && sky.kind !== 'clear' ? sky.kind : null, amount = sky.amount || 0;
+            if (!state.weather) { const by = { ice: ['snow', .7], volcano: ['ash', .6], marsh: ['fireflies', .5], mangrove: ['rain', .5], reef: ['petals', .22], kelp: ['leaves', .2] }[water]; if (by) { kind = by[0]; amount = by[1]; } }
+            if (pale > .06) { kind = 'mist'; amount = Math.max(.3, pale); }
+            weather.update(dt, { focus: { x: b.x, z: b.y }, kind, amount, wind: sky.wind || [.8, .3], storm: sky.storm || 0 });
+            paint.uniforms.uFlash.value = weather.flash;
+            if (sky.storm) shared.uStorm.value = Math.max(shared.uStorm.value, sky.storm * .75);
+          }
+        }
         // Things adrift.
         const live = new Set();
         for (const item of state.flotsam || []) {

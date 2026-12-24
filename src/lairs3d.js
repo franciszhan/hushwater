@@ -76,7 +76,7 @@
         flames.push([x, h - 1, z]);
         if (i % 2 === 0) red.add(cyl(4, 5, 60, 6), side * 150, 14, z + 60, (rnd() - .5) * .2, 0, (rnd() - .5) * .2);
       }
-      red.mesh(M('#c8321e')); deep.mesh(M('#8a2417')); black.mesh(M('#211c1a')); gold.mesh(M('#d9a53a')); stone.mesh(M('#b9b6ad')); paper.mesh(M('#f7f3e8')); rope.mesh(M('#e2d3a6')); wood.mesh(M('#3a2a1e'));
+      red.mesh(M('#c8321e')); deep.mesh(M('#8a2417')); black.mesh(M('#211c1a')); gold.mesh(M('#d9a53a')); stone.mesh(M('#5d5a56')); paper.mesh(M('#f7f3e8')); rope.mesh(M('#e2d3a6')); wood.mesh(M('#3a2a1e'));
       const glow = new T.MeshBasicMaterial({ color: '#ffc86a' }), lampGeo = new T.BoxGeometry(11, 11, 11), lamps = new T.InstancedMesh(lampGeo, glow, flames.length), m4 = new T.Matrix4();
       flames.forEach((f, i) => lamps.setMatrixAt(i, m4.makeTranslation(f[0], f[1], f[2]))); made.push(glow, lampGeo); group.add(lamps);
       tickers.push(time => { glow.color.setRGB(1, .72 + .08 * Math.sin(time * 7.3), .36 + .06 * Math.sin(time * 11)); });
@@ -88,11 +88,11 @@
       const holder = new T.Group(), stoneMat = M('#ffffff'), one = figure.mesh(stoneMat, holder), count = 96;
       const all = new T.InstancedMesh(one.geometry, stoneMat, count), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(), lit = [];
       for (let i = 0; i < count; i++) {
-        const ring = i === 0 ? 0 : 1 + Math.floor(Math.sqrt(i / 96) * 6), r = i === 0 ? 0 : 46 + ring * 38 + (rnd() - .5) * 24, a = rnd() * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r;
-        const s = i === 0 ? 9 : 1.5 + rnd() * 1.7 + (rnd() < .08 ? 2 : 0), fallen = i && rnd() < .1, sunk = i === 0 ? 62 : rnd() * 14 * s * .4;
+        const ring = i === 0 ? 0 : 1 + Math.floor(Math.sqrt(i / 96) * 6), r = i === 0 ? 0 : 58 + ring * 30 + (rnd() - .5) * 22, a = rnd() * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const s = i === 0 ? 3.4 : .5 + rnd() * .45 + (rnd() < .08 ? .6 : 0), fallen = i && rnd() < .1, sunk = i === 0 ? 22 : rnd() * 14 * s * .4;
         e.set(fallen ? 1.2 : (rnd() - .5) * .22, i === 0 ? 0 : Math.atan2(-x, -z) + (rnd() - .5) * .3, (rnd() - .5) * .22);
         all.setMatrixAt(i, m4.compose(new T.Vector3(x, -sunk, z), q.setFromEuler(e), new T.Vector3(s, s, s)));
-        const moss = rnd(); all.setColorAt(i, c.setRGB(.42 + moss * .12, .5 + moss * .1, .44 + moss * .04));
+        const moss = rnd(); all.setColorAt(i, c.setRGB(.2 + moss * .1, .29 + moss * .1, .22 + moss * .04));
         if (!fallen && (i === 0 || rnd() < .09)) lit.push([x + Math.sin(e.y) * 7.4 * s, -sunk + 12.6 * s, z + Math.cos(e.y) * 7.4 * s, s]);
       }
       all.castShadow = true; group.add(all);
@@ -115,11 +115,15 @@
     leaves:  { color: '#d9892e', size: [8, 5], fall: 30, drift: 54, sway: 30, spin: 2.4, opacity: .95, top: 200 },
     ash:     { color: '#3a3532', size: [4, 4], fall: 16, drift: 26, sway: 14, spin: 1.5, opacity: .8, top: 220 },
     embers:  { color: '#ff8a2a', size: [3, 3], fall: -38, drift: 22, sway: 20, spin: 2, opacity: 1, top: 200, basic: true },
-    mist:    { color: '#ffffff', size: [240, 70], fall: 0, drift: 14, sway: 6, spin: 0, opacity: .16, top: 46, flat: true },
+    mist:    { color: '#ffffff', size: [420, 300], fall: 0, drift: 14, sway: 6, spin: 0, opacity: .05, top: 30, flat: true },
     fireflies: { color: '#d8ff7a', size: [3, 3], fall: 0, drift: 8, sway: 22, spin: 0, opacity: 1, top: 60 },
   };
   function create(T, count = 900) {
-    const group = new T.Group(), geo = new T.PlaneGeometry(1, 1), mat = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, fog: false });
+    // Every card is a soft dab: bright in the middle, gone at the edge.
+    const dab = document.createElement('canvas'); dab.width = dab.height = 64;
+    { const x = dab.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.55, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
+    const soft = new T.CanvasTexture(dab);
+    const group = new T.Group(), geo = new T.PlaneGeometry(1, 1), mat = new T.MeshBasicMaterial({ color: '#ffffff', map: soft, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, fog: false });
     const mesh = new T.InstancedMesh(geo, mat, count); mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 6; group.add(mesh);
     const SPAN = 1100, seeds = new Float32Array(count * 4), r = rng(77);
     for (let i = 0; i < count * 4; i++) seeds[i] = r();
@@ -153,7 +157,7 @@
         if (storm > .3) { strike -= dt * storm; if (strike <= 0) { api.flash = 1; api.struck = true; again = true; strike = 5 + r() * 14; } }
         if (again && api.flash < .6) { api.flash = .95; again = false; }
       },
-      dispose() { geo.dispose(); mat.dispose(); },
+      dispose() { geo.dispose(); mat.dispose(); soft.dispose(); },
     };
     return api;
   }

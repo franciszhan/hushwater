@@ -370,6 +370,8 @@
   const CHUNK = 610;
   // How hot the sea floor must be for a vent field, and half the width of the Stair in units of its fault field.
   const HEAT_EDGE = 0.83, STAIR_HALF = 0.022;
+  // One trading junk to every block of this many chunks each way; and how many groups a unit of water density deals.
+  const TRADE_CELL = 10, GROUPS_PER_SLOT = 0.6;
   const PORT = { x: -285, y: 105, name: "Mosslight Mooring", radius: 172 };
   const ISLANDS = [
     { id: "moss-cliff", x: -530, y: -80, size: 310, radius: 105, angle: -0.15, variant: 0, feature: "turtles" },
@@ -661,10 +663,18 @@
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
       // The fight on the line once something is hooked (see `startReel`). Never saved.
       reel: null,
+      // What the sea is doing just now (see `maintainEvents`), the sky over the boat, and how rough it is (0..1).
+      event: null, storm: 0, weather: { kind: "clear", amount: 0, storm: 0, wind: [0.2, 0] },
+      // Hull repairs owed to the boat by The Kettle & Shell.
+      favour: Math.max(0, coordinate(save?.favour)) | 0,
       digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
     };
 
     const chunks = new Map();
+    // Things an event has put in the water: they are not part of any chunk and go when the event has gone.
+    const guests = { schools: [], creatures: [], digs: [] };
+    // Sites a message in a bottle has pointed out.
+    const charted = new Set();
     const entities = new Map();
     const rareClock = new Map(Array.isArray(save?.rareClock) ? save.rareClock.filter((entry) => Array.isArray(entry)) : []);
     let currentChunk = "";
@@ -821,7 +831,21 @@
       if (depth > 0.53) return "kelp";
       return clime > 0.55 && r2 > 900 * 900 ? "reef" : "shelf";
     }
-    const ecology = (x, y) => ecologyOf(biomeAt(x, y), x, y);
+    // How much lives in a stretch of water: a very slow field. About a fifth of the sea is quiet on purpose (a third
+    // of the usual life, few wrecks, no ruins) and about a fifth is rich. The first 1200 from home are never quiet.
+    function livelyAt(x, y) {
+      const lively = clamp(0.3 + (noise(x / 3100, y / 3100, seed ^ 8111) - 0.3) * 2.6, 0.3, 1.35);
+      return x * x + y * y < 1200 * 1200 ? Math.max(1, lively) : lively;
+    }
+    // Pirate waters, 0 to 1: patches a few thousand across, none inside 2600 of home and full strength from 3400.
+    function piracyAt(x, y) {
+      const far = Math.hypot(x, y);
+      return clamp((noise(x / 2300, y / 2300, seed ^ 4242) - 0.66) / 0.08, 0, 1) * clamp((far - 2600) / 800, 0, 1);
+    }
+    const ecology = (x, y) => {
+      const here = ecologyOf(biomeAt(x, y), x, y), lively = livelyAt(x, y);
+      return { ...here, lively, density: here.density * GROUPS_PER_SLOT * lively, pirates: piracyAt(x, y) };
+    };
 
     // Where the boat could dock right now: the home mooring, a trader's landing, or a trading junk alongside.
     function dockSpot() {
@@ -870,10 +894,11 @@
     // Crowns to make the hull whole: 0.30 a point at level 1, 0.05 more each level, never more than 1.50.
     // (It was a twelfth of a crown a point, which was nothing.)
     function getRepairCost() {
-      return Math.ceil((state.boat.maxHull - state.boat.hull) * Math.min(1.5, 0.25 + 0.05 * state.level));
+      return state.favour > 0 ? 0 : Math.ceil((state.boat.maxHull - state.boat.hull) * Math.min(1.5, 0.25 + 0.05 * state.level));
     }
 
-    function entity(id, kind, x, y, angle, salt) {
+    // `kin` says how old it is and whom it follows: { age, leader, group, grown } (grown: a school's shared size).
+    function entity(id, kind, x, y, angle, salt, kin = null) {
       const phase = hash(Math.round(x), Math.round(y), salt ^ 6293) * TAU;
       const data = species[kind];
       const variation = Math.sin(phase) * 0.032;
@@ -903,6 +928,16 @@
           item.strain = 1 + Math.floor(hash(Math.round(x) - 17, Math.round(y) + 23, salt ^ 7919) * 65535);
           item.level = Math.min(MAX_LEVEL, item.level + 1);
         }
+        // Young, grown or the big one: its size beside the species' size, and what that does to its level.
+        const age = kin?.age || "adult", [small, large] = AGES[age].size;
+        const grown = kin?.grown ?? small + (large - small) * hash(Math.round(x) + 31, Math.round(y) - 37, salt ^ 12011);
+        item.age = age;
+        item.size = Math.max(6, item.size * grown);
+        item.scaleOf = item.size / data.size;
+        item.level = clamp(item.level + AGES[age].level, 1, MAX_LEVEL);
+        item.habit = data.habit;
+        item.group = kin?.group || id;
+        item.leader = kin?.leader || null;
       } else item.level = data.level || 1;
       return item;
     }
@@ -921,34 +956,53 @@
         const beside = (suffix, kind, k) => entity(id + suffix, kind, x + Math.cos(heading + k * 1.3) * (120 + k * 22), y + Math.sin(heading + k * 1.3) * (120 + k * 22), heading, seed);
         if (i === 4 && draw > 0.28 && ["shelf", "kelp", "shoal", "reef", "mangrove", "marsh"].includes(biome)) {
           const size = 62 + room(i, 642) * 180;
-          // Some islands are worth landing at: a chest, a trader's landing, a raider fort, or a beach of turtles.
+          // Some islands are worth landing at: a chest, a trader's landing, a beach of turtles, a raider fort.
+          // A fort can only stand in one chunk of every three each way, so no two are ever within 900 of each other
+          // (the nearest they can be is 1342), and never within 1100 of home.
           const pick = room(i, 7717);
-          const feature = size < 96 ? null : pick < 0.2 ? "chest" : pick < 0.3 ? "trader" : pick < 0.42 ? "fort" : pick < 0.6 ? "turtles" : null;
+          const fortChunk = cx % 3 === 0 && cy % 3 === 0 && Math.hypot(x, y) > 1100;
+          const feature = size < 96 ? null : pick < 0.14 ? "chest" : pick < 0.18 ? "trader" : pick < 0.36 ? "turtles" : pick < 0.72 && fortChunk ? "fort" : null;
           cells.islands.push({ id, x, y, size, angle: heading, radius: size * 0.33, variant: draw < 0.56 ? 0 : 1, feature });
           if (feature === "fort") {
             const fort = entity(id + "/fort", "fort", x, y, heading, seed);
             fort.size = size * 0.8;
             cells.creatures.push(fort);
           }
-        } else if (i === 3 && draw > 0.74 && biome === "current") {
-          const far = Math.hypot(x, y);
-          // Raiders alone, a captain's cutter with an escort, or the whole fleet around its flagship.
-          if (draw > 0.965 && far > 3000) {
-            cells.creatures.push(entity(id, "flagship", x, y, heading, seed), beside("/c", "corsair", 1));
-            for (let k = 2; k < 6; k++) cells.creatures.push(beside("/r" + k, "raider", k));
-          } else if (draw > 0.88 && far > 1600) {
-            cells.creatures.push(entity(id, "corsair", x, y, heading, seed), beside("/r1", "raider", 1));
-          } else {
-            cells.creatures.push(entity(id, "raider", x, y, heading, seed));
-          }
-        } else if (i === 3 && draw > 0.8 && biome === "kelp" && Math.hypot(x, y) > 1500) {
-          cells.creatures.push(entity(id, "raider", x, y, heading, seed));
         }
       }
-      // Now and then a trading junk works a stretch of open water.
-      if (room(51, 7) < 0.055) {
-        const x = (cx + 0.3 + room(52, 3) * 0.4) * CHUNK, y = (cy + 0.3 + room(53, 5) * 0.4) * CHUNK;
-        if (Math.hypot(x, y) > 1000 && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 320)) {
+      // Pirates. Most of the sea has none: one lone raider to about eighty chunks of open water. Pirate waters are
+      // patches far out (`piracyAt`), and there most chunks hold raiders, a captain's cutter, or past 3000 a flagship
+      // with its fleet. Nothing hostile is ever dealt within 1100 of home.
+      {
+        const x = (cx + 0.2 + room(90, 11) * 0.6) * CHUNK, y = (cy + 0.2 + room(91, 17) * 0.6) * CHUNK;
+        const far = Math.hypot(x, y), draw = room(92, 13), heading = room(93, 5) * TAU, id = cx + "/" + cy + "/p";
+        const open = !SHALLOW_WATER.has(biomeAt(x, y)) && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 160);
+        const beside = (suffix, kind, k) => entity(id + suffix, kind, x + Math.cos(heading + k * 1.3) * (120 + k * 22), y + Math.sin(heading + k * 1.3) * (120 + k * 22), heading, seed);
+        if (far > 1100 && open) {
+          if (piracyAt(x, y) > 0.5) {
+            if (draw < 0.08 && far > 3000) {
+              cells.creatures.push(entity(id, "flagship", x, y, heading, seed), beside("/c", "corsair", 1));
+              for (let k = 2; k < 6; k++) cells.creatures.push(beside("/r" + k, "raider", k));
+            } else if (draw < 0.3 && far > 1600) {
+              cells.creatures.push(entity(id, "corsair", x, y, heading, seed), beside("/r1", "raider", 1));
+            } else if (draw < 0.62) {
+              cells.creatures.push(entity(id, "raider", x, y, heading, seed));
+              if (draw > 0.5) cells.creatures.push(beside("/r1", "raider", 1));
+            }
+          } else if (draw < 0.0125) cells.creatures.push(entity(id, "raider", x, y, heading, seed));
+        }
+      }
+      // The Kettle & Shell: exactly one to every block of TRADE_CELL x TRADE_CELL chunks, in a chunk the block's
+      // own hash picks, so a floating shop is never more than a block's diagonal away.
+      {
+        const bx = Math.floor(cx / TRADE_CELL), by = Math.floor(cy / TRADE_CELL);
+        const pickX = bx * TRADE_CELL + Math.floor(hash(bx * 31 + 7, by * 17 - 3, seed ^ 60013) * TRADE_CELL);
+        const pickY = by * TRADE_CELL + Math.floor(hash(bx * 13 - 5, by * 29 + 11, seed ^ 60017) * TRADE_CELL);
+        if (cx === pickX && cy === pickY) {
+          let x = (cx + 0.3 + room(52, 3) * 0.4) * CHUNK, y = (cy + 0.3 + room(53, 5) * 0.4) * CHUNK;
+          // One dealt on top of home works the water just outside it instead.
+          const far = Math.hypot(x, y);
+          if (far < 1300) { const a = room(55, 9) * TAU; x = Math.cos(a) * 1500; y = Math.sin(a) * 1500; }
           cells.creatures.push(entity(cx + "/" + cy + "/merchant", "merchant", x, y, room(54, 9) * TAU, seed));
         }
       }
@@ -975,7 +1029,9 @@
         }
       }
       // Things left on the sea floor, and the one-of-a-kind animals that keep to them.
-      if (room(21, 911) < 0.4) {
+      // (Three chunks in ten, fewer in quiet water; it was four in ten everywhere.)
+      const lively = livelyAt((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK);
+      if (room(21, 911) < 0.3 * Math.min(1, lively)) {
         const x = (cx + 0.2 + room(22, 17) * 0.6) * CHUNK;
         const y = (cy + 0.2 + room(22, 29) * 0.6) * CHUNK;
         const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 150);
@@ -986,15 +1042,15 @@
           const kind = kinds[Math.floor(room(23, 41) * kinds.length)];
           cells.landmarks.push({ id: cx + "/" + cy + "/mark", kind, x, y, angle: room(24, 5) * TAU, scale: 0.85 + room(25, 6) * 0.5 });
           const haunt = legendIds.filter((legend) => legends[legend].water.includes(biome));
-          if (haunt.length && room(26, 73) < 0.6) {
+          if (haunt.length && room(26, 73) < 0.35) {
             const legend = haunt[Math.floor(room(27, 19) * haunt.length)];
             cells.creatures.push(entity(cx + "/" + cy + "/legend", legend, x + 40, y + 30, room(28, 3) * TAU, seed));
           }
         }
       }
-      // Something worth raising lies under about two chunks in five (three in five are dealt one, some land on rock or too near home): a wreck, a buried cache, a relic.
+      // Something worth raising lies under about one chunk in three (it was two in five), fewer in quiet water: a wreck, a buried cache, a relic.
       // The further from home, the better it is and the longer it takes to bring up.
-      if (room(50, 3391) < 0.6) {
+      if (room(50, 3391) < 0.45 * Math.min(1, lively)) {
         const x = (cx + 0.15 + room(51, 71) * 0.7) * CHUNK;
         const y = (cy + 0.15 + room(51, 83) * 0.7) * CHUNK;
         const far = Math.hypot(x, y);
@@ -1013,15 +1069,16 @@
       return cells;
     }
 
-    // What lives in a chunk, dealt from the ecosystem model. The water at the chunk's middle says how many groups
-    // there are; each group asks `ecologyOf` what lives at its own spot. The first two groups are always prey, so
-    // a hunter is never dealt into a chunk with nothing in it to eat; and one chunk in four may hold an apex animal,
-    // one at most.
+    // What lives in a chunk, dealt from the ecosystem model. The water at the chunk's middle (and how lively that
+    // stretch of sea is) says how many groups there are; each group asks `ecologyOf` what lives at its own spot and
+    // is dealt whole: a leader and whoever follows it. One chunk in four may hold an apex animal, one at most.
     function addFauna(cells, cx, cy, room) {
-      const density = WATER_DENSITY[biomeAt((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK)] ?? 2.4;
+      const mx = (cx + 0.5) * CHUNK, my = (cy + 0.5) * CHUNK;
+      // Groups are bigger than single animals were, so there are fewer of them; and some water is simply quiet.
+      const density = (WATER_DENSITY[biomeAt(mx, my)] ?? 2.4) * GROUPS_PER_SLOT * livelyAt(mx, my);
       const slots = Math.floor(density) + (room(7, 4569) < density % 1 ? 1 : 0);
       const apexHere = room(71, 2203) < 0.25;
-      let apex = false, fed = false;
+      let apex = false;
       for (let slot = 0; slot < slots; slot++) {
         for (let attempt = 0; attempt < 4; attempt++) {
           const index = 80 + slot * 6 + attempt;
@@ -1029,29 +1086,35 @@
           const y = (cy + 0.14 + room(index, 8609) * 0.72) * CHUNK;
           if (x * x + y * y < 520 * 520) continue;
           const clear = !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.48 + 38) &&
-            !cells.schools.some((fish) => distance(fish, { x, y }) < 110) &&
-            !cells.creatures.some((fish) => distance(fish, { x, y }) < 130);
+            !cells.schools.some((fish) => distance(fish, { x, y }) < 150) &&
+            !cells.creatures.some((fish) => distance(fish, { x, y }) < 170);
           if (!clear) continue;
           const here = ecologyOf(biomeAt(x, y), x, y);
-          const allowed = here.species.filter((entry) => PREY.has(entry.role) ? true : entry.role === "apex" ? apexHere && !apex && fed : fed);
+          const allowed = here.species.filter((entry) => entry.role !== "apex" || (apexHere && !apex));
+          // (`ecologyOf` has already taken the hunters out of any water with nothing in it for them to eat.)
           // An apex animal has one chunk in four to itself, so there its share is four times what the pyramid says.
           const weigh = (entry) => entry.weight * (entry.role === "apex" ? 4 : 1);
           const total = allowed.reduce((sum, entry) => sum + weigh(entry), 0);
           if (!total) continue;
           let roll = room(index, 5371) * total, pick = allowed[allowed.length - 1];
           for (const entry of allowed) { roll -= weigh(entry); if (roll < 0) { pick = entry; break; } }
-          const data = species[pick.id];
-          const [least, most] = [1, 1];
+          const data = species[pick.id], habit = data.habit;
+          const [least, most] = data.groupSize;
           const count = least + Math.floor(room(index, 911) * (most - least + 1));
           const heading = room(index, 1447) * TAU;
+          const lead = cx + "/" + cy + "/e" + slot;
+          // The one in front: an alpha one group in twelve, one herd in three.
+          const alpha = !data.legend && room(index, 2711) < (habit === "herd" ? 1 / 3 : ALPHA_CHANCE);
+          const young = habit === "family" ? count - 1 : habit === "herd" ? 1 + Math.floor(room(index, 3301) * 2) : 0;
+          const grown = habit === "school" ? 0.85 + room(index, 4703) * 0.3 : undefined;
+          const list = data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools;
           for (let k = 0; k < count; k++) {
-            // A group keeps loose company: the others are dealt round the first, a body length or two away.
-            const a = heading + k * 2.4, r = k ? 46 + data.size * 0.5 + room(index + k, 313) * 30 : 0;
-            const item = entity(cx + "/" + cy + "/e" + slot + (k ? "." + k : ""), pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed);
-            (data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools).push(item);
+            // The rest are dealt round the first, a body length or two away, and follow it from then on.
+            const a = heading + k * 2.4, r = k ? 30 + data.size * 0.35 + room(index + k, 313) * 34 : 0;
+            const kin = { age: k === 0 ? (alpha ? "alpha" : "adult") : k >= count - young ? "baby" : "adult", group: lead, leader: k ? lead : null, grown: k === 0 && alpha ? undefined : grown };
+            list.push(entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin));
           }
           if (data.role === "apex") apex = true;
-          if (PREY.has(data.role)) fed = true;
           break;
         }
       }
@@ -1067,7 +1130,9 @@
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
       state.landmarks = [...fixedLandmarks];
-      state.digs = [...fixedDigs];
+      state.digs = [...fixedDigs, ...guests.digs];
+      state.schools.push(...guests.schools);
+      state.creatures.push(...guests.creatures);
       for (let y = cy - 2; y <= cy + 2; y++) {
         for (let x = cx - 2; x <= cx + 2; x++) {
           const key = x + "," + y;
@@ -1080,7 +1145,10 @@
           state.digs.push(...cells.digs);
         }
       }
-      for (const dig of state.digs) if (marks.has("dig:" + dig.id)) { dig.done = true; dig.progress = 1; }
+      for (const dig of state.digs) {
+        if (marks.has("dig:" + dig.id)) { dig.done = true; dig.progress = 1; }
+        if (charted.has(dig.id)) dig.marked = dig.found = true;
+      }
       if (chunks.size > 190) {
         for (const key of chunks.keys()) {
           const [x, y] = key.split(",").map(Number);
@@ -1178,6 +1246,32 @@
         const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
         if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
       }
+      // An alpha whose young has been hooked comes for the hull, once.
+      if (item.ram) {
+        item.act = "charge";
+        item.hide = item.nap = 0;
+        swim(item, Math.atan2(boat.y - item.y, boat.x - item.x), Math.min(300, 170 + item.size * 0.4), dt, 4.5, 6);
+        if (distance(item, boat) < 30 + item.size * 0.25 && state.wrecked <= 0) {
+          item.ram = false;
+          item.rammed = true;
+          item.alarm = 2.5;
+          damage(clamp(Math.round(6 + item.level * 0.5), 8, 24), item, "The " + data.name + " rammed the hull for its young");
+        } else if (state.time > item.ramUntil) item.ram = false;
+        return;
+      }
+      // One that follows keeps a place of its own beside its leader, takes fright when the leader does, and is on
+      // its own (and frightened) once the leader is gone.
+      let leader = item.leader ? entities.get(item.leader) : null;
+      if (item.leader && (!leader || !leader.visible)) { item.leader = leader = null; item.alarm = Math.max(item.alarm, 3); }
+      if (leader && !hooked) {
+        if (leader.alarm > 0 || leader.ram) item.alarm = Math.max(item.alarm, leader.alarm, leader.ram ? 1 : 0);
+        const reach = 24 + leader.size * 0.3 + ((item.phase * 7) % 1) * 36;
+        item.baseX = leader.x + Math.cos(item.phase) * reach;
+        item.baseY = leader.y + Math.sin(item.phase) * reach;
+        // It rests when its leader rests and not otherwise, and gets up if it has been left behind.
+        if (Math.hypot(item.baseX - item.x, item.baseY - item.y) > 70) item.nap = 0;
+        else if (item.bottom && leader.nap > 0) item.nap = Math.max(item.nap ?? 0, leader.nap);
+      }
       item.alarm = Math.max(0, item.alarm - dt);
       item.hide = Math.max(0, (item.hide ?? 0) - dt);
       item.nap = Math.max(0, (item.nap ?? 0) - dt);
@@ -1218,17 +1312,30 @@
         item.act = "cruise";
         item.wanderIn -= dt;
         if (item.wanderIn <= 0 || Math.hypot(item.goalX - item.x, item.goalY - item.y) < 22) {
-          const tether = data.size > 300 ? 330 : data.rare ? 250 : 140;
+          const tether = leader ? 30 : data.size > 300 ? 330 : data.rare ? 250 : 140;
           const angle = chance(item) * TAU, reach = Math.sqrt(chance(item)) * tether;
           item.goalX = item.baseX + Math.cos(angle) * reach;
           item.goalY = item.baseY + Math.sin(angle) * reach;
           item.wanderIn = 4 + chance(item) * 7;
           // Bottom animals stop now and then and let the sand settle over them.
-          if (item.bottom && item.buried <= 0 && chance(item) < 0.28) item.nap = 4 + chance(item) * 6;
+          if (item.bottom && !leader && item.buried <= 0 && chance(item) < 0.28) item.nap = 4 + chance(item) * 6;
         }
         // Crabs go in short runs and stop; everything else eases along. Nothing swims while it is still half in the sand.
         const glide = data.motion === "crab" ? (Math.sin(state.time * 1.7 + item.phase) > 0.2 ? 1.5 : 0) : 0.5 + 0.5 * Math.sin(state.time * 0.6 + item.phase) ** 2;
-        swim(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), cruise * glide * (1 - item.buried), dt, 0.8 + (profile?.turn ?? 0.15) * 4);
+        // One on passage does not wander: its patch moves and it goes with it.
+        if (item.route) {
+          item.baseX += item.route.dx * item.route.speed * dt;
+          item.baseY += item.route.dy * item.route.speed * dt;
+          item.goalX = item.baseX + item.route.dx * 60;
+          item.goalY = item.baseY + item.route.dy * 60;
+          swim(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), item.route.speed * (Math.hypot(item.baseX - item.x, item.baseY - item.y) > 50 ? 1.5 : 1), dt, 1.6);
+          item.buried = 0;
+          return;
+        }
+        // A follower that has fallen behind stops wandering and makes straight for its place, faster.
+        const behind = leader && Math.hypot(item.baseX - item.x, item.baseY - item.y) > 60;
+        if (behind) { item.goalX = item.baseX; item.goalY = item.baseY; item.nap = 0; }
+        swim(item, Math.atan2(item.goalY - item.y, item.goalX - item.x), behind ? Math.max(cruise * 1.9, (leader.v || 0) * 1.5) : cruise * glide * (1 - item.buried), dt, 0.8 + (profile?.turn ?? 0.15) * 4);
       }
       item.buried = clamp(item.buried + clamp(dug - item.buried, -dt / 0.8, dt / 0.8), 0, 1);
     }
@@ -1387,6 +1494,15 @@
       mark(item);
       state.sunk++;
       questTick("sink");
+      // The raiders that were after the trading junk: when the last is sunk the junk pays its debt.
+      const rescue = state.event?.kind === "merchantInTrouble" && state.event.foes.includes(item.id) ? state.event : null;
+      if (rescue && --rescue.left <= 0) {
+        const crowns = 60 + state.level * 10;
+        state.credits += crowns;
+        state.materials.pearl += 1;
+        state.favour++;
+        endEvent("The Kettle & Shell is safe ? +" + crowns + " crowns ? +1 pearl ? your next repair is free", { crowns, gained: [["pearl", 1]], favour: 1 });
+      }
       gainXp(data.boss ? 300 : item.species === "flagship" ? 150 : data.bar ? 50 : 15);
       if (data.boss) {
         state.inventory[item.species]++;
@@ -1457,10 +1573,15 @@
       if (data.hostile || data.vessel) goal = 1;
       // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
-      else if (state.line?.targetId === item.id || state.reel?.id === item.id) goal = 1;
+      else if (state.line?.targetId === item.id || state.reel?.id === item.id || item.ram) goal = 1;
       else if (item.leaving || item.hide > 0 || item.nap > 0) goal = 0;
       else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
-      else goal = (state.time / item.period + item.phase) % 1 > 1 - item.showing ? 1 : 0;
+      else {
+        // A storm brings the rare ones up, and a bloom brings everything up to feed.
+        const ev = state.event;
+        const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
+        goal = (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+      }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
     }
@@ -1705,8 +1826,19 @@
         lastGate = here;
         signal("notice", "The current is carrying you back. " + biomes[here].description, { biome: here, x: boat.x, y: boat.y });
       }
-      const stepX = (boat.vx + state.drift.x + (pushing ? 26 : 0)) * dt;
-      const stepY = (boat.vy + state.drift.y + (pushing ? -16 : 0)) * dt;
+      // A whirlpool draws the hull in and round: nothing at its rim or its eye, strongest half way in.
+      let pullX = 0, pullY = 0;
+      const pool = state.event?.kind === "whirlpool" ? state.event : null;
+      if (pool) {
+        const ox = pool.x - boat.x, oy = pool.y - boat.y, off = Math.hypot(ox, oy);
+        if (off < pool.radius && off > 1) {
+          const pull = 88 * Math.sin(Math.PI * off / pool.radius);
+          pullX = (ox / off - oy / off * 0.45) * pull;
+          pullY = (oy / off + ox / off * 0.45) * pull;
+        }
+      }
+      const stepX = (boat.vx + state.drift.x + pullX + (pushing ? 26 : 0)) * dt;
+      const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
       let newX = boat.x + stepX;
       let newY = boat.y + stepY;
       // Rock is the only solid thing, and the hull slides along it instead of stopping dead.
@@ -1743,6 +1875,8 @@
       maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
       maintainReel(dt);
+      maintainEvents(dt);
+      maintainWeather(dt);
       const docked = atPort();
       if (docked && !state.nearPort) signal("dock", distance(state.boat, state.port) <= state.port.radius ? "Mosslight Mooring" : "A trader's landing. Trade, repair and build here.", { x: state.boat.x, y: state.boat.y });
       state.nearPort = docked;
@@ -1809,6 +1943,7 @@
         signal("escape", under > 0 ? "It tore the harpoon out. This one needs a higher level." : "The harpoon glanced off", { x: best.x, y: best.y, species: best.species, reason: under > 0 ? "outmatched" : "slip" });
         return true;
       }
+      rouse(best);
       return land(best, 0.8);
     }
 
@@ -1919,7 +2054,9 @@
       state.raised++;
       questTick("raise");
       const tier = site.tier;
-      const crowns = 25 * tier + Math.floor(random() * 35 * tier);
+      // A site a bottle pointed to pays double. A derelict may be bait.
+      const crowns = (25 * tier + Math.floor(random() * 35 * tier)) * (site.marked ? 2 : 1);
+      const ambush = Boolean(site.ghost) && state.level >= 4 && random() < 0.45;
       const gained = [];
       const give = (id, n) => {
         state.materials[id] += n;
@@ -1932,7 +2069,8 @@
       if (random() < 0.1 + tier * 0.08) give("glimmer", 1);
       // Now and then something comes up that is worth keeping for itself. Each can be found once.
       let curio = null;
-      if (random() < digKinds[site.kind].curio) {
+      if (site.marked) give("pearl", 1);
+      if ((site.ghost && !ambush) || random() < digKinds[site.kind].curio) {
         const missing = Object.keys(curios).filter((id) => !state.curios[id]);
         if (missing.length) {
           curio = missing[Math.floor(random() * missing.length)];
@@ -1941,7 +2079,21 @@
       }
       state.credits += crowns;
       const xp = gainXp(20 + tier * 18);
-      signal("excavate", digKinds[site.kind].name + " raised", { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp });
+      signal("excavate", (site.ghost ? "Derelict searched" : digKinds[site.kind].name + " raised"), { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp, marked: Boolean(site.marked), ghost: Boolean(site.ghost) });
+      charted.delete(site.id);
+      if (state.event?.site === site.id) {
+        if (ambush) {
+          // It was bait: raiders come out from behind it.
+          const foes = [];
+          for (let k = 0; k < 2; k++) {
+            const a = random() * TAU, foe = entity("ev" + state.event.id + "/ambush" + k, k === 0 && state.level >= 12 ? "corsair" : "raider", site.x + Math.cos(a) * 240, site.y + Math.sin(a) * 240, a + Math.PI, seed);
+            foe.alert = true;
+            foes.push(foe);
+          }
+          guests.creatures.push(...foes);
+        }
+        endEvent(ambush ? "It was bait. Raiders!" : state.event.kind === "whirlpool" ? "The whirlpool gives up what it held" : "The derelict drifts on, lighter", { crowns, gained, curio, ambush });
+      }
     }
     // Befriended animals keep station around the boat: one off each quarter, one astern.
     function maintainCompanion(dt) {
@@ -1976,7 +2128,9 @@
     function maintainFlotsam() {
       const boat = state.boat;
       state.flotsam = state.flotsam.filter((item) => distance(item, boat) < 1500);
-      for (let tries = 0; state.flotsam.length < 5 && tries < 4; tries++) {
+      // Three things adrift near the boat (it was five), one in quiet water.
+      const adrift = livelyAt(boat.x, boat.y) < 0.6 ? 1 : 3;
+      for (let tries = 0; state.flotsam.length < adrift && tries < 4; tries++) {
         const a = random() * TAU, d = 400 + random() * 420, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
         if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40)) continue;
         const pick = random();
@@ -1997,6 +2151,7 @@
           if (random() < 0.12) give("glimmer", 1);
           xp = 20;
         }
+        if (item.message) openBottle(item);
         state.credits += crowns;
         item.taken = true;
         signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, xp: gainXp(xp) });
@@ -2033,6 +2188,266 @@
         signal("hunt", "", { x: prey.x, y: prey.y, species: hunter.species });
         break;
       }
+    }
+
+    // ---- chance events ---------------------------------------------------------------------------------------------
+    // One thing at a time, two to four minutes apart, 40 to 120 seconds long, somewhere ahead of the boat. Which one
+    // depends on the water and the player's level. `state.event` is { id, kind, x, y, radius, age, life, ... }.
+    let eventAt = state.time + 90 + (hash(3, 7, seed ^ (state.time | 0)) * 60);
+    let eventSeq = 0, stormTick = 0, bloomTick = 0;
+    const inFrenzy = (target) => state.event?.kind === "frenzy" && distance(target, state.event) < state.event.radius;
+    function syncGuests() {
+      currentChunk = "";
+      refreshNeighborhood();
+    }
+    function eventSpot(least = 320, most = 440) {
+      const boat = state.boat, moving = Math.hypot(boat.vx, boat.vy) > 20;
+      for (let k = 0; k < 8; k++) {
+        const a = (moving ? Math.atan2(boat.vy, boat.vx) : boat.angle) + (random() - 0.5) * (1.2 + k * 0.6), d = least + random() * (most - least);
+        const x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
+        if (Math.hypot(x, y) > 600 && !state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 120)) return { x, y, a };
+      }
+      return null;
+    }
+    function beginEvent(kind, spot, life, message, extra = {}) {
+      state.event = { id: ++eventSeq, kind, x: spot.x, y: spot.y, radius: 220, age: 0, life, ...extra };
+      signal("event", message, { kind, stage: "start", x: spot.x, y: spot.y, life, radius: state.event.radius });
+      syncGuests();
+      return state.event;
+    }
+    function endEvent(message = "", reward = null) {
+      const ev = state.event;
+      if (!ev) return;
+      state.event = null;
+      eventAt = state.time + 120 + random() * 120;
+      // What it brought dives and is gone once it is out of sight; raiders and the junk stay until dealt with or left behind.
+      for (const item of [...guests.schools, ...guests.creatures]) if (species[item.species].role) { item.leaving = true; item.route = null; }
+      guests.digs = guests.digs.filter((dig) => dig.marked && !dig.done);
+      state.flotsam = state.flotsam.filter((item) => !item.message);
+      signal("event", message, { kind: ev.kind, stage: "end", x: ev.x, y: ev.y, reward });
+      syncGuests();
+    }
+    function pruneGuests() {
+      const boat = state.boat, before = guests.schools.length + guests.creatures.length + guests.digs.length;
+      const keep = (item) => !item.spent && distance(item, boat) < 1700 && !(item.leaving && item.shown < 0.05);
+      guests.schools = guests.schools.filter(keep);
+      guests.creatures = guests.creatures.filter(keep);
+      guests.digs = guests.digs.filter((dig) => !dig.done && distance(dig, boat) < 3200);
+      if (guests.schools.length + guests.creatures.length + guests.digs.length !== before) syncGuests();
+    }
+    // A bottle with a chart in it: the nearest thing on the sea floor is marked, and pays double when raised.
+    function openBottle(item) {
+      const boat = state.boat;
+      let site = null, nearest = 2600;
+      for (const dig of state.digs) { const range = distance(dig, boat); if (!dig.done && !dig.marked && !dig.ghost && range < nearest) { site = dig; nearest = range; } }
+      if (!site) {
+        const a = random() * TAU, d = 520 + random() * 300;
+        site = { id: "ev" + (++eventSeq) + "/cache", kind: "cache", tier: clamp(1 + Math.floor(Math.hypot(boat.x, boat.y) / 3200), 1, 4), x: boat.x + Math.cos(a) * d, y: boat.y + Math.sin(a) * d, angle: a, progress: 0, done: false, tell: 0 };
+        guests.digs.push(site);
+      }
+      site.marked = site.found = true;
+      charted.add(site.id);
+      if (state.event?.kind === "bottle") { state.event.x = site.x; state.event.y = site.y; endEvent("A chart in the bottle marks something on the sea floor", { marked: site.id, x: site.x, y: site.y }); }
+      else signal("notice", "A chart in the bottle marks something on the sea floor", { x: site.x, y: site.y });
+    }
+    const guest = (id, kind, x, y, angle, kin) => entity("ev" + eventSeq + "/" + id, kind, x, y, angle, seed ^ eventSeq, kin);
+
+    // `force` names the kind (for testing and for the renderer's author); otherwise the water and the level choose.
+    function startEvent(force = null) {
+      if (state.event) endEvent();
+      const boat = state.boat, far = Math.hypot(boat.x, boat.y), level = state.level, water = state.biome;
+      const here = ecologyOf(water, boat.x, boat.y);
+      const small = here.species.filter((entry) => entry.role === "shoaler" || (PREY.has(entry.role) && species[entry.id].size < 60 && !species[entry.id].rare));
+      const large = (residents[water] || []).filter((id) => species[id].size >= 100 && !species[id].rare && species[id].level <= here.level + 6);
+      const rares = (residents[water] || []).filter((id) => species[id].rare && species[id].level <= level + 12);
+      const open = !SHALLOW_WATER.has(water);
+      const odds = {
+        frenzy: small.length ? 3 : 0, migration: large.length && level >= 3 ? 2 : 0, bloom: 2, bottle: 2,
+        storm: far > 900 ? 2 : 0, ghost: level >= 3 && far > 900 ? 1.5 : 0,
+        whirlpool: DEEP_WATER.has(water) && far > 1200 && level >= 5 ? 1.5 : 0,
+        merchantInTrouble: level >= 6 && far > 1500 && open ? 1 : 0,
+      };
+      // Not the same thing twice running.
+      if (lastEvent) odds[lastEvent] = 0;
+      const total = Object.values(odds).reduce((sum, n) => sum + n, 0);
+      let roll = random() * total, kind = "bloom";
+      for (const [id, n] of Object.entries(odds)) { roll -= n; if (roll < 0) { kind = id; break; } }
+      if (force) {
+        if (!Object.hasOwn(odds, force) || (force === "frenzy" && !small.length) || (force === "migration" && !large.length)) return false;
+        kind = force;
+      } else if (!total) return false;
+      const spot = eventSpot();
+      if (!spot) return false;
+      lastEvent = kind;
+      const tier = clamp(1 + Math.floor(far / 3200), 1, 4);
+      if (kind === "frenzy") {
+        const pick = small[Math.floor(random() * Math.min(3, small.length))].id, data = species[pick];
+        const ev = beginEvent(kind, spot, 60 + random() * 30, "The water ahead is boiling with fish", { species: pick });
+        const count = data.shoal || pick === "reeffry" ? 3 : 8;
+        for (let k = 0; k < count; k++) {
+          const a = k * 2.4, r = k ? 14 + (k % 4) * 12 : 0;
+          const fish = guest("f" + k, pick, spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r, spot.a, { age: "adult", group: "ev" + ev.id + "/f0", leader: k ? "ev" + ev.id + "/f0" : null, grown: 0.9 });
+          fish.showing = 1;
+          guests.schools.push(fish);
+        }
+        // Something is under them, driving them up.
+        const hunters = here.species.filter((entry) => !PREY.has(entry.role) && entry.role !== "apex");
+        if (hunters.length) {
+          const hunter = guest("h", hunters[0].id, spot.x + 40, spot.y + 30, spot.a + 2, { age: "adult" });
+          hunter.showing = 0.7;
+          guests.creatures.push(hunter);
+        }
+        ev.lead = "ev" + ev.id + "/f0";
+      } else if (kind === "migration") {
+        const pick = large[Math.floor(random() * large.length)], data = species[pick];
+        // They cross ahead of the bow, from one side to the other.
+        const side = random() < 0.5 ? 1 : -1, dx = Math.cos(spot.a + side * Math.PI / 2), dy = Math.sin(spot.a + side * Math.PI / 2);
+        const sx = spot.x - dx * 420, sy = spot.y - dy * 420;
+        const ev = beginEvent(kind, { x: sx, y: sy, a: spot.a }, 70 + random() * 30, "A herd of " + data.name + "s is on passage", { species: pick, radius: 260 });
+        const count = 5 + Math.floor(random() * 3), lead = "ev" + ev.id + "/m0";
+        for (let k = 0; k < count; k++) {
+          const back = k * (40 + data.size * 0.25), off = (k % 2 ? 1 : -1) * (k ? 26 + data.size * 0.12 : 0);
+          const one = guest("m" + k, pick, sx - dx * back - dy * off, sy - dy * back + dx * off, Math.atan2(dy, dx), { age: k === 0 || k === 3 ? "alpha" : k >= count - 2 ? "baby" : "adult", group: lead, leader: null });
+          one.showing = 0.8;
+          one.route = { dx, dy, speed: 52 };
+          (PREY.has(data.role) ? guests.schools : guests.creatures).push(one);
+        }
+        ev.lead = lead;
+      } else if (kind === "bloom") {
+        beginEvent(kind, spot, 80 + random() * 40, "The water ahead is glowing", { radius: 280 });
+        bloomTick = 0;
+      } else if (kind === "storm") {
+        const ev = beginEvent(kind, { x: boat.x, y: boat.y }, 60 + random() * 60, "The sky is closing in. Shorten sail.", { radius: 900 });
+        if (rares.length) {
+          const one = guest("s", rares[Math.floor(random() * rares.length)], spot.x, spot.y, spot.a, { age: "adult" });
+          one.showing = 0.7;
+          guests.creatures.push(one);
+          ev.species = one.species;
+        }
+      } else if (kind === "ghost") {
+        const ev = beginEvent(kind, spot, 100, "A ship with no one aboard is drifting ahead", { radius: 120 });
+        const drift = random() * TAU;
+        guests.digs.push({ id: "ev" + ev.id + "/ghost", kind: "wreck", tier, x: spot.x, y: spot.y, angle: drift, progress: 0, done: false, tell: 1, found: true, ghost: true, drift: [Math.cos(drift) * 8, Math.sin(drift) * 8] });
+        ev.site = "ev" + ev.id + "/ghost";
+      } else if (kind === "whirlpool") {
+        const ev = beginEvent(kind, spot, 70 + random() * 30, "The sea ahead is turning", { radius: 330 });
+        guests.digs.push({ id: "ev" + ev.id + "/relic", kind: "relic", tier: Math.min(4, tier + 1), x: spot.x, y: spot.y, angle: 0, progress: 0, done: false, tell: 1, found: true, whirl: true });
+        ev.site = "ev" + ev.id + "/relic";
+      } else if (kind === "bottle") {
+        const ev = beginEvent(kind, spot, 90, "Something glints in the water ahead", { radius: 40 });
+        state.flotsam.push({ id: "ev" + ev.id + "/bottle", kind: "bottle", message: true, x: spot.x, y: spot.y, angle: random() * TAU, phase: random() * TAU });
+      } else {
+        // The trading junk, with raiders on it. One already near is the one in trouble; otherwise one sails in.
+        let junk = state.creatures.find((item) => item.visible && species[item.species].vessel && distance(item, boat) < 1300);
+        const ev = beginEvent(kind, junk || spot, 120, "The Kettle & Shell is being chased. Sink the raiders.", { radius: 300, foes: [], left: 0 });
+        if (!junk) { junk = guest("junk", "merchant", spot.x, spot.y, spot.a); guests.creatures.push(junk); }
+        const count = level >= 15 ? 3 : 2;
+        for (let k = 0; k < count; k++) {
+          const a = spot.a + 2 + k * 1.1, foe = guest("r" + k, "raider", junk.x + Math.cos(a) * 170, junk.y + Math.sin(a) * 170, a + Math.PI);
+          foe.alert = true;
+          guests.creatures.push(foe);
+          ev.foes.push(foe.id);
+        }
+        ev.left = count;
+        ev.x = junk.x; ev.y = junk.y;
+      }
+      syncGuests();
+      return true;
+    }
+    let lastEvent = null;
+
+    function maintainEvents(dt) {
+      const boat = state.boat, ev = state.event;
+      pruneGuests();
+      if (!ev) {
+        state.storm = Math.max(0, state.storm - dt / 10);
+        if (state.time < eventAt) return;
+        // Not at a mooring, not in the home shallows, not in a fight, not with a fish on, not before the rod is learned.
+        eventAt = state.time + 15;
+        if (state.wrecked > 0 || state.sinking || state.reel || state.boss || state.level < 2 || atPort() || Math.hypot(boat.x, boat.y) < 700) return;
+        if (!startEvent()) return;
+        eventAt = Infinity;
+        return;
+      }
+      ev.age += dt;
+      const lead = ev.lead && entities.get(ev.lead);
+      if (lead) { ev.x = lead.x; ev.y = lead.y; }
+      if (ev.kind === "storm") {
+        // Up over twelve seconds, down over the last twelve; it travels with the boat.
+        ev.x = boat.x; ev.y = boat.y;
+        state.storm = clamp(Math.min(ev.age / 12, (ev.life - ev.age) / 12), 0, 1);
+        stormTick += dt;
+        if (stormTick > 4) {
+          stormTick = 0;
+          if (state.storm > 0.6 && Math.hypot(boat.vx, boat.vy) > 110 && state.wrecked <= 0) damage(2, null, "A sea broke over the bow. Slow down.");
+        }
+      } else if (ev.kind === "bloom") {
+        // Inside the glow, four times as many are shiny or mutants.
+        bloomTick -= dt;
+        if (bloomTick <= 0) {
+          bloomTick = 2;
+          for (const item of entities.values()) {
+            const data = species[item.species];
+            if (item.bloomed || !data.role || data.legend || distance(item, ev) > ev.radius) continue;
+            item.bloomed = true;
+            if (!item.shiny && random() < 0.12) item.shiny = true;
+            if (!item.strain && random() < Math.min(0.6, 3 * mutantRateAt(state.biome, Math.hypot(item.x, item.y)))) { item.strain = 1 + Math.floor(random() * 65535); item.level = Math.min(MAX_LEVEL, item.level + 1); }
+          }
+        }
+      } else if (ev.kind === "ghost") {
+        const hulk = guests.digs.find((dig) => dig.id === ev.site);
+        if (hulk) {
+          // It drifts until someone comes alongside.
+          if (distance(hulk, boat) > 140 && !hulk.working) { hulk.x += hulk.drift[0] * dt; hulk.y += hulk.drift[1] * dt; }
+          ev.x = hulk.x; ev.y = hulk.y;
+        }
+      } else if (ev.kind === "whirlpool") {
+        stormTick += dt;
+        if (stormTick > 3) {
+          stormTick = 0;
+          if (distance(boat, ev) < 150 && state.wrecked <= 0) damage(3, null, "The whirlpool is grinding the hull");
+        }
+      } else if (ev.kind === "merchantInTrouble") {
+        // Raiders that have lost the boat still count: sail off and the chance is gone.
+      }
+      if (!state.event) return;
+      const working = guests.digs.some((dig) => dig.id === ev.site && dig.working);
+      if ((ev.age >= ev.life && !working) || distance(ev, boat) > 1500 || state.sinking) {
+        endEvent(ev.kind === "storm" ? "The sky clears" : ev.kind === "merchantInTrouble" ? "The Kettle & Shell has got away on its own" : "");
+      }
+    }
+
+    // The sky over the boat. Which kind comes from the water and the clime; how much from a slow field that drifts
+    // with time, so it comes and goes. One kind fades out before the next fades in.
+    function maintainWeather(dt) {
+      const boat = state.boat, sky = state.weather, water = state.biome, far = Math.hypot(boat.x, boat.y);
+      const wet = noise(boat.x / 2200 + state.time / 400, boat.y / 2200, seed ^ 515);
+      const clime = noise(boat.x / 1500, boat.y / 1500, seed ^ 99173);
+      const shore = state.islands.some((island) => distance(island, boat) < island.size * 0.5 + 420);
+      let kind = "clear", amount = 0;
+      if (water === "ice") { kind = "snow"; amount = 0.3 + 0.7 * wet; }
+      else if (water === "volcano") { kind = "ash"; amount = 0.5 + 0.5 * wet; }
+      else if (water === "marsh") { kind = wet > 0.5 ? "fireflies" : "mist"; amount = 0.4 + 1.2 * Math.abs(wet - 0.5); }
+      else if (water === "mangrove" || water === "kelp") {
+        if (wet > 0.42) { kind = "rain"; amount = (wet - 0.42) * 2.4; }
+        else if (wet < 0.22) { kind = "mist"; amount = (0.22 - wet) * 4; }
+      } else if (water === "reef" || water === "shelf" || water === "shoal") {
+        if (shore && wet > 0.45) { kind = water === "reef" || clime < 0.5 ? "petals" : "leaves"; amount = (wet - 0.45) * 3; }
+        else if (wet > 0.8) { kind = "rain"; amount = (wet - 0.8) * 4; }
+      } else if (wet > 0.66) { kind = "rain"; amount = (wet - 0.66) * 3.5; }
+      if (state.storm > 0.05) {
+        if (kind !== "snow" && kind !== "ash") kind = clime > 0.62 && far > 2300 ? "snow" : "rain";
+        amount = Math.max(amount, state.storm);
+      }
+      amount = clamp(amount, 0, 1);
+      if (kind !== sky.kind) {
+        sky.amount = Math.max(0, sky.amount - dt / 5);
+        if (sky.amount <= 0.02) sky.kind = kind;
+      } else sky.amount = clamp(sky.amount + clamp(amount - sky.amount, -dt / 8, dt / 8), 0, 1);
+      const a = noise(state.time / 120, 7.3, seed ^ 771) * TAU * 2, blow = 0.15 + 0.35 * wet + 0.5 * state.storm;
+      sky.wind[0] += (Math.cos(a) * blow - sky.wind[0]) * (1 - Math.exp(-dt * 0.5));
+      sky.wind[1] += (Math.sin(a) * blow - sky.wind[1]) * (1 - Math.exp(-dt * 0.5));
+      sky.storm = state.storm;
     }
 
     function eligibleWater(item) {
@@ -2160,7 +2575,7 @@
       // You may try anything. Whether the hook sets is a small matter of luck and timing; whether the animal then
       // comes in is the reel, and a rod too light for it makes that fight long and fast.
       const under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + baitBonus + rig().luck - under * 0.1, 0.2, 0.98);
+      const probability = clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + baitBonus + rig().luck - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
       const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
       if (!firstCatch && random() >= probability) {
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, target, "The " + data.name + " turned on the boat");
@@ -2182,16 +2597,30 @@
       let total = 3 + 2 * under + Math.floor(Math.max(0, target.size - 60) / 60) + Math.min(3, Math.floor(above / 5)) +
         (legend ? 2 : data.rare ? 1 : 0) + (target.shiny ? 1 : 0);
       if (easy) total = 3 + (target.shiny ? 1 : 0);
-      let limit = 1.6 - 0.25 * under - 0.04 * above - (data.rare ? 0.1 : 0);
-      limit = easy ? Math.max(1.4, limit) : limit;
+      // The young come in easily; the big one fights for longer and faster.
+      if (target.age === "baby") total -= 2;
+      if (target.age === "alpha") total += 2;
+      let limit = 1.6 - 0.25 * under - 0.04 * above - (data.rare ? 0.1 : 0) - (target.age === "alpha" ? 0.15 : 0);
+      limit = easy || target.age === "baby" ? Math.max(1.4, limit) : limit;
+      // In a feeding frenzy they take anything and fight less.
+      if (inFrenzy(target)) { total -= 1; limit += 0.2; }
       return { total: clamp(total, 3, 10), limit: clamp(limit, 0.7, 1.6), maxSlips: legend || giant ? 1 : 2, under, above };
     }
     function freshKey(not) {
       const pool = DIRECTIONS.filter((dir) => dir !== not);
       return pool[Math.floor(random() * pool.length)];
     }
+    // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
+    function rouse(target) {
+      const guard = target.age === "baby" && target.leader ? entities.get(target.leader) : null;
+      if (!guard || !guard.visible || guard.age !== "alpha" || guard.rammed || guard.ram) return;
+      guard.ram = true;
+      guard.ramUntil = state.time + 9;
+      signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
+    }
     function startReel(target, quality, rod) {
       const data = species[target.species], line = state.line;
+      rouse(target);
       const plan = reelPlan(target, rod);
       // A hook set right on the splash takes one key off a long fight.
       if (quality >= 0.8 && plan.total > 3) plan.total--;
@@ -2292,7 +2721,9 @@
       // A mutant is worth half as much again.
       const strain = target.strain || 0;
       if (data.material) {
-        const amount = strain ? Math.ceil(data.amount * 1.5) : data.amount;
+        // The young give half (never nothing), the alpha double, and a mutant half as much again on top.
+        const age = target.age === "baby" ? Math.max(1, Math.floor(data.amount / 2)) : target.age === "alpha" ? data.amount * 2 : data.amount;
+        const amount = strain ? Math.ceil(age * 1.5) : age;
         state.materials[data.material] += amount;
         gained.push([data.material, amount]);
       }
@@ -2303,8 +2734,11 @@
         target.shiny = false;
       }
       if (data.legend) marks.add("legend:" + target.species);
-      const xp = gainXp(4 + data.requiredRod * 3 + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0) + (strain ? 8 : 0));
-      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain };
+      // With its leader taken, a group breaks up.
+      for (const other of entities.values()) if (other.leader === target.id) { other.leader = null; other.alarm = Math.max(other.alarm, 3.2); other.dart = 0; }
+      const worth = (4 + data.requiredRod * 3) * (target.age === "alpha" ? 2 : target.age === "baby" ? 0.5 : 1) * (inFrenzy(target) ? 1.5 : 1);
+      const xp = gainXp(Math.round(worth) + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0) + (strain ? 8 : 0));
+      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult" };
       if (quiet) return result;
       signal("catch", data.name + " caught", result);
       return true;
@@ -2444,7 +2878,8 @@
         case "repair": {
           const cost = getRepairCost();
           if (!cost) return false;
-          if (!pay({ credits: cost })) return refuse("You need more crowns");
+          if (state.favour > 0) state.favour--;
+          else if (!pay({ credits: cost })) return refuse("You need more crowns");
           state.boat.hull = state.boat.maxHull;
           signal("purchase", "The hull is patched");
           return true;
@@ -2462,7 +2897,7 @@
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
         companion: state.companion, passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
-        sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
+        sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised,
         look: { ...state.look }, fleet: [...state.fleet], quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
@@ -2470,7 +2905,7 @@
     }
 
     syncRod(false);
-    const world = { state, update, biomeAt, ecology, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }

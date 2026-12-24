@@ -1056,7 +1056,7 @@
     for (const mesh of Object.values(sown)) { mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = true; scene.add(mesh); }
     const basalt = ['#4b4845', '#3d3b3a', '#565250'].map(c => new T.Color(c));
     const sandstone = ['#e2b487', '#cf9a6c', '#edc79a'].map(c => new T.Color(c));
-    const sedge = ['#8a9a3c', '#a8a24a', '#6f8a36', '#c2b25c'].map(c => new T.Color(c));
+    const sedge = ['#8a9a3c', '#a0a04a', '#6f8a36', '#b0aa58'].map(c => new T.Color(c));
     const deadwood = ['#9a927e', '#7d7868', '#b0a78f'].map(c => new T.Color(c));
     const none = [0, 0, 0, 0];
     // How high the stacking stone really stands for a height of one, so a column can be cut to end where it should.
