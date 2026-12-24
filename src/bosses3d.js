@@ -526,10 +526,10 @@
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), face = -clamp(a.yaw, -1.2, 1.2);
       hunch += (mad - hunch) * Math.min(1, dt * 1.5);
       let lean = .03 * Math.sin(t * .8) + .02 + .2 * hunch, twist = .07 * Math.sin(t * .45) + .22 * hunch * hunch, rz = .12 + .04 * Math.sin(t * .7) - .1 * hunch, rout = .14, re = .28 - .12 * hunch, lz = .62 + .03 * Math.sin(t * 1.1), le = .95, nod = .04 * Math.sin(t * .6) + .22 * hunch, look = .25 * Math.sin(t * .33);
-      if (a.kind === 'slam') { twist = lerp(twist, face * .85, on); lean += .22 * w - .42 * h; rz += 2.8 * w + 1.2 * h; re += .5 * w - .25 * h; nod += -.2 * w + .25 * h; }
+      if (a.kind === 'slam') { twist = lerp(twist, face * .85, on); lean += .36 * w - .55 * h; rz += 2.8 * w + 1.2 * h; re += .5 * w - .25 * h; nod += -.2 * w + .25 * h; }
       else if (a.kind === 'sweep') { twist = lerp(twist, face * .6, on) - .95 * w + 1.05 * h; lean -= .3 * on; rz += 1.25 * on; rout += 1.0 * w + .25 * h; re -= .2 * on; }
       else if (a.kind === 'rain') { twist = lerp(twist, face * .5, on); lean += .24 * w - .22 * h; lz += 1.55 * w + .95 * h; le -= .55 * w + .2 * h; nod -= .3 * w; rz += .5 * on; rout += .5 * on; }
-      else { lean += .16 * h; nod -= .2 * h; }
+      else if (a.kind) { twist = lerp(twist, face * .7, on); lean += .32 * w - .45 * h; rz += 2.2 * w + .9 * h; re += .4 * w - .2 * h; lz += .9 * w + .4 * h; nod += -.2 * w + .2 * h; }
       lean += (s.hurt || 0) * .06; look = lerp(look, face * .55, on);
       torso.rotation.set(0, twist, lean); head.rotation.set(.1 * hunch * Math.sin(t * 2.3), look, nod);
       lz = lerp(.04, lz, up); le = lerp(.06, le, up);
@@ -559,7 +559,7 @@
   builders.knotmother = (K, group) => {
     const { T, bag, pivot, rock, box, cyl, cone, orb, rnd } = K;
     const WINE = '#8a2630', DEEP = '#5c1626', ORANGE = '#d9603a', CREAM = '#f1d7b0', PINK = '#e9a79a';
-    const root = pivot(group), rise = common(K, root, -1.25, -.02), hitter = striker(), fx = effects(K, group, { color: '#ff7a5a', r: 1.5 });
+    const root = pivot(group), rise = common(K, root, -1.25, -.02), hitter = striker(), fx = effects(K, group, { color: '#ff7a5a', r: 1.5, rage: '#ff2a1a' });
     const skin = K.skin(K.paint(256, 256, (x, W, H) => {
       x.fillStyle = WINE; x.fillRect(0, 0, W, H);
       K.strokes(x, W, H, 260, [DEEP, '#a23434', '#7a1f2c'], 26, 9, 1.57);
@@ -584,7 +584,11 @@
     // A skirt of web between the arm roots, pale underneath.
     wb.add(K.dome(.56, .6, .2, 3, 16, f => 1 - f * f * f), n => n.y > .1 ? WINE : CREAM, .08, -.22, 0);
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; wb.add(cone(.03, .09, 4), i % 2 ? CREAM : ORANGE, .08 + Math.cos(a) * .55, -.2, Math.sin(a) * .59, 0, 0, 0); }
-    mb.mesh(mantle, skin); wb.mesh(mantle); const pulse = pb.mesh(mantle, pulseMat);
+    // Wounds: torn seams down one flank, then the other, lit from inside.
+    const p3 = bag(); for (let i = 0; i < 6; i++) { const t = (i + .6) / 7, x = .12 - t * 1.0, y = .4 + t * .62 - t * t * .1; pb.add(box(.2, .05, .07), '#ffffff', x, y - .03, .2 + .1 * Math.sin(t * PI), 0, (i % 2 ? .7 : -.5), .5).add(box(.05, .05, .16), '#ffffff', x + .04, y - .08, .3 + .1 * Math.sin(t * PI), .5, 0, 0); p3.add(box(.2, .05, .07), '#ffffff', x, y - .03, -.2 - .1 * Math.sin(t * PI), 0, (i % 2 ? -.7 : .5), .5).add(box(.05, .05, .16), '#ffffff', x + .04, y - .08, -.3 - .1 * Math.sin(t * PI), -.5, 0, 0); }
+    p3.add(rock(.12, 3, .3), '#ffffff', -.5, .86, 0, 0, 0, 0, [1.6, .5, 1.2]).add(rock(.09, 5, .3), '#ffffff', -.12, .6, 0, 0, 0, 0, [1.4, .5, 1.2]);
+    mb.mesh(mantle, skin); wb.mesh(mantle); const pulse = pb.mesh(mantle, pulseMat), pulse3 = p3.mesh(mantle, pulseMat);
+    const bleed = K.vent(mantle, [[-.5, .9, 0], [-.1, .65, .2], [-.3, .75, -.25], [.0, .5, .3], [-.7, .95, .1]], pulseMat, { n: 14, size: .04, rise: .8, spread: .3, speed: .4 });
     // The eye: gold, with the flat bar of a pupil, under a heavy lid.
     const eye = pivot(mantle, .36, .3, 0), eb = bag(), ib = bag(), lidUp = pivot(eye), lb = bag(), sb = bag(); eye.rotation.z = .55;
     ib.add(orb(.215, 12, 8), '#ffffff', 0, 0, 0, 0, 0, 0, [.9, 1, 1]);
@@ -604,30 +608,34 @@
       arms.push({ sp, ang, ph: i * 1.7, x: .08 + Math.cos(ang) * .36, z: Math.sin(ang) * .4, len: .112 * big, stump: 0 });
     }
     S.build(root);
-    const IDLE = [.62, .1, -.25, .05], pose = [0, 0, 0, 0];
+    const IDLE = [.62, .1, -.25, .05], pose = [0, 0, 0, 0]; let fury = 0;
     return (dt, s) => {
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, mad = ph >= 3 ? 1 : ph === 2 ? .45 : 0;
+      fury += ((ph >= 3 ? 1 : 0) - fury) * Math.min(1, dt * 1.5);
       // Which arm answers: the one whose root is nearest the target.
       let lead = 0, best = 9; arms.forEach((m, i) => { const d = Math.abs(wrap(m.ang - a.yaw)) + (m.stump > .5 ? 3 : 0); if (d < best) { best = d; lead = i; } });
       arms.forEach((m, i) => {
         const gone = (ph >= 2 && i === 5) || (ph >= 3 && (i === 2 || i === 7)); m.stump += ((gone ? 1 : 0) - m.stump) * Math.min(1, dt * 3);
-        let yaw = m.ang + .12 * Math.sin(t * .5 + m.ph), p0 = IDLE[0] + .1 * Math.sin(t * .7 + m.ph), r1 = IDLE[1] + .02 * Math.sin(t * .9 + m.ph * 2), r2 = IDLE[2] + .05 * Math.sin(t * 1.1 + m.ph), wave = IDLE[3] + mad * .05, reach = 1;
+        let yaw = m.ang + .12 * Math.sin(t * .5 + m.ph), p0 = IDLE[0] + .1 * Math.sin(t * .7 + m.ph), r1 = IDLE[1] + .02 * Math.sin(t * .9 + m.ph * 2), r2 = IDLE[2] + .05 * Math.sin(t * 1.1 + m.ph), wave = IDLE[3] + mad * .05 + fury * .06, reach = 1; p0 += fury * (.3 + .2 * Math.sin(t * 2.3 + m.ph)); r2 += fury * .08;
         const mine = i === lead;
         if (a.kind === 'slam' && mine) { yaw = lerp(yaw, a.yaw, Math.max(w, h)); p0 += (1.42 - p0) * w + (.5 - p0) * h; r1 += (.0 - r1) * w + (-.058 - r1) * h; r2 += (.09 - r2) * w + (0 - r2) * h; reach = 1 + .25 * h; }
         else if (a.kind === 'sweep' && mine) { yaw = lerp(yaw, a.yaw - 1.25, w) + (a.yaw + 1.0 - yaw) * 0; yaw = lerp(yaw, a.yaw + 1.05, h); p0 += (.55 - p0) * w + (.42 - p0) * h; r1 += (-.05 - r1) * w + (-.048 - r1) * h; r2 += (.02 - r2) * w + (.0 - r2) * h; wave += .09 * w - .1 * h; reach = 1 + .2 * h; }
         else if (a.kind === 'ring') { p0 += (1.05 - p0) * w + (.44 - p0) * h; r1 += (-.02 - r1) * w + (-.05 - r1) * h; r2 += (.05 - r2) * w + (.01 - r2) * h; reach = 1 + .12 * h; }
-        else if (a.kind && a.hit > .01) { r2 -= .12 * h; p0 += .25 * h; }
+        else if (a.kind) { p0 += (.95 - p0) * w * .8 - .3 * h; r2 += .1 * w - .14 * h; reach = 1 + .1 * h; }
+        // the arms that are not striking rear up with it, so the whole animal is seen to gather
+        if ((a.kind === 'slam' || a.kind === 'sweep') && !mine) { p0 += .45 * w - .2 * h; r2 += .06 * w; }
         // Asleep the arms lie folded under; a lost arm is a short stump.
         p0 = lerp(-.5, p0, up); r1 = lerp(.02, r1, up); const cut = 1 - m.stump * .72;
         S.fk(m.sp, m.x, -.16, m.z, yaw, p0, k => m.len * reach * cut * (1 - k * .012), (k, tt) => [wave * Math.sin(t * 1.3 + m.ph + k * .55) + (a.kind === 'sweep' && mine ? (w - h) * .05 : 0), (tt < .45 ? r1 : r2) * (1 + m.stump)]);
       });
       S.update(); fx(dt, s, a, up);
-      mantle.rotation.z = .05 * Math.sin(t * .8) + .12 * w - .16 * h + (s.hurt || 0) * .08; mantle.rotation.y = lerp(.1 * Math.sin(t * .4), -clamp(a.yaw, -.9, .9) * .7, Math.max(w, h));
-      mantle.scale.set(1 + .025 * Math.sin(t * 1.6), 1 + .03 * Math.sin(t * 1.6 + 1), 1 - .025 * Math.sin(t * 1.6));
+      const ay = a.kind ? a.yaw : 0, sh = a.kind ? -.2 * w + .24 * h : 0; mantle.position.set(-.12 + Math.cos(ay) * sh, .1 + .16 * w - .08 * h + .12 * fury, Math.sin(ay) * sh); pulse3.visible = ph >= 3; bleed(t, up * (ph >= 3 ? 1 : ph === 2 ? .45 : 0));
+      mantle.rotation.z = .05 * Math.sin(t * .8) + .34 * w - .3 * h + (s.hurt || 0) * .08 + fury * (.22 + .05 * Math.sin(t * 6)); mantle.rotation.y = lerp(.1 * Math.sin(t * .4), -clamp(a.yaw, -.9, .9) * .7, Math.max(w, h));
+      const sw = 1 + .12 * fury + .1 * w; mantle.scale.set(sw * (1 + .025 * Math.sin(t * (1.6 + mad * 3))), sw * (1 + .03 * Math.sin(t * (1.6 + mad * 3) + 1)), sw * (1 - .025 * Math.sin(t * (1.6 + mad * 3)))); K.tint(skin, 1, 1 - .22 * fury, 1 - .3 * fury);
       const blink = Math.max(0, Math.sin(t * .37 + 1) * 40 - 39), shut = Math.max(1 - smooth(up * 2 - .6), blink, (s.hurt || 0) * .7) - w * .2;
       lidUp.rotation.z = lerp(.75, -.82, clamp(shut + .12 + mad * .12));
       eye.rotation.y = lerp(.2 * Math.sin(t * .6), 0, Math.max(w, h)); eye.rotation.z = .55 + .08 * Math.sin(t * .5);
-      K.tint(eyeMat, lerp(.96, 1, mad), lerp(.7, .28, mad), lerp(.22, .12, mad)); pulse.visible = ph >= 2; K.tint(pulseMat, 1, .3 + .25 * Math.sin(t * 4), .2);
+      K.tint(eyeMat, lerp(.96, 1, mad), lerp(.7, .28, mad), lerp(.22, .12, mad)); pulse.visible = ph >= 2; K.tint(pulseMat, 1, .34 + .25 * Math.sin(t * (4 + mad * 8)), .14);
     };
   };
 
@@ -688,7 +696,7 @@
         for (let j = 0; j < 4; j++) { const an = 1.45 + j * .42, l = [.17, .21, .2, .15][j] * fsz; tips.push([Math.cos(an) * l, .02 + j * .012, sd * Math.sin(an) * l]); R.add(b, wedge(l, .022, .028, .012, .012), BONE, tips[j][0] / 2, .016 + j * .006, tips[j][2] / 2, 0, -Math.atan2(tips[j][2], tips[j][0]), 0); }
         const web = []; for (let j = 0; j < 3; j++) web.push([[0, 0, 0], tips[j], tips[j + 1]]);
         R.add(b, K.sheet(web, true), () => K.pick([RED, '#d2482e']), 0, .004, 0).add(b, K.sheet(web, false), DRED);
-        R.layer(1).add(bH, orb(.036, 6, 4), '#ffffff', .1, .074, sd * .106, 0, 0, 0, [1.4, .8, .7]).add(bG, orb(.045, 6, 4), '#ffffff', -.09, .07, sd * .055, 0, 0, 0, [1.3, .7, 1]);
+        R.layer(1).add(bH, orb(.052, 6, 4), '#ffffff', .1, .074, sd * .106, 0, 0, 0, [1.4, .8, .7]).add(bG, orb(.045, 6, 4), '#ffffff', -.09, .07, sd * .055, 0, 0, 0, [1.3, .7, 1]);
         R.layer(2); K.halo({ add: (...g) => R.add(bH, ...g) }, .1, .09, sd * .11, .036);
       }
       R.layer(0).add(bJ, wedge(L - .03, .05, Wd * .8, .025, Wd * .36), OCHRE2, (L - .03) / 2 + .03, -.008, 0).add(bJ, box(L * .7, .012, Wd * .4), '#7a1f2c', L * .45, .02, 0);
@@ -708,7 +716,8 @@
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0;
       let lead = 0, best = 9; necks.forEach((m, i) => { const d = Math.abs(wrap(m.phi * 1.2 - a.yaw)) + (m.cut > .5 ? 3 : 0); if (d < best) { best = d; lead = i; } });
       let surge = 0, tip = .02 * Math.sin(t * .7);
-      if (a.kind === 'charge') { surge = -.14 * w + .34 * h; tip += .1 * w - .08 * h; }
+      // The raft of a body goes with the heads: stern down and back while they gather, bow down as they strike.
+      if (a.kind === 'charge') { surge = -.3 * w + .5 * h; tip += .2 * w - .16 * h; } else if (a.kind) { surge = -.14 * w + .18 * h; tip += .16 * w - .12 * h; }
       list += ((ph >= 3 ? 1 : 0) - list) * Math.min(1, dt * 1.5);
       hull.position.set(surge, -.05 * list, 0); hull.rotation.z = tip - .05 * list; hull.rotation.x = .03 * Math.sin(t * .5) + (s.turn || 0) * .08 + .17 * list;
       drop.update(dt, ph); w2.visible = ph >= 2; w3.visible = ph >= 3; HR.update(); steam(t, up * (ph >= 3 ? 1 : ph === 2 ? .45 : 0));
@@ -719,9 +728,10 @@
         const spits = i === 1 || i === 3 || i === 5, mine = i === lead;
         if (a.kind === 'spit' && spits) { yaw = lerp(yaw, a.yaw * .8 + m.phi * .3, on); p0 += (1.38 - p0) * w + (.75 - p0) * h; r1 += (.08 - r1) * w + (0 - r1) * h; r2 += (-.16 - r2) * w + (-.12 - r2) * h; open = Math.max(open, .9 * w + .6 * h); reach = 1 - .1 * w + .12 * h; flare = 1; }
         else if (a.kind === 'sweep' && mine) { yaw = lerp(lerp(yaw, a.yaw - 1.2, w), a.yaw + 1.0, h); p0 += (.32 - p0) * on; r1 += (-.03 - r1) * on; r2 += (.0 - r2) * on; reach = 1 + .25 * h; open = .5 * on; flare = on; }
-        else if (a.kind === 'sweep') { p0 += .25 * on; }
+        else if (a.kind === 'sweep') { p0 += (1.3 - p0) * w * .7 + .1 * h; open = Math.max(open, .6 * w); flare = Math.max(flare, w); }
         else if (a.kind === 'charge') { yaw = lerp(yaw, a.yaw * .5 + m.phi * .7, on); p0 += (1.25 - p0) * w + (.34 - p0) * h; r1 += (.1 - r1) * w + (-.03 - r1) * h; r2 += (-.33 - r2) * w + (-.005 - r2) * h; open = Math.max(open, h * .9); reach = 1 - .12 * w + .2 * h; flare = Math.max(flare, w); }
-        else if (a.kind && a.hit > .01) { p0 += .2 * h; r2 += .08 * h; open = h; flare = Math.max(flare, h); }
+        else if (a.kind === 'spit') { p0 += (1.2 - p0) * w * .6; flare = Math.max(flare, w * .8); }
+        else if (a.kind) { yaw = lerp(yaw, a.yaw * .5 + m.phi * .7, on); p0 += (1.3 - p0) * w + (.5 - p0) * h; r2 += (-.3 - r2) * w + (-.02 - r2) * h; open = Math.max(open, .5 * w + h); reach = 1 - .1 * w + .16 * h; flare = Math.max(flare, on); }
         p0 = lerp(.04, p0, up); r1 = lerp(0, r1, up); r2 = lerp(-.02, r2, up); m.open += (Math.min(1, open) - m.open) * Math.min(1, dt * 12); m.flare += (Math.min(1, flare) * up - m.flare) * Math.min(1, dt * 8);
         S.fk(m.sp, m.x + surge, -.02, m.z, yaw, p0, m.len * reach * (1 - m.cut * .7), (k, tt) => [wave * Math.sin(q * 1.7 + k * .6), tt < .5 ? r1 : r2]);
         S.place(m.head, m.sp); S.place(m.stump, m.sp); m.head.visible = m.cut < .3; m.stump.visible = m.cut > .5; m.jaw.rotation.z = -m.open * .75; m.head.rotateZ(m.open * .2 - .25 * up);
@@ -742,7 +752,7 @@
   builders.gravecrab = (K, group) => {
     const { T, bag, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
     const OR = '#d9772e', OR2 = '#e99a4c', CREAM = '#f6e3c0', BROWN = '#8f3a1c', TIP = '#33191a', WOOD = '#5b4330', WOOD2 = '#77593f', IRON = '#2c3136';
-    const REEF = ['#e2543a', '#f08a3c', '#3fa79a', '#d8a93a', '#f3ead8', '#c8478a'];
+    const REEF = ['#1f7f7c', '#2f9a90', '#3fa79a', '#57c2b0', '#f3ead8', '#176a70'];
     const root = pivot(group), rise = common(K, root, -.37, .16), hitter = striker(), shell = pivot(root), fx = effects(K, group, { color: '#ffb07a', r: 1.5 });
     const glowMat = K.glow('#7af0d8'), eyeMat = K.glow('#7af0d8'), crackMat = K.glow('#bffcff'), haloMat = K.shine('#7af0d8', .7), bubMat = K.glow('#dffcff', { transparent: true, opacity: .75 });
     const H = .34, RX = .64, RZ = .9, yAt = (x, z) => { const f = Math.min(1, Math.hypot(x / RX, z / RZ)); return H * (1 - f ** 2.4); };
@@ -770,13 +780,13 @@
     const brain = (b, p, r, c) => b.add(rock(r, r * 99, .12), c, p[0], p[1] + r * .2, p[2], 0, rnd() * 3, 0, [1, .62, 1]);
     const stag = (b, p, c, n, tips) => { for (let k = 0; k < n; k++) { const a = k / n * TAU + rnd(), l = .12 + rnd() * .12; b.add(cyl(.01, .024, l, 4), c, p[0] + Math.cos(a) * l * .22, p[1] + l * .45, p[2] + Math.sin(a) * l * .22, Math.sin(a) * .45, 0, -Math.cos(a) * .45); tips.push([p[0] + Math.cos(a) * l * .44, p[1] + l * .93, p[2] + Math.sin(a) * l * .44]); } };
     const tips = [], ctips = [];
-    fan(fb, at(-.06, -.2), .24, REEF[5], .5, '#e884b4'); fan(fb, at(.08, .56), .18, '#8a5ac2', -.4, '#a678d8'); fan(fb, at(-.42, .05), .15, REEF[0], 1.2, '#f08a6c'); fan(chunk, [.05, 0, .08], .17, REEF[5], -.3, '#e884b4');
+    fan(fb, at(-.06, -.2), .32, REEF[5], .5, '#7ad6c6'); fan(fb, at(.08, .56), .24, '#1f7f7c', -.4, '#57c2b0'); fan(fb, at(-.42, .05), .18, REEF[0], 1.2, '#7ad6c6'); fan(chunk, [.05, 0, .08], .2, REEF[5], -.3, '#7ad6c6');
     table(fb, at(.12, -.52), .14); table(fb, at(-.02, .22), .1); table(chunk, [-.06, -.02, -.08], .12);
     brain(fb, at(.2, .3), .12, REEF[3]); brain(fb, at(-.3, -.14), .1, REEF[3]); brain(fb, at(.22, -.28), .08, REEF[5]); brain(chunk, [0, -.02, 0], .15, REEF[3]);
     stag(fb, at(.3, .5), REEF[0], 6, tips); stag(fb, at(-.1, -.62), REEF[1], 7, tips); stag(fb, at(-.48, .34), REEF[1], 5, tips); stag(fb, at(.36, -.06), REEF[0], 5, tips); stag(chunk, [.1, 0, -.1], REEF[0], 6, ctips);
-    for (let i = 0; i < 5; i++) { const p = at(.05 + rnd() * .3, (rnd() - .5) * 1.3); for (let k = 0; k < 4; k++) { const l = .09 + rnd() * .1, qx = p[0] + (rnd() - .5) * .08, qz = p[2] + (rnd() - .5) * .08; fb.add(cyl(.03, .02, l, 6), k % 2 ? '#8a5ac2' : '#a678d8', qx, p[1] + l / 2, qz).add(cyl(.018, .018, .01, 6), '#3a2358', qx, p[1] + l, qz); } }
-    for (let i = 0; i < 14; i++) { const a = rnd() * TAU, f = .7 + rnd() * .2, p = at(Math.cos(a) * RX * f, Math.sin(a) * RZ * f), l = .1 + rnd() * .14; fb.add(box(.03, l, .012), K.pick(['#4f8a3a', '#6aa644']), p[0], p[1] + l / 2 - .02, p[2], 0, rnd() * 3, (rnd() - .5) * .6); }
-    for (let i = 0; i < 16; i++) { const a = rnd() * TAU, f = .35 + rnd() * .55, p = at(Math.cos(a) * RX * f, Math.sin(a) * RZ * f), r = .022 + rnd() * .03; fb.add(rock(r, i + 50, .3), K.pick(['#8c8a7c', '#a59f8c', '#f3ead8']), p[0], p[1], p[2]); }
+    for (let i = 0; i < 5; i++) { const p = at(.05 + rnd() * .3, (rnd() - .5) * 1.3); for (let k = 0; k < 4; k++) { const l = .09 + rnd() * .1, qx = p[0] + (rnd() - .5) * .08, qz = p[2] + (rnd() - .5) * .08; fb.add(cyl(.03, .02, l, 6), k % 2 ? '#235f78' : '#2f7f96', qx, p[1] + l / 2, qz).add(cyl(.018, .018, .01, 6), '#123848', qx, p[1] + l, qz); } }
+    for (let i = 0; i < 8; i++) { const a = rnd() * TAU, f = .7 + rnd() * .2, p = at(Math.cos(a) * RX * f, Math.sin(a) * RZ * f), l = .1 + rnd() * .14; fb.add(box(.04, l, .014), K.pick(['#2f8a6a', '#3fa07a']), p[0], p[1] + l / 2 - .02, p[2], 0, rnd() * 3, (rnd() - .5) * .6); }
+    for (let i = 0; i < 6; i++) { const a = rnd() * TAU, f = .35 + rnd() * .55, p = at(Math.cos(a) * RX * f, Math.sin(a) * RZ * f), r = .022 + rnd() * .03; fb.add(rock(r, i + 50, .3), K.pick(['#8c8a7c', '#a59f8c', '#f3ead8']), p[0], p[1], p[2]); }
     // The wreck: keel, ribs, planks, a chest, and the mast of the ship it pulled down. The top of the mast is lost first.
     const wx = -.24, wz = .3, wy = yAt(wx, wz), m0 = [wx, wy - .03, wz], md = [-.2, 1.0, .1], mp = u => [m0[0] + md[0] * u, m0[1] + md[1] * u, m0[2] + md[2] * u];
     fb.add(box(.56, .05, .06), WOOD, wx - .02, wy + .05, wz, 0, .5, .1).add(box(.44, .07, .014), WOOD2, wx + .04, wy + .1, wz + .1, .3, .5, .1).add(box(.3, .06, .014), WOOD2, wx - .1, wy + .09, wz - .06, -.3, .5, .1).add(box(.08, .06, .06), BROWN, wx + .2, wy + .05, wz + .14).add(box(.085, .02, .065), '#d9a53a', wx + .2, wy + .06, wz + .14);
@@ -834,11 +844,13 @@
       rage += ((ph >= 3 ? 1 : 0) - rage) * Math.min(1, dt * 2);
       const dir = a.dz >= 0 ? 1 : -1; let slide = 0, crouch = -.1 * rage, roll = .02 * Math.sin(t * .7), pitch = .02 * Math.sin(t * .9) + .1 * rage, speed = .6 + (s.pace || 0) * 5 + mad * 1.5, stride = .05 + (s.pace || 0) * .2;
       let by = -.95 - .3 * rage, bz = .12 + .3 * rage, be = 1.55 - .5 * rage, bf = .4 + .14 * Math.sin(t * .8) + .3 * rage * (.5 + .5 * Math.sin(t * 5)), sy = -.75 - .3 * rage, sz = .1 + .34 * rage, se = 1.45 - .5 * rage, sf = .36 + .2 * Math.sin(t * 1.3 + 2) + .3 * rage * (.5 + .5 * Math.sin(t * 6 + 1));
-      if (a.kind === 'slam') { by = lerp(by, -a.yaw, on); bz += 1.15 * w - .5 * h; be += (.25 - be) * on; bf += .8 * w - bf * h; pitch += .1 * w - .14 * h; }
-      else if (a.kind === 'sweep') { by = lerp(lerp(by, -2.1, w), .75, h); bz += .12 * on; be += (.12 - be) * on; bf += .6 * w; roll -= .08 * w - .1 * h; }
+      let lunge = 0, twist = 0;
+      // The whole crab goes with the claw: up on its legs and back as it gathers, down and forward as it lands.
+      if (a.kind === 'slam') { by = lerp(by, -a.yaw, on); bz += 1.3 * w - .5 * h; be += (.25 - be) * on; bf += .8 * w - bf * h; pitch += .34 * w - .3 * h; crouch += -.16 * w + .1 * h; lunge = -.16 * w + .26 * h; sz += .8 * w - .2 * h; sf += .5 * w; }
+      else if (a.kind === 'sweep') { by = lerp(lerp(by, -2.1, w), .75, h); bz += .12 * on; be += (.12 - be) * on; bf += .6 * w; roll -= .2 * w - .22 * h; twist = -.5 * w + .55 * h; crouch += .08 * w - .1 * h; lunge = -.08 * w + .14 * h; }
       else if (a.kind === 'charge') { by += .45 * on; be += .4 * on; sy -= .45 * on; se += .4 * on; crouch += .1 * w - .03 * h; slide = dir * (-.12 * w + .34 * h); roll += dir * (.14 * w - .18 * h); speed = 3 + 14 * on; stride = .1 + .3 * on; }
-      else if (a.kind && a.hit > .01) { bz += .3 * h; sz += .3 * h; crouch += .05 * h; }
-      shell.position.set(0, -crouch, slide); shell.rotation.set(roll, lerp(0, face * .25, on), pitch);
+      else if (a.kind) { bz += .9 * w - .3 * h; sz += .9 * w - .3 * h; bf += .6 * w; sf += .5 * w; pitch += .3 * w - .26 * h; crouch += -.14 * w + .1 * h; lunge = -.12 * w + .2 * h; }
+      shell.position.set(Math.cos(a.yaw) * lunge, -crouch, slide + Math.sin(a.yaw) * lunge); shell.rotation.set(roll, lerp(0, face * .25, on) + twist, pitch);
       const tuck = 1 - up;
       big.sh.rotation.set(0, by, lerp(bz, -.75, tuck)); big.el.rotation.y = lerp(be, 2.2, tuck); big.fin.rotation.y = Math.max(0, bf);
       small.sh.rotation.set(0, -sy, lerp(sz, -.75, tuck)); small.el.rotation.y = -lerp(se, 2.2, tuck); small.fin.rotation.y = -Math.max(0, sf);
@@ -943,13 +955,15 @@
       list += ((ph >= 3 ? 1 : 0) - list) * Math.min(1, dt * 1.5);
       let dip = -.04 * list, tilt = .015 * Math.sin(t * .6) - .07 * list, roll = .02 * Math.sin(t * .45) + .09 * list, slam = 0;
       if (a.kind === 'whirl') { spin += dt * (1.2 * w + 13 * h); roll += .12 * w; } else spin = wrap(spin) * Math.max(0, 1 - dt * 2.5);
-      if (a.kind === 'ring') { dip += -.24 * w + .16 * h; tilt += .05 * w; }
-      else if (a.kind === 'slam') { slam = 1; roll += (side ? 1 : -1) * (.1 * w - .1 * h); }
-      else if (a.kind && a.kind !== 'whirl' && a.hit > .01) { dip += -.06 * h; tilt -= .06 * h; }
-      body.position.y = dip; body.rotation.set(roll, spin, tilt);
+      let lunge = 0;
+      // It heaves its whole weight: up and back on the wind-up, down and forward on the blow.
+      if (a.kind === 'ring') { dip += -.3 * w + .2 * h; tilt += .14 * w - .1 * h; }
+      else if (a.kind === 'slam') { slam = 1; roll += (side ? 1 : -1) * (.16 * w - .2 * h); tilt += .26 * w - .2 * h; dip += .16 * w - .12 * h; lunge = -.14 * w + .24 * h; }
+      else if (a.kind && a.kind !== 'whirl') { slam = .7; dip += .14 * w - .12 * h; tilt += .24 * w - .2 * h; lunge = -.12 * w + .2 * h; }
+      body.position.set(Math.cos(a.yaw) * lunge, dip, Math.sin(a.yaw) * lunge); body.rotation.set(roll, spin, tilt);
       flippers.forEach((f, i) => {
         const st = Math.sin(t * (.8 + mad * .8) + (i % 2) * PI + (f.front ? 0 : 1.2)) * (.1 + (s.pace || 0) * .35 + .08 * mad); let lift = -.12 + st * .4, yaw = f.base + st + f.sd * .25 * list * (f.front ? 1 : -1);
-        if (slam && i === side) { lift = lerp(lift, .8, w) + (-.2 - lift) * h; yaw = lerp(yaw, -f.sd * 1.1 + face * .4, on); }
+        if (slam && f.front) { const mine = i === side ? 1 : .6; lift = lerp(lift, 1.0 * mine * slam, w) + (-.25 - lift) * h; yaw = lerp(yaw, -f.sd * 1.1 + face * .4, on * mine); }
         if (a.kind === 'whirl') { lift = lerp(lift, .12, on); yaw = lerp(yaw, f.base * .8, on); }
         f.p.rotation.set(0, lerp(-f.sd * 2.6, yaw, up), lerp(-.4, lift, up));
       });
@@ -973,9 +987,9 @@
   builders.spiralking = (K, group) => {
     const { T, bag, pivot, rock, box, cyl, cone, orb, rnd } = K;
     const CREAM = '#f4ead6', RUST = '#b3432a', RUST2 = '#8f2f22', HOOD = '#c8763a', FLESH = '#f0c9a0';
-    const root = pivot(group), rise = common(K, root, -.74, 0), hitter = striker(), body = pivot(root), lean = pivot(body), fx = effects(K, group, { color: '#8fe8ff', r: 1.4, beam: '#bff4ff' }); lean.rotation.x = -.92;
+    const root = pivot(group), rise = common(K, root, -.74, 0), hitter = striker(), body = pivot(root), lean = pivot(body), fx = effects(K, group, { color: '#8fe8ff', r: 1.4, beam: '#bff4ff', rage: '#ff5a2a' }); lean.rotation.x = -.92;
     const eyeMat = K.glow('#ffe9a8'), crysMat = K.glow('#8fe8ff'), crackMat = K.glow('#ff9a5a'), spitMat = K.glow('#d8a8ff');
-    const A = .05, B = .175, THMAX = 14.45, END = -.9, TH0 = END - THMAX, shell = pivot(lean, -.16, .36, 0), sb = bag(), cb = bag(), gb = bag(), kb = bag();
+    const A = .05, B = .175, THMAX = 14.45, END = -.9, TH0 = END - THMAX, shell = pivot(lean, -.16, .36, 0), sb = bag(), cb = bag(), gb = bag(), kb = bag(), drop = K.shed(), crown = drop.add(pivot(shell), 2, -.5, .9, .5, 2), plate = drop.add(pivot(shell, -.12, .1, .2), 3, -.3, .6, 1.0, 2.4), cb2 = bag(), gb2 = bag(), pb = bag(), hb3 = bag();
     const NS = 50, NF = 9, pos = [], idx = [];
     for (let i = 0; i <= NS; i++) { const th = i / NS * THMAX, rc = A * Math.exp(B * th), rt = rc * .52, ang = TH0 + th; for (let j = 0; j <= NF; j++) { const p = j / NF * TAU, rr = rc + rt * Math.cos(p); pos.push(Math.cos(ang) * rr, Math.sin(ang) * rr, Math.sin(p) * rt * 1.05); } }
     for (let i = 0; i < NS; i++) for (let j = 0; j < NF; j++) { const a = i * (NF + 1) + j, b = a + NF + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -987,10 +1001,13 @@
     }, 0, 0, 0, 0, 0, 0, 1, .06);
     sb.add(cyl(.62, .62, .02, 14), '#2a1c1c', Math.cos(END) * .62, Math.sin(END) * .62, 0, 0, 0, END, [.5, 1, .5]);
     const keel = d => { const th = THMAX - d, rc = A * Math.exp(B * th); return [Math.cos(END - d) * rc * 1.5, Math.sin(END - d) * rc * 1.5, END - d, rc]; };
-    for (let k = 0; k < 20; k++) { const p = keel(2.2 + rnd() * 2.9), z = (rnd() - .5) * p[3] * .7, l = .14 + rnd() * .2, lean = p[2] - PI / 2 + (rnd() - .5) * .6; cb.add(cone(.04 + rnd() * .02, l, 5), K.pick(['#5fb8d8', '#7a8ad8', '#4a9ac2']), p[0], p[1], z, (rnd() - .5) * .5, 0, lean); gb.add(cone(.022, l * .6, 5), '#ffffff', p[0] + Math.cos(lean + PI / 2) * l * .42, p[1] + Math.sin(lean + PI / 2) * l * .42, z, 0, 0, lean); }
+    for (let k = 0; k < 20; k++) { const p = keel(2.2 + rnd() * 2.9), z = (rnd() - .5) * p[3] * .7, l = (.2 + rnd() * .3) * (k % 4 ? 1 : 1.7), lean = p[2] - PI / 2 + (rnd() - .5) * .6, far = k % 2 === 0; (far ? cb2 : cb).add(cone(.06 + rnd() * .03, l, 5), K.pick(['#5fb8d8', '#7a8ad8', '#4a9ac2']), p[0], p[1], z, (rnd() - .5) * .5, 0, lean); (far ? gb2 : gb).add(cone(.034, l * .6, 5), '#ffffff', p[0] + Math.cos(lean + PI / 2) * l * .42, p[1] + Math.sin(lean + PI / 2) * l * .42, z, 0, 0, lean); }
     for (let c = 0; c < 10; c++) { const p = keel(1.2 + rnd() * 4.6); for (let k = 0; k < 5; k++) { const r = .02 + rnd() * .025; cb.add(cyl(r * .5, r, r * 1.6, 6), k % 2 ? '#cfc9b0' : '#a9a48e', p[0] * (.9 + rnd() * .08), p[1] * (.9 + rnd() * .08), (rnd() - .5) * p[3] * .9, 0, 0, p[2] - PI / 2); } }
-    for (let k = 0; k < 9; k++) { const d = .6 + k * .55, th = THMAX - d, rc = A * Math.exp(B * th), a = END - d; for (const sd of [1, -1]) kb.add(box(rc * .5, .035, .03), '#ffffff', Math.cos(a) * rc * (1 + .2 * (k % 2)), Math.sin(a) * rc * (1 + .2 * (k % 2)), sd * rc * .47, 0, 0, a + PI / 2 + (k % 2 ? .6 : -.6)); }
-    sb.mesh(shell); cb.mesh(shell); gb.mesh(shell, crysMat); const cracks = kb.mesh(shell, crackMat);
+    for (let k = 0; k < 9; k++) { const d = .6 + k * .55, th = THMAX - d, rc = A * Math.exp(B * th), a = END - d; for (const sd of [1, -1]) kb.add(box(rc * .8, .06, .05), '#ffffff', Math.cos(a) * rc * (1 + .2 * (k % 2)), Math.sin(a) * rc * (1 + .2 * (k % 2)), sd * rc * .47, 0, 0, a + PI / 2 + (k % 2 ? .6 : -.6)); }
+    pb.add(K.dome(.22, .22, .07, 2, 7, f => 1 - f * f), (n, m) => Math.hypot(m.x, m.z) > .13 ? RUST : CREAM, 0, 0, 0, PI / 2, 0, 0).add(cone(.05, .2, 5), '#5fb8d8', .05, .02, .08, PI / 2, 0, 0).add(cone(.04, .15, 5), '#7a8ad8', -.06, -.04, .07, 1.2, 0, .3);
+    hb3.add(cyl(.19, .19, .02, 9), '#ffffff', -.12, .1, .2, PI / 2, 0, 0).add(box(.5, .05, .03), '#ffffff', -.12, .1, .21, 0, 0, .5).add(box(.4, .05, .03), '#ffffff', -.1, .12, .21, 0, 0, -.9).add(box(.3, .05, .03), '#ffffff', -.2, .0, .2, 0, 0, 1.9);
+    sb.mesh(shell); cb.mesh(shell); gb.mesh(shell, crysMat); cb2.mesh(crown); gb2.mesh(crown, crysMat); pb.mesh(plate); const cracks = kb.mesh(shell, crackMat), hole = hb3.mesh(shell, crackMat);
+    const sparks = K.vent(shell, [[-.12, .1, .24], [.1, .3, .2], [-.3, -.1, .2], [.2, -.1, .18]], crackMat, { n: 12, size: .035, rise: .0, spread: .5, speed: .5 });
     // Head under its hood; the cirri are short and only ever reach forward.
     const head = pivot(lean, .23, -.13, 0), hb = bag(), eb = bag(), siphon = pivot(head, .08, -.17, 0), fb = bag(), bk = bag(); head.rotation.z = .3; head.scale.setScalar(1.3);
     hb.add(rock(.2, 4, .1), FLESH, .06, .0, 0, 0, 0, 0, [1.25, .9, 1.15]).add(rock(.24, 2, .1), () => K.pick([HOOD, '#b5602c', '#e09a5a']), .08, .19, 0, 0, 0, -.2, [1.4, .5, 1.3]);
@@ -1002,20 +1019,22 @@
     for (let i = 0; i < 16; i++) { const sp = S.spine(6), fat = i % 4 === 0 ? 1.5 : 1; S.tube(sp, t => (.03 * (1 - t) + .008) * fat, 5, (t, ar, k) => k % 2 ? FLESH : (i % 2 ? HOOD : '#e09a5a')); cirri.push({ sp, an: i / 16 * TAU, len: .07 * fat }); }
     S.build(head);
     const glob = K.motes(group, 3, new T.IcosahedronGeometry(.07, 0), spitMat), tmp = new T.Vector3(), mouth = [0, 0, 0], from = new T.Vector3();
-    let spin = 0;
+    let spin = 0, fury = 0;
     return (dt, s) => {
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.3, 1.3), k = a.kind;
-      let rock = .07 * Math.sin(t * .6), back = 0, splay = 1 + .15 * Math.sin(t * .8), yaw = 0;
-      if (k === 'beam') { rock += .2 * w - .28 * h; back = .06 * w - .3 * h; splay -= .65 * on; yaw = face * .85 * on; }
-      else if (k === 'spit') { rock += .16 * w - .1 * h; splay += 1.7 * w - .5 * h; yaw = face * .7 * on; }
-      else if (k === 'whirl') { rock += .25 * on; } else if (k && a.hit > .01) { rock += .15 * h; }
+      fury += ((ph >= 3 ? 1 : 0) - fury) * Math.min(1, dt * 1.5);
+      // Dying, it rears up out of the water and shakes; every attack rocks the whole shell back, then throws it forward.
+      let rock = .07 * Math.sin(t * .6) + fury * (.3 + .06 * Math.sin(t * 7)), back = 0, splay = 1 + .15 * Math.sin(t * .8) + .9 * fury, yaw = 0, hop = .1 * fury;
+      if (k === 'beam') { rock += .5 * w - .45 * h; back = -.25 * w + .3 * h; splay -= .65 * on; yaw = face * .85 * on; hop += .12 * w; }
+      else if (k === 'spit') { rock += .5 * w - .3 * h; back = -.2 * w + .22 * h; splay += 1.7 * w - .5 * h; yaw = face * .7 * on; hop += .1 * w; }
+      else if (k === 'whirl') { rock += .4 * on; hop += .12 * w - .1 * h; } else if (k) { rock += .45 * w - .4 * h; back = -.22 * w + .3 * h; yaw = face * .6 * on; hop += .14 * w - .08 * h; splay += .8 * w; }
       if (k === 'whirl') spin += dt * (1.5 * w + 12 * h); else spin = wrap(spin) * Math.max(0, 1 - dt * 2.5);
-      body.rotation.set(.04 * Math.sin(t * .5), yaw + spin, rock + (1 - up) * .5); body.position.x = back;
+      body.rotation.set(.04 * Math.sin(t * .5), yaw + spin, rock + (1 - up) * .5); body.position.set(Math.cos(a.yaw) * back, hop, Math.sin(a.yaw) * back); drop.update(dt, ph); hole.visible = ph >= 3; sparks(t, up * (ph >= 3 ? 1 : ph === 2 ? .4 : 0));
       siphon.rotation.z = -.2 + .3 * on; siphon.rotation.y = .2 * Math.sin(t * .7) * (1 - on);
       for (const c of cirri) S.fk(c.sp, .2, -.05 + Math.cos(c.an) * .08, Math.sin(c.an) * .11, Math.sin(c.an) * .42 * splay, Math.cos(c.an) * .38 * splay - .14, c.len, (j, tt) => [.07 * Math.sin(t * 1.4 + c.an * 3 + j * .8), -.06 + .05 * Math.sin(t + c.an * 2) + (splay - 1) * .08]);
       S.update();
       const pulse = up * (.55 + .25 * Math.sin(t * 2.2) + .6 * on + .3 * mad);
-      K.tint(crysMat, .45 * pulse + .1, .9 * pulse + .08, pulse + .1); K.tint(eyeMat, 1, lerp(.9, .3, mad), lerp(.62, .12, mad)); K.tint(crackMat, 1, .5 + .2 * Math.sin(t * 5), .25); K.tint(spitMat, .5 + .5 * on, .3 + .4 * on, .6 + .4 * on);
+      K.tint(crysMat, lerp(.45, 1, fury) * pulse + .1, lerp(.9, .45, fury) * pulse + .08, lerp(1, .3, fury) * pulse + .1); K.tint(eyeMat, 1, lerp(.9, .3, mad), lerp(.62, .12, mad)); K.tint(crackMat, 1, .36 + .2 * Math.sin(t * (5 + mad * 8)), .1); K.tint(spitMat, .5 + .5 * on, .3 + .4 * on, .6 + .4 * on);
       cracks.visible = ph >= 2;
       siphon.updateWorldMatrix(true, false); tmp.set(.3, 0, 0); siphon.localToWorld(tmp); group.worldToLocal(tmp); mouth[0] = tmp.x; mouth[1] = tmp.y; mouth[2] = tmp.z;
       const fly = k === 'spit' && a.after >= 0 && a.after < .45; if (fly && a.after < .06) { tmp.set(.25, -.04, 0); head.localToWorld(tmp); group.worldToLocal(tmp); from.copy(tmp); }
@@ -1102,8 +1121,8 @@
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, k = a.kind;
       let rear = (.92 + .12 * mad + .05 * Math.sin(t * .7)) * up, back = -.05, turn = 0, open = Math.max(0, Math.sin(t * .4) * 4 - 3.4) + mad * .3, flare = -.08 - .2 * mad + .06 * Math.sin(t * (1.6 + mad * 6)), sway = (.14 + .12 * mad) * Math.sin(t * (.5 + mad * 1.6)), nod = -.22;
       if (k === 'charge') { rear = lerp(rear, .5, w); back = -.05 - .32 * w; turn = a.yaw * on; open = h; flare += .5 * on; }
-      else if (k === 'beam') { rear += .16 * w - .1 * h; back -= .12 * w - .1 * h; turn = a.yaw * on; open = .5 * w + h; flare -= .3 * on; nod -= .15 * on; sway *= 1 - on; }
-      else if (k === 'ring') { open = .6 * on; flare += .6 * on; } else if (k && a.hit > .01) { rear += .1 * h; open = h; flare -= .3 * h; }
+      else if (k === 'beam') { rear += .36 * w - .2 * h; back -= .3 * w - .26 * h; turn = a.yaw * on; open = .5 * w + h; flare += -.5 * w + .1 * h; nod -= .1 * w + .3 * h; sway *= 1 - on; }
+      else if (k === 'ring') { open = .6 * on; flare += .6 * on; rear += .2 * w; } else if (k) { rear += .34 * w - .3 * h; back -= .28 * w - .3 * h; turn = a.yaw * on; open = .4 * w + h; flare += -.5 * w + .2 * h; nod -= .3 * h; }
       const cs = Math.cos(turn), sn = Math.sin(turn), dx = Math.cos(a.yaw), dz = Math.sin(a.yaw), reach = Math.min(a.dist, 2.3) + .2, ringOn = k === 'ring' ? smooth(on) : 0, lineOn = k === 'charge' ? h : 0, rr = lerp(.82, .46, h);
       for (let i = 0; i < N; i++) {
         const u = i / (N - 1); idle(u, t, rear, back, sway);
@@ -1132,16 +1151,16 @@
   //      that still turns round one red lens, long arms, a searching lamp beam, weed and cable ----
   builders.custodian = (K, group) => {
     const { T, bag, pivot, rock, stone, wedge, box, cyl, cone, orb, rnd } = K;
-    const VERD = ['#3f6f68', '#365e5a', '#4a8076'], RUST = ['#a5532a', '#8a4222', '#b86a3a'], IRON = '#23282b', YEL = '#d9a53a', WEED = ['#4f8a3a', '#3c6e34', '#6aa644'], SHELL = '#cfc9b0';
+    const VERD = ['#2f4f4c', '#273f40', '#3a5f58'], RUST = ['#a5532a', '#8a4222', '#b86a3a'], IRON = '#23282b', YEL = '#d9a53a', WEED = ['#4f8a3a', '#3c6e34', '#6aa644'], SHELL = '#cfc9b0';
     const root = pivot(group), rise = common(K, root, -1.4, 0), hitter = striker(), fx = effects(K, group, { color: '#ff6a5a', r: 1.3, beam: '#ff4a3a', rage: '#ff2a2a' });
     const lensMat = K.glow('#ff3a2a'), coreMat = K.glow('#ffb07a'), boltMat = K.glow('#ffd27a'), haloMat = K.shine('#ff5a3a', .8), lampMat = K.light('#ff6a4a'), smokeMat = K.glow('#2c3033');
-    const metal = () => rnd() < .24 ? K.pick(RUST) : K.pick(VERD), weed = (b, n, at) => { for (let i = 0; i < n; i++) { const l = .1 + rnd() * .26, p = at(i / n); b.add(box(.035, l, .014), K.pick(WEED), p[0], p[1] - l / 2, p[2], 0, rnd() * 3, 0); } };
+    const metal = () => rnd() < .42 ? K.pick(RUST) : K.pick(VERD), weed = (b, n0, at) => { const n = Math.ceil(n0 * .45); for (let i = 0; i < n; i++) { const l = .1 + rnd() * .26, p = at(i / n); b.add(box(.035, l, .014), K.pick(WEED), p[0], p[1] - l / 2, p[2], 0, rnd() * 3, 0); } };
     const crust = (b, n, at) => { for (let c = 0; c < n; c++) { const p = at(); for (let k = 0; k < 5; k++) { const r = .018 + rnd() * .022; b.add(cyl(r * .5, r, r * 1.5, 6), k % 2 ? SHELL : '#a9a48e', p[0] + (rnd() - .5) * .08, p[1] + (rnd() - .5) * .08, p[2] + (rnd() - .5) * .08, p[3] || 0, 0, p[4] || 0); } } };
     const col = bag();
     for (let i = 0; i < 10; i++) { const y = -1.28 + i * .2, r = .37 - i * .014 + (i % 2 ? .035 : 0); col.add(cyl(r * .93, r, .15, 8), metal, (hash(i, 1) - .5) * .03, y, (hash(i, 2) - .5) * .03, 0, i * .4, 0).add(cyl(r * .68, r * .68, .07, 8), IRON, 0, y + .1, 0); if (i % 3 === 1) col.add(cyl(r * 1.02, r * 1.02, .03, 8), YEL, 0, y - .04, 0, 0, i * .4, 0); }
     // A walkway round its waist at the waterline, with a rail and a ladder: men once serviced it.
-    for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; col.add(box(.12, .024, .3), k % 5 ? '#2c4a48' : YEL, Math.cos(a) * .5, .1, Math.sin(a) * .5, 0, -a, 0).add(cyl(.008, .008, .1, 4), IRON, Math.cos(a + .31) * .55, .16, Math.sin(a + .31) * .55).add(wedge(.3, .03, .1, .03, .04), IRON, Math.cos(a) * .4, .04, Math.sin(a) * .4, 0, -a, -.5); }
-    col.add(K.ring(.55, .008, 20), IRON, 0, .21, 0, PI / 2, 0, 0); for (const sd of [1, -1]) col.add(box(.016, .4, .016), IRON, .3, .32, .16 + sd * .04, 0, 0, .12); for (let i = 0; i < 6; i++) col.add(box(.014, .012, .09), YEL, .322 - i * .008, .16 + i * .06, .16);
+    col.add(cyl(.56, .5, .09, 10), IRON, 0, .08, 0).add(cyl(.5, .5, .03, 10), RUST[1], 0, .135, 0); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; col.add(box(.14, .05, .3), YEL, Math.cos(a) * .52, .1, Math.sin(a) * .52, 0, -a, 0); }
+    for (const sd of [1, -1]) col.add(box(.016, .4, .016), IRON, .3, .32, .16 + sd * .04, 0, 0, .12); for (let i = 0; i < 6; i++) col.add(box(.014, .012, .09), YEL, .322 - i * .008, .16 + i * .06, .16);
     col.add(stone(.44, .36, .62, 3, .05), metal, .02, .62, 0).add(box(.2, .13, 1.4), metal, -.02, .86, 0).add(box(.46, .03, .08), YEL, .02, .45, .3).add(box(.46, .03, .08), YEL, .02, .45, -.3);
     for (const sd of [1, -1]) {
       col.add(cyl(.16, .16, .2, 8), metal, -.02, .86, sd * .72, PI / 2, 0, 0).add(cyl(.09, .09, .23, 8), IRON, -.02, .86, sd * .72, PI / 2, 0, 0);
@@ -1158,17 +1177,17 @@
     R.layer(0); plate.add(box(.05, .32, .46), metal, 0, 0, 0).add(box(.054, .03, .47), YEL, 0, .13, 0); R.layer(1); for (let k = 0; k < 5; k++) plate.add(box(.02, .2 - Math.abs(k - 2) * .05, .036), '#ffffff', .03, -.02, (k - 2) * .078);
     R.layer(2); oc.add(rock(.12, 2, .25), '#ffffff', .2, .62, 0).add(box(.05, .035, .3), '#ffffff', -.02, .935, -.2, 0, .4, 0).add(box(.05, .035, .24), '#ffffff', .0, .935, -.46, 0, -.5, 0).add(box(.03, .3, .04), '#ffffff', .245, .6, .26, .3, 0, 0);
     // Head: a hooded casing round one lens, a beacon dome on top that can be seen from above.
-    const head = pivot(root, 0, 1.0, 0), oh = on(R.bone(head)), mask = on(R.bone(drop.add(pivot(head, -.15, .15, 0), 3, -.7, .6, .3, 3))), brain = pivot(head), ob = on(R.bone(brain));
+    const head = pivot(root, 0, 1.0, 0), oh = on(R.bone(head)), hs = head.scale.setScalar(1.3), mask = on(R.bone(drop.add(pivot(head, -.15, .15, 0), 3, -.7, .6, .3, 3))), brain = pivot(head), ob = on(R.bone(brain));
     R.layer(0); oh.add(cyl(.1, .15, .12, 8), IRON, 0, -.02, 0).add(stone(.3, .24, .42, 7, .05), metal, .04, .14, 0).add(wedge(.36, .05, .52, .04, .42), metal, .14, .27, 0, 0, 0, -.1).add(box(.3, .024, .07), YEL, .12, .305, 0).add(K.ring(.135, .04, 10), IRON, .2, .13, 0, 0, PI / 2, 0).add(cyl(.04, .04, .02, 8), IRON, .225, .13, 0, 0, 0, PI / 2);
     oh.add(cyl(.008, .014, .56, 4), IRON, -.1, .54, .13).add(cyl(.008, .012, .36, 4), IRON, -.14, .44, -.1, 0, 0, .15).add(cyl(.05, .01, .03, 6), YEL, -.1, .82, .13).add(box(.04, .12, .1), IRON, .0, .14, .23).add(box(.04, .12, .1), IRON, .0, .14, -.23).add(cyl(.075, .085, .03, 8), IRON, .02, .3, 0);
     weed(oh, 8, t => [-.12 + rnd() * .26, .27, -.2 + t * .4]); crust(oh, 3, () => [-.05 + rnd() * .1, .27, (rnd() - .5) * .3]);
     mask.add(stone(.14, .22, .44, 9, .06), metal, 0, 0, 0).add(box(.12, .03, .3), YEL, 0, .12, 0);
-    R.layer(1); oh.add(cyl(.105, .105, .03, 12), '#ffffff', .205, .13, 0, 0, 0, PI / 2).add(orb(.1, 8, 5), '#ffffff', .02, .32, 0, 0, 0, 0, [1, .8, 1]);
+    R.layer(1); oh.add(cyl(.105, .105, .03, 12), '#ffffff', .205, .13, 0, 0, 0, PI / 2).add(orb(.14, 8, 5), '#ffffff', .02, .33, 0, 0, 0, 0, [1, .8, 1]);
     R.layer(2); ob.add(rock(.09, 2, .25), '#ffffff', -.13, .15, 0).add(box(.2, .03, .04), '#ffffff', .0, .285, .12, 0, .5, 0);
-    R.layer(3); K.halo(oh, .02, .38, 0, .13, 1); K.halo(oh, .25, .13, 0, .08, .7);
+    R.layer(3); K.halo(oh, .02, .42, 0, .16, 1); K.halo(oh, .25, .13, 0, .08, .7);
     // The gallery: a ring walkway round the lamp room. It still turns. Half of it is torn away at the end.
-    const gal = pivot(root, 0, 1.1, 0), og = on(R.bone(gal)), half = on(R.bone(drop.add(pivot(gal), 3, .5, .4, -.8, 1.5)));
-    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, o = k < 6 ? og : half, x = Math.cos(a) * .5, z = Math.sin(a) * .5; R.layer(0); o.add(box(.1, .03, .27), k % 4 === 0 ? YEL : VERD[2], x, 0, z, 0, -a, 0).add(cyl(.008, .008, .09, 4), IRON, Math.cos(a + .26) * .54, .05, Math.sin(a + .26) * .54); if (k % 3 === 0) o.add(box(.44, .02, .03), IRON, x * .55, -.01, z * .55, 0, -a, 0); if (k % 6 === 1) { R.layer(1); o.add(box(.05, .06, .05), '#ffffff', Math.cos(a) * .55, .07, Math.sin(a) * .55); R.layer(3); K.halo(o, Math.cos(a) * .55, .08, Math.sin(a) * .55, .05, .7); } }
+    const gal = pivot(root, 0, 1.16, 0), og = on(R.bone(gal)), half = on(R.bone(drop.add(pivot(gal), 3, .5, .4, -.8, 1.5)));
+    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, o = k < 6 ? og : half, x = Math.cos(a) * .5, z = Math.sin(a) * .5; R.layer(0); const x2 = Math.cos(a) * .62, z2 = Math.sin(a) * .62; o.add(box(.13, .05, .33), k % 2 ? YEL : IRON, x2, 0, z2, 0, -a, 0); if (k % 4 === 0) o.add(box(.34, .03, .04), IRON, x2 * .72, -.01, z2 * .72, 0, -a, 0); if (k % 6 === 1) { R.layer(1); o.add(box(.07, .08, .07), '#ffffff', Math.cos(a) * .66, .07, Math.sin(a) * .66); R.layer(3); K.halo(o, Math.cos(a) * .66, .08, Math.sin(a) * .66, .06, .7); } }
     // Launcher on its back.
     const rack = pivot(root, -.27, .9, 0), rb = on(R.bone(rack)); R.layer(0); rb.add(box(.2, .2, .56), metal, -.06, .06, 0); for (let k = 0; k < 6; k++) rb.add(cyl(.045, .045, .28, 6), IRON, -.06, .24, (k - 2.5) * .088).add(cyl(.03, .03, .02, 6), YEL, -.06, .385, (k - 2.5) * .088);
     // Arms: rods and pistons, plated forearms, three-fingered clamps; a pauldron on each shoulder.
@@ -1195,16 +1214,18 @@
       list += ((ph >= 3 ? 1 : 0) - list) * Math.min(1, dt * 1.5);
       let look = .6 * Math.sin(t * .35), nod = .04 * Math.sin(t * .6) + .2 * list, tilt = .45 + .05 * Math.sin(t * .5), lens = .7 + .2 * Math.sin(t * 1.7);
       if (k === 'beam') { look = lerp(look, face + .18 * Math.sin(Math.max(0, a.after) * 9) * h, on); nod = -.12 * on; lens = 1 + .5 * w * Math.sin(t * 30) ** 2 + h; }
-      else if (k === 'rain') { tilt += .5 * w - .25 * h; nod = .15 * w; look = lerp(look, face * .5, on); }
+      else if (k === 'rain') { tilt += .7 * w - .3 * h; nod = .3 * w; look = lerp(look, face * .5, on); }
       else if (k === 'slam') { look = lerp(look, face, on); } else if (k && a.hit > .01) { nod = .2 * h; }
       const jerk = ph >= 3 ? (Math.sin(t * 7.3) > .82 ? .25 : 0) : 0;
-      root.rotation.set(.16 * list, 0, -.06 * list); head.rotation.set(.2 * list + jerk, look, nod + (s.hurt || 0) * .15); rack.rotation.z = tilt;
+      // It throws the whole tower: back as it gathers, down on the boat as it strikes.
+      const L = k ? -.24 * w + (k === 'rain' ? -.1 : .34) * h : 0, cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
+      root.rotation.set(.26 * list + sy * L, 0, -.1 * list - cy * L); head.rotation.set(.2 * list + jerk, look, nod + (s.hurt || 0) * .15); rack.rotation.z = tilt;
       spinG += dt * (ph >= 2 ? (Math.sin(t * 3.1) > 0 ? 1.4 : .05) : .5) * up; gal.rotation.y = spinG; gal.rotation.z = .1 * list;
       arms.forEach((m, i) => {
         let z = .22 + .05 * Math.sin(t * .6 + i * 2), out = .16, e = .5 + .08 * Math.sin(t * .8 + i);
-        if (k === 'slam' && i === side) { z += 2.6 * w + 1.05 * h; e += -.3 * w - .45 * h; out += .2 * on; }
-        if (ph >= 2 && i === 1 && !(k === 'slam' && i === side)) { z = .04 + .07 * Math.sin(t * 1.4); e = .08; }
-        m.sh.rotation.set(-m.sd * out, lerp(0, face * .5, k === 'slam' && i === side ? on : 0), lerp(.02, z, up)); m.el.rotation.z = lerp(.05, e, up);
+        if (k === 'slam') { const mine = i === side ? 1 : .7; z += (2.7 * w + 1.05 * h) * mine; e += -.3 * w - .45 * h; out += .2 * on; } else if (k === 'rain' || k === 'beam') { out += 1.0 * w + .5 * h; z += .5 * w; e -= .3 * on; } else if (k) { z += 1.6 * w + .7 * h; out += .4 * w; }
+        if (ph >= 2 && i === 1 && !(k === 'slam' && i === side)) { z = .04 + .07 * Math.sin(t * 1.4) + .3 * w; e = .08; out = .16; }
+        m.sh.rotation.set(-m.sd * out, lerp(0, face * .5, k === 'slam' ? on : 0), lerp(.02, z, up)); m.el.rotation.z = lerp(.05, e, up);
       });
       drop.update(dt, ph); core.visible = ph >= 2; brain.visible = ph >= 3; R.update();
       const flick = ph >= 3 ? (Math.sin(t * 23) > -.3 ? 1 : .25) : ph === 2 ? .8 + .2 * Math.sin(t * 11) : 1, lit = smooth(up * 1.6 - .5) * lens * flick;
@@ -1273,14 +1294,14 @@
     return (dt, s) => {
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.3, 1.3), k = a.kind === 'spit' ? 'sweep' : a.kind;
       puffed += ((ph >= 3 ? 1 : 0) - puffed) * Math.min(1, dt * 1.5);
-      const breath = Math.sin(t * (1.2 + mad * 2.2)) * .5 + .5; let sq = 1 + .03 * breath + .05 * puffed, hop = 0, go = 0, puff = .75 + .2 * breath + .35 * puffed * breath, lash = 0, tilt = .02 * Math.sin(t * .7) - .08 * puffed, yaw = 0;
-      if (k === 'slam') { sq -= .2 * w - .1 * h * (1 - h); hop = 4 * h * (1 - h) * .6 + .1 * h; go = h * .62; tilt += .2 * w - .25 * h; yaw = face * on; }
-      else if (k === 'sweep') { lash = h; tilt += .12 * w - .1 * h; yaw = face * .5 * on; puff += .3 * w; }
-      else if (k === 'ring') { puff += 1.3 * w - .4 * h; sq += .08 * w - .1 * h; } else if (k && a.hit > .01) { sq -= .06 * h; }
-      const wide = 1 + (1 - sq) * .6 + .1 * puffed;
-      body.position.set(a.dx * go * .7, hop - (1 - sq) * .2, a.dz * go * .7); body.scale.set(wide, sq, wide); body.rotation.set(0, yaw, tilt);
+      const breath = Math.sin(t * (1.2 + mad * 2.2)) * .5 + .5; let sq = 1 + .03 * breath + .14 * puffed, back = 0, hop = 0, go = 0, puff = .75 + .2 * breath + .35 * puffed * breath, lash = 0, tilt = .02 * Math.sin(t * .7) - .08 * puffed, yaw = 0;
+      if (k === 'slam') { sq -= .34 * w - .1 * h * (1 - h); back = -.14 * w; hop = 4 * h * (1 - h) * .6 + .1 * h; go = h * .62; tilt += .2 * w - .25 * h; yaw = face * on; }
+      else if (k === 'sweep') { lash = h; tilt += .34 * w - .3 * h; yaw = face * .5 * on; puff += 1.0 * w - .3 * h; sq += .1 * w - .14 * h; back = -.16 * w + .2 * h; }
+      else if (k === 'ring') { puff += 1.5 * w - .4 * h; sq += .2 * w - .26 * h; tilt += .16 * w - .1 * h; } else if (k) { puff += 1.0 * w - .3 * h; sq += .14 * w - .2 * h; tilt += .26 * w - .24 * h; back = -.14 * w + .2 * h; yaw = face * .5 * on; }
+      const wide = 1 + Math.max(0, 1 - sq) * .6 + .2 * puffed, cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
+      body.position.set(a.dx * go * .7 + cy * back, hop - Math.max(0, 1 - sq) * .2, a.dz * go * .7 + sy * back); body.scale.set(wide, sq, wide); body.rotation.set(0, yaw, tilt);
       sac.scale.setScalar(Math.max(.3, puff) * up + .3 * (1 - up)); hat.rotation.set(.04 * Math.sin(t * .9), 0, .05 * Math.sin(t * .6) - .2 * w + (s.hurt || 0) * .2);
-      arms.forEach(m => { m.p.rotation.set(0, -m.sd * .55, lerp(-.9, -.45 + .25 * w - .2 * h + .04 * breath, up)); });
+      arms.forEach(m => { m.p.rotation.set(0, -m.sd * .55, lerp(-.9, -.45 + .7 * w - .4 * h + .04 * breath + .25 * puffed, up)); });
       const blink = Math.max(0, Math.sin(t * .43 + 1) * 30 - 29), shut = Math.max(1 - smooth(up * 2 - .7), blink, (s.hurt || 0) * .6) * (1 - .5 * on);
       lids.forEach(l => { l.lid.rotation.set(l.sd * .6, 0, lerp(.75, -.5, shut)); });
       lamps.forEach((p, i) => { p.visible = ph < 3; p.rotation.set(.25 * Math.sin(t * 1.5 + i * 2), 0, .2 * Math.sin(t * 1.1 + i) - tilt); });
@@ -1294,88 +1315,177 @@
     };
   };
 
-  // ---- The Pale Walker: a very tall thin wader on stilts, a small head of many orange eyes ----
+  // ---- The Pale Walker: a tall wader on four stilts, a crown of bone antlers hung with orange lights, a drooping head
+  //      of many eyes, two scythe arms, a ragged veil. It sinks into a wide spider crouch when it is dying ----
   builders.palewalker = (K, group) => {
-    const { T, bag, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
-    const PALE = ['#a9cfe0', '#bfdcea', '#93bdd2'], DEEP = '#6f9fba', PINK = '#f0a08a';
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
+    const PALE = ['#a9cfe0', '#bfdcea', '#93bdd2'], DEEP = '#5f8fae', BONE = '#eef6fa', PINK = '#f0a08a';
     const root = pivot(group), rise = common(K, root, -2.5, 0), hitter = striker(), fx = effects(K, group, { color: '#bfe6ff', mote: '#ffb05a', r: 1.2 });
-    const eyeMat = K.glow('#ff9a3a'), sporeMat = K.glow('#ffb05a');
-    const pale = () => K.pick(PALE), torso = pivot(root, 0, 1.45, 0), tb = bag();
-    tb.add(rock(.26, 2, .1), pale, 0, 0, 0, 0, 0, 0, [1.1, 1.5, .85]).add(wedge(.5, .2, .2, .12, .12), pale, .1, .42, 0, 0, 0, 1.1).add(rock(.1, 4, .2), DEEP, 0, -.3, 0);
-    for (let i = 0; i < 7; i++) tb.add(box(.02, .1 + rnd() * .2, .02), DEEP, -.18 + rnd() * .1, -.2 - rnd() * .2, (rnd() - .5) * .3);
-    tb.mesh(torso);
-    const head = pivot(torso, .32, .78, 0), hb = bag(), eb = bag();
-    hb.add(rock(.16, 6, .1), pale, .04, .04, 0, 0, 0, 0, [1.3, .95, 1]);
-    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .03 + (i % 3) * .035; eb.add(orb(.026 + (i % 2) * .01, 6, 4), '#ffffff', .2 - r * .3, .06 + Math.cos(a) * r, Math.sin(a) * r * 1.3); }
-    const feel = [];
-    for (let i = 0; i < 6; i++) { const p = pivot(head, -.02, .1, (i - 2.5) * .05), b = bag(), l = .22 + (i % 3) * .08; b.add(cyl(.006, .012, l, 4), PALE[1], 0, l / 2, 0).add(wedge(.1, .012, .05, .012, .02), PINK, 0, l + .03, 0, 0, 0, PI / 2); b.mesh(p); feel.push({ p, i }); }
-    hb.mesh(head); eb.mesh(head, eyeMat);
-    // Four stilt legs: thigh out to a knee, then a long shin down into the water, and a splayed foot.
+    const eyeMat = K.glow('#ff9a3a'), crackMat = K.glow('#ff7a2a'), haloMat = K.shine('#ff9a3a', .7), sporeMat = K.glow('#ffb05a');
+    const R = K.rig(root), drop = K.shed(), on = b => { const o = { add: (...g) => { R.add(b, ...g); return o; } }; return o; }, pale = () => K.pick(PALE);
+    const torso = pivot(root, 0, 1.45, 0), ot = on(R.bone(torso));
+    ot.add(rock(.4, 2, .1), pale, 0, 0, 0, 0, 0, 0, [1.2, 1.25, .95]).add(rock(.3, 4, .15), PALE[2], -.2, .34, 0, 0, 0, 0, [1.2, .8, 1.1]).add(rock(.2, 5, .2), DEEP, 0, -.44, 0)
+      .add(K.tube([[.12, .28, 0], [.4, .5, 0], [.62, .44, 0], [.72, .22, 0]], t => .16 - t * .06, 6), pale);
+    for (let i = 0; i < 4; i++) ot.add(box(.5, .05, .8), DEEP, 0, -.26 + i * .16, 0, 0, 0, .1);
+    // Antlers: three trees of bone with a light at every tip. Two of them are broken off in the fight.
+    const stumps = [];
+    const tree = (o, x, z, lean, sc, seed) => {
+      const tips = [], grow = (p, dx, dy, dz, len, r, d) => { const q = [p[0] + dx * len, p[1] + dy * len, p[2] + dz * len], m = [(p[0] + q[0]) / 2 + dz * len * .12, (p[1] + q[1]) / 2 + len * .08, (p[2] + q[2]) / 2 - dx * len * .12]; R.layer(0); o.add(K.tube([p, m, q], t => r * (1 - t * .45), 5), BONE);
+        if (d <= 0) { tips.push(q); return; } for (const s2 of [1, -1]) { const a = s2 * (.6 + .2 * hash(seed, d + s2)); grow(q, dx * Math.cos(a) - dz * Math.sin(a) * .8, dy * .9 + .25, dz * Math.cos(a) + dx * Math.sin(a) * .8 + s2 * .25 * lean, len * .74, r * .66, d - 1); } };
+      grow([x, .3, z], -.2, .95, lean, .46 * sc, .1 * sc, 2);
+      for (const q of tips) { R.layer(1); o.add(orb(.075 * sc, 6, 4), '#ffffff', q[0], q[1] + .03, q[2]); R.layer(3); K.halo(o, q[0], q[1] + .04, q[2], .07 * sc, .8); }
+      R.layer(0);
+    };
+    tree(ot, -.2, 0, 0, 1.3, 1);
+    const tb = pivot(torso, -.06, .34, .22), tc = pivot(torso, -.06, .34, -.22); tree(on(R.bone(drop.add(tb, 2, -.3, .8, .7, 2))), 0, 0, .7, 1.1, 2); tree(on(R.bone(drop.add(tc, 3, -.3, .8, -.7, 2))), 0, 0, -.7, 1.1, 3);
+    const c2 = pivot(torso), c3 = pivot(torso), o2 = on(R.bone(c2)), o3 = on(R.bone(c3));
+    R.layer(2); o2.add(rock(.07, 2, .3), '#ffffff', -.07, .38, .17).add(box(.04, .3, .05), '#ffffff', .2, .1, .2, .3, 0, .2).add(box(.04, .22, .05), '#ffffff', .26, -.1, .12, -.4, 0, 0);
+    o3.add(rock(.07, 3, .3), '#ffffff', -.07, .38, -.17).add(box(.04, .3, .05), '#ffffff', .2, .1, -.2, -.3, 0, .2).add(box(.3, .04, .05), '#ffffff', -.1, .4, 0, 0, .5, 0).add(rock(.1, 4, .3), '#ffffff', .1, 0, -.22);
+    // More eyes open along its neck as it is hurt.
+    R.layer(1); [[.3, .58, .04], [.46, .56, -.04], [.6, .5, .05]].forEach(p => o2.add(orb(.04, 6, 4), '#ffffff', p[0], p[1], p[2])); [[.2, .42, .1], [.38, .6, -.06], [.54, .56, .06], [.08, .36, -.12]].forEach(p => o3.add(orb(.045, 6, 4), '#ffffff', p[0], p[1], p[2]));
+    // Head: small, hung forward, eyes clustered on top where they are seen; a long bill.
+    const head = pivot(torso, .72, .2, 0), oh = on(R.bone(head));
+    R.layer(0); oh.add(rock(.26, 6, .1), pale, .04, .0, 0, 0, 0, 0, [1.3, .9, 1.05]).add(cone(.09, .62, 5), BONE, .4, -.2, 0, 0, 0, -2.1).add(cone(.05, .4, 4), PINK, .34, -.27, 0, 0, 0, -2.3);
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .05 + (i % 3) * .065, sz = .05 + (i % 2) * .024; R.layer(1); oh.add(orb(sz, 6, 4), '#ffffff', .06 + Math.cos(a) * r, .2 - r * .3, Math.sin(a) * r * 1.3); }
+    R.layer(3); K.halo(oh, .06, .28, 0, .14, .9); R.layer(0);
+    const feel = []; for (let i = 0; i < 5; i++) { const p = pivot(head, -.08, .1, (i - 2) * .06), o = on(R.bone(p)), l = .26 + (i % 3) * .1; o.add(cyl(.008, .016, l, 4), PALE[1], 0, l / 2, 0).add(wedge(.12, .014, .06, .014, .02), PINK, 0, l + .04, 0, 0, 0, PI / 2); feel.push({ p, i }); }
+    // The veil: ragged strips hung from its sides that swing as it walks.
+    const veils = [1, -1].map(sd => { const p = pivot(torso, -.05, -.05, sd * .24), o = on(R.bone(p)); for (let i = 0; i < 5; i++) { const l = .5 + rnd() * .5; o.add(box(.09, l, .014), i % 2 ? DEEP : PALE[2], -.2 + i * .1, -l / 2, sd * i * .01, 0, 0, (i - 2) * .05); o.add(cone(.045, .1, 3), i % 2 ? DEEP : PALE[2], -.2 + i * .1 - (i - 2) * .05 * l, -l - .04, sd * i * .01, PI, 0, 0); } return p; });
+    // Four stilt legs: thigh out to a plated knee, then a long shin down into the water, a finned ankle, a splayed foot.
     const legs = [];
     for (let i = 0; i < 4; i++) {
-      const ang = PI / 4 + i * PI / 2, hip = pivot(torso, Math.cos(ang) * .14, -.25, Math.sin(ang) * .12), a = bag(), knee = pivot(hip, 0, -.8, 0), b = bag();
-      a.add(cyl(.035, .055, .8, 5), pale, 0, -.4, 0).add(rock(.065, i, .2), DEEP, 0, -.8, 0);
-      b.add(cyl(.02, .034, 1.45, 5), pale, 0, -.72, 0).add(rock(.04, i + 3, .2), DEEP, 0, -.9, 0); for (let k = 0; k < 3; k++) b.add(wedge(.2, .03, .05, .01, .02), PALE[2], 0, -1.45, 0, 0, k * 2.1, -.5);
-      a.mesh(hip); b.mesh(knee); legs.push({ hip, knee, ang, i });
+      const ang = PI / 4 + i * PI / 2, hip = pivot(torso, Math.cos(ang) * .16, -.2, Math.sin(ang) * .14), knee = pivot(hip, 0, -.8, 0), a = on(R.bone(hip)), b = on(R.bone(knee)), cr = pivot(knee), ocr = on(R.bone(cr));
+      a.add(cyl(.08, .12, .8, 6), pale, 0, -.4, 0).add(box(.2, .07, .2), DEEP, 0, -.3, 0).add(box(.17, .07, .17), DEEP, 0, -.56, 0);
+      b.add(rock(.16, i, .2), DEEP, 0, 0, 0).add(cone(.07, .3, 5), BONE, 0, .2, 0).add(cyl(.045, .085, 1.45, 6), pale, 0, -.72, 0).add(rock(.09, i + 3, .2), DEEP, 0, -.9, 0);
+      for (const s2 of [1, -1]) b.add(wedge(.34, .03, .14, .02, .02), PALE[2], .0, -1.1, s2 * .07, 0, s2 * 1.57, -1.2);
+      for (let k = 0; k < 3; k++) b.add(wedge(.36, .06, .1, .02, .03), PALE[2], 0, -1.45, 0, 0, k * 2.1, -.5);
+      R.layer(2); ocr.add(box(.05, .6, .06), '#ffffff', .07, -.4, 0).add(box(.05, .36, .06), '#ffffff', -.06, -.75, .03, .2, 0, 0).add(rock(.1, i, .3), '#ffffff', 0, .12, 0); R.layer(0);
+      legs.push({ hip, knee, cr, ang, i });
     }
-    const arms = [1, -1].map(sd => { const sh = pivot(torso, .08, .3, sd * .2), a = bag(), el = pivot(sh, 0, -.85, 0), b = bag(); a.add(cyl(.02, .035, .85, 5), pale, 0, -.42, 0); b.add(cyl(.012, .022, 1.0, 5), pale, 0, -.5, 0); for (let k = 0; k < 4; k++) b.add(wedge(.22, .016, .02, .006, .008), DEEP, 0, -1.0, 0, 0, (k - 1.5) * .5, -1.2 + Math.abs(k - 1.5) * .1); a.mesh(sh); b.mesh(el); return { sh, el, sd }; });
-    const spores = K.motes(group, 14, new T.OctahedronGeometry(.04), sporeMat);
+    // Arms that end in scythes.
+    const arms = [1, -1].map(sd => { const sh = pivot(torso, .1, .25, sd * .24), el = pivot(sh, 0, -.85, 0), a = on(R.bone(sh)), b = on(R.bone(el)); a.add(cyl(.045, .07, .85, 5), pale, 0, -.42, 0).add(rock(.1, 2, .2), DEEP, 0, -.85, 0); b.add(cyl(.035, .05, .9, 5), pale, 0, -.45, 0).add(wedge(.95, .05, .26, .02, .03), BONE, .34, -1.02, 0, 0, 0, -.5).add(wedge(.6, .03, .13, .016, .03), PINK, .2, -.94, 0, 0, 0, -.5); return { sh, el, sd }; });
+    R.build([K.flat, eyeMat, crackMat, haloMat]);
+    const spores = K.motes(group, 14, new T.OctahedronGeometry(.05), sporeMat), drift = K.vent(torso, [[-.1, .9, 0], [-.1, .6, .18], [-.3, 1.1, .2], [-.1, .6, -.18], [0, .9, -.3], [.3, .5, 0]], sporeMat, { n: 14, size: .04, rise: .9, spread: .4, speed: .3 });
+    const LA = .8, LB = 1.45; let low = 0;
     return (dt, s) => {
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.5, 1.5), k = a.kind;
+      low += ((ph >= 3 ? 1 : ph === 2 ? .3 : 0) - low) * Math.min(1, dt * 1.5);
       let lead = 0, best = 9; legs.forEach((l, i) => { const d = Math.abs(wrap(l.ang - a.yaw)); if (d < best) { best = d; lead = i; } }); const side = a.dz >= 0 ? 0 : 1;
-      torso.position.y = 1.45 + .04 * Math.sin(t * .7) - (k === 'slam' ? .12 * h : 0) - (k === 'sweep' ? .35 * on : 0); torso.rotation.set(.03 * Math.sin(t * .5), k === 'sweep' ? face * .4 * on : 0, .03 * Math.sin(t * .6) - (k === 'sweep' ? .25 * on : 0) + (k === 'rain' ? .2 * w : 0));
-      legs.forEach((l, i) => { let out = .62 + .03 * Math.sin(t * .7 + i * 1.6), bend = -.5, az = l.ang; if (k === 'slam' && i === lead) { az = lerp(az, a.yaw, on); out += .55 * w + .3 * h; bend += -.9 * w + .25 * h; } if (k === 'sweep') { out += .14 * on; bend -= .1 * on; } l.hip.rotation.set(0, -az, out); l.knee.rotation.z = bend; });
-      arms.forEach((m, i) => { let z = .1 + .06 * Math.sin(t * .8 + i * 2), e = .2, y = 0, out = .08; if (k === 'sweep' && i === side) { z = lerp(z, 1.15, on); e = lerp(e, .12, on); y = lerp(0, -a.yaw + (i ? -1 : 1) * (1.3 * w - 1.0 * h), on); } m.sh.rotation.set(-m.sd * out, y, z); m.el.rotation.z = e; });
-      head.rotation.set(0, lerp(.4 * Math.sin(t * .3), face * .8, on), -.5 + .1 * Math.sin(t * .5) + (k === 'rain' ? .9 * w - .2 * h : 0) - (k === 'slam' ? .3 * on : 0));
-      feel.forEach(f => { f.p.rotation.set((f.i - 2.5) * (.2 + (k === 'rain' ? .25 * on : 0)) + .08 * Math.sin(t * 1.3 + f.i), 0, .5 + .15 * Math.sin(t + f.i) - (k === 'rain' ? .6 * w : 0)); });
-      const e = up * (.7 + .3 * Math.sin(t * 2.6) + .6 * on); K.tint(eyeMat, e, e * lerp(.6, .25, mad), e * lerp(.22, .1, mad));
+      // The whole body commits: it rears up and back for a blow, then throws itself down at the target.
+      const dirx = Math.cos(a.yaw), dirz = Math.sin(a.yaw), pace = clamp(Math.abs(s.pace || 0));
+      const lift = k === 'slam' ? .42 * w - .5 * h : k === 'sweep' ? -.5 * on : k === 'rain' ? .4 * w - .25 * h : k ? .3 * w - .35 * h : 0;
+      const push = k === 'slam' ? -.32 * w + .42 * h : k === 'sweep' ? -.1 * w + .25 * h : k === 'rain' ? -.2 * w + .1 * h : k ? -.22 * w + .3 * h : 0;
+      const ty = 1.45 - .5 * low + .04 * Math.sin(t * .7) + lift, sx = dirx * push, sz = dirz * push, pitch = k === 'slam' ? .38 * w - .5 * h : k === 'rain' ? .42 * w - .3 * h : k === 'sweep' ? -.2 * on : k ? .28 * w - .35 * h : 0;
+      torso.position.set(sx, ty, sz);
+      torso.rotation.set(.03 * Math.sin(t * .5) + .07 * low * Math.sin(t * 2.3) - dirz * pitch * .6, k === 'sweep' ? face * .4 * on + (side ? -1 : 1) * (.9 * w - .8 * h) : k ? face * .4 * on : 0, .03 * Math.sin(t * .6) - .14 * low + dirx * pitch);
+      legs.forEach((l, i) => {
+        // the feet stay where they are: the knees climb past the body as it comes down
+        const cx = Math.cos(l.ang), cz = Math.sin(l.ang), step = Math.max(0, Math.sin(t * (1.0 + 2.4 * pace) + (i % 2 ? PI : 0) + (i > 1 ? 1.2 : 0))) ** 6;
+        let reach = 1.0 + .34 * low - (sx * cx + sz * cz), foot = -.25 + step * (.1 + .3 * pace), az = l.ang;
+        if (k === 'slam' && i === lead) { az = l.ang + wrap(a.yaw - l.ang) * on; reach = lerp(lerp(reach, .75, w), clamp(a.dist - push, 1, 1.95), h); foot = lerp(lerp(foot, 1.7, w), -.3, h); }
+        else if (k && k !== 'sweep' && i === (lead + 2) % 4) { reach += .15 * on; }
+        const H = Math.max(.1, ty - .2 - foot), D = clamp(Math.hypot(reach, H), LB - LA + .03, LA + LB - .02), phi = Math.atan2(reach, H), out = phi + Math.acos(clamp((LA * LA + D * D - LB * LB) / (2 * LA * D), -1, 1));
+        const sig = Math.atan2(D * Math.sin(phi) - LA * Math.sin(out), D * Math.cos(phi) - LA * Math.cos(out));
+        l.hip.rotation.set(0, -az, out); l.knee.rotation.z = sig - out; l.cr.visible = ph >= 3;
+      });
+      arms.forEach((m, i) => {
+        let z = .1 + .06 * Math.sin(t * .8 + i * 2) + .5 * low, e = .2 + .5 * low + .2 * low * Math.sin(t * 5 + i * 3), y = 0, out = .08 + .5 * low;
+        if (k === 'sweep' && i === side) { z = lerp(z, 1.35, on); e = lerp(e, .1, on); y = lerp(0, -a.yaw + (i ? -1 : 1) * (1.7 * w - 1.2 * h), on); out += .5 * w; }
+        else if (k === 'slam' || k === 'rain') { z += 2.3 * w - 1.6 * h; out += .7 * w; e -= .2 * w; } else if (k) { z += 1.2 * w + .6 * h; out += .5 * w; }
+        m.sh.rotation.set(-m.sd * out, y, z); m.el.rotation.z = e;
+      });
+      head.rotation.set(.12 * low * Math.sin(t * 3.1), lerp(.4 * Math.sin(t * .3), face * .8, on), -.3 + .1 * Math.sin(t * .5) + (k === 'rain' ? 1.0 * w - .2 * h : 0) - (k === 'slam' ? .3 * on : 0));
+      feel.forEach(f => { f.p.rotation.set((f.i - 2) * (.22 + (k === 'rain' ? .3 * on : 0)) + .08 * Math.sin(t * 1.3 + f.i), 0, .5 + .15 * Math.sin(t + f.i) - (k === 'rain' ? .6 * w : 0)); });
+      veils.forEach((p, i) => { p.rotation.set((i ? -1 : 1) * (.12 + .1 * Math.sin(t * 1.1 + i)), 0, .12 * Math.sin(t * .9 + i * 2) - torso.rotation.z); });
+      drop.update(dt, ph); c2.visible = ph >= 2; c3.visible = ph >= 3; R.update();
+      const beat = .5 + .5 * Math.sin(t * (2.6 + mad * 7)), e = up * (.7 + .3 * beat + .6 * on); K.tint(eyeMat, Math.max(e, .3), Math.max(e * lerp(.6, .16, mad), .36 * (1 - up)), Math.max(e * lerp(.22, .06, mad), .4 * (1 - up))); K.tint(haloMat, .7 * e, .7 * e * lerp(.6, .2, mad), .14 * e); K.tint(crackMat, 1, .3 + .25 * beat, .06);
+      drift(t, up * (ph >= 3 ? 1 : ph === 2 ? .45 : .15));
       const fly = k === 'rain' && a.after >= -.2 && a.after < 1.1;
       for (let i = 0; i < 14; i++) { const u = fly ? clamp((a.after + .2 - i * .03) / .9) : 0, an = i * 2.4, r = .08 + (i % 5) * .08; if (u > 0 && u < 1) spores.set(i, lerp(.4, a.dx + Math.cos(an) * r, u), lerp(2.4, 0, u * u), lerp(0, a.dz + Math.sin(an) * r, u), 1); else spores.set(i, 0, -9, 0, 0); }
       spores.done(); fx(dt, s, a, up);
     };
   };
 
-  // ---- Frostwing: a leviathan like a living iceberg, with ribbed wings of thin ice ----
+  // ---- Frostwing: a leviathan like a living iceberg. A horned head, a ridge of ice spires with a ship frozen into it,
+  //      two great ribbed wings of thin ice lit by an aurora. The wings shatter and the back splits open as it dies ----
   builders.frostwing = (K, group) => {
-    const { T, bag, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
-    const ICE = ['#dff1fa', '#c4e2f2', '#a9d2ea', '#f4fbff'], DEEP = '#6fa6c8', SHADE = '#4f84a8';
-    const root = pivot(group), rise = common(K, root, -.3, .02), hitter = striker(), body = pivot(root), fx = effects(K, group, { color: '#bfeaff', r: 1.5, beam: '#dff6ff' });
-    const eyeMat = K.glow('#7ae0ff'), veinMat = K.glow('#9fe8ff'), shardMat = K.glow('#e6f8ff');
-    const film = K.solid(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .62, side: T.DoubleSide, depthWrite: false }));
-    const ice = () => K.pick(ICE), bb = bag();
-    bb.add(rock(.42, 2, .1, 2), (n, m) => n.y < -.2 ? DEEP : ice(), -.1, -.06, 0, 0, 0, 0, [2.0, .62, .9]).add(wedge(.7, .34, .5, .08, .1), ice, -1.05, -.04, 0, 0, PI, 0);
-    for (let i = 0; i < 13; i++) { const x = .55 - i * .12, hgt = .14 + .26 * Math.sin(i / 12 * PI) * (.6 + rnd() * .6); bb.add(cone(.1 + rnd() * .05, hgt, 5), ice, x, .16 + hgt * .4, (rnd() - .5) * .22, (rnd() - .5) * .4, rnd() * 3, (rnd() - .5) * .4); if (i % 2) bb.add(rock(.09, i, .3), ICE[3], x, .2, (rnd() - .5) * .5, 0, 0, 0, [1, .5, 1]); }
-    for (let k = 0; k < 5; k++) bb.add(wedge(.5, .02, .22, .01, .04), K.pick([ICE[1], ICE[2]]), -1.5, .0, 0, 0, PI + (k - 2) * .34, (k % 2 ? .1 : -.06));
-    bb.mesh(body);
-    const neck = pivot(body, .6, .02, 0), hb = bag(), eb = bag(), jaw = pivot(neck, .45, -.06, 0), jb = bag();
-    hb.add(wedge(.56, .3, .4, .22, .26), ice, .24, 0, 0).add(wedge(.5, .2, .28, .06, .08), ice, .72, .0, 0).add(wedge(.2, .04, .3, .03, .2), DEEP, .5, .11, 0, 0, 0, -.1);
-    for (let i = 0; i < 6; i++) hb.add(rock(.05 - i * .003, i, .2), ICE[3], .82 - i * .1, .1 + i * .012, 0, 0, 0, 0, [1, 1.1, 1]);
-    for (const sd of [1, -1]) { eb.add(orb(.04, 6, 4), '#ffffff', .52, .06, sd * .15, 0, 0, 0, [1.4, .7, .6]); for (let q = 0; q < 4; q++) hb.add(cone(.014, .05, 4), ICE[3], .58 + q * .09, -.07, sd * (.1 - q * .018), PI, 0, 0); }
-    jb.add(wedge(.5, .06, .24, .03, .07), DEEP, .26, 0, 0); hb.mesh(neck); eb.mesh(neck, eyeMat); jb.mesh(jaw);
-    // Wings: ribs fanned from a shoulder with thin ice between them.
-    const wing = sd => {
-      const p = pivot(body, .12, .1, sd * .24), rb = bag(), fb = bag(), vb = bag(), tips = [], n = 7;
-      for (let i = 0; i < n; i++) { const an = -.35 + i * .42, l = 1.15 + .35 * Math.sin(i / (n - 1) * PI) - i * .05, cx = Math.cos(an), cz = sd * Math.sin(an); tips.push([cx * l, 0, cz * l]);
-        rb.add(wedge(l, .06, .07, .012, .012), i % 2 ? ICE[0] : ICE[2], cx * l / 2, 0, cz * l / 2, 0, -sd * an, 0); for (let q = 1; q < 4; q++) rb.add(rock(.035, i * 3 + q, .3), ICE[3], cx * l * q / 4, .02, cz * l * q / 4); vb.add(box(l * .8, .012, .014), '#ffffff', cx * l * .45, .034, cz * l * .45, 0, -sd * an, 0); }
-      for (let i = 0; i < n - 1; i++) { const a = tips[i], b = tips[i + 1], g = new T.BufferGeometry(), m = [(a[0] + b[0]) * .42, 0, (a[2] + b[2]) * .42]; g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, a[0], 0, a[2], m[0], -.03, m[2], 0, 0, 0, m[0], -.03, m[2], b[0], 0, b[2]], 3)); fb.add(g, () => K.pick([ICE[1], ICE[2], DEEP]), 0, 0, 0, 0, 0, 0, 1, .12); }
-      rb.mesh(p); fb.mesh(p, film); vb.mesh(p, veinMat); return { p, sd };
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
+    const ICE = ['#dff1fa', '#c4e2f2', '#a9d2ea', '#f4fbff'], DEEP = '#5f9cc4', SHADE = '#3a6c98', WOOD = '#6a4a34';
+    const root = pivot(group), rise = common(K, root, -.34, .02), hitter = striker(), body = pivot(root), fx = effects(K, group, { color: '#b9a4ff', r: 1.5, beam: '#e4d8ff', rage: '#ff3d8a', mote: '#e6f0ff' });
+    const glowMat = K.glow('#b48cff'), crackMat = K.glow('#ff5aa0'), haloMat = K.shine('#b48cff', .7), shardMat = K.glow('#e6f8ff');
+    const film = K.solid(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .76, side: T.DoubleSide, depthWrite: false }));
+    const R = K.rig(root), drop = K.shed(), on = b => { const o = { add: (...g) => { R.add(b, ...g); return o; } }; return o; }, ice = () => K.pick(ICE);
+    const ob = on(R.bone(body));
+    ob.add(rock(.42, 2, .1, 2), n => n.y < -.2 ? DEEP : ice(), -.1, -.06, 0, 0, 0, 0, [2.0, .62, .95]).add(rock(.3, 5, .12), n => n.y < -.1 ? DEEP : ice(), -.75, -.04, 0, 0, 0, 0, [1.6, .6, .8]);
+    for (const sd of [1, -1]) for (let i = 0; i < 5; i++) ob.add(wedge(.3, .05, .16, .03, .1), i % 2 ? SHADE : DEEP, .5 - i * .28, .1, sd * .33, sd * .5, 0, 0);
+    // The ridge: five big spires. Two are knocked off in the fight and leave a lit core behind.
+    const SP = [[.42, .46, .12], [.14, .7, .16], [-.2, .95, .2], [-.52, .62, .15], [-.8, .4, .11]], c2 = pivot(body), c3 = pivot(body), o2 = on(R.bone(c2)), o3 = on(R.bone(c3));
+    SP.forEach((p, i) => {
+      const lost = i === 1 ? 2 : i === 2 ? 3 : 0, sp = pivot(body, p[0], .12, (i % 2 ? -.05 : .05)), o = on(R.bone(lost ? drop.add(sp, lost, -.4, 1.1, i === 1 ? .8 : -.8, 2) : sp));
+      o.add(cone(p[2], p[1], 5), ice, 0, p[1] / 2, 0, 0, i * 1.3, -.12).add(cone(p[2] * .6, p[1] * .6, 4), ICE[3], .1, p[1] * .28, p[2] * .7, .3, 0, -.3).add(cone(p[2] * .55, p[1] * .5, 4), ICE[2], -.08, p[1] * .22, -p[2] * .8, -.35, 0, .2);
+      if (lost) { R.layer(4); (lost === 2 ? o2 : o3).add(rock(p[2] * 1.1, i, .3), '#ffffff', p[0], .2, 0, 0, 0, 0, [1.2, .6, 1.2]); R.layer(3); K.halo(lost === 2 ? o2 : o3, p[0], .26, 0, .07, .8); R.layer(0); }
+    });
+    // The back splits from neck to tail.
+    R.layer(4); for (let i = 0; i < 9; i++) o3.add(box(.2, .03, .07), '#ffffff', .62 - i * .17, .2 - Math.abs(i - 3.5) * .012, (i % 2 ? .07 : -.07) + (i % 3) * .03, 0, (i % 2 ? .7 : -.7), 0); for (let i = 0; i < 4; i++) o2.add(box(.16, .03, .06), '#ffffff', .3 - i * .13, .2, .18 + (i % 2) * .08, 0, (i % 2 ? .8 : -.5), 0); R.layer(0);
+    // A ship caught in the ice, for size.
+    ob.add(box(.36, .07, .11), WOOD, -.36, .2, .3, .3, .4, .25).add(cyl(.012, .012, .3, 4), WOOD, -.36, .34, .28, .3, 0, .25).add(box(.2, .012, .012), WOOD, -.38, .42, .26, .3, .4, .25).add(rock(.1, 7, .3), ICE[3], -.3, .17, .36, 0, 0, 0, [1.6, .6, 1]);
+    // Tail.
+    const tail = pivot(body, -1.15, -.02, 0), otl = on(R.bone(tail));
+    otl.add(wedge(.5, .2, .3, .06, .1), ice, -.2, 0, 0, 0, PI, 0); for (let k = 0; k < 5; k++) otl.add(wedge(.62, .03, .26, .012, .04), K.pick([ICE[1], ICE[2]]), -.68, 0, (k - 2) * .16, 0, PI + (k - 2) * .34, (k % 2 ? .1 : -.06));
+    // Head: a long skull, two swept horns, icicle teeth, lit eyes.
+    const neck = pivot(body, .62, .04, 0), oh = on(R.bone(neck)), jaw = pivot(neck, .42, -.07, 0), oj = on(R.bone(jaw)), maw = pivot(neck), om = on(R.bone(maw));
+    neck.scale.setScalar(1.3); oh.add(wedge(.6, .34, .46, .24, .3), DEEP, .24, 0, 0).add(wedge(.56, .22, .32, .07, .1), ICE[2], .76, .0, 0).add(wedge(.5, .07, .44, .04, .2), SHADE, .5, .14, 0, 0, 0, -.1).add(rock(.2, 3, .12), ICE[1], .0, .1, 0, 0, 0, 0, [1.3, .8, 1.2]);
+    for (let i = 0; i < 5; i++) oh.add(cone(.05 - i * .005, .16 - i * .02, 4), ICE[3], .9 - i * .13, .1 + i * .02, 0, 0, 0, .5);
+    for (const sd of [1, -1]) {
+      oh.add(cone(.085, .7, 5), ICE[3], -.04, .3, sd * .32, sd * .55, 0, 1.0).add(cone(.05, .36, 4), ICE[2], .16, .22, sd * .3, sd * .9, 0, .5);
+      for (let q = 0; q < 4; q++) oh.add(cone(.028, .13, 4), ICE[3], .56 + q * .11, -.1, sd * (.13 - q * .024), PI, 0, 0);
+      R.layer(1); oh.add(orb(.08, 6, 4), '#ffffff', .46, .13, sd * .2, 0, 0, 0, [1.6, .7, .8]); R.layer(3); K.halo(oh, .46, .17, sd * .21, .08, 1); R.layer(0);
+      for (let q = 0; q < 3; q++) oj.add(cone(.024, .1, 4), ICE[3], .2 + q * .12, .05, sd * (.1 - q * .02));
+    }
+    oj.add(wedge(.56, .07, .28, .03, .08), DEEP, .28, 0, 0); R.layer(1); om.add(orb(.09, 6, 4), '#ffffff', .62, -.04, 0, 0, 0, 0, [1.8, .6, 1]); R.layer(3); K.halo(om, .7, -.02, 0, .12, 1); R.layer(0);
+    // Wings: six ribs fanned from a shoulder, thin ice between them in two rows so the outer row can break away first.
+    const wing = (sd, wi) => {
+      const p = pivot(body, .12, .12, sd * .3), o = on(R.bone(p)), inner = pivot(p), outer = pivot(p), oi = on(R.bone(drop.add(inner, wi ? 3 : 9, -.2, .9, sd * .9, 1.4))), oo = on(R.bone(drop.add(outer, wi ? 2 : 3, .1, 1.1, sd * 1.2, 1.6))), n = 6, tips = [], mids = [], tin = [], tout = [];
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1), an = .2 + f * 2.15, l = 1.02 + .46 * Math.sin(f * PI) - f * .12, cx = Math.cos(an), cz = sd * Math.sin(an), up = .1 * Math.sin(f * PI);
+        tips.push([cx * l, up, cz * l]); mids.push([cx * l * .52, up * .5, cz * l * .52]);
+        o.add(wedge(l, .09, .1, .025, .03), i % 2 ? ICE[0] : ICE[2], cx * l / 2, up / 2, cz * l / 2, 0, -sd * an, 0).add(cone(.045, .22, 4), ICE[3], cx * (l + .08), up, cz * (l + .08), 0, -sd * an, -PI / 2).add(rock(.07, i, .3), ICE[3], cx * l * .5, up * .5 + .03, cz * l * .5);
+        R.layer(1); o.add(box(l * .84, .016, .03), '#ffffff', cx * l * .46, up / 2 + .052, cz * l * .46, 0, -sd * an, 0); R.layer(0);
+      }
+      for (let i = 0; i < n - 1; i++) { const a = tips[i], b = tips[i + 1], ma = mids[i], mb = mids[i + 1], sag = [(a[0] + b[0]) * .46, -.02, (a[2] + b[2]) * .46]; tin.push([[0, 0, 0], ma, mb]); tout.push([ma, a, sag], [ma, sag, mb], [mb, sag, b]); }
+      R.layer(2); oi.add(K.sheet(tin, true), () => K.pick([ICE[1], ICE[2], DEEP]), 0, 0, 0, 0, 0, 0, 1, .1); oo.add(K.sheet(tout, true), () => K.pick([ICE[0], ICE[1], ICE[2]]), 0, 0, 0, 0, 0, 0, 1, .1); R.layer(0);
+      return { p, sd };
     };
-    const wings = [wing(1), wing(-1)], shards = K.motes(group, 12, new T.ConeGeometry(.035, .16, 4), shardMat), tmp = new T.Vector3(), mouth = [0, 0, 0];
+    const wings = [wing(1, 0), wing(-1, 1)];
+    R.build([K.flat, glowMat, film, haloMat, crackMat]);
+    const shards = K.motes(group, 12, new T.ConeGeometry(.045, .22, 4), shardMat), ringOf = K.motes(group, 10, new T.OctahedronGeometry(.07), shardMat), tmp = new T.Vector3(), mouth = [0, 0, 0];
+    const mist = K.vent(body, [[.14, .3, 0], [-.2, .3, 0], [.4, .2, .1], [-.5, .25, -.1]], shardMat, { n: 12, size: .035, rise: .8, spread: .3, speed: .4 });
+    let rage = 0;
     return (dt, s) => {
       const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.2, 1.2), k = a.kind;
-      let lift = .5 + .16 * Math.sin(t * 1.1), sweep = 0, surge = 0, nod = .2 + .05 * Math.sin(t * .6), open = .06, tilt = .02 * Math.sin(t * .7);
-      if (k === 'charge') { lift += .5 * w - .5 * h; sweep = .3 * w + .9 * h; surge = -.16 * w + .5 * h; nod -= .2 * on; tilt += .08 * w - .1 * h; open = .5 * h; }
-      else if (k === 'beam') { nod += .35 * w - .1 * h; open = .3 * w + .8 * h; lift += .25 * on; surge = -.12 * h; }
-      else if (k === 'rain') { lift += .75 * w - .9 * h; tilt += .1 * w; } else if (k && a.hit > .01) { lift += .3 * h; }
-      const yaw = k === 'charge' || k === 'beam' ? face * on : 0;
-      body.position.set(Math.cos(a.yaw) * surge * (k === 'charge' ? 1 : 0) + (k === 'beam' ? surge : 0), 0, Math.sin(a.yaw) * surge * (k === 'charge' ? 1 : 0)); body.rotation.set(0, yaw, tilt);
+      rage += ((ph >= 3 ? 1 : 0) - rage) * Math.min(1, dt * 1.5);
+      let lift = .42 + .16 * Math.sin(t * (1.1 + rage * 2.5)) + .4 * rage, sweep = -.25 * rage, surge = 0, nod = .2 + .05 * Math.sin(t * .6) + .3 * rage, open = .06 + .25 * rage * (.5 + .5 * Math.sin(t * 3.3)), tilt = .02 * Math.sin(t * .7) + .1 * rage, heave = 0;
+      // Every attack is thrown with the whole animal: it draws back and rears, then drives forward.
+      if (k === 'charge') { lift += .75 * w - .7 * h; sweep = -.5 * w + 1.0 * h; surge = -.34 * w + .7 * h; nod += -.35 * w - .3 * h; tilt += .22 * w - .16 * h; open = .2 * w + .7 * h; heave = .12 * w; }
+      else if (k === 'beam') { nod += .75 * w - .4 * h; open = .45 * w + .95 * h; lift += .5 * w + .2 * h; surge = -.2 * w - .12 * h; tilt += .2 * w - .06 * h; sweep = -.3 * w; }
+      else if (k === 'rain') { lift += 1.0 * w - 1.0 * h; tilt += .26 * w - .1 * h; nod += .5 * w; open = .5 * w; heave = .16 * w - .08 * h; }
+      else if (k) { lift += .7 * w - .8 * h; tilt += .18 * w - .12 * h; nod += .3 * w - .2 * h; open = .4 * on; heave = .1 * w - .06 * h; surge = -.12 * w + .16 * h; }
+      const yaw = k === 'charge' || k === 'beam' ? face * on : k ? face * .5 * on : 0, cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
+      body.position.set(cy * surge, heave + .03 * rage, sy * surge); body.rotation.set(.05 * rage * Math.sin(t * 2.7), yaw, tilt);
       wings.forEach(m => { m.p.rotation.set(-m.sd * lerp(-.06, lift, up), m.sd * (sweep + (1 - up) * .7), 0); });
-      neck.rotation.set(0, lerp(.2 * Math.sin(t * .4), 0, on), lerp(-.15, nod, up)); jaw.rotation.z = -open;
-      const g = up * (.5 + .3 * Math.sin(t * 2.1) + .7 * on + .4 * mad); K.tint(veinMat, .5 * g, .88 * g, g); K.tint(eyeMat, lerp(.48, 1, mad), lerp(.88, .4, mad), lerp(1, .5, mad));
+      tail.rotation.set(0, .3 * Math.sin(t * (.8 + rage * 1.5)) + (k === 'charge' ? .5 * Math.sin(t * 14) * h : 0), -.1 - tilt * .8);
+      neck.rotation.set(0, lerp(.2 * Math.sin(t * .4), 0, on), lerp(-.15, nod, up)); jaw.rotation.z = -open; maw.visible = open > .3;
+      drop.update(dt, ph); c2.visible = ph >= 2; c3.visible = ph >= 3; R.update();
+      const beat = .5 + .5 * Math.sin(t * (2.1 + mad * 8)), g = Math.max(.16, up * (.55 + .3 * beat + .7 * on + .3 * mad));
+      K.tint(glowMat, g * lerp(.62, 1, mad), g * lerp(.5, .2, mad), g * lerp(1, .5, mad)); K.tint(haloMat, .7 * g * lerp(.62, 1, mad), .7 * g * lerp(.5, .2, mad), .7 * g * lerp(1, .5, mad)); K.tint(crackMat, 1, .3 + .3 * beat, .55 + .2 * beat);
       neck.updateWorldMatrix(true, false); tmp.set(.95, -.03, 0); neck.localToWorld(tmp); group.worldToLocal(tmp); mouth[0] = tmp.x; mouth[1] = tmp.y; mouth[2] = tmp.z;
       const fly = k === 'rain' && a.after >= 0 && a.after < 1.0;
-      for (let i = 0; i < 12; i++) { const u = fly ? clamp((a.after - i * .04) / .5) : 0, an = i * 2.4, r = .08 + (i % 4) * .1; if (u > 0 && u < 1) shards.set(i, a.dx + Math.cos(an) * r, lerp(1.6, 0, u), a.dz + Math.sin(an) * r, 1.2); else shards.set(i, 0, -9, 0, 0); }
-      shards.done(); fx(dt, s, a, up, { mouth, beamW: .16 });
+      for (let i = 0; i < 12; i++) { const u = fly ? clamp((a.after - i * .04) / .5) : 0, an = i * 2.4, r = .08 + (i % 4) * .1; if (u > 0 && u < 1) shards.set(i, a.dx + Math.cos(an) * r, lerp(1.6, 0, u), a.dz + Math.sin(an) * r, 1.3); else shards.set(i, 0, -9, 0, 0); }
+      shards.done();
+      // Broken ice keeps circling it once the first wing has gone.
+      const cnt = ph >= 3 ? 10 : ph === 2 ? 5 : 0; for (let i = 0; i < 10; i++) { const an = i * TAU / 10 + t * (.5 + mad), r = 1.25 + .12 * Math.sin(t * 1.3 + i * 2); if (i < cnt) ringOf.set(i, Math.cos(an) * r, .45 + .2 * Math.sin(t * 1.7 + i), Math.sin(an) * r, up * (.8 + .5 * hash(i, 2))); else ringOf.set(i, 0, -9, 0, 0); }
+      ringOf.done(); mist(t, up * (ph >= 3 ? 1 : ph === 2 ? .5 : 0));
+      fx(dt, s, a, up, { mouth, beamW: .16 });
     };
   };
 
