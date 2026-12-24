@@ -336,13 +336,13 @@
     const hail = !quiet && !state.boss ? state.hail : null;
     hailCard.classList.toggle('off', !hail);
     if (hail) {
-      const key = [hail.id, hail.npc, hail.text, JSON.stringify(hail.cost), JSON.stringify(hail.gives)].join('|');
+      const key = [hail.id, hail.npc, hail.text, JSON.stringify(hail.cost), JSON.stringify(hail.gives), hail.can].join('|');
       if (key !== hailKey) {
         hailKey = key;
         const [tint, glyph] = FOLK[hail.npc] || FOLK.castaway, cost = price(hail.cost), gives = price(hail.gives);
         hailCard.innerHTML = '<div class="who" style="color:' + tint + '"><svg viewBox="0 0 40 40">' + glyph + '</svg></div><div><div class="name">' + (hail.name || '') + '</div><div class="say">' + (hail.text || '') + '</div>'
           + (cost || gives ? '<div class="deal">' + cost + (cost && gives ? '<span class="to">&rarr;</span>' : '') + '<span class="get">' + gives + '</span></div>' : '') + '</div>'
-          + '<div class="keys"><span><kbd>E</kbd>' + (cost ? 'Deal' : 'Greet') + '</span><span><kbd>N</kbd>Sail on</span></div>';
+          + '<div class="keys"><span' + (hail.can === false ? ' style="opacity:.45"' : '') + '><kbd>E</kbd>' + (hail.can === false ? 'Cannot pay' : cost ? 'Deal' : 'Greet') + '</span><span><kbd>N</kbd>Sail on</span></div>';
       }
     } else hailKey = '';
     // The dash: a ring that fills as the arms come back. Shown only while something is fighting, or while it is spent.

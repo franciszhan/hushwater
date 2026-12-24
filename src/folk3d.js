@@ -372,7 +372,7 @@
   // ---- the rival angler: a racing skiff with a peacock's tail of rods ------------------------------------------------------
   function rival(K) {
     const { S, D, G, part, root, on, rnd, mix, aim, span } = K;
-    const [main, pale, accent] = pick(rnd, [['#d8342a', '#f4ead2', '#243a6b'], ['#1f6fd0', '#f6e9c8', '#f2b632'], ['#f0a61e', '#fbf3dc', '#c62f55'], ['#16a085', '#f4ead2', '#e2572c']]);
+    const [main, pale, accent] = pick(rnd, [['#d8342a', '#f4ead2', '#243a6b'], ['#f0a61e', '#fbf3dc', '#c62f55'], ['#e8557a', '#fbf3dc', '#2b2a4a'], ['#f4ead2', '#e2572c', '#243a6b']]);
     const loud = pick(rnd, [['#ff4f9a', '#ffe14a'], ['#ff7a1a', '#3fe0d0'], ['#b45cff', '#ffe14a']]);
     const hair = pick(rnd, ['#22252e', '#7a2e1a', '#ece4cf']), L = 60;
     const half = t => 7.2 * (t < .4 ? lerp(.6, 1, ease(t / .4)) : 1 - Math.pow((t - .4) / .6, 2.4));
@@ -386,17 +386,18 @@
     for (const x of [8, -12]) { S.rod([x, 6.2, -5], [x, 2.6, -17], .65, C.wood, 5); S.box(1.6, 1, 3.4, pale, x, 2.8, -17); }
     // Mast, boom, gaff, and the yard the trophy hangs from.
     S.rod([-2, 3.2, 0], [-5, 46.5, 0], 1.05, C.wood, 6, .55); S.rod([-2.6, 9.6, 0], [-23, 11.6, 0], .6, C.wood, 5, .45); S.rod([-4.8, 43, 0], [-15, 39.2, 0], .5, C.wood, 5);
-    S.rod([-5, 44.6, -1.5], [-4.2, 47.6, 10.5], .5, C.wood, 5, .35); S.orb(1, accent, -5, 47, 0);
+    S.rod([-5, 45.4, 0], [8, 50, 0], .55, C.wood, 5, .35); S.orb(1, accent, -5, 47, 0);
     K.sheet({ c: [[-3, 10.6, 0], [-22.6, 12.4, 0], [-4.9, 42.4, 0], [-14.6, 38.8, 0]], nu: 7, nv: 8, belly: 5.5, flap: .5,
       tone: (u, v) => (u - .4) * (u - .4) * 1.3 + (v - .5) * (v - .5) < .03 ? accent : u > .58 && u < .86 && v > .14 && v < .36 ? mix(pale, '#7a6a4a', .45) : Math.floor(v * 4.99) % 2 ? pale : main });
     // The trophy: a fat fish hung by the tail, turning on its cord.
-    const fish = part().pose(-4.3, 47.2, 9.2), back = pick(rnd, ['#2f6f9a', '#3f8f6a', '#8a5aa8']);
+    const fish = part().pose(7.2, 49.4, 0), back = pick(rnd, ['#2f4f9a', '#7a3fa8', '#3a3f4a']), fin = '#ff8a24';
     on(fish, () => {
-      D.rod([0, 0, 0], [0, -3.4, 0], .3, C.rope, 4);
-      D.tri([0, -3.6, 0], [0, .2, -3], [0, -1.6, 0], '#f08a24'); D.tri([0, -3.6, 0], [0, .2, 3], [0, -1.6, 0], '#f08a24');
-      D.orb(1, (x, y, z) => z > .3 ? back : z < -.35 ? C.bone : '#a9c6cc', 0, -11.2, 0, 1.7, 7.8, 3.9, 1);
-      D.tri([0, -7, 3.2], [0, -13.5, 3.4], [0, -9, 6.6], '#f08a24'); D.tri([0, -10, -3.3], [0, -13, -3.2], [0, -10.6, -5.4], '#f08a24');
-      for (const k of [-1, 1]) { D.orb(.75, C.paper, k * 1.25, -16.2, .6); D.orb(.4, C.ink, k * 1.75, -16.3, .6); D.tri([k * 1.5, -12.6, .4], [k * 1.6, -15.4, -1], [k * 3.4, -12.4, -1.4], '#f08a24'); }
+      D.rod([0, 0, 0], [0, -3.6, 0], .3, C.rope, 4);
+      D.tri([0, -4.4, 0], [4.6, .4, 0], [0, -1.8, 0], fin); D.tri([0, -4.4, 0], [-4.6, .4, 0], [0, -1.8, 0], fin);
+      const rings = [[-3.6, .5, .4], [-6.6, 2.6, 1.3], [-10.5, 4.6, 2.1], [-14.5, 4.4, 2], [-18, 2.9, 1.4], [-20.4, .7, .5]].map(([y, dx, tz]) => [[dx, y, 0], [dx * .45, y, tz], [-dx * .5, y, tz], [-dx, y, 0], [-dx * .5, y, -tz], [dx * .45, y, -tz]]);
+      D.skin(rings, (i, j) => j === 0 || j === 5 ? (i % 2 ? back : mix(back, '#ffffff', .25)) : j === 1 || j === 4 ? '#b9d2d6' : C.bone);
+      D.tri([3.4, -7.4, 0], [4.6, -14, 0], [8.4, -9.4, 0], fin); D.tri([-3.6, -11, 0], [-3.8, -14.6, 0], [-6.6, -11.4, 0], fin);
+      for (const k of [-1, 1]) { D.orb(.8, C.paper, 1, -17.6, k * 1.5); D.orb(.45, C.ink, 1.1, -17.7, k * 2); D.tri([0, -14, k * 2], [.4, -16.2, k * 2.2], [-2.6, -13.2, k * 4], fin); }
     });
     // The rods: seven, fanned out over the stern, each with its float.
     S.box(3.2, 2.6, 10, C.wood, -27.5, 6.8, 0); S.box(3.6, .6, 10.6, accent, -27.5, 8.2, 0);
@@ -416,9 +417,9 @@
     S.rod([-14, 3.2, -4], [-8.5, 16, -5.6], .4, C.wood, 4); S.ring(2.5, .35, 8, C.rope, -7.6, 18, -5.9, 0, .4, .5);
     S.ring(2.2, .7, 8, C.rope, -21, 3.7, -2.6, PI / 2, 0, 0);
     S.rod([-29, 5.6, 4.6], [-29, 13.4, 4.6], .4, C.ink, 4); G.orb(1.5, C.lamp, -29, 14.6, 4.6, 1, 1.2, 1); S.cone(1.7, 1.2, 5, accent, -29, 16.8, 4.6);
-    // Bunting from the masthead to the stem.
-    const run = sag([-5, 46, 0], [41.5, 21.5, 0], 4, 8); S.line(run, .22, C.rope, 3);
-    for (let k = 1; k < 8; k++) { const p = run[k]; K.strip({ a: [p[0] - 1.5, p[1], 0], b: [p[0] + 1.5, p[1], 0], len: 4.6, nv: 2, taper: 1, sway: .7, tone: () => [loud[0], loud[1], pale][k % 3] }); }
+    // Bunting from the masthead down to the outrigger.
+    const run = sag([-5, 46, 0], [13, 3.2, -17], 3, 8); S.line(run, .22, C.rope, 3);
+    for (let k = 1; k < 8; k++) { const p = run[k]; K.strip({ a: [p[0] - .6, p[1] + 1.4, p[2] + .55], b: [p[0] + .6, p[1] - 1.4, p[2] - .55], len: 4.8, nv: 2, taper: 1, sway: .7, tone: () => [loud[0], loud[1], pale][k % 3] }); }
     // The angler: one boot on the stem, a rod planted like a spear, a scarf nobody could miss.
     const fig = K.person({ x: 15, y: 7.5, z: 0, s: 2.35, coat: accent, sleeve: pale, sash: loud[1], glove: C.skin,
       lower(b) {
@@ -433,7 +434,7 @@
       },
       right(b, g, hy) { b.rod([-2.6, hy, 0], [8.6, hy, 0], .3, C.ink, 4, .12); b.cyl(.42, .42, 2.2, 5, '#d9b98a', -1.2, hy, 0, 0, 0, PI / 2); b.orb(.6, loud[0], -.2, hy - .7, 0); },
     });
-    K.flag({ on: fig.torso, a: [-.95, fig.th + .35, .4], b: [-.95, fig.th - .6, .4], len: 21, nu: 8, nv: 2, wave: 1.25, tone: (u, v, i) => i % 2 ? loud[0] : loud[1] });
+    K.flag({ on: fig.torso, a: [-.95, fig.th + .5, .4], b: [-.95, fig.th - 1.1, .4], len: 27, nu: 9, nv: 2, wave: 1.25, taper: .3, tone: (u, v, i) => i % 2 ? loud[0] : loud[1] });
     const tip = [0, 0, 0], end = [0, 0, 0], d3 = [0, 0, 0];
     K.finish({ roll: .05, pitch: .022, bob: .45, heel: .4, radius: 80, tick(e, t) {
       const h = ease(e.hail), joy = e.happy;
@@ -445,7 +446,7 @@
         end[0] = tip[0] - 2.5 - Math.min(9, e.speed * .08); end[1] = .5 + Math.sin(t * 2 + r.ph) * .35; end[2] = tip[2] + Math.sin(r.a) * 2.5;
         span(r.line, tip, end); r.bob.pose(end[0], end[1], end[2], Math.sin(t * 1.7 + r.ph) * .2, 0, -.2 - Math.min(.5, e.speed * .006));
       }
-      fish.pose(-4.3, 47.2, 9.2, Math.sin(t * 1.3) * .09 + e.turn * .3, Math.sin(t * .45) * .9 + joy * Math.sin(t * 6), Math.sin(t * 1.05 + 1) * .07 - Math.min(.3, e.speed * .003));
+      fish.pose(7.2, 49.4, 0, Math.sin(t * 1.3) * .09 + e.turn * .3, Math.sin(t * .45) * .5 + joy * Math.sin(t * 6), Math.sin(t * 1.05 + 1) * .07 - Math.min(.3, e.speed * .003));
       const tw = clamp(wrap(e.face), -2.3, 2.3) * h, pump = Math.sin(t * 8);
       K.act(fig, {
         hop: Math.abs(Math.sin(t * 9)) * 1.4 * joy, twist: tw * .68, look: tw * .32 + (1 - h) * Math.sin(t * .4) * .35, lean: .12 + .05 * Math.sin(t * 1.4), nod: -.1 * h,
@@ -458,7 +459,7 @@
   // ---- the mapmaker: a chart table and a telescope that happen to float, under a paper balloon ---------------------------------
   function mapmaker(K) {
     const { S, D, G, part, on, rnd, mix, span } = K;
-    const hullC = pick(rnd, ['#2f6f73', '#35557e', '#6a4f7a', '#8a4a3a']), ribbon = pick(rnd, ['#d8452f', '#e07a1f', '#c23a6a']), cream = '#efe2bd', robe = pick(rnd, ['#8a5aa8', '#c9772a', '#3f7f8a']);
+    const hullC = pick(rnd, ['#2a3358', '#6a4f7a', '#8a4a3a', '#b8862f']), ribbon = pick(rnd, ['#d8452f', '#e07a1f', '#c23a6a']), cream = '#efe2bd', robe = pick(rnd, ['#e0a030', '#d9763a', '#c9608a']), hood = '#4a2a55';
     const kiteC = [[ribbon, cream], ['#3f9fd0', '#ffe14a']], L = 56, sd = K.seed;
     const half = t => 10.5 * Math.pow(Math.sin(PI * lerp(.14, 1, t)), .55);
     K.hull(S, { L, n: 12, half, keel: 3.2, rail: t => 8.4 + 2.6 * step(.72, 1, t) + 2 * step(.22, 0, t), deck: 5, rakeBow: .5, rakeStern: .15, flare: 1.06,
@@ -511,8 +512,9 @@
     // The balloon: paper gores, a basket of ballast, and a long pennant so the wind can be read from a mile off.
     const balloon = part(), tether = part();
     on(balloon, () => {
-      D.orb(1, (x, y, z) => y > .8 ? C.gold : y < -.82 ? C.timber : Math.abs(y) < .1 ? C.gold : Math.floor((Math.atan2(z, x) / TAU + 1) * 8) % 2 ? cream : ribbon, 0, 0, 0, 9.5, 11, 9.5, 1);
-      D.cyl(3, 1.3, 4, 6, cream, 0, -12, 0); for (const kx of [-1, 1]) for (const kz of [-1, 1]) D.rod([kx * 2.2, -11, kz * 2.2], [kx * 1.6, -17.2, kz * 1.6], .2, C.rope, 3);
+      const rings = [[11.6, .05], [10.2, 4.6], [6.4, 8.4], [1, 10], [-4.4, 8.8], [-8.6, 5.6], [-11.4, 2.9], [-13.6, 1.5]].map(([y, r]) => Array.from({ length: 8 }, (_, j) => [Math.cos(j / 8 * TAU) * r, y, Math.sin(j / 8 * TAU) * r]));
+      D.skin(rings, (i, j) => i === 0 ? C.gold : i === 6 ? C.timber : i === 5 ? cream : j % 2 ? cream : ribbon);
+      for (const kx of [-1, 1]) for (const kz of [-1, 1]) D.rod([kx * 2.2, -11, kz * 2.2], [kx * 1.6, -17.2, kz * 1.6], .2, C.rope, 3);
       D.box(3.8, 2.8, 3.8, C.basket, 0, -18.4, 0); D.box(4.2, .6, 4.2, C.timber, 0, -17, 0); D.orb(.9, C.pale, 2.2, -18.8, 0); D.orb(.9, C.pale, -2.2, -18.8, .4);
     });
     on(tether, () => D.cyl(.2, .2, 1, 3, C.rope, 0, .5, 0));
@@ -538,7 +540,7 @@
       face(b, g, r, cy) {
         for (const k of [-1, 1]) { g.cyl(1.22, 1.22, .3, 8, '#e4f8ff', r * .93, cy + .15, k * 1.22, 0, 0, PI / 2); b.cyl(1.5, 1.5, .28, 8, C.brass, r * .84, cy + .15, k * 1.22, 0, 0, PI / 2); }
         b.box(.3, .35, .6, C.brass, r * .9, cy + .2, 0); b.cone(.45, 1.1, 4, C.tan, r + .25, cy - .55, 0, 0, 0, -PI / 2); b.cone(.8, 1.9, 5, C.bone, r * .62, cy - r * .95, 0, 0, 0, PI);
-        b.cyl(r * 1.06, r * 1.12, 1.5, 7, robe, -.3, cy + .55, 0); b.cone(r * 1.02, 3.6, 6, robe, -.75, cy + r * .6 + 1.5, 0, 0, 0, .36); b.orb(.6, C.gold, -1.55, cy + r * .6 + 3.2, 0);
+        b.cyl(r * 1.06, r * 1.12, 1.5, 7, hood, -.3, cy + .55, 0); b.cone(r * 1.02, 3.6, 6, hood, -.75, cy + r * .6 + 1.5, 0, 0, 0, .36); b.orb(.6, C.gold, -1.55, cy + r * .6 + 3.2, 0);
       },
       right(b, g, hy) { b.rod([0, hy, 0], [.4, hy - 1, 0], .16, C.ink, 3); b.tri([0, hy, 0], [-.8, hy + 2.8, .3], [.7, hy + 2.4, -.3], C.paper); },
       left(b, g, hy) { b.cyl(.6, .6, 4, 5, cream, .3, hy, 0, 0, 0, PI / 2); b.cyl(.68, .68, .7, 5, ribbon, .3, hy, 0, 0, 0, PI / 2); },
@@ -569,10 +571,10 @@
   // ---- the ferryman: a shrine on a barge, poled by someone very tall --------------------------------------------------------
   function ferryman(K) {
     const { S, D, G, part, on, rnd, mix, span } = K;
-    const tiles = pick(rnd, ['#3f6e68', '#4b5a7a', '#5d6b3c', '#6a4a6e']), red = pick(rnd, ['#c8372d', '#d2502a', '#b82f4a']), mantle = pick(rnd, [C.indigo, '#3a2f4a', '#24484a']), bronze = '#a8873e', L = 70;
+    const tiles = pick(rnd, ['#2f3f5a', '#4b5a7a', '#5d6b3c', '#6a4a6e']), red = pick(rnd, ['#c8372d', '#d2502a', '#b82f4a']), mantle = pick(rnd, [C.indigo, '#3a2f4a', '#6e1c1a']), bronze = '#a8873e', L = 70;
     const half = t => 13.5 * (.8 + .2 * Math.sin(PI * t));
-    const H = K.hull(S, { L, n: 12, bunch: .2, half, keel: 1.7, rail: t => 5.2 + 5.5 * Math.pow(step(.84, 1, t), 1.5) + 5.5 * Math.pow(step(.16, 0, t), 1.5), deck: 3.4, rakeBow: 1, rakeStern: 1, rakeFrom: .8, rakeAft: .2, flare: 1.04,
-      cols: { bottom: C.tar, side: C.timber, wale: C.bone, upper: C.timber, cap: red, inner: C.tar, deck: i => i % 2 ? C.deck : C.pale, transom: C.timber } });
+    const H = K.hull(S, { L, n: 12, bunch: .2, half, keel: 1.7, rail: t => 5.2 + 4 * Math.pow(step(.84, 1, t), 1.5) + 4 * Math.pow(step(.16, 0, t), 1.5), deck: 3.4, rakeBow: 1.1, rakeStern: 1.1, rakeFrom: .8, rakeAft: .2, flare: 1.04,
+      cols: { bottom: C.tar, side: C.timber, wale: C.bone, upper: C.timber, cap: red, inner: '#6a4a34', deck: i => i % 2 ? C.deck : C.pale, transom: mix(red, '#000000', .25) } });
     // The shrine: stone steps, four red posts, a tiled roof with turned-up corners, a closed altar that glows at the seams.
     S.box(22, 1.4, 20, C.stone, 8, 4.1, 0); S.box(18, 1.1, 16, mix(C.stone, '#ffffff', .18), 8, 5.3, 0);
     for (const kx of [-1, 1]) for (const kz of [-1, 1]) { S.cyl(1, 1.1, 13, 6, red, 8 + kx * 7, 12.3, kz * 6); S.box(2.6, .8, 2.6, C.gold, 8 + kx * 7, 18.6, kz * 6); S.box(2.8, 1, 2.8, C.tar, 8 + kx * 7, 6.3, kz * 6); }
@@ -648,7 +650,7 @@
   // ---- the tinker: a paddle barge that is one long workbench --------------------------------------------------------------
   function tinker(K) {
     const { S, D, G, part, on, rnd, mix } = K;
-    const coats = ['#a8532c', '#2f7f7a', '#c99a3a', '#7a4a2a', '#8a3a2a'], stripe = pick(rnd, [['#e8b02c', '#f6ecd0'], ['#2f9a8a', '#f6ecd0'], ['#d8452f', '#f6ecd0']]), wheelC = pick(rnd, ['#c8372d', '#d2702a', '#2f7f9a']), beard = pick(rnd, ['#d2691e', '#ece4cf', '#5a4636']), L = 62;
+    const coats = ['#a8532c', '#2f7f7a', '#c99a3a', '#7a4a2a', '#8a3a2a'], stripe = pick(rnd, [['#e8b02c', '#f6ecd0'], ['#2f9a8a', '#f6ecd0'], ['#d8452f', '#f6ecd0']]), wheelC = pick(rnd, ['#c8372d', '#d2702a', '#e8b02c']), beard = pick(rnd, ['#d2691e', '#ece4cf', '#5a4636']), L = 62;
     const plank = Array.from({ length: 40 }, () => pick(rnd, coats));
     const half = t => 15 * Math.pow(Math.sin(PI * lerp(.2, .97, t)), .42);
     K.hull(S, { L, n: 12, bunch: .2, half, keel: 2.6, rail: t => 7.2 + 1.8 * step(.75, 1, t), deck: 4.4, rakeBow: .3, flare: 1.03, waleW: 1.6,
@@ -780,7 +782,7 @@
       const scan = fig.yaw + Math.sin(t * .23) * 1.3;
       K.act(fig, {
         yaw: scan + wrap(e.face - scan) * h, hop: Math.abs(Math.sin(t * 6.4)) * 1.7 * big, lean: .1 * (1 - big) - .06 * big, twist: joy * Math.sin(t * 6) * .4, nod: -.12 * big, tilt: Math.sin(t * 1.1) * .05,
-        R: K.blend([0, 2.5 + .34 * slow, 0, 0, .3 * Math.sin(t * 2.1 + .8)], [0, 2.55 + .42 * fast, 0, 0, .3 * Math.sin(t * 9.5 + .8)], big),
+        R: K.blend([0, 2.95 + .34 * slow, 0, 0, .25 * Math.sin(t * 2.1 + .8)], [0, 2.95 + .42 * fast, 0, 0, .3 * Math.sin(t * 9.5 + .8)], big),
         L: K.blend([1.25, .5, 2.05], [0, 2.5 - .45 * fast, 0, 0, .35 * Math.sin(t * 9.5 + 2)], big),
       });
     } });

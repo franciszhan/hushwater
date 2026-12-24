@@ -1144,6 +1144,8 @@
   const BOSS_HARM = 1.8, CHIEF_HARM = 0.9;
   // How often, by phase, a move is aimed ahead of the boat instead of at it, and the furthest ahead it will aim.
   const LEAD_ODDS = [0.25, 0.6, 0.85], LEAD_MOST = 420;
+  // The dash (`world.dash()`): how long the burst lasts, how many times the boat's speed, and how long until the next.
+  const DASH_SECONDS = 0.35, DASH_SPEED = 2.6, DASH_COOL = 2.4, DASH_KEEL = 0.2;
   // Seconds between the moves of a combo, seconds of rest after the stagger, by phase.
   const COMBO_GAP = [0.5, 0.4, 0.3], COMBO_REST = [1.1, 0.8, 0.5];
   const STAGGER = 2, STAGGER_HURT = 1.5, MERCY = 0.9, BOSS_ARMOR_CAP = 0.4;
@@ -1785,7 +1787,7 @@
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
       // mapmaker has marked, a shrine's blessing, a wager under way and whoever is being carried to a port.
-      foe: null, trial: null, hail: null, wager: null, blessing: null, passenger: null,
+      foe: null, trial: null, hail: null, wager: null, blessing: null, passenger: null, dash: { t: 0, cool: 0, max: DASH_COOL, angle: 0 },
       marks: (Array.isArray(save?.pins) ? save.pins : []).filter((pin) => pin && typeof pin.id === "string" && Number.isFinite(pin.x) && Number.isFinite(pin.y)).slice(0, 12)
         .map((pin) => ({ id: pin.id, kind: String(pin.kind || "lair"), x: pin.x, y: pin.y, name: String(pin.name || "") })),
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
@@ -3749,6 +3751,21 @@
       signal("adrift", state.level >= 4 ? "You wake adrift in water you do not know. The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
 
+    // The dash: a burst of DASH_SECONDS at DASH_SPEED times the boat's speed, along the helm if it is being steered
+    // and along the bow if not. It only moves the boat: a mark that lands on it still lands. Ready again after
+    // DASH_COOL seconds, a fifth of a second sooner for each keel fitted. Not while sinking, wrecked, or with a fish
+    // fighting on the line. `state.dash` = { t (seconds of burst left), cool (seconds until ready), max, angle }.
+    const helm = { x: 0, y: 0, on: false };
+    const dashCooldown = () => Math.max(1.2, DASH_COOL - DASH_KEEL * (state.gear.keel || 0));
+    function dash() {
+      const burst = state.dash, boat = state.boat;
+      if (burst.cool > 0 || burst.t > 0 || state.reel || state.sinking || state.wrecked > 0 || state.spoils) return false;
+      burst.angle = helm.on ? Math.atan2(helm.y, helm.x) : boat.angle;
+      burst.t = DASH_SECONDS;
+      burst.max = burst.cool = dashCooldown();
+      signal("dash", "", { x: boat.x, y: boat.y, angle: burst.angle, seconds: DASH_SECONDS, cool: burst.cool });
+      return true;
+    }
     // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
     let fightSpeed = 100;
     function updateSailing(dt, axes) {
@@ -3765,6 +3782,21 @@
       boat.vx += (speed * dx / norm - boat.vx) * blend;
       boat.vy += (speed * dy / norm - boat.vy) * blend;
       if (magnitude) turn(boat, Math.atan2(dy, dx), dt, 6.2);
+      // The dash (see `dash`): for as long as the burst lasts the hull goes the way it was thrown at DASH_SPEED times
+      // what it can make, whatever the helm says; after that it coasts down like any other way on the boat.
+      helm.x = dx; helm.y = dy; helm.on = magnitude > 0.2;
+      const burst = state.dash;
+      burst.max = dashCooldown();
+      burst.cool = Math.max(0, burst.cool - dt);
+      if (burst.t > 0) {
+        if (state.reel || state.sinking) burst.t = 0;
+        else {
+          burst.t = Math.max(0, burst.t - dt);
+          boat.vx = Math.cos(burst.angle) * speed * DASH_SPEED;
+          boat.vy = Math.sin(burst.angle) * speed * DASH_SPEED;
+          boat.angle = burst.angle;
+        }
+      }
       const line = state.line;
       const target = entities.get(line?.targetId);
       if (line?.phase === "towing" && !state.reel && visible(target)) {
@@ -5111,6 +5143,8 @@
         // The wanderer in hail: no id takes what it offers, "no" waves it off.
         case "hail":
           return hail(id === "no" ? "no" : "yes");
+        case "dash":
+          return dash();
         case "wear": {
           // An owned item's id puts it on; "slot=" takes that slot off.
           const text = String(id ?? "");
@@ -5264,7 +5298,7 @@
     syncRod(false);
     enterSea(false);
     const seaAt = (x, y) => atlas.seaAt(x, y);
-    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, dash, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -5292,7 +5326,7 @@
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
-    rules: { BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+    rules: { DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),
