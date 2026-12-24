@@ -3051,7 +3051,10 @@
         if (globalThis.HushBosses?.has(e.species)) {
           let titan = titans.get(e.id);
           if (!titan) {
-            const body = globalThis.HushBosses.build(T, e.species, Math.abs(Math.round(e.x * 3 + e.y * 7)) % 9973, { material: (m) => aquatic(m) });
+            // A tamed one is a small one of its kind, grown from its own seed and washed in its own colour.
+            const wash = e.pet ? new T.Color().setHSL(((e.seed || 1) % 997) / 997, .5, .74) : null;
+            const body = globalThis.HushBosses.build(T, e.species, e.pet ? (e.seed || 1) % 9973 : Math.abs(Math.round(e.x * 3 + e.y * 7)) % 9973,
+              { material: (m) => { if (wash && m.color && !m.transparent) m.color.multiply(wash); return aquatic(m); } });
             if (body) {
               body.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.blending !== T.AdditiveBlending) o.castShadow = true; });
               scene.add(body.group);
@@ -3061,7 +3064,7 @@
           }
           if (titan) {
             titan.seen = time;
-            const data = speciesInfo()[e.species] || {}, full = e.maxHp || data.hp || e.hp || 1, S = (e.size || 300) * .44;
+            const data = speciesInfo()[e.species] || {}, full = e.maxHp || data.hp || e.hp || 1, S = (e.size || 300) * (e.pet ? .3 : .44);
             titan.awake += ((e.asleep ? 0 : 1) - titan.awake) * (1 - Math.exp(-dt * .9));
             if (e.hp < titan.hp - 1e-6) titan.hurt = 1;
             titan.hp = e.hp; titan.hurt = Math.max(0, titan.hurt - dt * 3);
@@ -3069,7 +3072,7 @@
             titan.heading += swing * (1 - Math.exp(-dt * 4));
             const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - titan.lastX, e.y - titan.lastY) / dt) : 0;
             titan.lastX = e.x; titan.lastY = e.y;
-            const g = titan.body.group, ch = Math.cos(titan.heading), sh = Math.sin(titan.heading), frac = clamp(e.hp / full, 0, 1);
+            const g = titan.body.group, ch = Math.cos(titan.heading), sh = Math.sin(titan.heading), frac = e.pet ? 1 : clamp(e.hp / full, 0, 1);
             g.position.set(e.x, 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
             let attack = null;
             if (e.attack) {

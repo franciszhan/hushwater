@@ -398,6 +398,8 @@
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
+    // C tells the companion what to do next: follow, hunt, guard, stay.
+    if (event.code === 'KeyC' && !event.repeat && !hud.isBlocking() && world.state.companion) { event.preventDefault(); world.interact('order'); }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
       event.preventDefault();
       const {x, y, angle} = world.state.boat;

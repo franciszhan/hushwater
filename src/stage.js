@@ -77,6 +77,25 @@
       #hud-coach svg{width:26px;height:26px}
       @keyframes coachkey{0%,60%,100%{transform:none;background:rgba(244,236,212,.08)}25%{transform:translateY(2px);background:rgba(244,212,112,.5)}}
     `;
+    style.textContent += `
+      #hud-order{position:fixed;left:22px;bottom:142px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:24px;background:rgba(10,22,26,.46);backdrop-filter:blur(3px);border:1px solid rgba(244,220,150,.3);color:#f6ecd2;font:600 12px/1 Georgia,serif;letter-spacing:.08em;transition:opacity .4s,transform .4s}
+      #hud-order.off{opacity:0;transform:translateX(-12px)}
+      #hud-order img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:rgba(244,236,212,.1);border:1px solid rgba(244,220,150,.5)}
+      #hud-order svg{width:20px;height:20px;fill:none;stroke:#f4d470;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
+      #hud-order kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:5px;border:1px solid rgba(244,236,212,.6);border-bottom-width:2px;font:700 10px/1 system-ui,sans-serif;opacity:.8}
+      #hud-order.bump svg{animation:orderpop .5s cubic-bezier(.2,1.6,.4,1)}
+      @keyframes orderpop{from{transform:scale(.3) rotate(-40deg)}to{transform:none}}
+      #spoils .tame{margin:5.6em auto 0;display:flex;align-items:center;justify-content:center;gap:16px;color:#fbf5e4;min-height:74px}
+      #spoils .tame img{width:70px;height:70px;border-radius:50%;border:2px solid rgba(244,220,150,.6);background:rgba(0,0,0,.3)}
+      #spoils .tame a{cursor:pointer;padding:10px 22px;border-radius:26px;border:1px solid rgba(244,220,150,.7);background:rgba(184,48,31,.78);letter-spacing:.16em;text-transform:uppercase;font-size:13px;transition:transform .2s,background .2s}
+      #spoils .tame a:hover{transform:scale(1.06);background:rgba(214,68,45,.92)}
+      #spoils .tame a small{display:block;margin-top:3px;font-size:10px;letter-spacing:.24em;opacity:.8;text-align:center}
+      #spoils .tame .got b{display:block;font-size:20px;letter-spacing:.1em;font-weight:normal}
+      #spoils .tame .got span{display:inline-block;margin:6px 6px 0 0;padding:2px 10px;border-radius:12px;border:1px solid rgba(244,220,150,.45);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+      #spoils .tame .lost{opacity:.7;letter-spacing:.14em;font-style:italic}
+      #spoils .tame.ok img{animation:tamepop .7s cubic-bezier(.2,1.6,.4,1)}#spoils .tame.no img{filter:grayscale(1) brightness(.6)}
+      @keyframes tamepop{from{transform:scale(.4)}to{transform:none}}
+    `;
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = 'stage';
@@ -110,20 +129,57 @@
     <rect x="43" y="52" width="14" height="18" rx="2" fill="#f0cf6a" stroke="#2a1a0c" stroke-width="2"/><circle cx="50" cy="61" r="2.5" fill="#2a1a0c"/>
     <path d="M22 59 V96 M78 59 V96" stroke="#c89a4a" stroke-width="4"/></svg>`;
 
+  // Once a chest is open, the fallen one may be talked round: one try, the odds shown.
+  function tameRow(s) {
+    const t = s.tame;
+    if (!t || s.picked == null) return '';
+    const face = globalThis.HushPortrait?.(s.boss), img = face ? '<img src="' + face + '" alt="">' : '';
+    if (!t.done) return '<div class="tame">' + img + '<a data-tame="1">Tame it<small>' + Math.round(t.chance * 100) + '% · one try</small></a></div>';
+    if (!t.ok || !t.pet) return '<div class="tame no">' + img + '<div class="lost">It would not be talked round.</div></div>';
+    const W = globalThis.HushWorld || {}, pet = t.pet, word = (table, k) => table?.[k]?.name || k;
+    return '<div class="tame ok">' + img + '<div class="got"><b>' + pet.name + ' will come with you</b><span>' + word(W.petStyles, pet.style) + '</span><span>' + word(W.petNatures, pet.nature) + '</span>' +
+      (pet.traits || []).map(k => '<span>' + word(W.petTraits, k) + '</span>').join('') + '</div></div>';
+  }
+  // The companion's standing order, bottom left: who it is, what it is doing, and the key that changes it.
+  const ORDER = {
+    follow: '<svg viewBox="0 0 24 24"><path d="M5 7l6 5-6 5M12 7l6 5-6 5"/></svg>',
+    hunt: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.200" fill="#f4d470"/></svg>',
+    guard: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6Z"/><path d="M12 8v8M8.500 12h7"/></svg>',
+    stay: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v13M5 13c0 4 3 7 7 7s7-3 7-7M8 11h8"/></svg>',
+  };
+  let orderChip = null, orderKey = '';
+  function drawOrder(world, hud) {
+    const state = world.state, who = state.companion, order = state.order;
+    if (!orderChip) { orderChip = document.createElement('div'); orderChip.id = 'hud-order'; orderChip.className = 'off'; document.body.appendChild(orderChip); }
+    const off = !who || !order || hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || root?.classList.contains('on');
+    orderChip.classList.toggle('off', Boolean(off));
+    if (!who || !order) return;
+    const pet = String(who).startsWith('pet:') ? (state.pets || []).find(one => 'pet:' + one.id === who) : null;
+    const poster = pet ? globalThis.HushPortrait?.(pet.boss) : globalThis.HushAssets?.[who];
+    const art = !pet && poster && poster.startsWith('data:image/png') ? (globalThis.HushShot?.('animal:' + who) || poster) : poster;
+    const key = who + '|' + order + '|' + (art ? art.length : 0);
+    if (key === orderKey) return;
+    const changed = orderKey && orderKey.split('|')[1] !== order;
+    orderKey = key;
+    orderChip.innerHTML = (art ? '<img src="' + art + '" alt="">' : '') + (ORDER[order] || ORDER.follow) + '<span>' + (globalThis.HushWorld?.orders?.[order]?.name || order[0].toUpperCase() + order.slice(1)) + '</span><kbd>C</kbd>';
+    if (changed) { orderChip.classList.remove('bump'); void orderChip.offsetWidth; orderChip.classList.add('bump'); }
+  }
+
   // state.spoils = { boss, name, chests: 3, picked: null | index, item: null | { name, slot, rarity, text } }
   function drawSpoils(world) {
     const s = world.state.spoils;
     if (!s) { if (spoils.classList.contains('on')) { spoils.classList.remove('on'); spoils.dataset.key = ''; } return; }
-    const key = s.boss + '|' + (s.picked ?? '-');
+    const key = s.boss + '|' + (s.picked ?? '-') + '|' + (s.tame ? (s.tame.done ? (s.tame.ok ? 'ok' : 'no') : 'ask') : '') + '|' + (globalThis.HushPortrait?.(s.boss) ? 1 : 0);
     if (spoils.dataset.key === key) return;
     spoils.dataset.key = key;
     spoils.classList.add('on');
     const tier = RARE[s.item?.rarity] || RARE.common;
     spoils.innerHTML = `<div><h2>${s.name || 'Spoils'}</h2><p>${s.picked == null ? 'Choose one' : 'Click to go on'}</p><div class="row">${[0, 1, 2].map(i =>
       `<button data-i="${i}" class="${s.picked == null ? '' : s.picked === i ? 'open' : 'shut'}">${chest(s.picked === i ? tier[0] : '#ffe9a8')}${s.picked === i && s.item ?
-        `<div class="prize"><b style="color:${tier[0]}">${tier[1]}${s.item.slot ? ' · ' + s.item.slot : ''}</b>${s.item.name}</div>` : ''}</button>`).join('')}</div></div>`;
+        `<div class="prize"><b style="color:${tier[0]}">${tier[1]}${s.item.slot ? ' · ' + s.item.slot : ''}</b>${s.item.name}</div>` : ''}</button>`).join('')}</div>${tameRow(s)}</div>`;
     spoils.onclick = (e) => {
       const button = e.target.closest('button');
+      if (e.target.closest('[data-tame]')) { world.interact('tame'); return; }
       if (world.state.spoils?.picked == null) { if (button) world.interact('spoil', String(button.dataset.i)); }
       else world.interact('spoil', 'done');
     };
@@ -197,8 +253,10 @@
   function update(world, hud, dt) {
     if (world?.state) {
       const level = world.state.level | 0;
-      if (lastLevel !== null && level > lastLevel && !hud?.isDocked?.()) celebrate(level);
-      lastLevel = level;
+      // Held back while the chests or a name card are up, so the two occasions do not land on each other.
+      const busy = world.state.spoils || root?.classList.contains('on');
+      if (lastLevel !== null && level > lastLevel && !hud?.isDocked?.()) { if (!busy) { celebrate(level); lastLevel = level; } }
+      else lastLevel = level;
       teach(world, hud);
     }
     // The hull picked in the shipwright's list stands at the dock while it is looked at.
@@ -235,6 +293,7 @@
     if (root.classList.contains('on') && (clock > until || hud?.isPaused?.() || hud?.isDocked?.())) root.classList.remove('on');
     drawSpoils(world);
     drawTrack(world, hud);
+    drawOrder(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
