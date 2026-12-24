@@ -1565,6 +1565,72 @@
     const leapMesh = herd(paintGeo([
       [ball(1, 1.7, .55, .28, 0, 0, 0, 7, 5), '#cfe0e6'], [new T.ConeGeometry(.6, 1.1, 3).rotateZ(Math.PI / 2).scale(1, 1, .2).translate(-2.0, 0, 0), '#9fb8c4'], [ball(.5, 1.6, .5, .3, .2, .2, 0), '#f4fbff'],
     ]), LEAPERS, false);
+    // A raft of gulls resting on the water: they lift off when the boat comes, wheel overhead and settle somewhere quieter.
+    const GULLS = 9;
+    const gullBody = herd(paintGeo([
+      [ball(1, 1.5, .62, .62, 0, .35, 0, 7, 5), '#f6f4ee'], [ball(.42, 1, 1, 1, 1.35, .85, 0), '#f6f4ee'], [new T.ConeGeometry(.16, .7, 4).rotateZ(-Math.PI / 2).translate(2.0, .8, 0), '#f0b52c'],
+      [ball(.8, 1.4, .3, .7, -.3, .72, 0), '#b9c2c8'], [new T.ConeGeometry(.42, 1.2, 4).rotateZ(Math.PI / 2).scale(1, .4, 1).translate(-1.9, .45, 0), '#2a2e33'],
+    ]), GULLS);
+    const wingGeo = (() => {
+      const pos = [], col = [], grey = new T.Color('#b9c2c8'), dark = new T.Color('#2a2e33'), put = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); };
+      for (const side of [-1, 1]) {
+        // root, elbow and tip: raised toward the tip, so flipping the height makes one beat.
+        put(.7, 0, side * .3, grey); put(-.7, 0, side * .3, grey); put(.35, .55, side * 2.2, grey);
+        put(-.7, 0, side * .3, grey); put(-.55, .55, side * 2.2, grey); put(.35, .55, side * 2.2, grey);
+        put(.35, .55, side * 2.2, grey); put(-.55, .55, side * 2.2, grey); put(-.35, 1.0, side * 4.0, dark);
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+    })();
+    const gullWings = herd(wingGeo, GULLS, false); gullWings.material.side = T.DoubleSide;
+    const raft = { on: false, wait: 9, x: 0, z: 0, mode: 'sit', t: 0, nx: 0, nz: 0, birds: Array.from({ length: GULLS }, (_, i) => ({ a: i * 2.4, r: 6 + (i * 7 % 5) * 5, yaw: i * 1.3 })) };
+    function keepGulls(state, time, dt) {
+      const b = state.boat;
+      if (!raft.on) {
+        for (let i = 0; i < GULLS; i++) { setLife(gullBody, i, 0, -60, 0, 0, 0, .001); setLife(gullWings, i, 0, -60, 0, 0, 0, .001); }
+        if (time > raft.wait && (state.dread || 0) < .25 && !state.sinking) {
+          raft.wait = time + 3;
+          const a = rnd(time, 21) * 6.283, r = 290 + rnd(23, time) * 130, x = b.x + Math.cos(a) * r, z = b.y + Math.sin(a) * r;
+          if (bedAt(x, z) < -8 && !landAt(state, x, z, 50)) Object.assign(raft, { on: true, x, z, mode: 'sit', t: 0, count: 4 + Math.floor(rnd(time, 4) * 6) });
+        }
+      } else {
+        const d = Math.hypot(raft.x - b.x, raft.z - b.y);
+        if (raft.mode === 'sit' && d < 120) {
+          // Off they go: the new resting place is on the far side of them from the boat.
+          const away = Math.atan2(raft.z - b.y, raft.x - b.x) + (rnd(time, 8) - .5);
+          let nx = raft.x + Math.cos(away) * 260, nz = raft.z + Math.sin(away) * 260;
+          if (bedAt(nx, nz) > -8 || landAt(state, nx, nz, 50)) { nx = raft.x + Math.cos(away + 1.2) * 220; nz = raft.z + Math.sin(away + 1.2) * 220; }
+          Object.assign(raft, { mode: 'fly', t: 0, ox: raft.x, oz: raft.z, nx, nz });
+          ripple(raft.x, raft.z, 30, 1.2, .8);
+        }
+        const flying = raft.mode === 'fly', T_FLY = 9;
+        if (flying) {
+          raft.t += dt;
+          const p = Math.min(1, raft.t / T_FLY), e = p * p * (3 - 2 * p);
+          raft.x = raft.ox + (raft.nx - raft.ox) * e; raft.z = raft.oz + (raft.nz - raft.oz) * e;
+          if (p >= 1) { raft.mode = 'sit'; ripple(raft.x, raft.z, 24, 1.2, .6); }
+        }
+        for (let i = 0; i < GULLS; i++) {
+          const g = raft.birds[i];
+          if (i >= raft.count) { setLife(gullBody, i, 0, -60, 0, 0, 0, .001); setLife(gullWings, i, 0, -60, 0, 0, 0, .001); continue; }
+          if (!flying) {
+            const x = raft.x + Math.cos(g.a) * g.r, z = raft.z + Math.sin(g.a) * g.r, bob = Math.sin(time * 1.6 + i * 1.9) * .18;
+            setLife(gullBody, i, x, .15 + bob, z, g.yaw + Math.sin(time * .3 + i) * .3, 0, 2.5);
+            setLife(gullWings, i, x, 1.1 + bob, z, g.yaw, 0, 2.5, .01, .35);
+          } else {
+            // Each leaves a beat after the one before, climbs in a widening turn, glides, then drops back to the water.
+            const own = Math.max(0, raft.t - i * .16), p = Math.min(1, own / (T_FLY - 1.2)), up = Math.sin(Math.min(1, p * 1.15) * Math.PI) ** .7;
+            const turn = g.a + own * (1.25 - i * .03), wide = g.r + 30 * up + i * 3;
+            const x = raft.x + Math.cos(turn) * wide, z = raft.z + Math.sin(turn) * wide, y = .3 + up * (30 + i * 2.5);
+            const yaw = turn + Math.PI / 2, climb = p < .25 ? .5 : p > .82 ? -.35 : 0, glide = p > .3 && p < .8 ? .35 : 1;
+            setLife(gullBody, i, x, y, z, yaw, climb, 2.5);
+            setLife(gullWings, i, x, y + 1.6, z, yaw, climb, 2.5, 2.5 * (own <= 0 ? .01 : (.25 + .75 * glide) * Math.sin(time * (13 - 5 * (1 - glide)) + i * 1.7) + (1 - glide) * .5), 2.5);
+            g.yaw = yaw;
+          }
+        }
+        if (d > 760 || (state.dread || 0) > .5) { raft.on = false; raft.wait = time + 10 + rnd(time, 6) * 20; }
+      }
+      gullBody.instanceMatrix.needsUpdate = true; gullWings.instanceMatrix.needsUpdate = true;
+    }
     const lifeDummy = new T.Object3D(), FLY_HUES = ['#e8443a', '#3aa6e8', '#2fd0a8', '#f2b93a', '#c86ae8'];
     lifeDummy.rotation.order = 'YZX';
     const setLife = (mesh, i, x, y, z, yaw, pitch, sx, sy = sx, sz = sx) => {
@@ -1693,9 +1759,84 @@
       leapMesh.instanceMatrix.needsUpdate = true;
     }
 
+    // ---- the trial road: three lock gates across the water, a chief behind each, and a line of buoys to the sealed lair ----
+    const trials = new Map();
+    const trialKit = { post: new T.CylinderGeometry(1.6, 2.4, 1, 6).translate(0, .5, 0), beam: new T.BoxGeometry(1, 2.2, 2.6), lamp: new T.OctahedronGeometry(3.2, 0), rag: new T.PlaneGeometry(3.6, 9, 1, 3).translate(0, -4.5, 0),
+      buoy: new T.CylinderGeometry(2.2, 3, 5, 6).translate(0, 1.2, 0), cap: new T.ConeGeometry(1.5, 3, 5).translate(0, 5.2, 0), ring: new T.TorusGeometry(1, .006, 4, 64).rotateX(Math.PI / 2),
+      wood: new T.MeshLambertMaterial({ color: '#5a3d2a' }), red: new T.MeshLambertMaterial({ color: '#c8372a', emissive: '#4a0f08' }), bone: new T.MeshLambertMaterial({ color: '#e9dfc4' }) };
+    function buildTrial(mark) {
+      const group = new T.Group(), gates = [];
+      const points = mark.stages.map(s => [s.x, s.y]).concat(mark.lair ? [[mark.lair.x, mark.lair.y]] : []);
+      mark.stages.forEach((stage, n) => {
+        const gate = new T.Group(), next = points[n + 1] || points[n], back = points[n - 1] || [stage.x * 2 - next[0], stage.y * 2 - next[1]];
+        const along = Math.atan2(next[1] - back[1], next[0] - back[0]), span = 74 + n * 10, tall = 46 + n * 8;
+        // The gate stands across the road on the near side of the stage's water.
+        const reach = (stage.radius || 220) * .8;
+        gate.position.set(stage.x - Math.cos(along) * reach, 0, stage.y - Math.sin(along) * reach);
+        gate.rotation.y = -along;
+        gate.scale.setScalar(1.7);
+        const lampSkin = new T.MeshBasicMaterial({ color: '#ff5a3a' }), cloth = new T.MeshLambertMaterial({ color: '#d8402e', emissive: '#4a120a', side: T.DoubleSide });
+        for (const side of [-1, 1]) {
+          const post = new T.Mesh(trialKit.post, trialKit.wood); post.scale.set(1.2, tall, 1.2); post.position.set(0, -8, side * span / 2); post.rotation.x = side * -.06; post.castShadow = true;
+          const band = new T.Mesh(trialKit.post, trialKit.red); band.scale.set(1.5, 5, 1.5); band.position.set(0, tall * .62, side * span / 2);
+          const lamp = new T.Mesh(trialKit.lamp, lampSkin); lamp.position.set(0, tall - 3, side * (span / 2 + 1)); lamp.scale.y = 1.4;
+          gate.add(post, band, lamp);
+        }
+        const beam = new T.Mesh(trialKit.beam, trialKit.red); beam.scale.set(3.4, 1.3, (span + 22) / 2.6); beam.position.y = tall - 12; beam.castShadow = true;
+        const lintel = new T.Mesh(trialKit.beam, trialKit.wood); lintel.scale.set(2.6, 1, (span + 6) / 2.6); lintel.position.y = tall - 20;
+        gate.add(beam, lintel);
+        // One knotted cord per lock, hung with as many rags as its number; they are cut down when the chief falls.
+        const rags = [];
+        for (let k = 0; k <= n + 2; k++) { const rag = new T.Mesh(trialKit.rag, cloth); rag.position.set(.2, tall - 21, ((k + .5) / (n + 3) - .5) * span * .8); rag.rotation.y = Math.PI / 2; gate.add(rag); rags.push(rag); }
+        const ring = new T.Mesh(trialKit.ring, new T.MeshBasicMaterial({ color: '#ff6a4a', transparent: true, opacity: .5, depthWrite: false }));
+        ring.position.set(stage.x, .9, stage.y); ring.scale.setScalar(stage.radius || 220); ring.renderOrder = 3;
+        group.add(gate, ring); gates.push({ gate, rags, lampSkin, ring, cleared: null });
+      });
+      // The road: buoys a boat's length apart, red-capped, from the first gate to the lair.
+      for (let n = 0; n + 1 < points.length; n++) {
+        const [x0, z0] = points[n], [x1, z1] = points[n + 1], gap = Math.hypot(x1 - x0, z1 - z0), count = Math.max(2, Math.floor(gap / 120));
+        for (let k = 1; k < count; k++) {
+          const t = k / count, side = k % 2 ? 34 : -34, nx = -(z1 - z0) / gap, nz = (x1 - x0) / gap;
+          const buoy = new T.Mesh(trialKit.buoy, trialKit.bone), cap = new T.Mesh(trialKit.cap, trialKit.red);
+          buoy.position.set(x0 + (x1 - x0) * t + nx * side, 0, z0 + (z1 - z0) * t + nz * side); cap.position.copy(buoy.position);
+          group.add(buoy, cap); (group.userData.bob ||= []).push(buoy, cap);
+        }
+      }
+      group.userData.gates = gates;
+      scene.add(group);
+      return group;
+    }
+    function keepTrials(state, time, ax, az) {
+      const live = new Set();
+      for (const mark of state.landmarks || []) {
+        if (mark.kind !== 'gauntlet' || !mark.stages) continue;
+        const near = Math.min(Math.hypot(mark.x - ax, mark.y - az), ...mark.stages.map(s => Math.hypot(s.x - ax, s.y - az)));
+        if (near > 1700) continue;
+        live.add(mark.id);
+        let group = trials.get(mark.id);
+        if (!group) { group = buildTrial(mark); trials.set(mark.id, group); }
+        group.userData.gates.forEach((g, n) => {
+          const done = Boolean(mark.stages[n].cleared), open = n === 0 || Boolean(mark.stages[n - 1].cleared);
+          if (g.cleared !== done) { g.cleared = done; g.rags.forEach(r => { r.visible = !done; }); }
+          g.lampSkin.color.set(done ? '#ffd76a' : open ? '#ff5a3a' : '#7a2a22');
+          g.ring.visible = !done && open;
+          g.ring.material.opacity = .22 + .12 * Math.sin(time * 2.1 + n);
+          g.rags.forEach((r, k) => { r.rotation.x = Math.sin(time * 2.3 + k * 1.3 + n) * .22; });
+        });
+        (group.userData.bob || []).forEach((m, k) => { m.position.y = Math.sin(time * 1.5 + (k >> 1) * .9) * .9; m.rotation.z = Math.sin(time * 1.1 + (k >> 1)) * .08; });
+      }
+      for (const [id, group] of trials) if (!live.has(id)) {
+        scene.remove(group);
+        group.userData.gates.forEach(g => { g.lampSkin.dispose(); g.ring.material.dispose(); g.rags[0]?.material.dispose(); });
+        trials.delete(id);
+      }
+    }
+
     function update(state, speciesInfo, time, dt, ax, az, world) {
       clock = time;
+      keepTrials(state, time, ax, az);
       keepLife(state, time, dt);
+      keepGulls(state, time, dt);
       keepWaters(world, state.boat.x, state.boat.y);
       keepVents(time, dt);
       keepMotes(time, ax, az);

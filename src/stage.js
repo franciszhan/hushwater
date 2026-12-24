@@ -383,7 +383,7 @@
     }
     // A lair comes into sight: its name, once per visit.
     for (const mark of state.landmarks || []) {
-      const place = PLACES[mark.kind];
+      const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'Three locks, three chiefs. What they guard is shut in behind them.'] : PLACES[mark.kind];
       if (!place) continue;
       const d = Math.hypot(mark.x - b.x, mark.y - b.y);
       if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 5.2, true); }

@@ -1903,6 +1903,30 @@
       put(new T.SphereGeometry(1.3, 8, 6), glow, 7.5, 9.4, 35);
       return g;
     }
+    // A chief carries what was left in it by everyone who tried: broken harpoons standing out of its back, each with a rag.
+    // They cut the surface before the animal is seen, and they are how a chief is told from its kin.
+    const chiefKit = { shaft: new T.CylinderGeometry(.0045, .0045, 1, 5).translate(0, .5, 0), rag: new T.PlaneGeometry(.085, .04, 3, 1).translate(.0425, 0, 0), tip: new T.ConeGeometry(.012, .04, 4).translate(0, 1.02, 0),
+      wood: new T.MeshLambertMaterial({ color: '#d8c9a4', emissive: '#5a4c30' }), iron: new T.MeshLambertMaterial({ color: '#30343a' }),
+      rags: { grey: '#c9d2d6', even: '#f4ecd4', amber: '#f2b03a', red: '#ee4a34' } };
+    function dressChief(item, entity) {
+      const crest = new T.Group(), seed = Math.abs(Math.round((entity.baseX ?? entity.x) * 7 + (entity.baseY ?? entity.y) * 13)) % 9973;
+      const cloth = new T.MeshLambertMaterial({ color: chiefKit.rags[entity.threat] || chiefKit.rags.red, side: T.DoubleSide });
+      cloth.emissive = cloth.color.clone().multiplyScalar(.45);
+      const flat = /crab|turtle|ray|star|clam|urchin/.test(item.plan || ''), count = 3 + seed % 3;
+      crest.userData.rags = []; crest.userData.cloth = cloth;
+      for (let k = 0; k < count; k++) {
+        const r1 = randomAt(seed + k * 3.1, k + 1.7), r2 = randomAt(k * 5.3 + 2, seed * .37), tall = .11 + r1 * .1;
+        const spear = new T.Group();
+        spear.position.set(flat ? (r1 - .5) * .34 : -.26 + k / Math.max(1, count - 1) * .44, flat ? .03 : .05, (r2 - .5) * (flat ? .3 : .06));
+        spear.rotation.set((r2 - .5) * .7, r1 * 6.283, (r1 - .5) * .8);
+        const shaft = new T.Mesh(chiefKit.shaft, chiefKit.wood); shaft.scale.y = tall;
+        const rag = new T.Mesh(chiefKit.rag, cloth); rag.position.y = tall * .93;
+        spear.add(shaft, rag);
+        if (k % 2) { const tip = new T.Mesh(chiefKit.tip, chiefKit.iron); tip.scale.y = tall; tip.scale.x = tip.scale.z = 1; spear.add(tip); }
+        crest.add(spear); crest.userData.rags.push(rag);
+      }
+      item.group.add(crest); item.crest = crest;
+    }
     const swimmers = new Map();
     function swimmerFor(entity) {
       let item = swimmers.get(entity.id);
@@ -1919,6 +1943,7 @@
       item = { model, group: model.group, mesh: model.mesh, species: entity.species, habit: habitOf(entity.species), plan: model.plan, stir: 0, puff: 0, depth: 99,
         shiny: Boolean(entity.shiny), bank: 0, nose: 0, y: null };
       swimmers.set(entity.id, item);
+      if (entity.chief) dressChief(item, entity);
       return item;
     }
 
@@ -2546,6 +2571,8 @@
       // The gun kicks, and a hit is felt.
       if (e.type === 'fire') { shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4); heroAct = { pose: 'gun', at: time, life: .45, x: e.toX ?? e.x, y: e.toY ?? e.y }; }
       if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
+      if (e.type === 'npc' && e.ok) for (const craft of raiders.values()) if (craft.userData.folk) craft.userData.happy = 1;
+      if (e.type === 'chief') { shake = Math.max(shake, e.stage === 'wake' ? 5 : 3); }
       if (e.type === 'net' || e.type === 'harpoon') heroAct = { pose: e.type, at: time, life: e.type === 'net' ? .9 : .7, x: e.x, y: e.y };
       if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);
@@ -2837,6 +2864,7 @@
         dread = state.dread ?? 0;
         shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
+        paintUniforms.uBloom.value = .55 + dread * .5;   // a fight glows: what burns on a boss carries further
         // One day lasts nine minutes; a quarter of it is night.
         const hour = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;
         const keys = [[0, 1, 1, 1, 0], [.50, 1, 1, 1, 0], [.60, 1.10, .97, .82, 0], [.67, 1.08, .84, .84, .25], [.72, .96, .92, 1.04, 1], [.90, .96, .92, 1.04, 1], [.95, 1.08, .90, .90, .3], [1, 1, 1, 1, 0]];
@@ -3093,6 +3121,31 @@
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft && e.species === 'merchant') { craft = buildEatery(); scene.add(craft); raiders.set(e.id, craft); }
+          // Wanderers (folk3d.js): the rival angler, the mapmaker, the shrine ferryman, the tinker, the castaway.
+          if (!craft && e.npc && globalThis.HushFolk) {
+            const kind = e.npc === 'angler' ? 'rival' : e.npc;
+            const folk = globalThis.HushFolk.has(kind) ? globalThis.HushFolk.build(T, kind, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7)) % 997, {}) : null;
+            if (folk) {
+              folk.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
+              craft = folk.group; craft.userData.folk = folk; craft.userData.at = [e.x, e.y, e.angle || 0]; craft.userData.happy = 0;
+              scene.add(craft); raiders.set(e.id, craft);
+            }
+          }
+          if (craft?.userData.folk) {
+            const folk = craft.userData.folk, was = craft.userData.at;
+            const speed = dt > 0 ? Math.min(300, Math.hypot(e.x - was[0], e.y - was[1]) / dt) : 0;
+            let swing = (e.angle || 0) - was[2]; swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+            craft.userData.at = [e.x, e.y, e.angle || 0];
+            craft.userData.happy = Math.max(0, craft.userData.happy - dt * .5);
+            const gap = Math.hypot(e.x - b.x, e.y - b.y), toBoat = Math.atan2(b.y - e.y, b.x - e.x);
+            let face = (e.angle || 0) - toBoat; face = Math.atan2(Math.sin(face), Math.cos(face));
+            craft.scale.setScalar(Math.max(.9, (e.size || folk.length) / folk.length));
+            craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
+            craft.rotation.set(0, -(e.angle || 0), 0);
+            folk.update(dt, { time, speed, turn: swing / Math.max(dt, .001), hail: state.hail?.id === e.id ? 1 : clamp(1 - (gap - 150) / 150, 0, .7), faceYaw: face,
+              wind: state.weather?.wind || [.8, .3], happy: craft.userData.happy, night: nightNow });
+            continue;
+          }
           // Pirates sail real ships: a longboat, a war junk, and the black flagship with its lure.
           if (!craft && globalThis.HushShips?.has(e.species)) {
             const ship = globalThis.HushShips.build(T, e.species, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7 + String(e.id).length * 13)) % 997, { material: (m) => { m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.3, diffuseColor.rgb * .55);\n#include <opaque_fragment>'); }; return m; } });
@@ -3320,6 +3373,11 @@
         item.group.rotation.order = 'YZX';
         item.group.rotation.set(item.bank, -(heading + (item.plan === 'crab' ? Math.PI / 2 : 0)), item.nose);
         item.group.scale.set(long, long * squash, long);
+        if (item.crest) {
+          // The rags stream as it swims; the harpoons go under with it and are the first thing up.
+          item.crest.visible = !e.downed && (e.shown ?? 1) > .2;
+          item.crest.userData.rags.forEach((rag, k) => { rag.rotation.y = Math.PI + Math.sin(time * 3.1 + k * 1.9) * .5; rag.rotation.z = Math.sin(time * 4.3 + k) * .18; });
+        }
         item.model.update(dt, { pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
         // Close to the bottom it stirs the sand: a puff when it darts, digs in or lands, a trail when it crawls.
         const off = item.y - ground;

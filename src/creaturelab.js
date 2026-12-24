@@ -879,172 +879,8 @@
   }
   kinds.fish = { name: 'Fish', spec: FISH, defaults: fishDefaults, presets: fishPresets, build: fish, random: randomFish, view: .85 };
 
-  // =====================================================================================================================
-  // Turtle: a domed shell of painted plates, a head on a neck, four flippers that row, and things growing on its back.
-  // =====================================================================================================================
-  const TURTLE = {
-    numbers: [
-      ['shellW', 'Shell width', .7, 1.4, 1], ['shellL', 'Shell length', .8, 1.3, 1], ['dome', 'Dome', .3, 1.5, .8], ['ridge', 'Back ridge', 0, 1.2, .4], ['rimSpikes', 'Rim spikes', 0, 1.5, .3],
-      ['headSize', 'Head size', .7, 1.6, 1], ['neck', 'Neck', .5, 1.6, 1], ['beak', 'Beak', .3, 1.5, .8], ['flipper', 'Front flippers', .6, 1.7, 1], ['hind', 'Hind flippers', .5, 1.6, 1],
-      ['tailLen', 'Tail', 0, 1.6, .6], ['eyeSize', 'Eye size', .6, 1.8, 1], ['growth', 'Growth', 0, 1.6, .6],
-      ['scale', 'Mark size', .5, 2, 1], ['density', 'Mark count', .3, 1.8, 1], ['outline', 'Outline', 0, 1, .7], ['gloss', 'Gloss', 0, 1, .4], ['glow', 'Glow', 0, 1, 0]],
-    choices: { pattern: ['plates', 'rays', 'rings', 'mottle', 'moss', 'plain'], growthKind: ['none', 'coral', 'moss', 'crystal', 'barnacles'] },
-    labels: { pattern: 'Shell marks', growthKind: 'Growing on it' },
-    colours: [['base', 'Shell'], ['mark', 'Marks'], ['edge', 'Outline'], ['skin', 'Skin'], ['skinMark', 'Skin marks'], ['under', 'Belly'], ['sprout', 'Growth'], ['eye', 'Eyes']],
-  };
-  const turtleDefaults = () => {
-    const g = { kind: 'turtle', seed: 1, pattern: 'plates', growthKind: 'coral', base: '#6f8f4a', mark: '#c9b25a', edge: '#2d3a1e', skin: '#8fae6a', skinMark: '#3f5a2c', under: '#e8dfae', sprout: '#f2788a', eye: '#1a140e' };
-    for (const [k, , , , d] of TURTLE.numbers) g[k] = d;
-    return g;
-  };
-  const turtlePresets = {
-    'Coral back': { ...turtleDefaults(), seed: 2 },
-    'Sun ray': { ...turtleDefaults(), seed: 7, pattern: 'rays', growthKind: 'none', base: '#c8862e', mark: '#f6d67a', edge: '#4a2a12', skin: '#e8c88a', skinMark: '#6a3a16', under: '#fff0c8', growth: 0, dome: 1.1 },
-    'Moss elder': { ...turtleDefaults(), seed: 11, pattern: 'moss', growthKind: 'moss', base: '#5a6a52', mark: '#7fae3a', edge: '#262e22', skin: '#7a8a6a', skinMark: '#3a4632', under: '#c8c8a0', sprout: '#8ac83a', growth: 1.3, dome: .6, shellW: 1.25, rimSpikes: .8 },
-    'Frost shell': { ...turtleDefaults(), seed: 17, pattern: 'rings', growthKind: 'crystal', base: '#a8d0e8', mark: '#ffffff', edge: '#3a5a7a', skin: '#d8ecf6', skinMark: '#6a9ac0', under: '#ffffff', sprout: '#d6f6ff', eye: '#20304a', growth: 1.1, ridge: 1, glow: .3 },
-    'Ember dome': { ...turtleDefaults(), seed: 23, pattern: 'plates', growthKind: 'barnacles', base: '#2a2224', mark: '#ff7a2a', edge: '#ff5a1a', skin: '#3a2e30', skinMark: '#ff7a2a', under: '#5a4644', sprout: '#8a7a70', eye: '#ffd24a', growth: .8, glow: .8, rimSpikes: 1.3, outline: 1 },
-  };
-
-  // The shell from above, head to the right, mirrored about the middle line: a row of plates down the back, a row each
-  // side, and a rim of small ones.
-  function paintCarapace(g, S = 512) {
-    const c = document.createElement('canvas'); c.width = c.height = S;
-    const x = c.getContext('2d'), rnd = rng(g.seed * 4447 + 13), M = S / 2;
-    x.fillStyle = blend(g.base, g.edge, .25); x.fillRect(0, 0, S, S); x.lineJoin = 'round';
-    const plate = pts => {
-      x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fillStyle = g.base; x.fill();
-      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, at = k => pts.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
-      const ring = k => { const q = at(k); x.beginPath(); q.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); };
-      if (g.pattern === 'plates') { ring(.62 * Math.min(1.3, g.scale)); x.fillStyle = g.mark; x.fill(); ring(.28); x.fillStyle = blend(g.mark, g.edge, .5); x.fill(); }
-      else if (g.pattern === 'rays') { x.strokeStyle = g.mark; x.lineWidth = 3 * g.scale; for (let i = 0, n = Math.round(9 * g.density); i < n; i++) { const a = i / n * TAU + rnd(); x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * S * .09, cy + Math.sin(a) * S * .09); x.stroke(); } x.save(); ring(1); x.restore(); }
-      else if (g.pattern === 'rings') for (const k of [.8, .55, .3]) { ring(k); x.lineWidth = 3 * g.scale; x.strokeStyle = g.mark; x.stroke(); }
-      else if (g.pattern === 'mottle' || g.pattern === 'moss') for (let i = 0, n = Math.round(4 * g.density); i < n; i++) { x.beginPath(); x.ellipse(cx + (rnd() - .5) * S * .08, cy + (rnd() - .5) * S * .08, S * .018 * g.scale * (.6 + rnd()), S * .014 * g.scale * (.6 + rnd()), rnd() * 3, 0, TAU); x.fillStyle = g.mark; x.fill(); }
-      ring(1); x.lineWidth = 2 + g.outline * 6; x.strokeStyle = g.edge; x.stroke();
-    };
-    // Along the back: five plates straddling the middle line (only the upper half is drawn, then mirrored).
-    const xs = [.1, .26, .44, .62, .78, .9].map(v => v * S), hw = S * .1;
-    for (let i = 0; i < 5; i++) plate([[xs[i] + 6, M + 4], [xs[i] + 6, M - hw * .5], [(xs[i] + xs[i + 1]) / 2, M - hw], [xs[i + 1] - 6, M - hw * .5], [xs[i + 1] - 6, M + 4]]);
-    for (let i = 0; i < 4; i++) { const a = xs[i] + S * .08, b = xs[i + 1] + S * .08; plate([[a, M - hw - 6], [a - S * .03, M - S * .3], [(a + b) / 2, M - S * .36], [b + S * .03, M - S * .3], [b, M - hw - 6], [(a + b) / 2, M - hw * .62]]); }
-    for (let i = 0; i < 9; i++) { const a0 = Math.PI * i / 9, a1 = Math.PI * (i + 1) / 9, r0 = S * .385, r1 = S * .49; plate([[M - Math.cos(a0) * r0, M - Math.sin(a0) * r0 * .92], [M - Math.cos(a0) * r1, M - Math.sin(a0) * r1 * .96], [M - Math.cos(a1) * r1, M - Math.sin(a1) * r1 * .96], [M - Math.cos(a1) * r0, M - Math.sin(a1) * r0 * .92]]); }
-    if (g.pattern === 'moss') for (let i = 0; i < 26 * g.density; i++) { x.beginPath(); x.ellipse(rnd() * S, rnd() * M, S * .03 * g.scale * (.5 + rnd()), S * .022 * g.scale * (.5 + rnd()), rnd() * 3, 0, TAU); x.fillStyle = g.mark; x.globalAlpha = .75; x.fill(); x.globalAlpha = 1; }
-    x.lineCap = 'round';
-    for (let i = 0; i < 260; i++) {
-      const px = rnd() * S, py = rnd() * M, a = rnd() * TAU, len = S * (.015 + rnd() * .04);
-      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len);
-      x.lineWidth = 1.5 + rnd() * 5; x.strokeStyle = rnd() < .5 ? '#1a0e0a' : '#fff8ee'; x.globalAlpha = .05 + rnd() * .12; x.stroke();
-    }
-    x.globalAlpha = 1;
-    x.save(); x.translate(0, S); x.scale(1, -1); x.drawImage(c, 0, 0, S, M, 0, 0, S, M); x.restore();
-    return c;
-  }
-  function paintHide(g, S = 128) {
-    const c = document.createElement('canvas'); c.width = c.height = S;
-    const x = c.getContext('2d'), rnd = rng(g.seed * 2971 + 3);
-    x.fillStyle = g.skinMark; x.fillRect(0, 0, S, S);
-    // Scales: pale cells between dark seams.
-    for (let r = 0; r < 7; r++) for (let q = 0; q < 7; q++) { const cx = (q + .5 + (r % 2 ? .5 : 0)) * S / 7, cy = (r + .5) * S / 7, k = 5; x.beginPath(); for (let i = 0; i <= k; i++) { const a = i / k * TAU + r; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * S * .062 * (.8 + rnd() * .3), cy + Math.sin(a) * S * .062 * (.8 + rnd() * .3)); } x.fillStyle = blend(g.skin, g.skinMark, rnd() * .25); x.fill(); }
-    for (let i = 0; i < 60; i++) { x.beginPath(); x.moveTo(rnd() * S, rnd() * S); x.lineTo(rnd() * S, rnd() * S); x.lineWidth = 1 + rnd() * 3; x.strokeStyle = rnd() < .5 ? '#1a0e0a' : '#fff8ee'; x.globalAlpha = .04 + rnd() * .08; x.stroke(); }
-    return c;
-  }
-
-  function turtle(T, genes, opts = {}) {
-    const g = { ...turtleDefaults(), ...genes }, k = toolkit(T, opts, g.seed), { group, mat, tex, mesh, pivot, ball, horn, chip } = k, rs = rng(g.seed * 613 + 1);
-    const shellMat = mat('shell', { map: tex(paintCarapace(g)), gloss: g.gloss, glow: g.glow }), hideMat = mat('hide', { map: tex(paintHide(g)), gloss: g.gloss * .6 });
-    const underMat = mat('under', { color: g.under, gloss: .2 }), sproutMat = mat('sprout', { color: g.sprout, gloss: .3 }), sproutDark = mat('sproutdark', { color: blend(g.sprout, g.edge, .4), gloss: .3 });
-    const rimMat = mat('rim', { color: blend(g.base, g.edge, .5), gloss: g.gloss }), eyeMat = mat('eye', { color: g.eye, gloss: 1 }), beakMat = mat('beak', { color: blend(g.skin, g.under, .5), gloss: .5 }), sparkMat = new T.MeshBasicMaterial({ color: '#ffffff' });
-    k.materials.push(sparkMat);
-    const A = .3 * g.shellL, B = .24 * g.shellW, H = .13 * g.dome;                       // half length, half width, height
-    const geo = (pos, idx, uv) => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); if (uv) b.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); b.setIndex(idx); return b; };
-    const rimAt = th => { const cs = Math.cos(th), sn = Math.sin(th), r = 1 - (cs < 0 ? .1 * cs * cs : 0); return [A * cs * r, B * sn * (cs < 0 ? 1 - .12 * cs * cs : 1)]; };
-    const top = (rho, th) => { const [rx, rz] = rimAt(th), ridge = g.ridge * .22 * Math.exp(-((rz * rho / (B * .16)) ** 2)) * (1 - rho * rho); return [rx * rho, H * ((1 - rho ** 2.4) ** .7 + ridge) , rz * rho]; };
-    // The carapace: a few rings of flat plates.
-    const R = 5, S = 20, pos = [], uv = [], idx = [];
-    for (let r = 0; r <= R; r++) for (let s = 0; s <= S; s++) {
-      const rho = r / R, th = s / S * TAU, p = top(rho, th), f = r > 0 && r < R ? 1 + (chip(r, Math.min(s % S, S - s % S)) - .5) * .12 : 1;
-      pos.push(p[0], p[1] * f, p[2]); uv.push(.5 + p[0] / (A * 2.04), .5 + p[2] / (B * 2.04));
-    }
-    for (let r = 0; r < R; r++) for (let s = 0; s < S; s++) { const a = r * (S + 1) + s, b = a + S + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const shell = mesh(geo(pos, idx, uv), shellMat);
-    // A thick lip round the edge and the pale plate underneath.
-    { const p2 = [], i2 = []; for (let s = 0; s <= S; s++) { const th = s / S * TAU, [rx, rz] = rimAt(th), out = 1.07 + (s % 2 ? g.rimSpikes * .09 : 0); p2.push(rx, 0, rz, rx * out, -H * .12, rz * out, rx * .9, -H * .3, rz * .9); }
-      for (let s = 0; s < S; s++) { const a = s * 3, b = a + 3; i2.push(a, a + 1, b, b, a + 1, b + 1, a + 1, a + 2, b + 1, b + 1, a + 2, b + 2); }
-      mesh(geo(p2, i2), rimMat);
-      const p3 = [0, -H * .42, 0], i3 = []; for (let s = 0; s <= S; s++) { const [rx, rz] = rimAt(s / S * TAU); p3.push(rx * .9, -H * .3, rz * .9); } for (let s = 0; s < S; s++) i3.push(0, 2 + s, 1 + s);
-      mesh(geo(p3, i3), underMat); }
-    // A flipper: a thick blade drawn in the XZ plane, pointing along +x from its shoulder.
-    const blade = (pts, thick) => {
-      const n = pts.length, cx = pts.reduce((s, p) => s + p[0], 0) / n, cz = pts.reduce((s, p) => s + p[1], 0) / n, p4 = [], u4 = [], i4 = [], span = Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) || 1;
-      for (const y of [thick / 2, -thick / 2]) { p4.push(cx, y * 2, cz); u4.push(cx / span, cz / span + .5); for (const p of pts) { p4.push(p[0], y * .3, p[1]); u4.push(p[0] / span, p[1] / span + .5); } }
-      for (let i = 0; i < n; i++) { const a = 1 + i, b = 1 + (i + 1) % n, o = n + 1; i4.push(0, b, a, 0, a, b, o, o + a, o + b, o, o + b, o + a); }
-      return geo(p4, i4, u4);
-    };
-    const limbs = [];
-    for (const side of [1, -1]) {
-      const f = .34 * g.flipper, front = pivot(group, A * .55, -H * .12, side * B * .8); front.rotation.y = -side * .95;
-      mesh(blade([[0, -.03], [f * .35, -.05], [f * .8, -.035], [f, .01], [f * .7, .045], [f * .25, .05], [0, .03]], .028), hideMat, front);
-      const h = .16 * g.hind, back = pivot(group, -A * .7, -H * .12, side * B * .62); back.rotation.y = -side * 2.5;
-      mesh(blade([[0, -.025], [h * .6, -.04], [h, 0], [h * .6, .04], [0, .025]], .022), hideMat, back);
-      limbs.push({ front, back, side });
-    }
-    // Neck and head.
-    const neck = pivot(group, A * .86, -H * .02, 0), nl = .09 * g.neck, hs = g.headSize, hr = .05 * hs;
-    mesh(k.loft([{ x: -.03, w: .04 * hs, top: .034 * hs, bot: .03 * hs, key: 40 }, { x: nl, w: .034 * hs, top: .03 * hs, bot: .028 * hs, key: 41 }], 6, (s, v, p) => [p[0] * 4, v]), hideMat, neck);
-    const head = pivot(neck, nl, .004, 0);
-    mesh(k.loft([[-.01, .66, .62, .5], [.3, 1, .95, .6], [.62, .9, .8, .5], [.9, .5, .42, .34], [1.02, .04, .04, .04]].map(([s, w, t, b], i) => ({ x: s * hr * 2.1, w: w * hr, top: t * hr, bot: b * hr, key: 50 + i })), 6, (s, v, p) => [p[0] * 6, v]), hideMat, head);
-    mesh(horn([[0, 0, 0], [.012 * g.beak, -.004, 0], [.03 * g.beak, -.024 * g.beak, 0]], .02 * hs, .8, 4, 4), beakMat, head).position.set(hr * 1.75, hr * .1, 0);
-    const er = .014 * g.eyeSize * hs;
-    for (const side of [1, -1]) { const e = pivot(head, hr * 1.25, hr * .42, side * hr * .74); mesh(ball(er, 1, 1, .7), eyeMat, e); mesh(ball(er * .3), sparkMat, e).position.set(er * .3, er * .45, side * er * .5); mesh(ball(er * 1.2, 1.3, .35, .8), hideMat, e).position.y = er * .85; }
-    const tail = pivot(group, -A * .96, -H * .1, 0);
-    if (g.tailLen > .05) mesh(horn([[0, 0, 0], [-.04 * g.tailLen, 0, 0], [-.11 * g.tailLen, -.012, 0]], .02, .7, 4, 5), hideMat, tail);
-    // What grows on its back: the same things that grow on the rocks it sleeps among.
-    if (g.growthKind !== 'none' && g.growth > .05) for (let i = 0, n = Math.round(3 + g.growth * 7); i < n; i++) {
-      const p = top(.15 + rs() * .62, rs() * TAU), s = (.6 + rs() * .8) * (.5 + g.growth * .5), at = pivot(group, p[0], p[1] * .96, p[2]);
-      if (g.growthKind === 'coral') for (let b = 0, m = 3 + Math.floor(rs() * 3); b < m; b++) { const a = rs() * TAU, l = .05 * s * (.6 + rs() * .7); mesh(horn([[0, 0, 0], [Math.cos(a) * l * .2, l * .6, Math.sin(a) * l * .2], [Math.cos(a) * l * .7, l, Math.sin(a) * l * .7]], .012 * s, 1, 4, 5), b % 2 ? sproutMat : sproutDark, at); }
-      else if (g.growthKind === 'moss') mesh(ball(.032 * s, 1.3, .55, 1.2), i % 2 ? sproutMat : sproutDark, at);
-      else if (g.growthKind === 'crystal') for (let b = 0; b < 3; b++) { const a = rs() * TAU, l = .09 * s * (.5 + rs() * .7); mesh(horn([[0, 0, 0], [Math.cos(a) * l * .15, l * .5, Math.sin(a) * l * .15], [Math.cos(a) * l * .3, l, Math.sin(a) * l * .3]], .016 * s, 1, 2, 4), b % 2 ? sproutMat : sproutDark, at); }
-      else { const cone = new T.CylinderGeometry(.008 * s, .02 * s, .022 * s, 6, 1); mesh(cone, i % 2 ? sproutMat : sproutDark, at).position.y = .008 * s; }
-    }
-    let phase = g.seed % 5;
-    return {
-      group, shell, materials: k.materials, genes: g,
-      update(dt, { walk = 0, time = 0 } = {}) {
-        phase += dt * (1.3 + walk * 4.5);
-        const power = .28 + walk * .5;
-        for (const l of limbs) {
-          const s = Math.sin(phase), c = Math.cos(phase);
-          l.front.rotation.x = l.side * (-.1 + power * .9 * s); l.front.rotation.y = -l.side * (.95 + power * .5 * c);
-          l.back.rotation.x = l.side * power * .4 * Math.sin(phase + 1.6); l.back.rotation.y = -l.side * (2.5 + power * .25 * Math.cos(phase + 1.6));
-        }
-        neck.rotation.y = .12 * Math.sin(time * .5 + g.seed); neck.rotation.z = .06 * Math.sin(phase * .5) + .05;
-        tail.rotation.y = .3 * Math.sin(phase * .5);
-      },
-      dispose() { k.dispose(); },
-    };
-  }
-  function randomTurtle(seed) {
-    const r = rng(seed * 1597334677 >>> 0), g = turtleDefaults(), pick = list => list[Math.floor(r() * list.length)];
-    g.seed = seed;
-    for (const [key, , lo, hi] of TURTLE.numbers) g[key] = lerp(lo, hi, r());
-    Object.assign(g, { glow: 0, growth: r() < .7 ? .3 + r() * 1.1 : 0, rimSpikes: r() < .4 ? r() * 1.4 : 0, gloss: .3 + r() * .4, outline: .5 + r() * .5 });
-    g.pattern = pick(TURTLE.choices.pattern); g.growthKind = pick(TURTLE.choices.growthKind);
-    const h = r(), far = h + .35 + r() * .3;
-    if (r() < .5) Object.assign(g, { base: hex(h, .5, .42), mark: hex(h + .08, .65, .66), edge: hex(h, .5, .14), skin: hex(h + .04, .4, .6), skinMark: hex(h, .45, .28), under: hex(h + .06, .5, .86), sprout: hex(far, .8, .66) });
-    else Object.assign(g, { base: hex(h, .7, .55), mark: hex(far, .8, .7), edge: hex(far + .5, .5, .16), skin: hex(far, .45, .72), skinMark: hex(far, .5, .36), under: hex(h, .4, .92), sprout: hex(h + .5, .7, .6) });
-    return g;
-  }
-  function turtleFor(id, palette, q = {}) {
-    const g = randomTurtle(hashOf(id) % 100000);
-    if (palette && palette.length >= 4) {
-      const [base, dark, light, accent] = palette;
-      Object.assign(g, { base, mark: blend(base, light, .6), edge: blend(dark, '#000000', .3), skin: blend(base, light, .45), skinMark: dark, under: light, sprout: accent });
-    }
-    const grows = { coral: 'coral', sponge: 'coral', anemone: 'coral', moss: 'moss', stones: 'barnacles', crystal: 'crystal', ice: 'crystal' }[q.growth];
-    g.growthKind = grows || (q.moss ? 'moss' : q.stones ? 'barnacles' : 'none'); g.growth = g.growthKind === 'none' ? 0 : Math.max(.7, g.growth);
-    if (q.flatshell) g.dome = .4;
-    if (q.spines) g.rimSpikes = 1.3;
-    return g;
-  }
-  kinds.turtle = { name: 'Turtle', spec: TURTLE, defaults: turtleDefaults, presets: turtlePresets, build: turtle, random: randomTurtle, view: .8 };
+  // Turtle: rebuilt as one soft body (a sea turtle with flying flippers). It lives with the small kinds further down:
+  // `turtle`, `turtleFor`, `randomTurtle`, `kinds.turtle`.
 
   // =====================================================================================================================
   // Jelly: a painted bell that pulses, frilled arms under it and trailing threads. It swims crown first (+x).
@@ -2278,7 +2114,7 @@
     const F = { croc: [1, 1, 1, 0, 1], gharial: [1.42, .42, .92, 0, 1], caiman: [.78, 1.3, 1.08, 0, 1], monitor: [.8, .7, .68, .8, 1.15] }[g.form] || [1, 1, 1, 0, 1], mon = g.form === 'monitor';
     const raw = [.105 * F[0] * g.snoutLen, .085 * (mon ? .8 : 1), .03 + .06 * (g.neck + F[3]), mon ? .26 : .3, .42 * g.tailLen * F[4]], S = 1 / raw.reduce((a, b) => a + b, 0);
     const Ls = raw[0] * S, Lk = raw[1] * S, Ln = raw[2] * S, Lt = raw[3] * S, Ll = raw[4] * S, tE = Ls, tJ = Ls + Lk, tS = tJ + Ln, tH = tS + Lt;
-    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .062 : .08) * g.girth, top = (mon ? .042 : .046) * g.girth, bot = .04 * g.girth, yS = top - .034 * F[2] - .004;
+    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .062 : .08) * g.girth, top = (mon ? .036 : .039) * g.girth, bot = .034 * g.girth, yS = top - .034 * F[2] - .004;
     // t, half width, height above the middle line, depth below it, how far the middle line is lifted
     const rows = [[0, sw * .72, .01, .006, yS], [Ls * .14, sw * (g.form === 'gharial' ? 1.25 : 1.02), .013, .007, yS], [Ls * .5, sw * (g.form === 'gharial' ? .8 : .95), .013, .007, yS], [Ls * .9, lerp(sw, KW, .6), .02 * F[2], .008, yS],
       [tE + Lk * .3, KW, .034 * F[2], .009, yS], [tJ, KW * 1.06, .034 * F[2], .014, yS], [tJ + Ln * .5, lerp(KW, BW, .3), top * .82, bot * .8, yS * .3], [tS, BW * .86, top, bot, 0], [tS + Lt * .45, BW, top * 1.06, bot * 1.1, 0], [tH, BW * .82, top, bot * .92, 0],
@@ -2397,7 +2233,7 @@
         for (const l of limbs) {
           const s = Math.sin(phase * .5 + l.ph), pad = (1 - tuck) * (.1 + walk * 1.6) + (hooked ? .5 : 0), fl = hooked ? Math.sin(time * 13 + l.ph) * .4 : 0, low = (1 - tuck) * (1 - buried * .6);
           l.yaw[0] = lerp(l.hind ? .5 : .2, 1.32, tuck) + pad * s * .5 + fl; l.yaw[1] = l.yaw[2] = lerp(l.hind ? 1.05 : .75, 1.5, tuck) + pad * .5 * Math.sin(phase * .5 + l.ph - .9) + fl;
-          l.pitch[0] = l.up * (-.12 * low - .05); l.pitch[1] = l.pitch[2] = l.up * (-.42 * low - .05);
+          l.pitch[0] = l.up * (-.04 * low - .03); l.pitch[1] = l.pitch[2] = l.up * (-.22 * low - .05);
           rig.pose(l);
         }
         rig.apply();
@@ -2820,12 +2656,13 @@
         }
         rig.apply();
         const beatA = (.35 + walk * .5) * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
+        for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz;
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
           else {
             px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; const kind = part[v];
-            if (kind >= 20) { const h = hinge[kind - 20], a = -.25 + beatA * Math.sin(phase - (kind - 20) * 1.05), ca = Math.cos(a), sa = Math.sin(a), dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
+            if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
           }
           const over = Math.max(0, -.5 - px), tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, sn = SN[i0] + (SN[i0 + 1] - SN[i0]) * f, cs = CS[i0] + (CS[i0 + 1] - CS[i0]) * f, t1 = tt / 32;
           P[i] = CX[i0] + (CX[i0 + 1] - CX[i0]) * f - py * sn - over * cs + Math.max(0, px - .5); P[i + 1] = (CY[i0] + (CY[i0 + 1] - CY[i0]) * f + py * cs - over * sn) * flat; P[i + 2] = pz + bend * t1 * t1 * .5;
@@ -2864,8 +2701,471 @@
     return g;
   }
   kinds.shrimp = { name: 'Shrimp and lobster', spec: SHRIMP, defaults: shrimpDefaults, presets: shrimpPresets, build: shrimp, random: randomShrimp, view: .9 };
+
+  // =====================================================================================================================
+  // Turtle: a sea turtle seen from above. A teardrop carapace cut along its own scutes (five down the back, four a side,
+  // a rim of marginals that can be serrated), a pale plastron, long front flippers that fly (a down-and-back power stroke
+  // with the leading edge tipped down, a feathered recovery, the tip trailing the root), short hind paddles that steer,
+  // a scaled head with a beak on a neck that reaches and looks into the turn, lidded eyes, and whatever grows on its back.
+  // One mesh, one painted sheet: the shell from above, a flipper, a head, and a strip of flat colours.
+  // =====================================================================================================================
+  const TURTLE = {
+    numbers: [
+      ['shellW', 'Shell width', .7, 1.4, 1], ['shellL', 'Shell length', .8, 1.3, 1], ['dome', 'Dome', .3, 1.5, .8], ['ridge', 'Back ridge', 0, 1.2, .4], ['rimSpikes', 'Rim spikes', 0, 1.5, .3], ['rimPale', 'Pale rim', 0, 1, .55],
+      ['headSize', 'Head size', .7, 1.6, 1], ['neck', 'Neck', .5, 1.6, 1], ['beak', 'Beak', .3, 1.5, .8], ['flipper', 'Front flippers', .6, 1.7, 1], ['hind', 'Hind flippers', .5, 1.6, 1],
+      ['tailLen', 'Tail', 0, 1.6, .6], ['eyeSize', 'Eye size', .6, 1.8, 1], ['growth', 'Growth', 0, 1.6, .6], ['lure', 'Lantern', 0, 1.4, 0],
+      ['scale', 'Mark size', .5, 2, 1], ['density', 'Mark count', .3, 1.8, 1], ['outline', 'Outline', 0, 1, .7], ['gloss', 'Gloss', 0, 1, .4], ['glow', 'Glow', 0, 1, 0]],
+    choices: { pattern: ['plates', 'rays', 'rings', 'mottle', 'moss', 'ridges', 'plain'], form: ['green', 'hawksbill', 'loggerhead', 'leatherback', 'snapper', 'softshell'], growthKind: ['none', 'coral', 'moss', 'crystal', 'barnacles', 'stones', 'anemone'] },
+    labels: { pattern: 'Shell marks', form: 'Form', growthKind: 'Growing on it' },
+    colours: [['base', 'Shell'], ['mark', 'Marks'], ['edge', 'Seams'], ['skin', 'Scales'], ['skinMark', 'Between the scales'], ['under', 'Belly'], ['sprout', 'Growth'], ['eye', 'Eyes']],
+  };
+  const turtleDefaults = () => {
+    const g = { kind: 'turtle', seed: 1, pattern: 'plates', form: 'green', growthKind: 'coral', base: '#6f8f4a', mark: '#c9b25a', edge: '#2d3a1e', skin: '#4d6a34', skinMark: '#d6dc9a', under: '#e8dfae', sprout: '#f2788a', eye: '#1a140e' };
+    for (const [k, , , , d] of TURTLE.numbers) g[k] = d;
+    return g;
+  };
+  const turtleOf = (seed, o) => ({ ...turtleDefaults(), seed, growthKind: 'none', growth: 0, ...o });
+  const turtlePresets = {
+    'Green turtle': turtleOf(3, { form: 'green', pattern: 'rays', base: '#6b6a3c', mark: '#d0ac58', edge: '#27220f', skin: '#3d3f27', skinMark: '#ead99a', under: '#f3e9b6', rimPale: .6, ridge: .2, rimSpikes: 0 }),
+    'Hawksbill': turtleOf(5, { form: 'hawksbill', pattern: 'mottle', base: '#cf8c30', mark: '#4a2410', edge: '#2c1407', skin: '#3a2616', skinMark: '#f2d68c', under: '#f6e6b0', rimPale: .5, rimSpikes: 1.2, beak: 1.3, ridge: .7, density: 1.3 }),
+    'Loggerhead': turtleOf(7, { form: 'loggerhead', pattern: 'plates', base: '#a5542c', mark: '#d9955a', edge: '#48200f', skin: '#b06a34', skinMark: '#f4dc98', under: '#f6e2a8', headSize: 1.3, rimPale: .45, ridge: .5, rimSpikes: .2 }),
+    'Leatherback': turtleOf(11, { form: 'leatherback', pattern: 'ridges', base: '#1f272d', mark: '#e6edf0', edge: '#0a0e12', skin: '#202a31', skinMark: '#c4d0d7', under: '#e2cfd0', flipper: 1.25, rimPale: .1, ridge: 1, rimSpikes: 0, outline: .4 }),
+    'Olive ridley': turtleOf(13, { form: 'green', pattern: 'plain', shellW: 1.25, shellL: .9, base: '#737a48', mark: '#a6ad6c', edge: '#2b2f18', skin: '#5b6238', skinMark: '#dadf9e', under: '#eef0c0', rimPale: .4, ridge: .3, rimSpikes: .1 }),
+    'Snapping turtle': turtleOf(17, { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: .7, base: '#5c5036', mark: '#7b9140', edge: '#1f1a0e', skin: '#6a5e40', skinMark: '#221d10', under: '#d8c890', sprout: '#6fa23a', ridge: 1.1, rimSpikes: 1, tailLen: 1.5, headSize: 1.2, beak: 1.3, rimPale: .15 }),
+    'Spiny softshell': turtleOf(19, { form: 'softshell', pattern: 'rings', base: '#b9a568', mark: '#5c4a26', edge: '#6e5c30', skin: '#a8985e', skinMark: '#4a3e20', under: '#f2ead0', rimPale: .7, ridge: 0, rimSpikes: 0, neck: 1.4, outline: .2, scale: .8 }),
+    'Coral back': turtleOf(2, { growthKind: 'coral', growth: .8, pattern: 'plates' }),
+    'Moss elder': turtleOf(23, { form: 'loggerhead', pattern: 'moss', growthKind: 'moss', base: '#5a6a52', mark: '#7fae3a', edge: '#20281c', skin: '#46563e', skinMark: '#c4cca0', under: '#d0d0a8', sprout: '#8ac83a', growth: 1.3, dome: .7, shellW: 1.2, rimSpikes: .5 }),
+    'Frost shell': turtleOf(29, { form: 'hawksbill', pattern: 'rings', growthKind: 'crystal', base: '#8fbfdc', mark: '#ffffff', edge: '#2f4f70', skin: '#4f7ea6', skinMark: '#e2f2fa', under: '#ffffff', sprout: '#d6f6ff', eye: '#20304a', growth: 1.1, ridge: 1, glow: .3, rimSpikes: .9, rimPale: .8 }),
+    'Ember dome': turtleOf(31, { form: 'green', pattern: 'plates', growthKind: 'barnacles', base: '#2a2224', mark: '#ff7a2a', edge: '#120c0c', skin: '#3a2e30', skinMark: '#ff8a3a', under: '#5a4644', sprout: '#8a7a70', eye: '#ffd24a', growth: .8, glow: .8, rimSpikes: 1.3, outline: 1, rimPale: .1 }),
+  };
+  const TURTLESW = ['eye', 'dark', 'white', 'under', 'beak', 'skin', 'skinUnder', 'rimU', 'sprout', 'sproutDark', 'sproutLight', 'glow', 'stone', 'stoneDark', 'lid', 'claw'];
+  // half length, half width, height, width at the front, where it is widest, width at the tail, how it tapers, head length,
+  // head width, front flipper, its chord, hind flipper, tail, neck, how far back the flippers are swept, 1 = legs that paddle
+  const TURTLEFORM = {
+    green: [.27, .205, .1, .46, .4, .1, 1.9, 1, .38, .31, 1, .15, .04, 1, .5, 0],
+    hawksbill: [.27, .185, .09, .4, .38, .05, 1.5, 1.04, .31, .31, .92, .15, .04, 1.1, .5, 0],
+    loggerhead: [.265, .21, .105, .52, .36, .1, 1.7, 1.3, .44, .28, 1.05, .15, .04, .9, .5, 0],
+    leatherback: [.31, .175, .085, .5, .3, .02, 1.25, 1, .4, .4, .95, .15, .03, .8, .6, 0],
+    snapper: [.24, .195, .095, .6, .45, .45, 2.4, 1.3, .42, .17, 1.5, .16, .11, 1.2, .35, 1],
+    softshell: [.255, .23, .045, .6, .5, .5, 2.4, .85, .34, .17, 1.5, .16, .05, 1.3, .35, 1],
+  };
+  // The carapace as stations from the nuchal to the tail. Odd stations are the seams between the back plates, even ones
+  // their widest corners; each carries the points the plates turn on: T middle, V edge of the back plates, C edge of the
+  // side plates, R rim, then L, P and U underneath.
+  function turtleShape(g) {
+    const F = TURTLEFORM[g.form] || TURTLEFORM.green, leather = g.form === 'leatherback';
+    const rA = F[0] * g.shellL, rN = .05 * F[13] * g.neck, rH = .125 * F[7] * Math.pow(g.headSize, .8), rT = Math.max(F[12] * g.tailLen * 1.4, F[11] * g.hind * .62) - rA * .14;
+    const S = .95 / (rA * 2 + rN + rH + Math.max(.02, rT)), A = rA * S, BW = F[1] * g.shellW * S, H = F[2] * g.dome / .8 * S, nl = rN * S, hl = rH * S, x0 = .475 - nl - hl, xc = x0 - A;
+    const f = t => t < F[4] ? F[3] + (1 - F[3]) * Math.pow(Math.sin(Math.PI / 2 * t / F[4]), .75) : 1 - (1 - F[5]) * Math.pow((t - F[4]) / (1 - F[4]), F[6]);
+    const hh = t => H * Math.pow(Math.sin(Math.PI * Math.pow(t, .85)), .55);
+    const chip = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + g.seed) * 43758.5453; return v - Math.floor(v); };
+    const ts = [0, .06, .15, .24, .33, .42, .51, .6, .685, .77, .85, .93, 1], last = ts.length - 1;
+    const st = ts.map((t, i) => {
+      const end = i === 0 || i === last, bound = i % 2 === 1, x = x0 - 2 * A * t, w = BW * f(t), h = hh(t), dx = i === 0 ? -1 : 1, yR = -H * .04, zC = w * (end ? .72 : .8);
+      const zV = Math.min(zC * .75, end ? w * .3 : leather ? w * .36 : BW * (bound ? (i === 1 || i === last - 1 ? .12 : .16) : .29) * Math.min(1, f(t) * 1.7));
+      const knob = bound && !end ? g.ridge * .16 : 0, lift = (j, k) => 1 + (chip(i, j) - .5) * k;
+      const yT = end ? H * .02 : h * (1 + g.ridge * .1 + knob), yV = end ? H * .02 : h * (leather ? .8 : bound ? .9 : .86) * lift(1, .08), yC = end ? H * .01 : h * (leather ? .5 : .42) * lift(2, .14);
+      return { t, x, w, bound, end, spike: i > 0 && i < last ? g.rimSpikes * (t > .42 ? 1 : .3) : 0,
+        T: [x, yT, 0], V: [x + (end ? dx * A * .01 : 0), yV, zV], C: [x + (end ? dx * A * .04 : 0), yC, zC], R: [x + (end ? dx * A * .09 : 0), yR, w],
+        L: [x + (end ? dx * A * .1 : 0), -H * .22, w * .9], P: [x + (end ? dx * A * .12 : 0), -H * .4, w * .62], U: [x + (end ? dx * A * .12 : 0), -H * .46, 0] };
+    });
+    return { F, S, A, BW, H, nl, hl, hw: hl * F[8], hh: hl * .3, x0, xc, f, st, leather, legs: !!F[15], uHead: (nl + A * .12) / (nl + A * .12 + hl) };
+  }
+  // The sheet: the shell from above (seams where the mesh turns), one flipper from root to tip, the neck and head unrolled.
+  function paintTurtle(g, sh) {
+    const c = sheet(512, 288); if (!c) return null;
+    const lit = g.glow > .05 || g.lure > .05 ? sheet(512, 288) : null, x = c.getContext('2d'), gx = lit && lit.getContext('2d'), rnd = rng(g.seed * 4447 + 13), sc = g.scale, n = v => Math.max(1, Math.round(v * g.density));
+    if (gx) { gx.fillStyle = '#000000'; gx.fillRect(0, 0, 512, 288); }
+    const shine = g.glow > .05 ? .35 + g.glow * .65 : 0, { st, A, BW, x0 } = sh, seamW = 4 + g.outline * 8;
+    const pen = penOf(x, gx, g, rnd, 2, 3, 316, 250), at = (p, sg) => [(x0 - p[0]) / (2 * A), .5 + sg * p[2] / (2.3 * BW)];
+    const mid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+    const shrink = (pts, k, m = mid(pts)) => pts.map(p => [m[0] + (p[0] - m[0]) * k, m[1] + (p[1] - m[1]) * k]), closed = pts => [...pts, pts[0]];
+    const rimTone = blend(g.base, g.under, g.rimPale * .75), deep = blend(g.edge, g.base, .2), scutes = [], rims = [];
+    for (let b = 1; b <= 9; b += 2) scutes.push([at(st[b].V, 1), at(st[b + 1].V, 1), at(st[b + 2].V, 1), at(st[b + 2].V, -1), at(st[b + 1].V, -1), at(st[b].V, -1)]);
+    for (const sg of [1, -1]) {
+      for (const [a, b] of [[1, 4], [4, 6], [6, 8], [8, 11]]) { const pts = []; for (let i = a; i <= b; i++) pts.push(at(st[i].V, sg)); for (let i = b; i >= a; i--) pts.push(at(st[i].C, sg)); scutes.push(pts); }
+      for (let i = 0; i < 12; i++) rims.push([at(st[i].C, sg), at(st[i + 1].C, sg), at(st[i + 1].R, sg), at(st[i].R, sg)]);
+      rims.push([at(st[0].V, sg), at(st[1].V, sg), at(st[1].C, sg), at(st[0].C, sg)], [at(st[11].V, sg), at(st[12].V, sg), at(st[12].C, sg), at(st[11].C, sg)]);
+    }
+    pen.clip(() => {
+      x.fillStyle = rimTone; x.fillRect(0, 0, 322, 256);
+      if (g.pattern === 'ridges') {
+        // A leatherback: no plates, only the long keels and a scatter of pale spots.
+        pen.poly([...st.map(s => at(s.C, 1)), ...st.map(s => at(s.C, -1)).reverse()], g.base, 0);
+        for (let i = 0, m = n(44); i < m; i++) { const r = .011 * sc * (.6 + rnd() * .9), u = .04 + rnd() * .92, v = .5 + (rnd() - .5) * .8; pen.poly(pen.blob(u, v, r, r * 1.26, 6), blend(g.mark, g.base, .15), 0, shine); }
+        for (const key of ['T', 'V', 'C']) for (const sg of key === 'T' ? [1] : [1, -1]) pen.line(st.map(s => at(s[key], sg)), g.mark, key === 'T' ? 8 : 6, shine);
+        for (const sg of [1, -1]) pen.line(st.map(s => at(s.C, sg)), g.edge, 2 + g.outline * 3);
+      } else {
+        scutes.forEach((pts, k) => {
+          pen.poly(pts, blend(g.base, k % 2 ? '#fff6e2' : '#0a0806', .08), 0);
+          const m = mid(pts), size = Math.min(1.25, sc);
+          if (g.pattern === 'plates') { pen.poly(shrink(pts, .64 * size), g.mark, 0, shine); pen.poly(shrink(pts, .3 * size), blend(g.mark, g.edge, .55), 0); }
+          else if (g.pattern === 'rays') {
+            // The sunburst of a green turtle: streaks from the back of each plate out to its edges.
+            const far = Math.max(...pts.map(p => p[0])), fo = [m[0] + (far - m[0]) * .45, m[1]], ends = g.density > 1.3 ? pts.flatMap((p, i) => [p, [(p[0] + pts[(i + 1) % pts.length][0]) / 2, (p[1] + pts[(i + 1) % pts.length][1]) / 2]]) : pts;
+            ends.forEach((p, i) => { const q = [fo[0] + (p[0] - fo[0]) * .9, fo[1] + (p[1] - fo[1]) * .9], d = Math.hypot(q[0] - fo[0], q[1] - fo[1]) || 1, w = .024 * sc * (i % 2 ? .7 : 1), px = -(q[1] - fo[1]) / d * w, py = (q[0] - fo[0]) / d * w; pen.poly([fo, [q[0] + px, q[1] + py], [q[0] - px, q[1] - py]], i % 3 === 2 ? deep : g.mark, 0, shine); });
+          }
+          else if (g.pattern === 'rings') for (const k2 of [.74, .42]) pen.line(closed(shrink(pts, k2)), g.mark, 4.5 * sc, shine);
+          else if (g.pattern === 'mottle' || g.pattern === 'moss') for (let i = 0, m2 = n(g.pattern === 'moss' ? 2 : 4); i < m2; i++) {
+            const p = pts[Math.floor(rnd() * pts.length)], k2 = rnd() * .55, r = .026 * sc * (.7 + rnd() * .7);
+            pen.poly(pen.blob(m[0] + (p[0] - m[0]) * k2, m[1] + (p[1] - m[1]) * k2, r, r * 1.26, 7), g.pattern === 'mottle' && i % 3 === 2 ? blend(g.base, '#fff2c8', .5) : g.mark, 0, shine);
+          }
+        });
+        for (const pts of rims) pen.line(closed(pts), g.edge, seamW * .55);
+        for (const pts of scutes) pen.line(closed(pts), g.edge, seamW);
+        if (g.pattern === 'moss') for (let i = 0, m = n(18); i < m; i++) { const pts = scutes[Math.floor(rnd() * scutes.length)], p = pts[Math.floor(rnd() * pts.length)], r = .03 * sc * (.6 + rnd() * .8); pen.poly(pen.blob(p[0], p[1], r, r * 1.26, 8), i % 3 ? g.mark : blend(g.mark, g.edge, .4), 0, shine); }
+      }
+    });
+    // A flipper, leading edge at the top: three rows of big scales, a pale trailing edge.
+    const fl = penOf(x, gx, g, rnd, 326, 3, 184, 120), scaleOf = () => blend(g.skin, rnd() < .5 ? g.skinMark : g.edge, rnd() * .16);
+    fl.clip(() => {
+      x.fillStyle = g.skinMark; x.fillRect(322, 0, 190, 127);
+      [[.02, .355, 4], [.385, .655, 5], [.685, .93, 6]].forEach(([v0, v1, m], row) => {
+        for (let i = -1; i < m; i++) { const u0 = (i + .035 + (row % 2 ? .5 : 0)) / m, u1 = u0 + .93 / m, du = (u1 - u0) * .12, vm = (v0 + v1) / 2; fl.poly([[u0, vm], [u0 + du, v0], [u1 - du, v0], [u1, vm], [u1 - du, v1], [u0 + du, v1]], scaleOf(), 0); }
+      });
+      fl.poly([[-.02, .955], [1.02, .955], [1.02, 1.1], [-.02, 1.1]], blend(g.skinMark, g.under, .5), 0);
+    });
+    // Neck and head, top at the top of the strip: small scales on the neck, big plates on the crown, a horn beak, a pale throat.
+    const hd = penOf(x, gx, g, rnd, 326, 131, 184, 122), uH = sh.uHead, hu = k => uH + (1 - uH) * k;
+    hd.clip(() => {
+      x.fillStyle = g.skinMark; x.fillRect(322, 127, 190, 129);
+      for (const [v0, v1] of [[-.12, .27], [.31, .62]]) for (let i = 0; i < 3; i++) { const u0 = (i + .06) / 3 * (uH - .01), u1 = (i + .94) / 3 * (uH - .01); hd.poly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], scaleOf(), 0); }
+      for (const [k0, k1] of [[.02, .42], [.46, .82]]) hd.poly([[hu(k0), -.12], [hu(k1), -.12], [hu(k1), .22], [hu((k0 + k1) / 2), .28], [hu(k0), .22]], scaleOf(), 0);
+      for (const [k0, k1] of [[.02, .31], [.35, .6], [.64, .83]]) hd.poly([[hu(k0), .31], [hu(k1), .33], [hu(k1), .63], [hu(k0), .63]], scaleOf(), 0);
+      hd.poly([[-.02, .66], [1.02, .66], [1.02, 1.1], [-.02, 1.1]], g.under, 0);
+      hd.poly([[hu(.86), -.12], [1.03, -.12], [1.03, 1.1], [hu(.86), 1.1]], blend(g.under, g.skin, .22), 0);
+    });
+    brushed(x, rnd, 512, 256, 130, true);
+    const stone = blend(g.base, '#a9a9a0', .7), lamp = blend(g.sprout, '#ffffff', .45);
+    stripPaint(x, gx, TURTLESW, { eye: g.eye, dark: '#0c0a0c', white: '#ffffff', under: g.under, beak: blend(g.under, g.skin, .22), skin: g.skin, skinUnder: blend(g.under, g.skin, .3), rimU: blend(g.base, g.edge, .45),
+      sprout: g.sprout, sproutDark: blend(g.sprout, g.edge, .45), sproutLight: blend(g.sprout, '#ffffff', .45), glow: lamp, stone, stoneDark: blend(stone, g.edge, .45), lid: apart(g.skin, blend(g.skinMark, g.under, .5), .3), claw: blend(g.under, '#ffffff', .3) },
+    { glow: 1, eye: g.glow > .3 ? .6 : 0, sprout: g.glow > .05 && g.growthKind === 'crystal' ? .6 : 0, sproutLight: g.glow > .05 && g.growthKind === 'crystal' ? .8 : 0 });
+    return { skin: c, glow: lit };
+  }
+
+  function turtle(T, genes, opts = {}) {
+    const g = { ...turtleDefaults(), ...genes }, sh = turtleShape(g), { F, S, A, BW, H, x0, xc, st, hl, hw, legs } = sh, M = softBody(T), rs = rng(g.seed * 613 + 1), U = stripUV(TURTLESW);
+    const skin = skinOf(T, opts, paintTurtle(g, sh), g);
+    const uvS = p => [(2 + clamp((x0 - p[0]) / (2 * A), 0, 1) * 316) / 512, 1 - (3 + clamp(.5 + p[2] / (2.3 * BW), 0, 1) * 250) / 288];
+    const uvF = (s, v) => [(326 + clamp(s, 0, 1) * 184) / 512, 1 - (3 + clamp(v, 0, 1) * 120) / 288], uvH = (s, v) => [(326 + clamp(s, 0, 1) * 184) / 512, 1 - (131 + clamp(v, 0, 1) * 122) / 288];
+    const chip = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + g.seed) * 43758.5453; return v - Math.floor(v); };
+    // The shell: every plate is its own few planes, so the light picks the scutes out before the paint does.
+    M.facing(M.from([xc, -H * .2, 0]), () => {
+      for (let i = 0; i < st.length - 1; i++) for (const sg of [1, -1]) {
+        const a = st[i], b = st[i + 1], m = p => [p[0], p[1], p[2] * sg], q = (p0, p1, p2, p3) => M.quad(m(p0), m(p1), m(p2), m(p3), uvS(m(p0)), uvS(m(p1)), uvS(m(p2)), uvS(m(p3)));
+        // A serrated rim: the back corner of each marginal stands out past the front corner of the next.
+        const Rb = b.spike > .02 ? [b.R[0] - A * .07 * b.spike, b.R[1], b.R[2] * (1 + .2 * b.spike)] : b.R;
+        q(a.T, b.T, b.V, a.V); q(a.V, b.V, b.C, a.C); q(a.C, b.C, Rb, a.R);
+        M.quad(m(a.R), m(Rb), m(b.L), m(a.L), U.rimU); M.quad(m(a.L), m(b.L), m(b.P), m(a.P), U.under); M.quad(m(a.P), m(b.P), m(b.U), m(a.U), U.under);
+      }
+    });
+    // Neck and head (part 1; wa says how far along the neck a point is, so the neck can bend and reach).
+    const xN = x0 - A * .12, yN = -H * .14, nl = sh.nl + A * .12, hh2 = sh.hh, xT = xN + nl + hl, soft2 = g.form === 'softshell';
+    M.as(1, () => {
+      const sts = [{ x: xN - .012, y: yN, w: hw * .64, top: hh2 * .66, bot: hh2 * .62, wa: 0 }, { x: xN + nl * .55, y: yN, w: hw * .58, top: hh2 * .6, bot: hh2 * .58, wa: .55 }];
+      [[0, .64, .62, .56, .02], [.26, .98, .98, .72, .08], [.56, 1, 1, .74, .08], [.8, .72, .74, .58, 0], [.95, .36, .42, .4, -.14], [1, .08, .1, .12, -.3]].forEach(([s, w, tp, bt, y], i) => sts.push({ x: xN + nl + hl * s, y: yN + hh2 * y, w: hw * w, top: hh2 * tp, bot: hh2 * bt, wa: 1, key: 60 + i, chip: .06 }));
+      M.loft(sts, 6, (s, f2) => uvH((s.x - xN) / (nl + hl), aroundV(f2)), chip);
+      // The beak: hooked down, or a soft-shell's snorkel.
+      if (soft2) M.spike([xT - hl * .12, yN, 0, 1], [xT + hl * .3, yN + hh2 * .1, 0, 1], hw * .2, U.skin, 4);
+      else M.spike([xT - hl * .14, yN - hh2 * .1, 0, 1], [xT + hl * .03 * g.beak, yN - hh2 * (.5 + .55 * g.beak), 0, 1], hw * .34, U.beak, 3);
+    });
+    const er = hl * .13 * Math.pow(g.eyeSize, .8);
+    M.as(1, () => {
+      for (const sg of [1, -1]) {
+        const c = [xN + nl + hl * .5, yN + hh2 * .8, sg * hw * .66, 1, 0];
+        M.gem([c[0], c[1] - er * .2, c[2] - sg * er * .4, 1, 0], [er * 1.45, er * 1.05, er * .95], U.lid);
+        eyeOn(M, c, er, vunit([.2, .75, sg * .6]), U);
+        // The lid: a brow that drops over the eye when it blinks (wb marks the edge that moves).
+        M.tri([c[0] + er * 1.3, c[1] + er * .7, c[2] - sg * er * .55, 1, 0], [c[0] - er * 1.3, c[1] + er * .7, c[2] - sg * er * .55, 1, 0], [c[0], c[1] + er * 1.02, c[2] + sg * er * .2, 1, 1], U.lid);
+      }
+    });
+    // Flippers. Each is built flat along its own axis a0 with its chord along c0, as sections [span, leading edge, trailing
+    // edge]; the rig below turns every section by its own sweep, lift and twist.
+    const fins = [], K = 5;
+    const fin = (part, root, a0, c0, len, secs, thick, front, side, claws) => {
+      const at = (s, c, h) => [root[0] + (a0[0] * s + c0[0] * c) * len, root[1] + h * len, root[2] + (a0[2] * s + c0[2] * c) * len];
+      M.as(part, () => {
+        for (let k = 0; k < secs.length - 1; k++) {
+          const [s0, l0, t0] = secs[k], [s1, l1, t1] = secs[k + 1], r0 = l0 + (t0 - l0) * .3, r1 = l1 + (t1 - l1) * .3, h0 = thick * (1 - .72 * s0), h1 = thick * (1 - .72 * s1);
+          M.facing([0, 1, 0], () => { M.quad(at(s0, l0, 0), at(s1, l1, 0), at(s1, r1, h1), at(s0, r0, h0), uvF(s0, 0), uvF(s1, 0), uvF(s1, .3), uvF(s0, .3)); M.quad(at(s0, r0, h0), at(s1, r1, h1), at(s1, t1, 0), at(s0, t0, 0), uvF(s0, .3), uvF(s1, .3), uvF(s1, 1), uvF(s0, 1)); });
+          M.facing([0, -1, 0], () => { M.quad(at(s0, l0, 0), at(s1, l1, 0), at(s1, r1, -h1 * .6), at(s0, r0, -h0 * .6), U.skinUnder); M.quad(at(s0, r0, -h0 * .6), at(s1, r1, -h1 * .6), at(s1, t1, 0), at(s0, t0, 0), U.skinUnder); });
+        }
+        const [s9, l9, t9] = secs[secs.length - 1], r9 = l9 + (t9 - l9) * .3, h9 = thick * (1 - .72 * s9), tip = at(s9 + .03, (l9 + t9) / 2, 0);
+        M.tri(at(s9, l9, 0), tip, at(s9, r9, h9), uvF(1, .15)); M.tri(at(s9, r9, h9), tip, at(s9, t9, 0), uvF(1, .6)); M.tri(at(s9, l9, 0), at(s9, r9, -h9 * .6), tip, U.skinUnder); M.tri(at(s9, r9, -h9 * .6), at(s9, t9, 0), tip, U.skinUnder);
+        if (claws) for (let i = 0; i < 3; i++) { const cc = lerp(l9, t9, .2 + i * .3); M.spike(at(s9 - .04, cc, 0), at(s9 + .2, cc, -.02), len * .035, U.claw, 3); }
+      });
+      fins.push({ part, root, a0, c0, len, seg: len / K, front, side, C: new Float32Array((K + 1) * 3), Fr: new Float32Array((K + 1) * 6) });
+    };
+    const fLen = F[9] * g.flipper * S, hLen = F[11] * g.hind * S, ch = F[10], sweep = F[14];
+    const wing = [0, .18, .4, .62, .82, 1].map((s, i) => { const b = legs ? 0 : .2 * s * s, cl = (legs ? [.12, .15, .17, .17, .16, .13] : [.055, .085, .08, .06, .04, .014])[i], ct = (legs ? [.12, .15, .17, .17, .16, .13] : [.075, .16, .235, .2, .125, .04])[i]; return [s, b - cl * ch, b + ct * ch]; });
+    const paddle = [[0, -.1, .1], [.35, -.2, .2], [.72, -.27, .27], [1, -.17, .17]];
+    for (const sg of [1, -1]) {
+      fin(sg > 0 ? 2 : 3, [xc + A * .56, -H * .2, sg * BW * sh.f(.22) * .72], [-Math.sin(sweep), 0, sg * Math.cos(sweep)], [-Math.cos(sweep), 0, -sg * Math.sin(sweep)], fLen, wing, .05, true, sg, legs);
+      fin(sg > 0 ? 4 : 5, [xc - A * .66, -H * .22, sg * BW * sh.f(.8) * .62], [-Math.cos(.5), 0, sg * Math.sin(.5)], [-Math.sin(.5), 0, -sg * Math.cos(.5)], hLen, paddle, .05, false, sg, legs);
+    }
+    // Tail.
+    if (g.tailLen > .05) { const tl = F[12] * g.tailLen * 1.4 * S; M.spike([xc - A * .9, -H * .3, 0], [xc - A - tl, -H * .34, 0], .02 * S + tl * .08, U.skin, 4); if (g.form === 'snapper') for (let i = 0; i < 4; i++) M.spike([xc - A - tl * (.1 + i * .2), -H * .3, 0], [xc - A - tl * (.16 + i * .2), -H * .3 + tl * .16 * (1 - i * .18), 0], tl * .05, U.rimU, 3); }
+    // What grows on its back: the same things that grow on the rocks it sleeps among.
+    const onBack = () => { const i = 2 + Math.floor(rs() * 8), a = st[i], k = rs(), sg = rs() < .5 ? 1 : -1, p = k < .45 ? [a.T, a.V] : [a.V, a.C], q = k < .45 ? k / .45 : (k - .45) / .55 * .7; return [lerp(p[0][0], p[1][0], q), lerp(p[0][1], p[1][1], q) - H * .03, lerp(p[0][2], p[1][2], q) * sg]; };
+    const cairns = g.growthKind === 'stones';
+    if (g.growthKind !== 'none' && g.growth > .05) for (let i = 0, m = cairns ? Math.round(1.5 + g.growth * 1.7) : Math.round(3 + g.growth * 6); i < m; i++) {
+      // Cairns stand in a row down the spine; everything else settles where it likes.
+      const spine = st[2 + Math.round(i * 7 / Math.max(1, m - 1))].T, p = cairns ? [spine[0], spine[1] - H * .04, (rs() - .5) * BW * .08] : onBack(), s = (.6 + rs() * .8) * (.5 + g.growth * .5) * S, tone = i % 2 ? U.sprout : U.sproutDark;
+      if (g.growthKind === 'coral') for (let b = 0, k = 3 + Math.floor(rs() * 2); b < k; b++) { const a = rs() * TAU, l = .075 * s * (.6 + rs() * .7), e = [p[0] + Math.cos(a) * l * .5, p[1] + l, p[2] + Math.sin(a) * l * .5]; M.spike(p, e, .017 * s, b % 2 ? U.sprout : U.sproutDark, 3); M.spike([lerp(p[0], e[0], .5), lerp(p[1], e[1], .5), lerp(p[2], e[2], .5)], [e[0] + Math.sin(a) * l * .4, e[1] - l * .1, e[2] - Math.cos(a) * l * .4], .011 * s, U.sproutLight, 3); }
+      else if (g.growthKind === 'moss') { M.gem([p[0], p[1] + .01 * s, p[2]], [.05 * s, .022 * s, .04 * s], tone); for (const k of [1, -1]) M.gem([p[0] + k * (.02 + rs() * .03) * s, p[1] + .006 * s, p[2] + k * (rs() - .3) * .05 * s], [.03 * s, .016 * s, .028 * s], k > 0 ? U.sproutLight : U.sproutDark); }
+      else if (g.growthKind === 'crystal') for (let b = 0; b < 3; b++) { const a = rs() * TAU, l = .11 * s * (.5 + rs() * .7); M.spike([p[0], p[1] - .004, p[2]], [p[0] + Math.cos(a) * l * .3, p[1] + l, p[2] + Math.sin(a) * l * .3], .024 * s, b % 2 ? U.sprout : U.sproutLight, 4); }
+      else if (g.growthKind === 'barnacles') { M.spike([p[0], p[1], p[2]], [p[0], p[1] + .034 * s, p[2]], .03 * s, i % 2 ? U.stone : U.sproutLight, 5); M.gem([p[0], p[1] + .026 * s, p[2]], [.011 * s, .008 * s, .011 * s], U.dark); }
+      else if (cairns) { let y = p[1] - .004; const s2 = Math.min(s, 1.15 * S); for (let b = 0, k = 2 + Math.floor(rs() * 2.4); b < k; b++) { const r = .045 * s2 * (1 - b * .25), hgt = r * .4; M.box([p[0] + (rs() - .5) * r * .3, y + hgt, p[2] + (rs() - .5) * r * .3], [r, hgt, r * (.75 + rs() * .25)], b % 2 ? U.stoneDark : U.stone, rs() * 3); y += hgt * 1.95; } }
+      else { M.spike([p[0], p[1] + .05 * s, p[2]], [p[0], p[1] - .01, p[2]], .022 * s, U.sproutDark, 5); for (let b = 0; b < 6; b++) { const a = b / 6 * TAU + rs(); M.spike([p[0] + Math.cos(a) * .012 * s, p[1] + .045 * s, p[2] + Math.sin(a) * .012 * s], [p[0] + Math.cos(a) * .05 * s, p[1] + .085 * s, p[2] + Math.sin(a) * .05 * s], .009 * s, b % 2 ? U.sprout : U.sproutLight, 3); } }
+    }
+    // A lantern on a stalk over the nape.
+    if (g.lure > .05) { const a = st[2].T, e = [a[0] + .1 * g.lure * S, a[1] + .14 * g.lure * S, 0]; M.spike([a[0] - .02 * S, a[1] - .004, 0], e, .012 * S, U.skin, 3); M.gem(e, [.03 * S * Math.sqrt(g.lure), .034 * S * Math.sqrt(g.lure), .03 * S * Math.sqrt(g.lure)], U.glow); }
+    const soft = M.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(); group.add(soft.mesh);
+    // Where every flipper vertex sits on its flipper: how far along (in bones), how far back along the chord, how high.
+    const loc = new Float32Array(n * 3);
+    for (let v = 0, i = 0; v < n; v++, i += 3) { const w = fins[part[v] - 2]; if (!w) continue; const qx = rest[i] - w.root[0], qy = rest[i + 1] - w.root[1], qz = rest[i + 2] - w.root[2]; loc[i] = (qx * w.a0[0] + qz * w.a0[2]) / w.seg; loc[i + 1] = qx * w.c0[0] + qz * w.c0[2]; loc[i + 2] = qy; }
+    let phase = g.seed % 5, bank = 0, tuck = 0, look = 0;
+    return {
+      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
+        const fast = hooked ? 1 : walk, ease = 1 - Math.exp(-dt * 4);
+        phase += dt * (1.5 + fast * 5) * (hooked ? 1.5 : 1);
+        bank += (clamp(turn * .12, -.45, .45) - bank) * ease; look += (clamp(turn * .1, -.5, .5) - look) * ease; tuck += (buried - tuck) * ease;
+        // The stroke runs quicker down than up: a power stroke and a slow recovery.
+        const th = phase - .4 * Math.sin(phase), open = 1 - tuck, E = lerp(.1, .72, fast) * open, Sw = lerp(.05, .38, fast) * open, Fe = lerp(.12, .62, fast) * open;
+        for (const w of fins) {
+          const { a0, c0, C, Fr, seg, side } = w; let px = w.root[0], py = w.root[1], pz = w.root[2];
+          for (let k = 0; k <= K; k++) {
+            const s = k / K; let eps, psi, phi;
+            if (w.front) {
+              const q = th - s + (legs && side < 0 ? Math.PI : 0), amp = 1 - clamp(turn * side * .1, -.3, .3), flail = hooked ? .25 * Math.sin(time * 14 + side * 2 + s * 2) : 0;
+              eps = (-.06 + E * amp * Math.sin(q) * (.7 + .6 * s) * (legs ? .4 : 1) + flail) * open - tuck * .12;
+              psi = -Sw * amp * Math.sin(q - .7) * (legs ? 1.9 : 1) + .1 * fast + tuck * 1.15;
+              phi = -Fe * amp * Math.cos(q) * (.3 + .7 * s);
+            } else {
+              const q = phase * .5 + side * 1.3;
+              psi = -side * clamp(turn * .09, -.5, .5) * open + .1 * Math.sin(q) + .15 * fast + tuck * .55 + (legs ? .4 * walk * Math.sin(phase + (side > 0 ? Math.PI : 0)) : 0);
+              eps = -.08 + .1 * Math.sin(q - s) * open + (hooked ? .2 * Math.sin(time * 12 + side) : 0); phi = .2 * Math.sin(q + 1) * s;
+            }
+            const cp = Math.cos(psi), sp = Math.sin(psi), ce = Math.cos(eps), se = Math.sin(eps), cf = Math.cos(phi), sf = Math.sin(phi), o = k * 6;
+            const ax = cp * a0[0] + sp * c0[0], az = cp * a0[2] + sp * c0[2], cx = cp * c0[0] - sp * a0[0], cz = cp * c0[2] - sp * a0[2];
+            Fr[o] = cf * cx - sf * se * ax; Fr[o + 1] = sf * ce; Fr[o + 2] = cf * cz - sf * se * az; Fr[o + 3] = -cf * se * ax - sf * cx; Fr[o + 4] = cf * ce; Fr[o + 5] = -cf * se * az - sf * cz;
+            C[k * 3] = px; C[k * 3 + 1] = py; C[k * 3 + 2] = pz; px += ce * ax * seg; py += se * seg; pz += ce * az * seg;
+          }
+        }
+        // The neck: reaches out and draws back, looks into the turn, strains when hooked, pulls in when the animal digs in.
+        const blink = Math.max(0, 1 - Math.abs(((time + g.seed * .37) % 4.3) - .14) / .14), reach = (sh.nl * (.18 * Math.sin(time * .31 + g.seed) + (hooked ? .3 : 0)) - (sh.nl + hl * .7) * tuck);
+        const yaw = look * 1.1 + .12 * Math.sin(time * .5 + g.seed) + (hooked ? .3 * Math.sin(time * 11) : 0), pitch = .05 + .05 * Math.sin(phase * .5) + (hooked ? .18 : 0) - tuck * .1;
+        const sb = Math.sin(bank), cb = Math.cos(bank), nod = .05 * Math.sin(th - 1) * fast * open, bob = .012 * Math.sin(th - 1.2) * fast * open - tuck * H * .45;
+        for (let v = 0, i = 0; v < n; v++, i += 3) {
+          let px, py, pz; const kind = part[v];
+          if (kind >= 2) {
+            const w = fins[kind - 2], s = loc[i], k = s <= 0 ? 0 : s >= K ? K - 1 : s | 0, f = s - k, e = clamp(f, 0, 1), c = loc[i + 1], h = loc[i + 2], C = w.C, Fr = w.Fr, a = k * 3, o = k * 6;
+            px = C[a] + (C[a + 3] - C[a]) * f + c * (Fr[o] + (Fr[o + 6] - Fr[o]) * e) + h * (Fr[o + 3] + (Fr[o + 9] - Fr[o + 3]) * e);
+            py = C[a + 1] + (C[a + 4] - C[a + 1]) * f + c * (Fr[o + 1] + (Fr[o + 7] - Fr[o + 1]) * e) + h * (Fr[o + 4] + (Fr[o + 10] - Fr[o + 4]) * e);
+            pz = C[a + 2] + (C[a + 5] - C[a + 2]) * f + c * (Fr[o + 2] + (Fr[o + 8] - Fr[o + 2]) * e) + h * (Fr[o + 5] + (Fr[o + 11] - Fr[o + 5]) * e);
+          } else {
+            px = rest[i]; py = rest[i + 1]; pz = rest[i + 2];
+            if (kind === 1) {
+              const q = wa[v]; if (wb[v] > 0) { py -= blink * er * 1.7; pz += (pz < 0 ? -1 : 1) * blink * er * .9; }
+              const ay = yaw * q, ap = pitch * q, dx = px + reach * q - xN, dy = py - yN, x1 = dx * Math.cos(ay) - pz * Math.sin(ay);
+              pz = pz * Math.cos(ay) + dx * Math.sin(ay); px = xN + x1 * Math.cos(ap) - dy * Math.sin(ap); py = yN + dy * Math.cos(ap) + x1 * Math.sin(ap);
+            }
+          }
+          const y1 = py * cb - pz * sb;
+          P[i] = px; P[i + 1] = y1 + (px - xc) * nod + bob; P[i + 2] = pz * cb + py * sb;
+        }
+        soft.cut();
+      },
+      dispose() { soft.geo.dispose(); for (const m of skin.made) m.dispose(); skin.material.dispose(); },
+    };
+  }
+  function randomTurtle(seed) {
+    const r = rng(seed * 1597334677 >>> 0), g = turtleDefaults();
+    g.seed = seed;
+    for (const [key, , lo, hi] of TURTLE.numbers) g[key] = lerp(lo, hi, r());
+    g.form = pickOf(r, ['green', 'green', 'hawksbill', 'loggerhead', 'leatherback', 'snapper', 'softshell']);
+    g.pattern = g.form === 'leatherback' ? 'ridges' : pickOf(r, ['plates', 'rays', 'rings', 'mottle', 'moss', 'plain', 'rays', 'plates']); g.growthKind = pickOf(r, TURTLE.choices.growthKind);
+    Object.assign(g, { shellW: .85 + r() * .35, shellL: .9 + r() * .25, dome: .6 + r() * .6, ridge: r() * .8, headSize: .85 + r() * .4, neck: .7 + r() * .6, flipper: .85 + r() * .4, hind: .8 + r() * .5, eyeSize: .9 + r() * .5,
+      glow: 0, lure: 0, growth: r() < .6 ? .3 + r() * 1 : 0, rimSpikes: g.form === 'hawksbill' || g.form === 'snapper' ? .6 + r() * .8 : r() < .25 ? r() : 0, rimPale: .3 + r() * .6, gloss: .3 + r() * .4, outline: .5 + r() * .5 });
+    const h = r(), far = h + .35 + r() * .3;
+    if (r() < .5) Object.assign(g, { base: hex(h, .5, .42), mark: hex(h + .08, .65, .68), edge: hex(h, .5, .12), skin: hex(h + .04, .45, .26), skinMark: hex(h + .06, .5, .78), under: hex(h + .06, .5, .86), sprout: hex(far, .8, .66) });
+    else Object.assign(g, { base: hex(h, .7, .55), mark: hex(far, .8, .72), edge: hex(far + .5, .5, .14), skin: hex(far, .5, .3), skinMark: hex(far, .45, .8), under: hex(h, .4, .92), sprout: hex(h + .5, .7, .6) });
+    return g;
+  }
+  // Genes for a species the game already has. Its four colours become a mid-toned shell with dark seams and a pale rim,
+  // dark scaled limbs with pale seams, and a light belly; the name and the water say what kind of turtle and what grows on it.
+  function turtleFor(id, palette, q = {}) {
+    const g = randomTurtle(hashOf(id) % 100000);
+    g.form = /leather/.test(id) ? 'leatherback' : /hawk/.test(id) ? 'hawksbill' : /snap/.test(id) ? 'snapper' : /pancake|soft/.test(id) ? 'softshell' : hashOf(id) % 3 === 0 ? 'loggerhead' : 'green';
+    if (g.form !== 'leatherback' && g.pattern === 'ridges') g.pattern = 'plates';
+    if (g.form === 'leatherback') g.pattern = 'ridges';
+    if (g.pattern === 'moss' && !q.moss) g.pattern = 'rays';
+    g.rimSpikes = g.form === 'hawksbill' ? 1.1 : g.form === 'snapper' ? .9 : .15;
+    if (palette && palette.length >= 4) {
+      const C = pushed(palette), vivid = Math.abs(lumOf(palette[3]) - lumOf(C.base)) > .22 ? palette[3] : C.accent;
+      Object.assign(g, { base: blend(palette[0], C.base, .6), mark: apart(C.base, blend(C.base, C.light, .65), .24), edge: blend(C.dark, '#000000', .25), skin: blend(C.base, C.dark, .6), skinMark: blend(C.light, C.base, .2), under: blend(C.light, '#ffffff', .25), sprout: vivid });
+    }
+    const grows = { coral: 'coral', sponge: 'coral', anemone: 'anemone', moss: 'moss', stones: 'stones', crystal: 'crystal', ice: 'crystal' }[q.growth];
+    g.growthKind = (q.genes || {}).growthKind || grows || (q.moss ? 'moss' : q.stones ? 'stones' : 'none'); g.growth = g.growthKind === 'none' ? 0 : clamp(g.growth, .5, 1.1);
+    if (g.growthKind === 'moss') g.sprout = blend('#6cb845', g.sprout, .2);
+    if (q.flatshell) g.dome = .45;
+    if (q.spines) g.rimSpikes = 1.3;
+    if (q.lure) g.lure = 1;
+    if (q.glowspots) g.glow = Math.max(g.glow, .35);
+    if (q.genes) Object.assign(g, q.genes);
+    return g;
+  }
+  kinds.turtle = { name: 'Turtle', spec: TURTLE, defaults: turtleDefaults, presets: turtlePresets, build: turtle, random: randomTurtle, view: .8 };
+
+  // =====================================================================================================================
+  // Nautilus: a coiled shell that rides upright with the animal at its mouth. The shell is one tube swept along a spiral
+  // (a nautilus or a ribbed ammonite) or wound into a spire (a whelk); stripes cross it from flank to flank so they show
+  // from above. A hood, pinhole eyes and a fan of short tentacles that sway; the whole thing bobs and rocks as it jets.
+  // =====================================================================================================================
+  const NAUT = {
+    numbers: [
+      ['coil', 'Coil', .7, 1.4, 1], ['girth', 'Shell width', .7, 1.5, 1], ['ribs', 'Ribs', 0, 1.2, .2], ['hood', 'Hood', .5, 1.6, 1], ['arms', 'Tentacle length', .5, 1.7, 1], ['armCount', 'Tentacles', .4, 1.6, 1],
+      ['eyeSize', 'Eye size', .6, 2, 1.1], ['scale', 'Mark size', .5, 2, 1], ['density', 'Mark count', .3, 1.8, 1], ['outline', 'Outline', 0, 1, .3], ['shade', 'Pale mouth', 0, 1, .7], ['gloss', 'Gloss', 0, 1, .7], ['glow', 'Glow', 0, 1, 0]],
+    choices: { pattern: ['tiger', 'ribbed', 'flames', 'spots', 'plain'], form: ['nautilus', 'ammonite', 'whelk'] },
+    labels: { pattern: 'Shell marks', form: 'Form' },
+    colours: [['base', 'Shell'], ['mark', 'Stripes'], ['mark2', 'Second marks'], ['edge', 'Outline'], ['nacre', 'Inside'], ['hoodTone', 'Hood'], ['flesh', 'Tentacles'], ['eye', 'Eyes']],
+  };
+  const nautDefaults = () => {
+    const g = { kind: 'nautilus', seed: 1, pattern: 'tiger', form: 'nautilus', base: '#f6efe2', mark: '#b5482a', mark2: '#e8b48c', edge: '#5a2414', nacre: '#dfe6ee', hoodTone: '#a8562e', flesh: '#f2dcc8', eye: '#14121a' };
+    for (const [k, , , , d] of NAUT.numbers) g[k] = d;
+    return g;
+  };
+  const nautOf = (seed, o) => ({ ...nautDefaults(), seed, ...o });
+  const nautPresets = {
+    'Chambered nautilus': nautOf(3, {}),
+    'Bellybutton nautilus': nautOf(5, { coil: .8, density: 1.4, scale: .7, base: '#f8f0e0', mark: '#8e2f1c', mark2: '#f0c8a0', hoodTone: '#7e3a22', flesh: '#f6e6d6' }),
+    'Fuzzy nautilus': nautOf(7, { pattern: 'ribbed', ribs: .7, girth: 1.2, base: '#e8cf7c', mark: '#a8742a', mark2: '#f6e8b4', edge: '#5a3c12', hoodTone: '#c89a3c', flesh: '#f2e2b8' }),
+    'Ammonite': nautOf(11, { form: 'ammonite', pattern: 'ribbed', ribs: 1.1, coil: 1.25, girth: .8, glow: .25, base: '#2f8a6c', mark: '#d8a83a', mark2: '#c8462e', edge: '#143a30', nacre: '#b8f0d8', hoodTone: '#1f5a4a', flesh: '#e8c8a0', eye: '#f0d040' }),
+    'Paper argonaut': nautOf(13, { form: 'ammonite', pattern: 'ribbed', ribs: .8, coil: .8, girth: .75, arms: 1.4, base: '#fbf8f0', mark: '#cfc4b0', mark2: '#3a2a2a', edge: '#6a5a50', nacre: '#ffffff', hoodTone: '#c85a6a', flesh: '#e89aa0', eye: '#f6f0e0' }),
+    'Lightning whelk': nautOf(17, { form: 'whelk', pattern: 'flames', girth: 1, base: '#f2e2c0', mark: '#6a3a1c', mark2: '#c89a5c', edge: '#3a1e0c', nacre: '#f6c8a8', hoodTone: '#3a2a22', flesh: '#4a3a30' }),
+    'Triton trumpet': nautOf(19, { form: 'whelk', pattern: 'spots', girth: 1.2, ribs: .8, coil: 1.2, base: '#e8c898', mark: '#7a3e1e', mark2: '#f8ecd0', edge: '#3e1e0e', nacre: '#f6a070', hoodTone: '#c87a3a', flesh: '#e8a860' }),
+  };
+  const NAUTSW = ['eye', 'dark', 'white', 'nacre', 'hood', 'hoodSpot', 'flesh', 'fleshDark', 'base', 'mark', 'lip'];
+  function paintNaut(g) {
+    const c = sheet(512, 288); if (!c) return null;
+    const lit = g.glow > .05 ? sheet(512, 288) : null, x = c.getContext('2d'), gx = lit && lit.getContext('2d'), rnd = rng(g.seed * 3181 + 7), sc = g.scale, n = v => Math.max(1, Math.round(v * g.density));
+    if (gx) { gx.fillStyle = '#000000'; gx.fillRect(0, 0, 512, 288); }
+    const shine = g.glow > .05 ? .35 + g.glow * .65 : 0, pen = penOf(x, gx, g, rnd, 2, 3, 508, 160);
+    pen.clip(() => {
+      x.fillStyle = g.base; x.fillRect(0, 0, 512, 166);
+      // Stripes run from one flank over the back to the other, widest on the back, leaning away from the mouth.
+      const band = (u, w, colour, bow = .03) => pen.poly([[u - w * .15 + bow, .04], [u - w, .5], [u - w * .15 + bow, .96], [u + w * .15 + bow, .96], [u + w, .5], [u + w * .15 + bow, .04]], colour, 0, colour === g.mark ? shine : 0);
+      if (g.pattern === 'tiger') for (let i = 0, m = n(13); i < m; i++) { const u = .16 + (i + rnd() * .3) / m * .86; band(u, .019 * sc * (.7 + rnd() * .6), g.mark); if (i % 3 === 1) band(u + .5 / m, .006 * sc, g.mark2, .02); }
+      else if (g.pattern === 'ribbed') for (let i = 0, m = n(26); i < m; i++) band(.04 + i / m * .97, .007 * sc, i % 2 ? g.mark : g.mark2, 0);
+      else if (g.pattern === 'flames') for (let i = 0, m = n(11); i < m; i++) { const u = .1 + i / m * .9, w = .014 * sc, pts = [], back = []; for (let k = 0; k <= 6; k++) { const v = k / 6, z = (k % 2 ? .02 : -.02) * sc; pts.push([u + z - w, v]); back.unshift([u + z + w, v]); } pen.poly([...pts, ...back], g.mark, 0, shine); }
+      else if (g.pattern === 'spots') for (let i = 0, m = n(40); i < m; i++) { const r = .012 * sc * (.6 + rnd() * .8); pen.poly(pen.blob(rnd(), .1 + rnd() * .8, r, r * 3, 7), i % 4 === 3 ? g.mark2 : g.mark, 0, shine); }
+      if (g.shade > .05) { x.globalAlpha = Math.min(1, g.shade); pen.poly([[-.01, -.05], [.11, -.05], [.14, .5], [.11, 1.05], [-.01, 1.05]], blend(g.base, '#ffffff', .5), 0); x.globalAlpha = 1; }
+      pen.line([[.012, -.05], [.012, 1.05]], g.edge, 3 + g.outline * 4);
+    });
+    const arm = penOf(x, gx, g, rnd, 2, 172, 250, 80);
+    arm.clip(() => { x.fillStyle = g.flesh; x.fillRect(0, 168, 256, 88); for (let i = 0; i < 6; i++) { const u = (i + .5) / 6; arm.poly([[u - .03, -.05], [u + .03, -.05], [u + .03, 1.1], [u - .03, 1.1]], blend(g.flesh, g.hoodTone, .6), 0); } });
+    brushed(x, rnd, 512, 256, 110, true);
+    stripPaint(x, gx, NAUTSW, { eye: g.eye, dark: '#0c0a0c', white: '#ffffff', nacre: g.nacre, hood: g.hoodTone, hoodSpot: apart(g.hoodTone, blend(g.hoodTone, '#ffffff', .7), .3), flesh: g.flesh, fleshDark: blend(g.flesh, g.hoodTone, .6), base: g.base, mark: g.mark, lip: blend(g.base, g.edge, .5) }, { nacre: g.glow > .05 ? .5 : 0, eye: g.glow > .3 ? .6 : 0 });
+    return { skin: c, glow: lit };
+  }
+
+  function nautilus(T, genes, opts = {}) {
+    const g = { ...nautDefaults(), ...genes }, whelk = g.form === 'whelk', amm = g.form === 'ammonite', M = softBody(T), rs = rng(g.seed * 733 + 3), U = stripUV(NAUTSW), skin = skinOf(T, opts, paintNaut(g), g);
+    const uvS = (u, v) => [(2 + clamp(u, 0, 1) * 508) / 512, 1 - (3 + clamp(v, 0, 1) * 160) / 288], uvA = (t, v) => [(2 + clamp(t, 0, 1) * 250) / 512, 1 - (172 + clamp(v, 0, 1) * 80) / 288];
+    const Sc = 1.32, K = 6, limbs = [];
+    let mouth, face, h0, w0, pivot;
+    if (!whelk) {
+      // A flat spiral: from the mouth, low at the front, the tube runs back along the bottom, up the back and over the top.
+      const xs = -.2, ys = .06 * Sc, r0 = (amm ? .15 : .17) * Sc, k = (amm ? .11 : .16) * g.coil, a0 = -1.05, turns = amm ? 2.1 : 1.45, N = amm ? 26 : 18, smax = TAU * turns, rows = [];
+      for (let i = 0; i <= N; i++) {
+        const s = i / N * smax, a = a0 - s, rho = r0 * Math.exp(-k * s), rib = 1 + (i % 2 ? g.ribs * .09 : 0), h = rho * (amm ? .42 : .62) * rib, w = rho * (amm ? .42 : .52) * g.girth * rib, cx = xs + rho * Math.cos(a), cy = ys + rho * Math.sin(a), row = [];
+        for (let j = 0; j <= K; j++) { const al = j / K * TAU; row.push([[cx + Math.cos(a) * h * Math.cos(al), cy + Math.sin(a) * h * Math.cos(al), w * Math.sin(al)], uvS(i / N, (j / K + .5) % 1 || (j === K / 2 ? 0 : 1))]); }
+        rows.push(row);
+      }
+      M.facing((px, py, pz) => [px - xs, py - ys, pz * 3], () => { for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const a = rows[i][j], b = rows[i + 1][j], c = rows[i + 1][j + 1], d = rows[i][j + 1], v0 = (j / K + .5) % 1, v1 = v0 + 1 / K; M.quad(a[0], b[0], c[0], d[0], uvS(i / N, v0), uvS((i + 1) / N, v0), uvS((i + 1) / N, v1), uvS(i / N, v1)); } });
+      // The navel on each flank, and the lip of the mouth.
+      for (const sg of [1, -1]) M.gem([xs, ys, sg * r0 * .3 * g.girth], [r0 * .42, r0 * .42, r0 * .12], U.lip);
+      mouth = [xs + r0 * Math.cos(a0), ys + r0 * Math.sin(a0), 0]; face = [-Math.sin(a0), Math.cos(a0), 0]; h0 = r0 * .62; w0 = r0 * .52 * g.girth; pivot = [xs, ys];
+      for (let j = 0; j < K; j++) M.tri(mouth, rows[0][j][0], rows[0][j + 1][0], U.nacre);
+      // The hood over the head, spotted.
+      const hx = mouth[0] + face[0] * h0 * .25, hy = mouth[1] + face[1] * h0 * .25 + h0 * .55;
+      M.gem([hx, hy, 0], [h0 * .95 * g.hood, h0 * .4 * g.hood, w0 * 1.02], U.hood);
+      for (let i = 0; i < 5; i++) M.gem([hx + (rs() - .4) * h0 * g.hood, hy + h0 * .3 * g.hood, (rs() - .5) * w0 * 1.3], [h0 * .12, h0 * .08, h0 * .12], U.hoodSpot);
+    } else {
+      // A spire: the same tube wound round the long axis, shrinking to a point at the back.
+      const xf = .12, L = .6 * g.coil, R = .15 * g.girth, turns = 3.4, N = 28, smax = TAU * turns, rows = [];
+      for (let i = 0; i <= N; i++) {
+        const q = i / N, s = q * smax, fade = Math.pow(1 - q, .85), rc = R * .42 * fade, rt = (R * .9 * fade + .006) * (1 + (i % 2 ? g.ribs * .1 : 0)), cx = xf - L * Math.pow(q, .9), cy = rc * Math.cos(s) + R * .3, cz = rc * Math.sin(s), row = [];
+        for (let j = 0; j <= K; j++) { const al = j / K * TAU; row.push([cx + rt * Math.sin(al), cy + Math.cos(s) * rt * Math.cos(al), cz + Math.sin(s) * rt * Math.cos(al)]); }
+        rows.push(row);
+      }
+      M.facing((px, py, pz) => [0, py - R * .3, pz], () => { for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const v0 = (j / K + .5) % 1, v1 = v0 + 1 / K; M.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], uvS(i / N, v0), uvS((i + 1) / N, v0), uvS((i + 1) / N, v1), uvS(i / N, v1)); } });
+      mouth = [xf + R * .55, R * .3 - R * .5, 0]; face = [1, 0, 0]; h0 = R * .8; w0 = R * .8; pivot = [xf - L * .3, R * .3];
+      // The foot it crawls on, and the tube it breathes through.
+      M.gem([xf - L * .1, mouth[1] - h0 * .5, 0], [L * .5, h0 * .2, w0 * 1.05], U.flesh);
+    }
+    // Head and eyes.
+    const hc = [mouth[0] + face[0] * h0 * .3, mouth[1] + face[1] * h0 * .3, 0], er = h0 * .24 * Math.pow(g.eyeSize, .8);
+    M.gem(hc, [h0 * .75, h0 * .6, w0 * .82], U.flesh);
+    for (const sg of [1, -1]) eyeOn(M, [hc[0] + face[0] * h0 * .2, hc[1] + h0 * .12, sg * w0 * .8], er, vunit([.3, .5, sg * .8]), U);
+    // Tentacles: a fan from the mouth (a whelk has two horns and a siphon).
+    const count = whelk ? 3 : Math.round(9 * g.armCount), len = (whelk ? .16 : .2) * g.arms * Sc;
+    for (let i = 0; i < count; i++) {
+      const an = whelk ? [0, 2.2, 4.1][i] : i / count * TAU + rs() * .3, sp = whelk ? (i ? .5 : .1) : .22 + rs() * .22, up = [-face[1], face[0], 0], side = [0, 0, 1];
+      const d = vunit([face[0] + (up[0] * Math.cos(an)) * sp, face[1] + up[1] * Math.cos(an) * sp + (whelk && i ? .5 : 0), Math.sin(an) * sp]), nn = vunit(vcross(d, Math.abs(d[2]) > .5 ? up : side)), root = [hc[0] + d[0] * h0 * .4, hc[1] + d[1] * h0 * .4, d[2] * h0 * .5], id = 10 + i, l = len * (.7 + rs() * .5);
+      M.as(id, () => limbTube(M, root, d, l, 3, q => h0 * (whelk ? .12 : .15) * (1 - q * .75), uvA, U.fleshDark, 1));
+      limbs.push({ part: id, root, d, n: nn, len: l, K: 3, ph: rs() * TAU });
+    }
+    const soft = M.finish(skin.material), { P, rest, n } = soft, group = new T.Group(), rig = rigOf(soft, limbs), who = rig.who; group.add(soft.mesh);
+    let phase = g.seed % 7, draw = 0;
+    return {
+      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
+        phase += dt * (1.3 + walk * 4) * (hooked ? 2 : 1); draw += (Math.max(buried, hooked ? .35 : 0) - draw) * (1 - Math.exp(-dt * 5));
+        // It jets in pulses: the shell rocks back on each one and settles, and the whole animal bobs.
+        const beat = Math.pow(.5 + .5 * Math.sin(phase), 3), rock = (whelk ? .04 : .1) * Math.sin(phase * .5) * (.4 + walk) + (whelk ? 0 : -.14 * beat * walk) + (hooked ? .25 * Math.sin(time * 9) : 0) - buried * .3;
+        const bob = (whelk ? 0 : .014 * Math.sin(phase * .5 + 1) * (.5 + walk)) - buried * .05, cr = Math.cos(rock), sr = Math.sin(rock), sway = (hooked ? .9 : .3) * (1 - draw);
+        for (const l of limbs) { for (let k = 0; k <= l.K; k++) { const t = k / l.K; l.yaw[k] = sway * t * Math.sin(phase * .7 + l.ph + t * 2) + clamp(turn * .08, -.4, .4) * t; l.pitch[k] = sway * .7 * t * Math.cos(phase * .6 + l.ph * 1.3 + t * 2) - walk * .25 * t * l.up * Math.sign(l.root[1] - hc[1] || 1); } rig.pose(l); }
+        rig.apply();
+        for (let v = 0, i = 0; v < n; v++, i += 3) {
+          let px, py, pz;
+          if (who[v] >= 0) { const r = limbs[who[v]].root, keep = 1 - draw * .8; px = r[0] + (P[i] - r[0]) * keep; py = r[1] + (P[i + 1] - r[1]) * keep; pz = r[2] + (P[i + 2] - r[2]) * keep; }
+          else { px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; }
+          const dx = px - pivot[0], dy = py - pivot[1];
+          P[i] = pivot[0] + dx * cr - dy * sr; P[i + 1] = pivot[1] + dx * sr + dy * cr + bob; P[i + 2] = pz;
+        }
+        soft.cut();
+      },
+      dispose() { soft.geo.dispose(); for (const m of skin.made) m.dispose(); skin.material.dispose(); },
+    };
+  }
+  function randomNautilus(seed) {
+    const r = rng(seed * 2246822519 >>> 0), g = nautDefaults();
+    g.seed = seed;
+    for (const [key, , lo, hi] of NAUT.numbers) g[key] = lerp(lo, hi, r());
+    g.form = pickOf(r, ['nautilus', 'nautilus', 'ammonite', 'whelk']); g.pattern = pickOf(r, NAUT.choices.pattern);
+    Object.assign(g, { coil: .85 + r() * .4, girth: .85 + r() * .4, ribs: g.form === 'ammonite' ? .5 + r() * .6 : r() * .5, glow: 0, gloss: .5 + r() * .4, outline: .2 + r() * .4, shade: .4 + r() * .5, eyeSize: .9 + r() * .7 });
+    const h = r(), far = h + .3 + r() * .4;
+    if (r() < .6) Object.assign(g, { base: hex(h, .35, .9), mark: hex(far, .7, .42), mark2: hex(far + .06, .6, .72), edge: hex(far, .6, .2), nacre: hex(h + .5, .3, .88), hoodTone: hex(far, .6, .4), flesh: hex(h + .05, .5, .86) });
+    else Object.assign(g, { base: hex(h, .6, .4), mark: hex(far, .75, .7), mark2: hex(h, .5, .2), edge: hex(h, .6, .12), nacre: hex(far, .5, .8), hoodTone: hex(h, .5, .26), flesh: hex(far, .5, .78) });
+    return g;
+  }
+  function nautilusFor(id, palette, q = {}) {
+    const g = randomNautilus(hashOf(id) % 100000);
+    Object.assign(g, { form: /whelk|snail|conch/.test(id) ? 'whelk' : /ammon/.test(id) ? 'ammonite' : 'nautilus', pattern: /whelk|snail|conch/.test(id) ? 'flames' : 'tiger' });
+    if (palette && palette.length >= 4) {
+      const C = pushed(palette), vivid = Math.abs(lumOf(palette[3]) - lumOf(C.base)) > .22 ? palette[3] : C.accent, pale = blend(C.light, '#ffffff', .3);
+      Object.assign(g, { base: lumOf(C.base) > .45 ? pale : blend(palette[0], C.base, .6), mark: lumOf(C.base) > .45 ? apart(pale, C.base, .34) : apart(C.base, pale, .34), mark2: vivid, edge: blend(C.dark, '#000000', .2), nacre: blend(pale, vivid, .2), hoodTone: blend(C.base, C.dark, .35), flesh: blend(C.light, C.base, .25) });
+    }
+    if (q.eye) g.eye = q.eye;
+    if (q.glowspots || q.lure) g.glow = Math.max(g.glow, .4);
+    if (q.genes) Object.assign(g, q.genes);
+    return g;
+  }
+  kinds.nautilus = { name: 'Nautilus and whelk', spec: NAUT, defaults: nautDefaults, presets: nautPresets, build: nautilus, random: randomNautilus, view: .9 };
   // <<< small kinds
   globalThis.HushLab = { jelly, jellyFor, randomJelly, turtle, turtleFor, randomTurtle, CRAB, SERPENT, kinds, kindOf, build, defaults, presets, crab, serpent, randomCrab, randomSerpent, mutate, crabFor, serpentFor, fishFor, fish, randomFish, paintShell, paintSkin, paintFish };
   Object.assign(globalThis.HushLab, { ray, rayFor, randomRay, shark, sharkFor, randomShark, whale, whaleFor, randomWhale });
-  Object.assign(globalThis.HushLab, /* small kinds */ { cephalopod, cephalopodFor, randomCephalopod, croc, crocFor, randomCroc, frog, frogFor, randomFrog, shrimp, shrimpFor, randomShrimp });
+  Object.assign(globalThis.HushLab, /* small kinds */ { cephalopod, cephalopodFor, randomCephalopod, croc, crocFor, randomCroc, frog, frogFor, randomFrog, shrimp, shrimpFor, randomShrimp, nautilus, nautilusFor, randomNautilus });
 })();

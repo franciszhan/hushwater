@@ -66,7 +66,8 @@
     moonmason: { form: 'right', pattern: 'crescents', stones: 1.2, barnacles: 1.1, glow: .6, dorsal: 0, flipper: 1.1, scars: .6, density: 1.2, tusk: 0 },
     kun: { form: 'rorqual', pattern: 'streaks', flipper: 2.2, girth: 1.15, moss: 1.1, shrine: 1.2, barnacles: .8, pleats: 1.2, dorsal: 1, fluke: 1.3, tusk: 0 },
   };
-  // The plans whose bodies come from the lab's small kinds, and what each of their species is drawn from.
+  // The plans whose bodies come from the lab's small kinds, and what each of their species is drawn from. SMALL also
+  // holds the turtles (plan `turtle`, lab kind `turtle`): which sea turtle each one is and what rides on its shell.
   const LABKIND = { squid: 'cephalopod', croc: 'croc', frog: 'frog', newt: 'frog', shrimp: 'shrimp', nautilus: 'nautilus' };
   const SMALL = {
     gardenocto: { form: 'octopus', fin: 'none', pattern: 'mottle', clubs: 0, web: .6, curl: 1.2, brow: 1, arms: 1.1, armThick: 1.2, girth: 1.1, eyeSize: 1.4, lights: 0, glow: 0 },
@@ -97,6 +98,25 @@
     thumper: { form: 'mantis', pattern: 'blotch', claws: 1.3, flaps: 1.3, antennae: .7, eyeSize: 1.7, stalk: 1.5, fan: 1.2, curl: .15, rostrum: .3, spines: 0, lopsided: 0, scale: .7, density: 1.2, glow: 0 },
     trenchlouse: { form: 'isopod', pattern: 'plain', claws: 0, antennae: .9, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
     frostkrill: { form: 'shrimp', pattern: 'spots', girth: .8, claws: 0, antennae: 1.1, rostrum: .5, feet: 1.5, legs: 1.2, eyeSize: 1.8, curl: .3, flaps: 0, spines: 0, lopsided: 0, glow: .35, density: .7 },
+    mossback: { form: 'green', pattern: 'moss', growthKind: 'moss', growth: .9, rimPale: .4, ridge: .3 },
+    cairnback: { form: 'loggerhead', pattern: 'plates', growthKind: 'stones', growth: 1.3, dome: 1, headSize: 1.2, rimPale: .3, glow: .35 },
+    hearthback: { form: 'loggerhead', pattern: 'plates', growthKind: 'moss', growth: .9, glow: .4, dome: 1.1 },
+    clovershell: { form: 'green', pattern: 'plates', growthKind: 'moss', growth: .6, shellW: 1.15, shellL: .9, eyeSize: 1.4, headSize: 1.2 },
+    rootshoe: { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: .7, rimSpikes: .5, tailLen: 1.2 },
+    mossmunch: { form: 'loggerhead', pattern: 'moss', growthKind: 'moss', growth: 1.1, headSize: 1.4, beak: 1.3 },
+    mosslantern: { form: 'green', pattern: 'rings', growthKind: 'moss', growth: .6, lure: 1.1, glow: .4 },
+    pebbleback: { form: 'green', pattern: 'mottle', growthKind: 'stones', growth: .9, shellW: 1.15 },
+    knotfin: { form: 'green', pattern: 'rays', growthKind: 'anemone', growth: .7, flipper: 1.4, hind: 1.2 },
+    tombshell: { form: 'loggerhead', pattern: 'rings', growthKind: 'stones', growth: 1, glow: .4, dome: 1.1, ridge: .8 },
+    greendrifter: { form: 'green', pattern: 'rays', growthKind: 'none', growth: 0, rimPale: .6, ridge: .2, rimSpikes: 0 },
+    hawkbill: { form: 'hawksbill', pattern: 'mottle', growthKind: 'moss', growth: .5, rimSpikes: 1.2, beak: 1.3, ridge: .7, density: 1.3 },
+    snapjaw: { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: .6, ridge: 1.1, rimSpikes: 1.2, tailLen: 1.5, headSize: 1.3, beak: 1.4, rimPale: .15 },
+    pancake: { form: 'softshell', pattern: 'rings', growthKind: 'none', growth: 0, rimPale: .6, neck: 1.4, outline: .3 },
+    leatherback: { form: 'leatherback', pattern: 'ridges', growthKind: 'none', growth: 0, flipper: 1.25, ridge: 1, rimPale: .1, rimSpikes: 0, outline: .4 },
+    xuangui: { form: 'loggerhead', pattern: 'rings', growthKind: 'none', growth: 0, dome: 1.2, ridge: .9, tailLen: 1.6, rimSpikes: .5, glow: .3 },
+    bogwhelk: { form: 'whelk', pattern: 'flames', ribs: .6, girth: 1.1 },
+    stairnautilus: { form: 'nautilus', pattern: 'tiger', ribs: .5, coil: 1.1 },
+    spiralking: { form: 'ammonite', pattern: 'ribbed', ribs: 1, coil: 1.2, hood: 1.4, arms: 1.4, glow: .4 },
     reedcaiman: { form: 'caiman', pattern: 'bands', girth: 1, snoutLen: .95, snoutW: 1.1, jaw: .9, scutes: 1, crest: 1, brow: 1.3, knob: 0, neck: .3, legs: 1, claws: .6, tongue: 0, moss: .5, eyeSize: 1.5, tailLen: 1.05, glow: 0 },
   };
   // How each plan swims. wave: [waves along the body, sway at the head, sway at the tail, 0 sideways / 1 up-down / 2 none].
@@ -835,7 +855,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (data.fierce && plan === 'fish') o.fangs = true;
       // Rays, sharks and whales are few and large, so each is told what it is (the lab grows the rest from its id).
       if (BIG[id] && (plan === 'ray' || plan === 'shark' || plan === 'whale')) o.genes = BIG[id];
-      if (SMALL[id] && LABKIND[plan]) o.genes = SMALL[id];
+      if (SMALL[id] && (LABKIND[plan] || plan === 'turtle')) o.genes = SMALL[id];
       return { plan, o };
     }
     function fallbackPalette(id, data) {
