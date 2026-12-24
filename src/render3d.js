@@ -2496,6 +2496,7 @@
     globalThis.HushTryBoat = (id) => { tryBoat = id || null; };
 
     // What the Lamplighter is doing: one pose a frame, picked from the game state (hero3d.js cross-fades them).
+    let dashAt = -9;
     let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0;
     function heroFrame(state, crew, wear, b, cos, sin, speed, dt) {
       const hero = crew.hero, worn = state.worn || {}, W = globalThis.HushWorld || {};
@@ -2521,7 +2522,8 @@
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
       else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
-      else if (rowPower > .06) s.pose = 'row';
+      else if (rowPower > .06 || time - dashAt < .5) s.pose = 'row';
+      if (time - dashAt < .5) { s.rowPower = 1; s.rowPhase = rowPhase + (time - dashAt) * 16; }
       // Abandon ship: he jumps clear and swims for it while she goes down; he is back aboard when the boat is.
       if (state.sinking && !heroSwim) {
         hero.group.getWorldPosition(handAt);
@@ -2573,6 +2575,7 @@
       if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
       if (e.type === 'npc' && e.ok) for (const craft of raiders.values()) if (craft.userData.folk) craft.userData.happy = 1;
       if (e.type === 'chief') { shake = Math.max(shake, e.stage === 'wake' ? 5 : 3); }
+      if (e.type === 'dash') { dashAt = time; ripple(e.x, e.y, 46, 1.1, .95); ripple(e.x, e.y, 24, .8, .9); }
       if (e.type === 'net' || e.type === 'harpoon') heroAct = { pose: e.type, at: time, life: e.type === 'net' ? .9 : .7, x: e.x, y: e.y };
       if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);

@@ -291,6 +291,13 @@
       #hud-hail .deal .get b{background:rgba(244,212,112,.26);color:#ffe9a8}
       #hud-hail .keys{display:flex;flex-direction:column;gap:6px;margin-left:6px;font:600 11px/1 system-ui,sans-serif;white-space:nowrap}
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
+      #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
+      #hud-dash.off{opacity:0}
+      #hud-dash svg{width:34px;height:34px;transform:rotate(-90deg)}
+      #hud-dash circle{fill:rgba(10,22,26,.5);stroke:rgba(244,236,212,.25);stroke-width:2.5}
+      #hud-dash circle.go{fill:none;stroke:#f4d470;stroke-linecap:round;transition:stroke-dashoffset .08s linear}
+      #hud-dash kbd{position:absolute;inset:0;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif;color:#f6ecd2}
+      #hud-dash.ready kbd{color:#ffe9a8}
       #hud-trial{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;padding:5px 14px;border-radius:18px;background:rgba(40,10,8,.5);backdrop-filter:blur(3px);border:1px solid rgba(238,90,68,.55);color:#fbe9d8;font:600 12px/1 Georgia,serif;letter-spacing:.1em;text-transform:uppercase;transition:opacity .4s}
       #hud-trial.off{opacity:0}
       #hud-trial .pips{display:flex;gap:5px}
@@ -301,7 +308,7 @@
     `;
     document.head.appendChild(style);
     extra = document.createElement('div');
-    extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div>';
+    extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div><div id="hud-dash" class="off"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14"/><circle class="go" cx="17" cy="17" r="14" stroke-dasharray="88" stroke-dashoffset="0"/></svg><kbd>&#8679;</kbd></div>';
     document.body.appendChild(extra);
     foeBar = extra.querySelector('#hud-foe'); hailCard = extra.querySelector('#hud-hail'); trialChip = extra.querySelector('#hud-trial');
   }
@@ -336,6 +343,12 @@
           + '<div class="keys"><span><kbd>E</kbd>' + (cost ? 'Deal' : 'Greet') + '</span><span><kbd>N</kbd>Sail on</span></div>';
       }
     } else hailKey = '';
+    // The dash: a ring that fills as the arms come back. Shown only while something is fighting, or while it is spent.
+    {
+      const chip = extra.querySelector('#hud-dash'), dash = state.dash, hot = dash && !quiet && (dash.cool > 0 || state.boss || state.foe || (state.hazards || []).length);
+      chip.classList.toggle('off', !hot);
+      if (hot) { const left = Math.max(0, Math.min(1, dash.cool / Math.max(.01, dash.max || 2.4))); chip.querySelector('.go').style.strokeDashoffset = String(88 * left); chip.classList.toggle('ready', left <= 0); }
+    }
     // The trial: three locks, then the sealed one.
     const trial = !quiet ? state.trial : null;
     trialChip.classList.toggle('off', !trial);

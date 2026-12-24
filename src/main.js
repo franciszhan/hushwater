@@ -404,6 +404,8 @@
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
+    // Shift: a burst of the oar, out from under whatever is coming down.
+    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && !event.repeat && !hud.isBlocking()) { if (world.dash) world.dash(); else world.interact?.('dash'); }
     // F2 switches between the two looks, to compare them.
     if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(globalThis.HushLook?.() === 'old' ? 'First look' : 'Glade look'); return; }
     // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
