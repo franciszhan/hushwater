@@ -43,6 +43,24 @@
     B('hushwater', 'The Hushwater', 'The boat the sea is named after. Or the other way round.', { speed: 1.9, hull: 600, guns: 5, power: 4, luck: .3, quiet: .8 }, { credits: 3000, pearl: 49, glimmer: 6 }, { long: 2.2, beam: 1.4, hull: '#12283a', deck: '#d8e8e8', trim: '#7affd8', sails: 3, cloth: '#e8fff8', cannons: 4, lamps: 6, glow: true }),
   ].map((boat, index) => ({ ...boat, level: LEVELS[index] }));
 
+  // Hulls that cannot be built: each comes out of a chest left by one boss (`spoil: true`, `from` the boss). They reuse
+  // the shapes above with their own colours; `look.figurehead` says what should stand at the stem. `level` is past the
+  // cap so that no level ever "opens" one, and `cost` is empty: `buyBoat` refuses them.
+  const S = (id, from, name, blurb, stats, look) => ({ ...B(id, name, blurb, stats, {}, look), level: 99, spoil: true, from });
+  list.push(
+    S('ninetyninth', 'hundredth', 'The Ninety-Ninth', 'A stone barge with a bowl of fire at the bow. It was one of the Watchers, once.', { speed: 1.2, hull: 520, guns: 3, power: 2 }, { long: 1.7, beam: 1.5, hull: '#7c837b', deck: '#a2a596', trim: '#6f9a3a', lamps: 2, cannons: 2, figurehead: 'idol' }),
+    S('knotcutter', 'knotmother', 'The Knotted Cutter', 'Black sails, and rigging that ties itself.', { speed: 1.6, hull: 360, guns: 4, power: 3 }, { long: 1.9, beam: 1.2, sails: 3, cloth: '#3a1030', hull: '#1a1420', trim: '#f0a0b8', cannons: 4, figurehead: 'squid' }),
+    S('baroncarapace', 'gravecrab', "The Baron's Carapace", 'The Reef Baron\'s own shell, turned over and caulked. The coral came with it.', { speed: 1.15, hull: 420, guns: 3, power: 2 }, { long: 1.3, beam: 1.55, hull: '#c8553a', deck: '#f0b890', trim: '#3fd0c0', cannons: 2, figurehead: 'crab' }),
+    S('littlehearth', 'hearthback', 'The Little Hearth', 'The house from the Hearthback\'s shell, afloat. The chimney still smokes.', { speed: 1.3, hull: 480, luck: .24, quiet: .7 }, { long: 1.7, beam: 1.5, hull: '#5a7a4a', deck: '#c8d8a0', trim: '#7a3a2a', roof: true, lamps: 6, funnels: 1, figurehead: 'house' }),
+    S('lilythrone', 'lilyking', 'The Lily Throne', 'The pad the King sat on. Nothing in the water has ever minded it.', { speed: 1.35, hull: 300, luck: .2, quiet: .95 }, { mount: 'lilyraft', mountSize: 190, still: true, trim: '#f078a0', figurehead: 'frog' }),
+    S('sevenprow', 'hydra', 'Seven-Prow Galley', 'Seven carved heads at the stem. They face seven ways and none of them is back.', { speed: 1.75, hull: 440, guns: 4, power: 3 }, { long: 2.1, beam: 1.3, hull: '#2f5a3c', deck: '#a8d08a', trim: '#f2e24a', sails: 2, cloth: '#16281c', cannons: 4, dragon: true, figurehead: 'hydra' }),
+    S('stiltwalker', 'palewalker', 'The Stilt-Walker', 'A white hull under three pale kites. It hardly wets its keel.', { speed: 2.05, hull: 300, luck: .12 }, { long: 1.3, beam: .9, hull: '#f4f0e6', deck: '#d8d4c8', trim: '#ff6a4a', kites: 3, figurehead: 'crane' }),
+    S('chamberedboat', 'spiralking', 'The Chambered Boat', 'A boat built into one whorl of the King\'s shell. It rises and sinks a hand\'s breadth as it pleases.', { speed: 1.4, hull: 420, luck: .32 }, { long: 1.7, beam: 1.5, hull: '#f0e0c8', deck: '#e8d0b0', trim: '#8a3a22', bell: true, glow: true, figurehead: 'shell' }),
+    S('frostglider', 'frostwing', 'Frostwing Glider', 'Stand between the wings and do not look down.', { speed: 2.1, hull: 420, luck: .15, quiet: .6, guns: 2 }, { mount: 'skycloak', mountSize: 260, hull: '#bfe8f4', trim: '#ffffff', glow: true, figurehead: 'wing' }),
+    S('palebarque', 'keptone', 'The Pale Barque', 'White from stem to stern, with one red sail. The sea is quieter round it.', { speed: 1.95, hull: 560, guns: 4, power: 4, luck: .25, quiet: .7 }, { long: 2.2, beam: 1.4, hull: '#f6f4ee', deck: '#e8e4dc', trim: '#d8241a', sails: 3, cloth: '#d8241a', cannons: 4, lamps: 6, glow: true, figurehead: 'serpent' }),
+    S('lastengine', 'custodian', 'The Last Engine', 'What the Custodian was keeping the city for. Six guns, and it has not forgotten how.', { speed: 1.35, hull: 700, guns: 6, power: 4 }, { long: 2.2, beam: 1.6, hull: '#6f7f8a', deck: '#4a5058', trim: '#ff5a3a', funnels: 2, cannons: 6, glow: true, figurehead: 'engine' }),
+  );
+
   // Decorations are bought with glimmer, which only shiny catches give.
   const decos = {
     pennant: { name: 'Long Pennant', blurb: 'A red streamer from a pole at the stern.', cost: { glimmer: 1 } },

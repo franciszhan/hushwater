@@ -66,6 +66,39 @@
     moonmason: { form: 'right', pattern: 'crescents', stones: 1.2, barnacles: 1.1, glow: .6, dorsal: 0, flipper: 1.1, scars: .6, density: 1.2, tusk: 0 },
     kun: { form: 'rorqual', pattern: 'streaks', flipper: 2.2, girth: 1.15, moss: 1.1, shrine: 1.2, barnacles: .8, pleats: 1.2, dorsal: 1, fluke: 1.3, tusk: 0 },
   };
+  // The plans whose bodies come from the lab's small kinds, and what each of their species is drawn from.
+  const LABKIND = { squid: 'cephalopod', croc: 'croc', frog: 'frog', newt: 'frog', shrimp: 'shrimp', nautilus: 'nautilus' };
+  const SMALL = {
+    gardenocto: { form: 'octopus', fin: 'none', pattern: 'mottle', clubs: 0, web: .6, curl: 1.2, brow: 1, arms: 1.1, armThick: 1.2, girth: 1.1, eyeSize: 1.4, lights: 0, glow: 0 },
+    arrowsquid: { form: 'squid', fin: 'arrow', pattern: 'spots', mantle: 1.2, girth: .95, point: 1, finSize: 1.25, finLen: .45, arms: .9, armThick: 1, clubs: 1.1, eyeSize: 1.5, web: 0, brow: 0, curl: .4, density: 1.1, lights: 0, glow: 0 },
+    cloaksquid: { form: 'octopus', fin: 'ears', pattern: 'plain', clubs: 0, web: 1.4, curl: .3, arms: .85, armThick: .9, girth: 1.05, finSize: 1.15, eyeSize: 2, brow: 0, lights: .9, glow: .2, shade: .1 },
+    deeparm: { form: 'squid', fin: 'arrow', pattern: 'mottle', mantle: 1.15, girth: 1.15, point: 1, finSize: 1, finLen: .34, arms: 1.5, armThick: 1.6, clubs: 1.7, eyeSize: 2, curl: 1, web: 0, brow: 0, lights: .7, glow: .25 },
+    knotmother: { form: 'octopus', fin: 'none', pattern: 'bands', clubs: 0, web: .4, curl: 1.4, arms: 1.8, armThick: 1.4, girth: 1.2, eyeSize: 1.6, brow: 1.2, lights: .8, glow: .3 },
+    rootcroc: { form: 'croc', pattern: 'blotch', girth: 1.3, snoutLen: 1.05, snoutW: 1.15, jaw: 1.4, scutes: 1.3, crest: 1.3, brow: .7, knob: 0, neck: .3, legs: 1, claws: .8, tongue: 0, moss: 1.1, eyeSize: 1.2, tailLen: 1, glow: 0 },
+    pearltoad: { form: 'toad', pattern: 'spots', sac: 1.2, tailLen: .55, crest: .9, warts: .3, legs: .8, girth: 1.1, eyeSize: 1.2, gills: 0, lure: 0 },
+    seaglasshopper: { form: 'frog', pattern: 'stripes', legs: 1.4, web: 1.5, girth: .85, eyeSize: 1.4, snout: .7, tailLen: 0, crest: 0, warts: 0, sac: 0, gills: 0 },
+    gloamtoad: { form: 'toad', pattern: 'blotch', warts: 1.1, girth: 1.3, eyeSize: .8, legs: .8, tailLen: 0, crest: 0, sac: 0, gills: 0, glow: .2 },
+    lanternfrog: { form: 'frog', pattern: 'spots', lure: 1.1, glow: .4, girth: .9, eyeSize: 1.5, legs: 1.1, tailLen: 0, crest: 0, warts: 0, sac: 0, gills: 0 },
+    lilyking: { form: 'frog', pattern: 'blotch', girth: 1.4, warts: .5, eyeSize: 1.4, legs: 1.1, web: 1.3, tailLen: 0, crest: 0, sac: 0, gills: 0 },
+    lanternnewt: { form: 'newt', pattern: 'spots', lure: 1, glow: .4, crest: .6, tailLen: 1, gills: 0, warts: 0 },
+    honeygill: { form: 'axolotl', pattern: 'spots', gills: 1.2, arms: 1.5, web: 1.5, tailLen: .8, crest: .9, girth: 1.3, warts: 0 },
+    fernfrill: { form: 'axolotl', pattern: 'stripes', gills: 1.6, tailLen: 1, crest: .8, warts: 0 },
+    burrtail: { form: 'newt', pattern: 'bands', tailLen: 1.2, crest: 1.3, warts: .6, gills: 0 },
+    pollenmote: { form: 'newt', pattern: 'stripes', tailLen: 1, crest: .5, girth: .9, gills: 0, warts: 0 },
+    barkbelly: { form: 'newt', pattern: 'bands', warts: 1, girth: 1.4, tailLen: .9, crest: .3, gills: 0 },
+    pondcrown: { form: 'axolotl', pattern: 'spots', gills: 1.1, crest: 1, tailLen: 1, warts: 0 },
+    tidelily: { form: 'axolotl', pattern: 'plain', gills: 1.5, crest: .7, tailLen: .9, eyeSize: 1.2, warts: 0 },
+    brineorchid: { form: 'axolotl', pattern: 'marble', gills: 1.4, crest: 1.2, tailLen: 1.1, warts: 0 },
+    windnewt: { form: 'newt', pattern: 'stripes', arms: 1.6, legs: 1.2, tailLen: 1.3, crest: .6, girth: .85, gills: 0, warts: 0 },
+    emberwisp: { form: 'newt', pattern: 'spots', glow: .8, lure: .8, tailLen: 1.4, crest: .4, girth: .85, density: .6, scale: 1.3, gills: 0, warts: 0 },
+    mistnewt: { form: 'newt', pattern: 'marble', tailLen: 1.1, crest: .9, girth: .9, gills: 0, warts: 0 },
+    ranyi: { form: 'newt', pattern: 'bands', tailLen: 1.3, crest: 1.2, girth: 1.1, snout: .9, eyeSize: .7, gills: 0, warts: 0 },
+    dagonet: { form: 'frog', pattern: 'blotch', eyeSize: 2, tailLen: .5, crest: .8, girth: 1.2, legs: 1.2, web: 1.5, glow: .3, warts: .4, sac: 0, gills: 0 },
+    thumper: { form: 'mantis', pattern: 'blotch', claws: 1.3, flaps: 1.3, antennae: .7, eyeSize: 1.7, stalk: 1.5, fan: 1.2, curl: .15, rostrum: .3, spines: 0, lopsided: 0, scale: .7, density: 1.2, glow: 0 },
+    trenchlouse: { form: 'isopod', pattern: 'plain', claws: 0, antennae: .9, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
+    frostkrill: { form: 'shrimp', pattern: 'spots', girth: .8, claws: 0, antennae: 1.1, rostrum: .5, feet: 1.5, legs: 1.2, eyeSize: 1.8, curl: .3, flaps: 0, spines: 0, lopsided: 0, glow: .35, density: .7 },
+    reedcaiman: { form: 'caiman', pattern: 'bands', girth: 1, snoutLen: .95, snoutW: 1.1, jaw: .9, scutes: 1, crest: 1, brow: 1.3, knob: 0, neck: .3, legs: 1, claws: .6, tongue: 0, moss: .5, eyeSize: 1.5, tailLen: 1.05, glow: 0 },
+  };
   // How each plan swims. wave: [waves along the body, sway at the head, sway at the tail, 0 sideways / 1 up-down / 2 none].
   // stride: body lengths gained per beat. idle: beats per second when hanging still.
   const GAITS = {
@@ -802,6 +835,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (data.fierce && plan === 'fish') o.fangs = true;
       // Rays, sharks and whales are few and large, so each is told what it is (the lab grows the rest from its id).
       if (BIG[id] && (plan === 'ray' || plan === 'shark' || plan === 'whale')) o.genes = BIG[id];
+      if (SMALL[id] && LABKIND[plan]) o.genes = SMALL[id];
       return { plan, o };
     }
     function fallbackPalette(id, data) {
@@ -909,8 +943,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Crabs come from the creature lab: a jointed body with a painted shell, from saved genes or genes grown from the species.
     function labBody(entity, data, palette, quirks, plan) {
       const lab = globalThis.HushLab, saved = (globalThis.HushLabGenes || {})[entity.species];
-      const big = plan === 'ray' || plan === 'shark' || plan === 'whale';
-      let genes = saved || (big ? lab[plan + 'For'](entity.species, data.palette || palette, { ...quirks, fierce: data.fierce || 0, eye: (data.look || {}).eye, deep: [].concat(data.water || data.biome || []).includes('trench') })
+      const small = LABKIND[plan], big = plan === 'ray' || plan === 'shark' || plan === 'whale' || !!small;
+      let genes = saved || (big ? lab[(small || plan) + 'For'](entity.species, data.palette || palette, { ...quirks, plan, fierce: data.fierce || 0, eye: (data.look || {}).eye, lamp: (data.look || {}).glow, deep: [].concat(data.water || data.biome || []).includes('trench') })
         : plan === 'eel' ? lab.serpentFor(entity.species, data.palette || palette, { glow: quirks.glowspots || quirks.lure }) : plan === 'fish' ? lab.fishFor(entity.species, data.palette || palette, quirks) : plan === 'turtle' ? lab.turtleFor(entity.species, data.palette || palette, quirks) : plan === 'jelly' ? lab.jellyFor(entity.species, data.palette || palette) : lab.crabFor(entity.species, data.palette || palette, quirks));
       if (entity.shiny) genes = lab.mutate({ ...genes, glow: .8 }, .9, hashOf(entity.species) + 5);
       else if (entity.strain) genes = lab.mutate(genes, .32, entity.strain);
@@ -935,13 +969,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
       return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab,
         // The big soft bodies are moved vertex by vertex, so one that is out of sight is left alone.
-        update(dt, { pace, turn = 0, size, time, buried = 0, hooked = false }) { if (big && !wrap.visible) return; body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time, turn, hooked, pace, size, up: shownNow, depth: -wrap.position.y / Math.max(.001, wrap.scale.y) }); },
+        update(dt, { pace, turn = 0, size, time, buried = 0, hooked = false }) { if (big && !wrap.visible) return; body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time, turn, hooked, buried, pace, size, up: shownNow, depth: -wrap.position.y / Math.max(.001, wrap.scale.y) }); },
         fade(amount) { uFade.value = amount; shownNow = amount; }, dispose() { body.dispose(); } };
     }
     function make(entity, data, palette) {
       const drawn = globalThis.HushLab && design(entity.species, data);
       if (drawn && ((drawn.plan === 'crab' && !drawn.o.helmet) || drawn.plan === 'eel' || drawn.plan === 'fish' || drawn.plan === 'turtle' || (drawn.plan === 'jelly' && !drawn.o.octo)
-        || ((drawn.plan === 'ray' || drawn.plan === 'shark' || drawn.plan === 'whale') && globalThis.HushLab.kinds[drawn.plan]))) return labBody(entity, data, palette, drawn.o, drawn.plan);
+        || ((drawn.plan === 'ray' || drawn.plan === 'shark' || drawn.plan === 'whale') && globalThis.HushLab.kinds[drawn.plan])
+        || (LABKIND[drawn.plan] && globalThis.HushLab.kinds[LABKIND[drawn.plan]]))) return labBody(entity, data, palette, drawn.o, drawn.plan);
       const hue = entity.shiny ? Math.floor((((entity.phase || 0) * 2.7) % 1) * 8) : undefined;
       const shape = shapeFor(entity.species, data, palette, hue, entity.strain ? entity.strain % 5 + 1 : 0);
       const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });

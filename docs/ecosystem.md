@@ -252,11 +252,11 @@ What that comes to at a few places:
 Every dealt animal has `age` ('baby', 'adult' or 'alpha'), a real `size` and `scaleOf` (= size / species size), a
 `group` id (its leader's id) and, if it follows someone, `leader`.
 
-| Age | Size beside the species' size | Level | Reel | Gives |
+| Age | Size beside the species' size | Level | On the line | Gives |
 |---|---|---|---|---|
-| baby | 0.45 to 0.65 | 2 lower (never below 1) | 2 keys fewer, at least 1.4 s a key | half the material (at least 1), half the experience |
+| baby | 0.45 to 0.65 | 2 lower (never below 1) | a fight (if there is one) is 0.6 as long | half the material (at least 1), half the experience |
 | adult | 0.85 to 1.15 | as dealt | as section 6 | as the species |
-| alpha | 1.35 to 1.6 | 3 higher | 2 keys more, 0.15 s less a key | double material, double experience |
+| alpha | 1.35 to 1.6 | 3 higher | always a fight, half as long again, the line loads a quarter faster; leaves a trophy | double material, double experience |
 
 | Habit | Who has it | What is dealt |
 |---|---|---|
@@ -272,29 +272,60 @@ rests, and hurry to catch up if left behind (this is the old wander-about-a-patc
 leader, not a second system). **Catch the leader and the group scatters.** **Hook or harpoon a baby whose leader is an
 alpha and the alpha rams the hull once** (8 to 24 damage by its level; a `charge` event says so).
 
-## 6. The reel
+## 6. The line: a tug of war, and only with the strong
 
-A hooked animal is not landed at once. `state.reel = { id, species, name, keys, index, time, limit, slips, maxSlips, pull }`
-(plus `x, y, reach, quality, level, under`). The animal pulls left, right, up or down; the answer is the arrow that
-points the other way. `keys[index]` is always the right answer and `pull` is its opposite. `world.reel(dir)` takes one arrow.
+The arrow-key reel is gone. When a hook sets (or a harpoon holds):
 
-- Keys: 3, +2 for every rod level short of the rod the animal needs, +1 for every 60 of size over 60, +1 for every 5
-  levels it is above the player (at most +3), +1 rare or +2 legend, +1 shiny, +2 alpha, -2 baby, -1 in a feeding
-  frenzy, -1 for a hook set right on the splash (quality 0.8 or better). Between 3 and 10.
-- Seconds for each key: 1.6, -0.25 for every rod level short, -0.04 for every level above the player, -0.1 rare,
-  -0.15 alpha, +0.2 in a frenzy. Between 0.7 and 1.6.
-- Small plain first-rod fish (under size 60, not rare) are always 3 keys (4 if shiny) and never less than 1.4 s a key.
-- A wrong arrow is a slip. Running out of time is a slip and the animal pulls a new way. More than 2 slips (1 for a
-  legend or a colossal animal) and the line breaks: `escape` with reason `break`. A fierce animal hits the hull as it
-  goes (5 + 5 x ferocity if the rod was too light, 3 + 3 x ferocity otherwise).
-- Sailing further from the animal than 260 (or 80 more than the distance it was hooked at, if that is more) breaks the line.
-- Whether the hook sets at all is a small roll: 0.5 + half the species' own chance + 0.4 x timing + bait and boat luck,
-  -0.1 for each rod level short, between 0.2 and 0.98. The old "0.3 for every rod level short" is gone; that
-  difficulty is now the length and speed of the reel.
+- **An animal whose level is no higher than the player's comes straight in**: the `catch` event, as before. This is
+  nearly everything in water the player has outgrown.
+- **Anything stronger fights**: a higher level, any legend, any alpha, any colossal animal.
+  `state.reel = { id, species, name, level, x, y, pull: [dx, dy], stamina: 1, tension: 0, gap, age, seconds, elapsed, hauled, reach, ... }`.
+  `pull` is a unit vector in world axes: the way the animal is running. `stamina` is the animal's (1 to 0), `tension` the
+  line's (0 to 1), `gap` its levels above the player, `age` 'baby', 'adult' or 'alpha', `seconds` roughly how long it
+  takes, `x, y` where it is now. Never saved.
 
-Events: `{type:'reel', stage:'start', total, limit, maxSlips, pull, x, y, species, level}`,
-`{type:'reel', stage:'hit', index, total}`, `{type:'reel', stage:'miss', slips, maxSlips, timeout, index, total}`,
-then the usual `catch` or `escape`.
+The boat is sailed as usual, at 0.7 of its speed (it was 0.3 and the keys were taken away). What counts is which way it
+is going compared with `pull`:
+
+| The boat | Stamina | Tension |
+|---|---|---|
+| sails against the pull (dot under -0.3; full effect from -0.8) | drains: `1 / seconds` a second, times the helps below | falls 0.12 a second for the first 3 s of a haul, then **rises** 0.07 + 0.008 x gap a second |
+| sails across it | comes back slowly | holds |
+| sits still (under 30 units a second) | comes back | rises 0.16 + 0.02 x gap a second (x1.25 alpha, x1.4 legend) |
+| sails with it (dot over 0.3) | comes back | rises half as fast again |
+
+- **Ease off**: a haul kept up past 3 s loads the line. Letting the boat run down under six tenths of its speed for about
+  half a second wipes the count. A hard turn of the animal does it by accident, which is why short fights never need it.
+- **Seconds** (of sailing dead against it with a plain rod): `4.5 + 2.6 x gap`, x1.5 alpha, x2 legend (x1.2 other rare),
+  x1.3 colossal, x1.15 shiny, half as long again for each rod level short of the one it needs, x0.6 baby, x0.8 in a frenzy; between 3 and 75.
+  Gap 1 is 7 s, gap 2 is 10 s, gap 8 is 25 s, a legend at the player's own level 9 s, an alpha at it 7 s.
+- **Helps** (added together, multiply the drain): 1, +0.05 for each rod rank past the first, +0.15 for the animal's own
+  bait, +0.1 for a hook set on the splash, + the worn rod's `reel` (0.1 to 0.75), + a Line biter companion (0.25).
+- **Its wind**: off the haul it gets back `(0.5 + 0.1 x gap) / seconds` a second: a second lost costs half a second
+  against an easy one and a second and a half against one ten levels up.
+- **It turns** every 1.2 to 3 s (1.2 to 1.6 from gap 9 up), by 60 to 90 degrees at gap 0 and up to 150 at gap 9+,
+  never back through the boat: `{type:'reel', stage:'turn', pull, x, y}`.
+- **It really swims**: along `pull` at 40 to 120 units a second (slower as it tires), out to the line's length (`reach`:
+  220, or 60 past where it was hooked); there the boat drags it along. It leans on the boat a little (8 to 22 units a second).
+- **Stamina 0**: landed, `catch`. **Tension 1**, or the animal more than 70 past the line's length (only a boat thrown
+  somewhere else manages that): `escape` with reason `break`. A fierce animal hits the hull as it goes (5 + 5 x ferocity
+  if the rod was too light, 3 + 3 x ferocity otherwise).
+
+Measured with a simulated player who steers against the pull 0.25 s late and eases off when the line is half loaded
+(12 fights each, player level 20, fourth rod): gap 1 lands in 6 s, gap 2 in 9 s, gap 4 in 17 s, gap 8 in 34 s, gap 12
+in 58 s, all 12 of 12. The same player reacting 0.6 s late lands gap 4 in 23 s and **loses every gap 8 and gap 12**.
+One who never eases off lands gap 8 but loses every gap 12. Sitting still loses a gap-2 fish in 5 s, sailing with it in 3.5 s.
+
+- Whether the hook sets at all is still a small roll: 0.5 + half the species' own chance + 0.4 x timing + bait, boat,
+  rod and companion luck, -0.1 for each rod level short, between 0.2 and 0.98.
+- The harpoon follows the same rule: a heavy animal no stronger than the player is landed by the throw; a stronger one
+  is on the harpoon line (`state.line.harpoon`) and has to be fought. Legends over size 140 are therefore fights too.
+- `world.reelPlan(entity)` gives `{ fight, gap, seconds }`. `world.reel()` still exists, does nothing and returns false.
+- A `catch` carries `size` (the individual's), `big` (an alpha, or 140 and over: the camera pulls back for it) and
+  `trophy` (section 12).
+
+Events: `{type:'reel', stage:'start', species, name, level, gap, age, seconds, pull, x, y}`, `{type:'reel', stage:'turn', pull, x, y}`,
+then `catch` or `escape`. There is no 'hit' or 'miss' any more.
 
 ## 7. Spacing: how often things come round
 
@@ -419,7 +450,7 @@ both ends. `world.startEvent(kind)` forces one for testing.
 
 | Kind | Where | What happens | What it is worth |
 |---|---|---|---|
-| `frenzy` | anywhere with small fish | 8 small fish (3 shoal bodies) in a tight ball, always up, with a local hunter under them | hooks set more easily (+0.25), reels are a key shorter and 0.2 s slower, catches give half as much experience again |
+| `frenzy` | anywhere with small fish | 8 small fish (3 shoal bodies) in a tight ball, always up, with a local hunter under them | hooks set more easily (+0.25), a fight is a fifth shorter, catches give half as much experience again |
 | `migration` | waters with animals of size 100+, level 3+ | 5 to 7 of one kind cross ahead of the bow in a line at 52 units a second; two alphas, two young | the alphas (double material and experience) |
 | `bloom` | anywhere | a glowing patch 280 across: everything in it comes up more, and shinies and mutants are four times as likely | glimmer and mutant catches |
 | `storm` | past 900 | `state.storm` rises to 1 over 12 s and falls over the last 12; every 4 s at over 110 units a second the hull takes 2; rare animals come up, and one rare animal of that water is brought in | a rare catch |
@@ -461,3 +492,88 @@ into pearls at two for one.
 | Salvage (`salvage`) | sunk raiders, wrecks, crates | guns and warships |
 | Glimmer (`glimmer`) | shiny catches, now and then a chest or a find | decorations, The Hushwater |
 
+## 11. The companion: one, with a skill
+
+Three befriended animals used to circle the boat and do nothing. Now there is **one**, and its kind decides what it is for.
+
+- `state.friends`: every species befriended (saved). `state.companion`: the one swimming with the boat, or null (saved).
+  `state.escort` holds at most one body. `FLEET_MAX` is 1. An old save's `fleet` becomes `friends` and its first member the companion.
+- `interact('befriend', id)` takes one from the hold as before, and makes it the companion only if there is none.
+  `interact('companion', id)` switches ('' or null for no one; `companion` event). `interact('fleet', id)` still works and toggles.
+- `HushWorld.companionSkill(id)` gives `{ key, name, text, icon, stat, value }`; `HushWorld.skills` is the table. A **rare**
+  companion gives half as much again, a **legend** twice.
+
+| Skill | Who | What it does (ordinary animal) | Species |
+|---|---|---|---|
+| Shellback (`shellback`) | turtles | +20% hull | 3 |
+| Digger (`digger`) | crabs, shrimps | The winch raises finds 40% faster | 9 |
+| Line biter (`linebiter`) | eels, pipefish and other long ones | A fish on the line tires 25% faster | 11 |
+| Lucky school (`luckyschool`) | ordinary fish | +8% chance that a hook sets | 28 |
+| Slipstream (`slipstream`) | rays | +10% boat speed | 9 |
+| Lantern (`lantern`) | jellies | Rare and shiny animals are spotted from 50% further away | 8 |
+| Blood in the water (`blood`) | sharks and fish with teeth | +20% shot damage | 3 |
+| Leviathan's lee (`lee`) | whales and seals | Storm seas and rams do 30% less harm | 1 |
+| Quick study (`quickstudy`) | frogs, newts, toads | +15% experience | 17 |
+| Ink cloud (`inkcloud`) | squid and octopus | Raiders see the boat from 30% less far and lose it sooner | 3 |
+| Pearl sense (`pearlsense`) | clams, nautiluses, urchins, snails | About one catch in 4 comes with a pearl | 14 |
+| Warden (`warden`) | crocodiles | Every 12 seconds it rams one attacker for 3 damage | 1 |
+| Mender (`mender`) | stars and slugs | The hull mends by 1 every 4 seconds at sea | 3 |
+
+How each is applied: Shellback multiplies the whole maximum hull (the hull keeps its fraction when companions are swapped,
+so swapping mends nothing); Digger divides winch time; Line biter adds to the fight's helps; Lucky school adds to every
+hooking and harpoon chance; Slipstream multiplies boat speed; Lantern stretches the 430 `spot` radius; Blood in the water
+multiplies each shot; Leviathan's lee cuts raider rams, an alpha's ram and storm seas, not shells or sleepers' blows; Quick
+study multiplies all experience; Ink cloud shrinks every raider's sight (and the 1.7 x sight at which it gives up); Pearl
+sense rolls for +1 pearl on every catch; Warden wounds the nearest alerted raider inside 300 every 12 s (`ward` event); Mender
+adds hull while at sea.
+
+## 12. Trophies and the forge
+
+**Trophies** (`state.trophies[id]`, a count, saved). One drops, and the event says `trophy: id`, when the boat
+- lands a legend, an alpha, or anything of size 140 or more (`catch`): keyed by species;
+- kills a sleeper or a lair boss (`slain`): keyed by species (`drowncoil`, `knotmother`, `palechoir`, `custodian`, `keptone`, `hundredth`);
+- sinks The Gallows Tide (`gallows`), a Corsair Cutter (`corsair`) or a Raider Fort (`fort`) (`sunk`). Wreckrunners leave nothing.
+
+**The forge** (`HushWorld.forge`, 24 items) makes the Lamplighter's four big pieces of kit: `rod`, `hat`, `mask`, `robe`,
+a ladder of six each. Each item is `{ id, slot, rung, name, text, level, needs: { crowns, materials, trophies }, stats, from, look: { style, color, accent } }`.
+A rung needs the one below it, is built at any port (`interact('forge', id)`, `forge` event), is put on at once, and
+**replaces** the rung below: the numbers are each rung's own. `state.forged` is what is owned, `state.worn = { rod, hat, mask, robe }`
+what is on. `interact('wear', id)` puts an owned piece on; `interact('wear', 'hat=')` takes that slot off.
+`HushWorld.forgeState(state)` gives `{ id, owned, worn, can, missing }` for every item; `missing` holds `level`, `from`,
+`crowns`, material ids, `trophy:<id>` and `port`.
+
+What the stats do: `reel` adds to the fight's helps; `luck` to every hooking chance; `hull` is flat points of maximum hull;
+`armor` takes that share off every blow (capped at 0.6 with anything else); `xp` multiplies experience; `sight` stretches
+the spotting radius; `quiet` adds to the hull's own (wary animals let the boat closer); `speed` and `damage` multiply boat
+speed and each shot. They add to the hull's numbers and to the companion's skill.
+
+| Slot | Rung | Item | Level | Crowns | Materials | Trophies | Gives |
+|---|---|---|---|---|---|---|---|
+| rod | 1 | Flintjaw Gaff-Rod | 5 | 80 | 6 fiber | 1 Flintjaw (level 4, shoal) | reel +10% |
+| rod | 2 | Tassel-wound Rod | 11 | 200 | 14 fiber | 1 Stormtassel (level 11, current) | reel +20%, luck +3% |
+| rod | 3 | Sailspear Bill Rod | 14 | 450 | 18 fiber, 6 plate | 2 Sailspear (level 12, current) | reel +30%, luck +5% |
+| rod | 4 | Narwhal Tusk Rod | 24 | 900 | 24 fiber, 4 pearl | 1 Narwhal (level 23, ice) | reel +42%, luck +7% |
+| rod | 5 | Drowncoil Sinew Rod | 30 | 1600 | 30 fiber, 8 pearl | 1 Drowncoil (boss, level 24) | reel +55%, luck +10% |
+| rod | 6 | Kept One's Whisker | 42 | 2600 | 16 pearl, 2 glimmer | 1 The Kept One (boss, level 40) | reel +75%, luck +14% |
+| hat | 1 | Ribbonscale Hat | 5 | 80 | 10 scale | 1 Ribbonscale (level 4, home deep) | hull +25 |
+| hat | 2 | Hawkbill Shell Hat | 12 | 220 | 12 plate | 2 Hawkbill Elder (level 12, shelf) | hull +60, armor +4% |
+| hat | 3 | Leatherback Helm | 16 | 460 | 20 plate, 10 fiber | 1 Leatherback (level 13, current), 1 Tombshell (level 10, trench) | hull +110, armor +8% |
+| hat | 4 | Rootcroc Scute Hat | 24 | 920 | 30 plate, 16 fiber | 2 Rootwater Crocodile (level 23, mangrove) | hull +170, armor +12% |
+| hat | 5 | Hundredth Watcher's Bowl | 30 | 1650 | 40 plate, 6 pearl | 1 The Hundredth Watcher (boss, level 26) | hull +250, armor +16% |
+| hat | 6 | Pale Choir Bell | 40 | 2700 | 50 plate, 14 pearl | 1 Pale Choir (boss, level 38) | hull +360, armor +22% |
+| mask | 1 | Plumethread Veil | 5 | 70 | 5 fiber | 1 Plumethread (level 5, current) | xp +5%, sight +10% |
+| mask | 2 | Bowrider Mask | 10 | 200 | 10 fiber, 10 scale | 2 Bowrider (level 10, current) | xp +6%, sight +15%, quiet +10% |
+| mask | 3 | Skycloak Visor | 15 | 440 | 20 fiber, 2 pearl | 1 Skycloak Manta (level 13, current) | xp +8%, sight +20%, quiet +15% |
+| mask | 4 | Snow-whale Bone Mask | 24 | 900 | 6 pearl, 20 fiber | 1 Snow Whale (level 23, ice) | xp +12%, sight +30%, quiet +20% |
+| mask | 5 | Deep-arm Mask | 36 | 1600 | 12 pearl, 20 salvage | 1 Deep Arm (level 40, trench) | xp +16%, sight +40%, quiet +25% |
+| mask | 6 | Kun's Face | 44 | 2600 | 20 pearl, 4 glimmer | 1 Kun (legend) | xp +25%, sight +50%, quiet +30% |
+| robe | 1 | Caiman-hide Coat | 6 | 90 | 6 plate | 1 Reed Caiman (level 4, mangrove) | speed +4%, damage +6% |
+| robe | 2 | Corsair's Coat | 12 | 220 | 8 salvage, 6 plate | 1 Corsair Cutter (level 12, home deep) | speed +6%, damage +12% |
+| robe | 3 | Hammerhead Mantle | 20 | 480 | 14 salvage, 12 plate | 1 Hammerhead (level 23, current), 1 Raider Fort (level 16, home deep) | speed +9%, damage +20% |
+| robe | 4 | Gallows Greatcoat | 28 | 950 | 30 salvage, 3 pearl | 1 The Gallows Tide's bow gun | speed +12%, damage +30% |
+| robe | 5 | Knotmother Silk Robe | 34 | 1700 | 36 salvage, 20 plate | 1 Knotmother (boss, level 30) | speed +16%, damage +42% |
+| robe | 6 | Custodian's Mantle | 46 | 2800 | 50 salvage, 3 glimmer | 1 The Custodian (boss, level 45) | speed +20%, damage +60% |
+
+Lower rungs are made from ordinary big animals (every adult of them is over size 140, so every one landed leaves a
+trophy); the fifth and sixth from bosses, and the last mask from the Kun, the one legend asked for (a legend can be
+caught once, so none is asked for twice).
