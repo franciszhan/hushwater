@@ -2520,7 +2520,7 @@
         hero.hold.getWorldPosition(handAt);
         const g = cheer.model.group, sway = cheer.big ? Math.sin(t * 2.6) * .12 : Math.sin(t * 5) * .06;
         g.scale.setScalar(cheer.long * pop);
-        g.position.set(handAt.x, handAt.y + (cheer.big ? 5 + cheer.long * .13 : cheer.flat ? 2 : 3.5) + Math.sin(t * 5) * .5, handAt.z + (cheer.big ? 0 : 2));
+        g.position.set(handAt.x, handAt.y + (cheer.big ? 9 + cheer.long * .3 : cheer.flat ? 2 : 3.5) + Math.sin(t * 5) * .5, handAt.z + (cheer.big ? 0 : 2));
         g.rotation.order = 'YXZ';
         g.rotation.set(cheer.flat ? .55 : -.7, (cheer.big ? .25 : 0) + Math.sin(t * 1.7) * .12, sway);
         cheer.model.update(dt, { pace: 70, turn: Math.sin(t * 11) * 2.4, size: 30, time, hooked: true });
