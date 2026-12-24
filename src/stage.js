@@ -265,7 +265,9 @@
   const price = (v) => {
     if (v == null || v === '') return '';
     if (typeof v === 'string' || typeof v === 'number') return '<b>' + String(v) + '</b>';
-    return Object.entries(v).filter(([, n]) => n).map(([k, n]) => '<b>' + (n === true ? '' : n + ' ') + k.replace(/([A-Z])/g, ' $1').toLowerCase() + '</b>').join('');
+    const out = v.mark ? ['<b>Chart: ' + (v.name || v.mark) + '</b>'] : [];
+    for (const [k, n] of Object.entries(v)) { if (!n || k === 'mark' || (k === 'name' && v.mark) || typeof n === 'object') continue; out.push('<b>' + (n === true ? '' : n + ' ') + (typeof n === 'string' && k === 'name' ? '' : k.replace(/([A-Z])/g, ' $1').toLowerCase()) + '</b>'); }
+    return out.join('');
   };
   function mountExtra() {
     if (extra || typeof document === 'undefined') return;
