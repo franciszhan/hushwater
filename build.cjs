@@ -37,7 +37,10 @@ for (const id of ids) {
   if (!images[id] || !images[`motion-${id}`] || !motion[id]) throw new Error(`Missing poster or swim atlas for ${id}`);
 }
 const three = fs.readFileSync(path.join(__dirname,'vendor','three.min.js'),'utf8');
-const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','scenery3d.js','creatures3d.js','render3d.js','hud.js','music.js','main.js'].map(text).join('\n');
+// Creatures edited in CreatureStudio.html and saved to lab/crabs.json replace the species of the same id.
+const labFile = path.join(__dirname,'lab','crabs.json');
+const labGenes = fs.existsSync(labFile) ? JSON.stringify(JSON.parse(fs.readFileSync(labFile,'utf8'))) : '{}';
+const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','scenery3d.js','creaturelab.js','creatures3d.js','render3d.js','hud.js','music.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
@@ -62,7 +65,7 @@ ${text('hud.css')}
 <canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 ${text('hud.html')}
-<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushMotion = ${JSON.stringify(motion)};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
+<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushLabGenes = ${labGenes};\nglobalThis.HushMotion = ${JSON.stringify(motion)};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>
 </html>`;
 const target = path.join(__dirname, 'Hushwater.html');

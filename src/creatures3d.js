@@ -859,7 +859,28 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
 
     // One living animal. `palette` (four colours) is only needed for species that do not carry their own.
+    // Crabs come from the creature lab: a jointed body with a painted shell, from saved genes or genes grown from the species.
+    function labCrab(entity, data, palette, quirks) {
+      const lab = globalThis.HushLab, saved = (globalThis.HushLabGenes || {})[entity.species];
+      let genes = saved || lab.crabFor(entity.species, data.palette || palette, quirks);
+      if (entity.shiny) genes = lab.mutate({ ...genes, glow: .8 }, .9, hashOf(entity.species) + 5);
+      const uFade = { value: 1 };
+      const hook = { key: 'labfade', apply(shader) {
+        shader.uniforms.uFade = uFade;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade;')
+          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;');
+      } };
+      const body = lab.crab(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff' }); kit.aquatic(m, { extra: hook }); return m; } });
+      body.group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+      const wrap = new T.Group();
+      body.group.scale.setScalar(1.1); body.group.position.y = .1; wrap.add(body.group);
+      return { group: wrap, mesh: body.shell, material: body.shell.material, plan: 'crab', gait: GAITS.crab,
+        update(dt, { pace, size, time, buried = 0 }) { body.update(dt, { walk: clamp(pace / Math.max(8, size) * 1.4, 0, 1) * (1 - buried), time }); },
+        fade(amount) { uFade.value = amount; }, dispose() { body.dispose(); } };
+    }
     function make(entity, data, palette) {
+      const drawn = globalThis.HushLab && design(entity.species, data);
+      if (drawn && drawn.plan === 'crab' && !drawn.o.helmet) return labCrab(entity, data, palette, drawn.o);
       const hue = entity.shiny ? Math.floor((((entity.phase || 0) * 2.7) % 1) * 8) : undefined;
       const shape = shapeFor(entity.species, data, palette, hue);
       const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });

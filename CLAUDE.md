@@ -189,6 +189,17 @@ git push -u origin 3d-rebuild
 - `dressBoat` gives every hull a figurehead picked from the boat id (fish head, dragon, horned skull, crane, lamp curl), bands
   and a badge on the sails, and a stern pennant.
 
+- Creature lab (`src/creaturelab.js`, `HushLab`): the new way to make animals, one deep model per kind. A kind has genes
+  (numbers, choices, colours: `HushLab.CRAB`), a painter that draws the skin on a canvas seen from above and mirrored
+  (`paintShell`, `paintLimb`), and a jointed body of nested groups (`crab`: shell, eight legs, two claws with closing
+  fingers, eye stalks). `randomCrab(seed)`, `mutate(genes, amount, seed)`, `crabFor(id, palette, quirks)`, `presets` (six
+  crabs drawn from photographs). Only the crab exists so far; fish, turtles and the rest still use `creatures3d.js` plans.
+- `CreatureStudio.html` (built by `node tools/build-studio.cjs`, offline, committed) is the editor: sliders, pattern,
+  colours, random, 12 mutants, a reference picture beside the model, save by species id, download `crabs.json`.
+  `lab/crabs.json` is read by `build.cjs` into `HushLabGenes`; a key that matches a species id replaces that species.
+  In the game `labCrab` in `creatures3d.js` wraps a lab crab in the usual model interface; crabs without saved genes get
+  genes grown from their id and palette. Helmet crabs still use the old plan. Lab crabs carry no coral growth yet.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).
