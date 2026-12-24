@@ -164,6 +164,19 @@ git push -u origin 3d-rebuild
 - Not checked: the sounds by ear, the harpoon and auto-rod cards in a real game, a trading junk's yard, tasks completing.
   The Custodian still fights with the Knotmother's tentacle arms. Reef scenery and forts can appear inside the city.
 
+- Taming and towing are gone (no `tug`, no tow speed, no passive catch). `state.fleet` (up to `FLEET_MAX` = 3 befriended
+  species) swims round the boat as `state.escort`; `interact('befriend', id)` takes one from the hold,
+  `interact('fleet', id)` toggles a member. `state.tow` is always null.
+- Flotsam (`state.flotsam`, `maintainFlotsam`): about five barrels, crates, bottles and chests adrift near the boat;
+  sailing over one takes it (`pickup` event). `maintainSightings` sends `spot` when something rare, legendary or shiny
+  comes up within 430, and now and then sends a `fierce` animal through a nearby shoal (`hunt`).
+- Renderer: the Lamplighter reacts with a symbol bubble (`react`, `EMOTES`); anything that is up leaves a ring on the
+  surface every few seconds; a sleeping boss shows one slit eye that opens with `shown` and `watch` (`eyes`); the paint
+  pass is graded per water (`TINTS`, `uTint`); pirates carry pennants, shields, a ram, lit stern castles; the home
+  mooring is Mosslight Keep (tower, shed, crane, market, lantern lines) built into the `dock` group; the pixel mode is gone.
+- `plans.robot` is now a moss-covered stone golem built from blocks. Creature materials are lifted out of the water
+  tint (wet highlight, rim) in `deform`'s fragment hook.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

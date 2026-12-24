@@ -77,6 +77,8 @@
 .hud-boss-flee { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; color: #f1dcae; font: 10px/1.3 var(--h-mono); letter-spacing: .06em; }
 .hud-boss-flee .hud-meter { height: 2px; background: #e5c78a2b; }
 .hud-boss-flee .hud-meter i { background: var(--h-brass); transition: transform .12s linear; }
+.hud-boss-away { display: inline-flex; align-items: center; gap: 3px; }
+#hush-hud .hud-boss-away svg { width: 15px; height: 15px; }
 @keyframes hud-boss-flash { 0% { box-shadow: 0 0 0 2px #fff3e6, 0 0 22px #ff9a78; filter: brightness(2.2); } 100% { box-shadow: 0 0 0 0 #fff3e600; filter: none; } }
 @keyframes hud-blink { 0%, 86%, 100% { transform: scaleY(1); } 92% { transform: scaleY(.15); } }
 
@@ -95,28 +97,57 @@
   background: var(--h-glass); box-shadow: 0 10px 30px #071d2466; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s ease, transform .16s ease, visibility .16s;
 }
 .hud-help:hover .hud-help-card, .hud-help:focus-within .hud-help-card, .hud-help.hud-help-open .hud-help-card { opacity: 1; visibility: visible; transform: none; }
-.hud-help-card span { display: grid; grid-template-columns: 74px 20px auto; align-items: center; gap: 8px; color: #e6ecd8; font-size: 12px; }
+.hud-help-card span { display: grid; grid-template-columns: 96px 20px auto; align-items: center; gap: 8px; color: #e6ecd8; font-size: 12px; }
 .hud-help-card kbd { justify-self: end; }
 .hud-help-card svg { width: 16px; height: 16px; color: var(--h-brass); }
 .hud-help-card em { font-style: normal; }
 
-/* Bottom centre: toasts, the winch, one short prompt, the tool in hand. */
+/* Bottom centre: pills, the winch, one prompt (an icon and a key), the tool in hand. */
 .hud-status { position: absolute; left: 50%; bottom: var(--h-bottom); transform: translateX(-50%); width: min(480px,45vw); display: grid; justify-items: center; gap: 8px; }
 .hud-prompt {
   max-width: 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; text-align: center; padding: 4px 13px;
   border: 1px solid #d4dfa341; border-radius: 99px; background: #10282bd4; color: #f7edcf; font: 600 13px/1.3 var(--h-sans); text-shadow: 0 1px 3px #061f2e;
   animation: hud-appear .2s ease-out both;
 }
-#hush-hud .hud-prompt > svg { width: 15px; height: 15px; color: #e4cc81; }
+#hush-hud .hud-prompt > svg { width: 17px; height: 17px; color: #e4cc81; }
+.hud-prompt > span:empty { display: none; }
+.hud-prompt-more { display: inline-flex; align-items: center; gap: 5px; }
+.hud-prompt-more::before { content: ""; width: 8px; height: 1px; background: currentColor; opacity: .5; }
+#hush-hud .hud-prompt-more svg { width: 17px; height: 17px; color: #e4cc81; }
 .hud-prompt.hud-biting { color: #fff2cd; border-color: #f0c772cc; background: #4b4b30e8; box-shadow: 0 0 24px #e9bb5938; animation: hud-pulse .6s ease-in-out infinite; }
-.hud-prompt.hud-towing { border-color: #82d7bf80; }
 .hud-prompt.hud-danger { border-color: #e6937086; color: #ffd9c6; }
 .hud-prompt.hud-dockable { pointer-events: auto; cursor: pointer; border-color: #e5c78a99; background: linear-gradient(180deg,#4a5142eb,#1a3b3bdc); transition: transform .15s ease, border-color .15s ease; }
 .hud-prompt.hud-dockable:hover { transform: translateY(-2px); border-color: #ffe7a8; }
-.hud-toast-list { display: grid; justify-items: center; gap: 5px; }
-.hud-toast { max-width: min(360px,44vw); padding: 5px 10px; color: #f5ead1; font-size: 12px; line-height: 1.38; text-align: center; border: 1px solid #d4dfa338; border-radius: 3px; background: #122e31e6; box-shadow: 0 3px 13px #071b222f; animation: hud-appear .18s ease-out both; }
-.hud-toast[data-tone="danger"] { border-color: #e6937086; color: #f6c2aa; }
-.hud-toast[data-tone="good"] { border-color: #a7d8a97a; color: #d5ebc9; }
+/* Pills: what just happened, as an icon and at most a number or a word or two. They rise and are gone in under two seconds. */
+.hud-pills { display: grid; justify-items: center; gap: 5px; min-height: 0; }
+.hud-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: min(300px,44vw); padding: 3px 11px; border: 1px solid #d4dfa34d; border-radius: 99px;
+  background: #122e31e6; color: #f5ead1; box-shadow: 0 3px 13px #071b2240; white-space: nowrap; animation: hud-pill 1.6s cubic-bezier(.2,.8,.3,1) both;
+}
+#hush-hud .hud-pill > svg { width: 17px; height: 17px; stroke-width: 1.6; color: var(--h-brass); }
+.hud-pill > b { font: 600 11px/1.3 var(--h-mono); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; }
+.hud-pill .hud-chip { padding: 0 2px; border: 0; background: none; }
+.hud-pill[data-tone="danger"] { border-color: #e6937099; color: #ffc9b3; background: #3a2623e6; }
+#hush-hud .hud-pill[data-tone="danger"] > svg { color: var(--h-coral); }
+.hud-pill[data-tone="good"] { border-color: #a7d8a98c; color: #e2f3d6; }
+#hush-hud .hud-pill[data-tone="good"] > svg { color: var(--h-sage); }
+@keyframes hud-pill { 0% { opacity: 0; transform: translateY(9px) scale(.86); } 11% { opacity: 1; transform: translateY(0) scale(1.06); } 18% { transform: none; } 68% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
+/* The tool in hand, and beside it the first-minutes picture of what to do with it. */
+.hud-hand { position: relative; display: flex; align-items: center; justify-content: center; }
+.hud-hint { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px dashed #e5c78a66; border-radius: 99px; background: #10282b8c; color: #f1e2b4; white-space: nowrap; }
+#hush-hud .hud-hint svg { width: 16px; height: 16px; stroke-width: 1.5; opacity: .35; animation: hud-hint-step 2.4s ease-in-out infinite; }
+#hush-hud .hud-hint svg:nth-of-type(2) { animation-delay: .8s; }
+#hush-hud .hud-hint svg:nth-of-type(3) { animation-delay: 1.2s; }
+.hud-hint i { width: 8px; height: 1px; background: currentColor; opacity: .5; }
+#hush-hud .hud-hint[data-hint="bite"] svg { animation: none; }
+#hush-hud .hud-hint[data-hint="bite"] svg:nth-of-type(n+2) { opacity: 1; color: #ffe08a; animation: hud-pulse .5s ease-in-out infinite; }
+@keyframes hud-hint-step { 0%, 45%, 100% { opacity: .35; transform: none; } 12%, 30% { opacity: 1; transform: scale(1.18); } }
+/* Something rare has come up: an eye opens at the edge of the screen, on the side it is on. */
+.hud-spot { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border: 1px solid #e5c78a99; border-radius: 50%; background: #10282bb8; color: #f6e2b0; opacity: 0; }
+#hush-hud .hud-spot svg { width: 22px; height: 22px; }
+.hud-spot.hud-spot-on { animation: hud-spot 1.7s ease-out both; }
+.hud-spot[data-tone="legend"] { border-color: #ffe08a; color: #fff3c2; box-shadow: 0 0 22px #ffd76a80; }
+@keyframes hud-spot { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.25); } 30% { transform: scale(1); } 46% { transform: scale(1.14); } 62% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9); } }
 .hud-tool { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #d4dfa32e; border-radius: 99px; background: #10282b8c; color: #e9e3c8; font: 600 11px/1.2 var(--h-sans); letter-spacing: .03em; }
 #hush-hud .hud-tool svg { width: 14px; height: 14px; stroke-width: 1.6; }
 .hud-tool[data-tool="gun"] { border-color: #e6937080; color: #ffd9c6; }
@@ -128,21 +159,6 @@
 .hud-dig .hud-meter i { background: var(--h-brass); transition: transform .12s linear; }
 .hud-dig output { color: var(--h-muted); font: 10px/1 var(--h-mono); min-width: 28px; text-align: right; }
 .hud-dig.hud-dig-idle { border-color: #d4dfa341; color: var(--h-muted); }
-
-/* The tame offer, bottom left. */
-.hud-catch {
-  position: absolute; left: var(--h-gutter); bottom: var(--h-bottom); pointer-events: auto;
-  display: flex; align-items: center; max-width: min(320px, calc(100vw - 42px)); padding: 8px 30px 8px 8px; gap: 10px;
-  border: 1px solid #e9c58580; border-radius: 4px; background: var(--h-glass); box-shadow: 0 8px 25px #071d2464; animation: hud-appear .2s ease-out both;
-}
-.hud-catch-art { width: 62px; height: 56px; display: grid; place-items: center; color: var(--h-sage); }
-.hud-catch-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.hud-catch-info { display: grid; gap: 4px; }
-.hud-catch-info strong { font: 400 18px/1.08 var(--h-serif); color: #f6e6bc; }
-.hud-catch-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-#hush-hud #hud-catch-dismiss { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; background: transparent; border: 0; color: var(--h-muted); cursor: pointer; }
-#hush-hud #hud-catch-dismiss > svg { width: 13px; height: 13px; }
-.hud-catch .hud-action { min-height: 26px; padding: 3px 10px; font-size: 11px; }
 
 /* The result card sits at the right, clear of the Lamplighter holding up the catch in the middle. */
 .hud-result {
@@ -169,8 +185,6 @@
 .hud-result-row em { font-style: normal; }
 .hud-result-find { justify-self: start; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(#5a6d4a,#173c3c); color: #ffe08a; }
 #hush-hud .hud-result-find svg { width: 30px; height: 30px; stroke-width: 1.2; }
-.hud-result-miss { width: 40px; height: 40px; background: #3a2a26; color: var(--h-coral); }
-#hush-hud .hud-result-miss svg { width: 20px; height: 20px; }
 .hud-result-level b { color: #fff3d2; font: 400 26px/1 var(--h-serif); }
 .hud-result-quest .hud-quest { border: 0; padding: 0; background: none; }
 .hud-thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -212,6 +226,9 @@
 .hud-action.hud-primary:hover:not(:disabled) { background: #f1d89b; color: #102826; }
 .hud-action:disabled { color: #bbcbc0a6; background: #213937a6; border-color: #e0e4ca1d; cursor: default; box-shadow: none; }
 .hud-action kbd { border-color: #17333255; background: #17333226; color: inherit; }
+:where(#hush-hud, .hud-dialog) .hud-action > svg { width: 14px; height: 14px; stroke-width: 1.8; }
+.hud-result-heart { background: #f2a78c; color: #3a1410; }
+:where(#hush-hud) .hud-result-heart svg { width: 11px; height: 11px; stroke-width: 2.2; vertical-align: -1px; }
 :where(#hush-hud, .hud-dialog) svg.hud-ico { width: 18px; height: 18px; stroke: none; stroke-width: 0; }
 .hud-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .hud-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border: 1px solid #e5c78a40; border-radius: 99px; background: #0f2928b3; color: #f3ecd2; white-space: nowrap; }
@@ -290,7 +307,6 @@
 .hud-fact > svg { width: 16px; height: 16px; color: var(--h-brass); opacity: .9; }
 .hud-fact > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .hud-fact .hud-ico { width: 22px; height: 22px; }
-.hud-fact-text { color: var(--h-muted); font-size: 11.5px; line-height: 1.35; }
 .hud-count { color: #f3ecd2; font: 600 12px/1 var(--h-mono); }
 .hud-stars { display: inline-flex; gap: 2px; }
 :where(.hud-dialog) .hud-stars svg { width: 14px; height: 14px; color: #e5c78a59; }

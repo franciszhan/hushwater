@@ -385,7 +385,7 @@
       tube.computeVertexNormals();
       return tube;
     })();
-    const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')) };
+    const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')), custodian: aquatic(lambert('#8a9488'), { rock: true }) };
     const limbs = pool(18, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
     const strikes = [], splashes = [], bursts = [], debris = [];
     let bubbleAt = 0;
@@ -873,7 +873,7 @@
       if (time > breathAt) breathAt = time + 1.9;
       armsUp += ((awake ? 1 : 0) - armsUp) * (1 - Math.exp(-dt * (awake ? .8 : 2.5)));
       arms.forEach((arm, k) => {
-        if (!awake || armsUp < .02) { arm.visible = false; return; }
+        if (!awake || armsUp < .02 || awake.species === 'custodian') { arm.visible = false; return; }
         const a = k / arms.length * TAU + time * .11, d = awake.size * (.30 + .05 * Math.sin(k * 2.1));
         arm.visible = true;
         arm.material = flesh[awake.species] || flesh.knotmother;

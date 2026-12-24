@@ -273,6 +273,7 @@
   const MAX_LEVEL = 50;
   const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
+  const FLEET_MAX = 3;
   const HARPOON_LEVEL = 5, HARPOON_COOLDOWN = 1.6, HARPOON_REACH = 300;
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
@@ -410,7 +411,7 @@
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      companion: tamed[save?.companion] ? save.companion : null, tow: null,
+      companion: null, tow: null,
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
@@ -420,7 +421,8 @@
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
       net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
-      dread: 0, dockAt: null,
+      dread: 0, dockAt: null, flotsam: [], escort: [],
+      fleet: (Array.isArray(save?.fleet) ? save.fleet : tamed[save?.companion] ? [save.companion] : []).filter((id, i, list) => tamed[id] && list.indexOf(id) === i).slice(0, FLEET_MAX),
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3) : [],
       digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
@@ -479,10 +481,12 @@
       const x = trench.x * k, y = trench.y * k;
       if (Math.hypot(x, y) < 3000 || !["trench", "current"].includes(biomeAt(x, y))) continue;
       fixedLandmarks.push({ id: "old-city", kind: "metropolis", x, y, angle: 0.3, scale: 1 });
-      fixedCreatures.push(entity("old-city/custodian", "custodian", x, y, 1, seed));
+      fixedCreatures.push(entity("old-city/custodian", "custodian", x + 126 * (Math.cos(0.3) - Math.sin(0.3)), y + 126 * (Math.sin(0.3) + Math.cos(0.3)), 1, seed));
       for (let n = 0; n < 4; n++) fixedCreatures.push(entity("old-city/warden" + n, "rustwarden", x + Math.cos(n * 1.7) * 380, y + Math.sin(n * 1.7) * 380, n, seed));
       break;
     }
+    // The water by the mooring is where the rod is learned: what lives there is up most of the time.
+    for (const item of fixedSchools) item.showing = 0.85;
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
     // One small cache a short sail from the mooring, in water any hull can reach, so the winch is learned early.
     const fixedDigs = [];
@@ -711,7 +715,7 @@
         if (Math.hypot(x, y) > 4200 && ["trench", "current"].includes(biomeAt(x, y))) {
           const id = cx + "/" + cy + "/city";
           cells.landmarks.push({ id, kind: "metropolis", x, y, angle: room(63, 7) * TAU, scale: 1 });
-          cells.creatures.push(entity(id + "/custodian", "custodian", x, y, 1, seed));
+          { const a = room(63, 7) * TAU; cells.creatures.push(entity(id + "/custodian", "custodian", x + 126 * (Math.cos(a) - Math.sin(a)), y + 126 * (Math.sin(a) + Math.cos(a)), 1, seed)); }
           for (let n = 0; n < 4; n++) cells.creatures.push(entity(id + "/warden" + n, "rustwarden", x + Math.cos(n * 1.7 + 1) * 380, y + Math.sin(n * 1.7 + 1) * 380, n, seed));
         }
       }
@@ -1231,6 +1235,8 @@
       }
       maintainBoss(dt);
       state.dockAt = dockSpot();
+      maintainFlotsam();
+      maintainSightings();
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
       if (city && !marks.has("seen:" + city.id)) {
         marks.add("seen:" + city.id);
@@ -1374,7 +1380,7 @@
       const dx = clamp(Number(axes.x) || 0, -1, 1);
       const dy = clamp(Number(axes.y) || 0, -1, 1);
       const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + sailSpeed[state.gear.sail]) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
+      let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed;
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.line.phase === "towing" ? 0.17 : 0.43;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
@@ -1654,46 +1660,96 @@
       const xp = gainXp(20 + tier * 18);
       signal("excavate", digKinds[site.kind].name + " raised", { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp });
     }
+    // Befriended animals keep station around the boat: one off each quarter, one astern.
     function maintainCompanion(dt) {
-      const data = species[state.companion];
-      if (!data) {
-        state.tow = null;
-        towFresh = false;
-        return;
-      }
+      state.tow = null;
+      const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
+      state.escort = state.escort.filter((mate) => state.fleet.includes(mate.species));
+      state.fleet.forEach((id, slot) => {
+        const data = species[id];
+        if (!data) return;
+        const back = slot === 2 ? 95 : 30, side = slot === 2 ? 0 : (slot ? -1 : 1) * (52 + Math.sin(state.time * 0.7 + slot * 2) * 9);
+        const x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
+        let mate = state.escort.find((item) => item.species === id);
+        if (!mate) {
+          const far = towFresh ? 0 : 480;
+          mate = { id: "fleet-" + id, species: id, size: Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+            depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: slot * 2.1 + 1 };
+          state.escort.push(mate);
+        }
+        const follow = 1 - Math.exp(-dt * (2.2 - slot * 0.3));
+        let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
+        const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+        if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
+        mate.x += stepX;
+        mate.y += stepY;
+        turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5 + slot) * 0.15, dt, 3, 4);
+      });
+      towFresh = false;
+    }
+
+    // Things adrift: a barrel, a crate, a corked bottle, now and then a sea chest. Sail over one to take it.
+    let flotsamId = 0;
+    function maintainFlotsam() {
       const boat = state.boat;
-      const lateral = 21 + Math.sin(state.time * 1.5) * 8;
-      const forward = state.companion === "cairnback" ? 172 : Math.max(65, data.size * 0.32 + 26);
-      const x = boat.x + Math.cos(boat.angle) * forward - Math.sin(boat.angle) * lateral;
-      const y = boat.y + Math.sin(boat.angle) * forward + Math.cos(boat.angle) * lateral;
-      if (state.tow?.species !== state.companion || towFresh) {
-        // At the start of a session and after washing up it is simply there. Brought aboard in the middle of a voyage,
-        // it starts well astern, out of the view, and swims up to its place.
-        const back = towFresh ? 0 : 520;
-        state.tow = {
-          id: "tamed", species: state.companion, size: data.size * 0.78,
-          x: x - Math.cos(boat.angle) * back, y: y - Math.sin(boat.angle) * back, angle: boat.angle,
-          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise",
-        };
-        towFresh = false;
+      state.flotsam = state.flotsam.filter((item) => distance(item, boat) < 1500);
+      for (let tries = 0; state.flotsam.length < 5 && tries < 4; tries++) {
+        const a = random() * TAU, d = 400 + random() * 420, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
+        if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40)) continue;
+        const pick = random();
+        state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
       }
-      // It eases to its station and never covers more ground in a step than a strong swimmer could.
-      const tow = state.tow;
-      const follow = 1 - Math.exp(-dt * 2.7);
-      let stepX = (x - tow.x) * follow, stepY = (y - tow.y) * follow;
-      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
-      if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
-      tow.x += stepX;
-      tow.y += stepY;
-      // Far astern it faces the way it is swimming; in its place it faces the way the boat does.
-      turn(tow, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle, dt, 3, 4);
-      if (!data.passive) return;
-      state.passiveIn += dt;
-      if (state.passiveIn < data.passive) return;
-      state.passiveIn = 0;
-      state.inventory.reeffry += 1;
-      state.credits += 2;
-      signal("passive", data.name + " gathered a Reef Fry · +2 crowns", { x: tow.x, y: tow.y, species: "reeffry", amount: 2 });
+      for (const item of state.flotsam) {
+        if (distance(item, boat) > 36 || state.wrecked > 0) continue;
+        const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), gained = [];
+        let crowns = 0, xp = 3;
+        const basic = ["scale", "fiber", "chitin", "hide", "salvage"];
+        const give = (material, n) => { state.materials[material] += n; gained.push([material, n]); };
+        if (item.kind === "barrel") crowns = 4 + Math.floor(random() * (9 + far * 10));
+        else if (item.kind === "crate") give(basic[Math.floor(random() * basic.length)], 1 + Math.floor(random() * (2 + far)));
+        else if (item.kind === "bottle") { crowns = 2 + Math.floor(random() * 6); xp = 14 + Math.floor(far * 10); }
+        else {
+          crowns = 30 + Math.floor(random() * (50 + far * 60));
+          give(random() < 0.5 ? "pearl" : "plate", 1 + Math.floor(random() * 2));
+          if (random() < 0.12) give("glimmer", 1);
+          xp = 20;
+        }
+        state.credits += crowns;
+        item.taken = true;
+        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, xp: gainXp(xp) });
+      }
+      state.flotsam = state.flotsam.filter((item) => !item.taken);
+    }
+
+    // The moment worth the whole voyage: something rare comes up where you can see it. And the sea feeds on itself:
+    // now and then a hunter goes through a shoal.
+    let huntAt = 6;
+    function maintainSightings() {
+      const boat = state.boat;
+      for (const item of state.creatures) {
+        const data = species[item.species];
+        if (!item.visible || item.spent || !(data.rare || data.legend || item.shiny) || data.boss) continue;
+        const up = item.shown > 0.4 && distance(item, boat) < 430;
+        if (up && !item.spotted && state.time > (item.spotAgain || 0)) {
+          item.spotAgain = state.time + 25;
+          signal("spot", "", { x: item.x, y: item.y, species: item.species, legend: Boolean(data.legend), shiny: Boolean(item.shiny) });
+        }
+        item.spotted = up;
+      }
+      if (state.time < huntAt) return;
+      huntAt = state.time + 5 + random() * 6;
+      for (const hunter of state.creatures) {
+        const data = species[hunter.species];
+        if (!hunter.visible || !data.fierce || data.boss || data.size < 60 || distance(hunter, boat) > 620 || state.line?.targetId === hunter.id) continue;
+        const prey = state.schools.find((shoal) => shoal.visible && distance(shoal, hunter) < 300);
+        if (!prey) continue;
+        hunter.angle = Math.atan2(prey.y - hunter.y, prey.x - hunter.x);
+        hunter.v = Math.min(320, 150 + data.size * 0.5);
+        hunter.shown = Math.max(hunter.shown, 0.8);
+        scare(prey, 2.6);
+        signal("hunt", "", { x: prey.x, y: prey.y, species: hunter.species });
+        break;
+      }
     }
 
     function eligibleWater(item) {
@@ -1831,7 +1887,7 @@
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, target, "The " + data.name + " turned on the boat");
         return endLine(under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
       }
-      if (!data.tug) return land(target, quality);
+      return land(target, quality);
       line.phase = "towing";
       line.quality = quality;
       line.togetherUntil = line.elapsed + data.tug;
@@ -1938,17 +1994,18 @@
           signal("harvest", "+" + data.salvage + " crowns", { species: id });
           return true;
         case "tame":
-          if (!data || !state.inventory[id] || !data.companion || state.tamed[id]) return false;
+        case "befriend":
+          if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
           state.inventory[id]--;
           state.tamed[id] = true;
-          state.companion = id;
-          state.passiveIn = 0;
-          signal("tame", data.name + " now sails alongside you", { species: id, x: state.boat.x, y: state.boat.y });
+          if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
+          signal("befriend", "", { species: id, x: state.boat.x, y: state.boat.y });
           return true;
-        case "equipCompanion":
-          if (id !== "none" && (!data || !state.tamed[id])) return false;
-          state.companion = id === "none" ? null : id;
-          state.passiveIn = 0;
+        case "fleet":
+          if (!data || !state.tamed[id]) return false;
+          if (state.fleet.includes(id)) state.fleet = state.fleet.filter((other) => other !== id);
+          else if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
+          else return refuse("The fleet is full");
           return true;
       }
       switch (action) {
@@ -2045,7 +2102,7 @@
         sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised,
-        look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
+        look: { ...state.look }, fleet: [...state.fleet], quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
     }
 
@@ -2053,5 +2110,5 @@
     return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, harpoon, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, looks, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+  globalThis.HushWorld = { create, looks, FLEET_MAX, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());

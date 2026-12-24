@@ -16,7 +16,6 @@
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
-  let mode = settings.mode === 'flat' ? 'flat' : 'pastel';
   let audio = settings.audio !== false;
   let ready = false;
   let saveRequested = false;
@@ -44,15 +43,9 @@
     saveRequested = false;
   }
 
-  function changeMode(nextMode) {
-    mode = nextMode === 'flat' ? 'flat' : 'pastel';
-    renderer.style(mode);
-    writeStorage(optionKey, {mode, audio});
-  }
-
   function changeAudio(enabled) {
     audio = enabled;
-    writeStorage(optionKey, {mode, audio});
+    writeStorage(optionKey, {audio});
     if (audio) unlockAudio();
     if (audioGain) audioGain.gain.setTargetAtTime(audio ? .42 : 0, audioContext.currentTime, .18);
   }
@@ -92,7 +85,10 @@
       cast:[[305,125,.17,.13]], bite:[[980,540,.12,.26],[620,350,.16,.13]],
       catch:[[440,402,.31,.18],[659,632,.38,.12]], escape:[[293,102,.23,.09]],
       damage:[[102,53,.47,.24]], purchase:[[393,360,.21,.13],[587,563,.27,.095]],
-      tame:[[392,370,.31,.11],[523,496,.42,.09]],
+      tame:[[392,370,.31,.11],[523,496,.42,.09]], befriend:[[392,392,.22,.1],[523,523,.26,.1],[659,659,.5,.09]],
+      // Something rare has come up: two soft notes, a fourth apart. A legend rings a little higher and adds a third.
+      spot:[[784,784,.5,.05],[1047,1047,.9,.045]], spotLegend:[[880,880,.5,.055],[1175,1175,.6,.05],[1760,1760,1.1,.035]],
+      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], fleet:[[523,587,.12,.07]],
       wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
@@ -114,10 +110,10 @@
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
-    const notes = palettes[event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    const notes = palettes[event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
-      const at = audioContext.currentTime + i * .09;
+      const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);
       const oscillator = audioContext.createOscillator();
       const fader = audioContext.createGain();
       oscillator.type = event.type === 'damage' ? 'triangle' : 'sine';
@@ -168,7 +164,7 @@
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon', 'spot', 'hunt'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -213,7 +209,8 @@
   }
 
   world = makeWorld(readStorage(saveKey));
-  renderer.style(mode);
+  // The low-resolution style is gone: a preference saved for it is dropped here.
+  if ('mode' in settings) writeStorage(optionKey, {audio});
   // Docking swings the camera in on the boat and stops the sea (the yard counts as an open panel).
   function onDock(docked) {
     resetInput();
@@ -222,8 +219,7 @@
     else save();
   }
 
-  hud = globalThis.HushHUD.create({world: () => world, onStyle: changeMode, onNewVoyage: newVoyage,
-    style:mode, art:assets, onAudio:changeAudio, audio, onDock});
+  hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock});
 
   window.addEventListener('resize', renderer.resize);
   window.addEventListener('blur', resetInput);
@@ -262,13 +258,29 @@
     hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
-  let wheelAt = 0;
+  // One notch of the wheel is one tool, never two. A mouse wheel sends one large step a notch; a trackpad or a smooth
+  // wheel sends a stream of small ones (and keeps sending them as it coasts), and the whole stream counts as one notch.
+  const wheel = {last:-1e9, sum:0, stepped:false};
+  function wheelStep(delta, mode, now) {
+    const amount = delta * (mode === 1 ? 40 : mode === 2 ? 400 : 1);
+    if (!amount) return 0;
+    const gap = now - wheel.last;
+    wheel.last = now;
+    // A new gesture: a pause, a change of direction, or another distinct click of a notched wheel.
+    if (gap > 150 || Math.sign(amount) !== Math.sign(wheel.sum || amount) || (gap >= 45 && Math.abs(amount) >= 80)) {
+      wheel.sum = 0;
+      wheel.stepped = false;
+    }
+    wheel.sum += amount;
+    if (wheel.stepped || Math.abs(wheel.sum) < 30) return 0;
+    wheel.stepped = true;
+    return Math.sign(wheel.sum);
+  }
   canvas.addEventListener('wheel', event => {
     if (!ready || hud.isPaused()) return;
     event.preventDefault();
-    if (performance.now() < wheelAt) return;
-    wheelAt = performance.now() + 220;
-    switchTool(event.deltaY);
+    const step = wheelStep(event.deltaY, event.deltaMode, performance.now());
+    if (step) switchTool(step);
   }, {passive:false});
 
   window.addEventListener('keydown', event => {
@@ -280,10 +292,11 @@
       held.add(event.code);
     }
     // E docks at a port. Anywhere else, or with a find under the boat, it works the winch for as long as it is held
-    // (see maintainDigs in world.js).
+    // (see maintainDigs in world.js). Only a fresh press docks: a hold that began as winching never turns into docking,
+    // even if the find comes up while the boat lies at a mooring.
     if (event.code === 'KeyE') {
       event.preventDefault();
-      if (!event.repeat && !winching && hud.canDock()) { hud.dock(); return; }
+      if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
@@ -293,10 +306,12 @@
       world.fire(at.x, at.y);
       return;
     }
+    // Space is the left mouse button: whatever is in hand, at the cursor. With no cursor over the sea it acts ahead of the bow.
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
+    if (hud.radialActive()) { rightDown = false; hud.setRadial(false); }
     const {x, y, angle} = world.state.boat;
-    act(world.state.tool !== 'rod' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
+    act(currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
   window.addEventListener('keyup', event => { held.delete(event.code); if (event.code === 'KeyE') winching = false; });
 

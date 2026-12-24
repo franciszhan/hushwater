@@ -1,7 +1,9 @@
 /* PROTOTYPE - NOT FOR PRODUCTION
    Question: Can quiet sailing and one-chance encounters share a readable interface?
    Date: 2026-12-07 */
-// At sea almost nothing is on screen: hull and level, the tool in hand, a short prompt, and two small buttons.
+// At sea almost nothing is on screen: hull and level, the tool in hand, a prompt that is an icon and a key, and two
+// small buttons. What happens out there is told in pictures: a pill with an icon and at most a number or a word or two.
+// Sentences are written only in the field book and the yard.
 // Everything else lives in two places. The field book (Tab) is grids of picture tiles with one detail pane. The yard
 // is what you enter by docking: the ship stays in the middle of the screen, services down the left, the chosen
 // service on the right, the ship's numbers along the bottom.
@@ -45,9 +47,9 @@
   const clamp = (value, lower, upper) => Math.max(lower, Math.min(upper, value));
   const round = (value) => Math.round(value * 10) / 10;
   const fieldName = (entry, fallback) => entry?.name ?? entry ?? fallback;
-  const button = (name, action, id, { primary = false, disabled = false } = {}) =>
+  const button = (name, action, id, { primary = false, disabled = false, icon = "" } = {}) =>
     '<button type="button" class="hud-action' + (primary ? ' hud-primary' : '') + '" data-hud-action="' + action +
-    '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + attr(name) + '</button>';
+    '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + (icon ? icons(icon) : '') + attr(name) + '</button>';
   const definition = (label, value) => value ? '<dt>' + attr(label) + '</dt><dd>' + attr(value) + '</dd>' : "";
   const lv = (level, short) => '<span class="hud-lv' + (short ? ' hud-lv-short' : '') + '" title="Needs level ' + level + '">Lv ' + level + '</span>';
   // A row of pips: `lit` of them filled. `have` marks how far the player's own rank reaches.
@@ -67,7 +69,7 @@
   const empty = (icon, text = "") => '<div class="hud-empty">' + icons(icon) + (text ? '<p>' + attr(text) + '</p>' : '') + '</div>';
   // A tile is a picture, a count, and nothing else. Its name is only a tooltip; the words are in the detail pane.
   function tile(key, art, o = {}) {
-    return '<button type="button" class="hud-tile' + (o.cls ? ' ' + o.cls : '') + '" data-hud-action="pick" data-hud-id="' + attr(key) + '" aria-pressed="false"' +
+    return '<button type="button" class="hud-tile' + (o.cls ? ' ' + o.cls : '') + '" data-hud-action="' + (o.action || "pick") + '" data-hud-id="' + attr(key) + '" aria-pressed="false"' +
       (o.state ? ' data-state="' + o.state + '"' : '') + (o.pv ? ' data-pv="' + attr(o.pv) + '"' : '') + (o.fresh ? ' data-fresh="true"' : '') +
       (o.title ? ' title="' + attr(o.title) + '" aria-label="' + attr(o.title) + '"' : '') + '>' + art +
       (o.badge !== undefined && o.badge !== "" && o.badge !== null ? '<b class="hud-badge">' + attr(o.badge) + '</b>' : '') +
@@ -75,14 +77,13 @@
   }
   const press = (html, key) => key ? html.replace('data-hud-id="' + attr(key) + '" aria-pressed="false"', 'data-hud-id="' + attr(key) + '" aria-pressed="true"') : html;
 
-  function create({ world, onStyle, onNewVoyage, onAudio, onDock, style = "pastel", audio = true, art = {} }) {
+  function create({ world, onNewVoyage, onAudio, onDock, audio = true, art = {} }) {
     const el = (id) => document.getElementById(id);
     const root = el("hush-hud");
     const dialog = el("hud-dialog");
     const yard = el("hud-yard");
     const radial = el("hud-radial");
     const prompt = el("hud-prompt");
-    const catchTray = el("hud-catch");
     const result = el("hud-result");
     const toastList = el("hud-toast-list");
     const help = el("hud-help");
@@ -92,7 +93,7 @@
     const book = { tab: "bag", pick: {}, sig: "" };
     const dockside = { tab: "hull", pick: {}, sig: "" };
     const fresh = new Set();
-    const toasts = [];
+    const pills = [];
     const results = [];
     let docked = false;
     let hoverPv = null;
@@ -103,12 +104,11 @@
     let rmbStart = null;
     let radialChoices = [];
     let radialSelection = null;
-    let lastFish = null;
-    let currentStyle = style === "flat" ? "flat" : "pastel";
     let audioEnabled = audio;
     let lastClocks = -1;
     let uiTime = 0;
-    let catchEnds = -1;
+    let spotEnds = -1;
+    let lastHint = "";
     let noticeEnds = -1;
     let resultEnds = -1;
     let lastPrompt = "";
@@ -137,6 +137,15 @@
     function gains(pairs, { xp = 0, crowns = 0 } = {}) {
       return '<div class="hud-chips">' + (crowns ? chip("crowns", crowns, { sign: "+" }) : '') +
         (pairs || []).filter(([, n]) => n > 0).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (xp ? chip("xp", xp, { sign: "+" }) : '') + '</div>';
+    }
+    // Befriended creatures (`state.tamed`) can swim alongside: `state.fleet` holds up to FLEET_MAX of them.
+    const fleetMax = () => catalog().FLEET_MAX ?? 3;
+    const fleetOf = (s) => Array.isArray(s.fleet) ? s.fleet : [];
+    function canBefriend(id) {
+      const ask = catalog().canBefriend;
+      if (typeof ask === "function") return Boolean(ask(id));
+      const item = catalog().species[id];
+      return Boolean(item) && (item.size || 0) <= 160 && !item.boss && !item.hostile && !item.vessel && !item.machine;
     }
     const rodRank = (s) => clamp(s.gear?.rod || s.equippedRod || 1, 1, 9);
     const waterChip = (id) => '<i class="hud-water" style="--tone:' + (chart[id]?.color || "#b8deb3") + '" title="' + attr(fieldName(catalog().biomes[id], id)) + '"></i>';
@@ -254,46 +263,170 @@
         '<path d="M50 44v8" stroke="#e5c78a" stroke-width="1"/><rect x="47" y="52" width="6" height="8" rx="1" fill="#ffd76a"/></svg>';
     }
 
-    // ---- toasts and result cards
+    // ---- pills, the eye at the edge, and result cards
 
-    function toast(message, { tone = "normal", duration = 3.6 } = {}) {
-      if (!message || toasts.some((entry) => entry.node.textContent === message)) return;
+    // A pill is an icon with at most a number or a word or two. At most three at once; each is gone in 1.6 seconds.
+    // The same thing happening again refreshes its pill instead of stacking another.
+    function pill(icon, label = "", { tone = "normal", key = "", html = "", cap = "" } = {}) {
+      const inner = (icon ? (icon[0] === "<" ? icon : icons(icon)) : "") + (label ? '<b>' + attr(label) + '</b>' : '') + html + (cap ? '<kbd>' + attr(cap) + '</kbd>' : '');
+      if (!inner) return;
+      const id = key || inner;
+      const old = pills.find((entry) => entry.key === id);
+      if (old) {
+        // Something said every frame (a refusal while a key is held) must not restart the pill each time, or it would
+        // never get past its first, invisible, moment: it is shown again only once it has had most of its turn.
+        const young = uiTime - old.born < 1;
+        if (old.node.innerHTML !== inner) old.node.innerHTML = inner;
+        old.node.dataset.tone = tone;
+        if (young) return;
+        old.born = uiTime;
+        old.until = uiTime + 1.6;
+        old.node.style.animation = "none";
+        void old.node.offsetWidth;
+        old.node.style.animation = "";
+        return;
+      }
       const node = document.createElement("div");
-      node.className = "hud-toast";
+      node.className = "hud-pill";
       node.dataset.tone = tone;
-      node.textContent = message;
+      node.innerHTML = inner;
       toastList.append(node);
-      toasts.push({ node, until: uiTime + duration });
-      if (toasts.length > 3) toasts.shift().node.remove();
-      // Under an open book or in the yard the toast list is covered, so the same words go in that screen's notice line.
+      pills.push({ node, key: id, born: uiTime, until: uiTime + 1.6 });
+      if (pills.length > 3) pills.shift().node.remove();
+    }
+    const brief = (text) => {
+      const words = String(text ?? "").split(/[.·:;!?]\s|\s[—–-]\s/)[0].trim().split(/\s+/).slice(0, 3).join(" ");
+      return words.length > 22 ? words.slice(0, 21) + "…" : words;
+    };
+    // Sentences are for the field book and the yard, where there is a line to write them on. At sea the same call
+    // gives a pill with the first few words.
+    function toast(message, { tone = "normal", duration = 3.6, icon = "" } = {}) {
+      if (!message) return;
       const notice = dialog.open ? el("hud-dialog-notice") : docked ? el("hud-yard-notice") : null;
-      if (notice) {
-        notice.textContent = message;
-        notice.dataset.tone = tone;
-        notice.hidden = false;
-        noticeEnds = uiTime + duration;
+      if (!notice) return pill(icon || (tone === "danger" ? "alert" : tone === "good" ? "tick" : ""), brief(message), { tone });
+      notice.textContent = message;
+      notice.dataset.tone = tone;
+      notice.hidden = false;
+      noticeEnds = uiTime + duration;
+    }
+
+    // What a thing gave, read from the event; older events only said it in their sentence.
+    function loot(e) {
+      const pairs = (Array.isArray(e.gained) ? e.gained : []).filter((pair) => pair?.[1] > 0).map(([id, n]) => [id, n]);
+      let crowns = Math.max(0, Math.round(e.crowns || 0));
+      if (!pairs.length && !crowns && e.message) {
+        const { materials } = catalog();
+        for (const [, n, word] of String(e.message).matchAll(/\+(\d+) ([a-z]+)/gi)) {
+          const stem = word.toLowerCase().replace(/s$/, "");
+          if (stem === "crown") crowns += Number(n);
+          else {
+            const id = Object.keys(materials).find((key) => key === stem || String(fieldName(materials[key], key)).toLowerCase().replace(/s$/, "") === stem);
+            if (id) pairs.push([id, Number(n)]);
+          }
+        }
+      }
+      return { pairs, crowns };
+    }
+    function gainPill(icon, e, key) {
+      const { pairs, crowns } = loot(e);
+      for (const [id] of pairs) fresh.add("mat:" + id);
+      if (crowns) fresh.add("mat:crowns");
+      if (pairs.length || crowns) el("hud-book-dot").hidden = false;
+      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') });
+    }
+
+    // A refusal, as [icon, label, tone, key cap]. The world says why in `reason`; older worlds only wrote a sentence.
+    function refusal(e) {
+      const s = getWorld().state, text = String(e.message || ""), why = e.reason || e.why || "";
+      const is = (code, pattern) => why ? why === code : pattern.test(text);
+      const level = Number(e.level) || Number((text.match(/level (\d+)/i) || [])[1]) || 0;
+      if (is("range", /closer|beyond/i)) return ["out", "too far"];
+      if (is("deep", /too deep/i)) return ["deep", "too deep"];
+      if (is("heavy", /too heavy/i)) return level > s.level ? ["harpoon", "Lv " + level, "danger"] : ["harpoon", "", "", "Scroll"];
+      if (is("boss", /will not hold/i)) return ["cannon", "", "danger", "Scroll"];
+      if (is("empty", /ripple|shadow/i)) return ["nohook"];
+      if (is("fire", /under fire/i)) return ["cannon", "", "danger"];
+      if (is("still", /hold the boat still/i)) return ["winch", "hold still"];
+      if (is("bait", /out of/i)) return ["hook", "0", "danger"];
+      if (is("current", /current is carrying/i)) return ["current"];
+      if (is("bubbles", /bubbles/i)) return ["bubbles", "", "good"];
+      if (is("oldworld", /streets|rooftops/i)) return ["ruin"];
+      if (is("sleep", /lets you go|sinks back/i)) return ["sleep"];
+      if (is("lens", /field lens/i)) return ["lens"];
+      if (is("fleet", /fleet/i)) return ["heart", (Array.isArray(s.fleet) ? s.fleet.length : 0) + " / " + fleetMax(), "danger"];
+      if (is("cost", /need more|not enough/i)) return ["coin", "", "danger"];
+      if (is("level", /level \d+/i)) return ["lock", level ? "Lv " + level : "", "danger"];
+      if (is("port", /sail to/i)) return ["anchor"];
+      if (is("rod", /rod grows/i)) return ["rod"];
+      return ["alert"];
+    }
+
+    // Why it got away, the same way.
+    function getaway(e) {
+      const s = getWorld().state, text = String(e.message || "");
+      const fish = catalog().species[e.species];
+      const thrown = /harpoon/i.test(text);
+      switch (e.reason) {
+        case "early": return ["early", "early"];
+        case "missed": return thrown ? (/too small/i.test(text) ? ["hook", "too small"] : ["harpoon", "miss"]) : ["clock", "late"];
+        case "slip": return thrown ? ["harpoon", "miss"] : ["slip"];
+        case "gone": return ["dive"];
+        case "range": return ["out", "too far"];
+        case "break": return ["snap", "", "danger"];
+        case "outmatched": {
+          if (fish && (catalog().heavy?.(fish) ?? fish.harpoon)) return ["harpoon", "", "danger"];
+          const needs = fish && fish.requiredRod > rodRank(s) ? catalog().gear.rod?.levels[fish.requiredRod - 1]?.level : 0;
+          return ["rod", needs ? "Lv " + needs : "", "danger"];
+        }
+        case "wrecked": return null;
+        default: return ["dive"];
       }
     }
 
-    function clearCatch() {
-      catchTray.hidden = true;
-      lastFish = null;
-      catchEnds = -1;
+    // Everything that used to be a line of words. With the book or the yard open there is a notice line, and the
+    // sentence goes there instead.
+    function say(e) {
+      if ((dialog.open || docked) && e.message && ["notice", "purchase", "harvest", "tame"].includes(e.type)) {
+        return toast(e.message, { tone: e.type === "notice" ? "normal" : "good" });
+      }
+      const show = (look, key) => { if (look) pill(look[0], look[1] || "", { tone: look[2] || "normal", cap: look[3] || "", key }); };
+      switch (e.type) {
+        case "notice": return show(refusal(e), "notice");
+        case "escape": return show(getaway(e), "escape");
+        case "damage": return pill("hull", e.amount ? "-" + Math.max(1, Math.round(e.amount)) : "", { tone: "danger", key: "damage" });
+        case "omen": return pill("eye", "", { tone: "danger", key: "omen" });
+        case "boss": return pill("skull", "", { tone: "danger", key: "boss" });
+        case "wreck": return pill("dive", "", { tone: "danger", key: "wreck" });
+        case "adrift": return pill("compass", "", { tone: "good", key: "adrift" });
+        case "discovery": return /journal/i.test(e.message || "") ? pill("book", "+1", { tone: "good", key: "journal" }) : pill("eye", "", { tone: "good", key: "rare" });
+        case "harvest": return gainPill("hammer", e.message || e.crowns || e.gained ? e : { crowns: catalog().species[e.species]?.salvage }, "harvest");
+        case "purchase": return pill("tick", "", { tone: "good", key: "purchase" });
+        case "tame": return pill("heart", "", { tone: "good", key: "heart" });
+        case "sunk": return gainPill("cannon", e, "sunk");
+        case "slain": return gainPill("skull", e, "slain");
+        case "treasure": return gainPill("chest", e, "treasure");
+        case "pickup": return gainPill(["barrel", "bottle", "crate", "chest"].includes(e.kind) ? e.kind : "crate", e, "pickup:" + (e.kind || ""));
+        default: return undefined;
+      }
     }
 
-    function takeCatch(id) {
-      const fish = catalog().species?.[id];
-      if (!fish) return;
-      lastFish = id;
-      catchEnds = uiTime + 18;
-      el("hud-catch-name").textContent = fish.name;
-      el("hud-catch-art").innerHTML = picture(id);
-      el("hud-catch-actions").innerHTML = button("Tame", "tame", id, { primary: true });
-      catchTray.hidden = false;
+    // Something rare has surfaced: an eye opens at the edge of the screen on the side it is on. (+x is right, +y is down.)
+    function spot(e) {
+      const boat = getWorld().state.boat, node = el("hud-spot");
+      const dx = e.x - boat.x, dy = e.y - boat.y;
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const far = Math.hypot(dx, dy) || 1;
+      node.style.left = (50 + dx / far * 44).toFixed(1) + "%";
+      node.style.top = (50 + dy / far * 38).toFixed(1) + "%";
+      node.dataset.tone = e.legend ? "legend" : "rare";
+      node.classList.remove("hud-spot-on");
+      void node.offsetWidth;
+      node.classList.add("hud-spot-on");
+      spotEnds = uiTime + 1.7;
     }
 
-    // The card at the side of the screen: what came up, what it gave, or why it got away. The middle is left clear for
-    // the Lamplighter holding up the catch. Cards that arrive together take turns.
+    // The card at the side of the screen: what came up and what it gave. The middle is left clear for the Lamplighter
+    // holding up the catch. Cards that arrive together take turns.
     function present(card) {
       result.innerHTML = card.html;
       result.dataset.tone = card.tone;
@@ -321,28 +454,20 @@
         e.first || e.shiny ? "first" : "catch", e.first || e.shiny ? 4.6 : 2.8);
     }
 
-    const failures = { slip: "It got away", outmatched: "Outmatched", missed: "Too slow", early: "Too early", break: "Line snapped", gone: "Gone", range: "Out of reach" };
-    function lament(e) {
-      const title = failures[e.reason];
-      if (!title) return;
+    // A creature has joined the befriended: its picture and a heart.
+    function befriended(e) {
       const fish = catalog().species[e.species];
-      const rank = rodRank(getWorld().state);
-      const needs = e.reason === "outmatched" && fish && !catalog().heavy?.(fish) && fish.requiredRod > rank && fish.requiredRod <= 5
-        ? '<div class="hud-result-row">' + icons("rod") + pips(5, fish.requiredRod, { have: rank, tone: "short" }) + '</div>' : '';
-      const tip = e.message && e.message !== title ? e.message : e.reason === "missed" ? "Click as soon as the float goes under." : "";
-      showResult('<div class="hud-result-find hud-result-miss">' + icons(e.reason === "outmatched" ? "lock" : "wave") + '</div>' +
-        resultInfo("", title, needs + (tip ? '<p>' + attr(tip) + '</p>' : '')), "fail", 2.6);
+      if (!fish) return pill("heart", "", { tone: "good", key: "heart" });
+      fresh.add("pal:" + e.species);
+      el("hud-book-dot").hidden = false;
+      showResult('<div class="hud-result-art">' + picture(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
+        resultInfo(icons("heart"), fish.name), "first", 3.4);
     }
 
     // One card for the whole haul: the first kind pictured large, the others as small pictures with their counts.
     function haul(e) {
       const { species } = catalog();
-      if (!e.count) {
-        const torn = e.torn?.[0];
-        showResult('<div class="hud-result-find hud-result-miss">' + icons("net") + '</div>' + resultInfo("", torn ? "Tore through" : "Empty net",
-          '<p>' + attr(torn ? "The " + torn + " is too big for a net." : "Throw it over small fish near the surface.") + '</p>'), "fail", 2.4);
-        return;
-      }
+      if (!e.count) return e.torn?.[0] ? pill("net", "too big", { tone: "danger", key: "net" }) : pill("net", "0", { key: "net" });
       const lead = e.caught[0];
       const total = {};
       for (const got of e.caught) for (const [id, n] of got.gained) total[id] = (total[id] || 0) + n;
@@ -350,10 +475,8 @@
       const isNew = e.caught.some((got) => got.first || got.shiny);
       showResult('<div class="hud-result-art">' + picture(lead.species) + (isNew ? '<div class="hud-result-tags"><span class="hud-result-tag">New</span></div>' : '') + '</div>' +
         resultInfo(icons("net") + ' ×' + e.count, (species[lead.species]?.name || "") + (lead.count > 1 ? " ×" + lead.count : ""),
-          (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 }) +
-          (e.torn?.length ? '<p>The ' + attr(e.torn[0]) + ' tore through.</p>' : '')), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
-      const pet = e.caught.find((got) => species[got.species]?.companion && !getWorld().state.tamed[got.species]);
-      if (pet) takeCatch(pet.species);
+          (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 })), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
+      if (e.torn?.length) pill("net", "too big", { tone: "danger", key: "net" });
     }
 
     // What the winch brought up.
@@ -379,13 +502,13 @@
         gains(reward.material ? [[reward.material, reward.amount || 0]] : [], { xp: reward.xp || 0, crowns: reward.crowns || 0 }) + '</article>';
     }
 
+    // A new level: the number, and an icon for each thing it brought. What they do is shown where they are used.
     function levelCard(e) {
       const opened = Array.isArray(e.opened) ? e.opened : [];
       const tools = (e.net ? '<span class="hud-chip">' + icons("net") + '<b>Net</b></span>' : '') + (e.harpoon ? '<span class="hud-chip">' + icons("harpoon") + '<b>Harpoon</b></span>' : '') +
-        (opened.length ? '<span class="hud-chip" title="Opened at the yard">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '');
-      const tip = e.harpoon ? "Scroll to the harpoon for turtles and large fish." : e.net ? "Scroll to the net and throw it over small fish." : opened.slice(0, 3).join(", ");
+        (opened.length ? '<span class="hud-chip" title="' + attr(opened.join(", ")) + '">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '');
       showResult('<div class="hud-result-find hud-result-level"><b>' + attr(e.level ?? "") + '</b></div>' + resultInfo("Level up", "Level " + (e.level ?? ""),
-        (tools ? '<div class="hud-chips">' + tools + '</div>' : '') + (tip ? '<p>' + attr(tip) + '</p>' : '')), "first", 5);
+        tools ? '<div class="hud-chips">' + tools + '</div>' : ''), "first", 4.2);
     }
 
     function gained(e) {
@@ -398,8 +521,11 @@
       el("hud-book-dot").hidden = fresh.size === 0;
     }
 
+    // Seen by the renderer or heard only, not shown here: the Lamplighter's own reaction is drawn over his head.
+    const silent = new Set(["cast", "bite", "tug", "passive", "dig", "harpoon", "hunt", "dock", "fire", "volley", "splash", "hit", "tool"]);
+
     function event(e) {
-      if (!e) return;
+      if (!e || silent.has(e.type)) return;
       gained(e);
       if (e.type === "damage") {
         // The hull bar jolts when the hull is hit.
@@ -408,45 +534,53 @@
         void gauge.offsetWidth;
         gauge.classList.add("hud-hit");
       }
+      if (e.type === "spot") return spot(e);
+      if (e.type === "befriend") return befriended(e);
       if (e.type === "net") return haul(e);
       if (e.type === "excavate") return unearth(e);
       if (e.type === "levelup") return levelCard(e);
+      if (e.type === "catch") return celebrate(e);
       if (e.type === "quest") {
         if (e.quest) showResult('<div class="hud-result-quest">' + questCard(e.quest, true) + '</div>', "first", 4.4);
         return;
       }
       if (e.type === "rod") {
         const rank = clamp(e.rank | 0, 1, 5);
-        showResult('<div class="hud-result-find">' + icons("rod") + '</div>' + resultInfo("Rod upgraded", e.name || catalog().gear.rod?.levels[rank - 1]?.name || "Rod",
+        showResult('<div class="hud-result-find">' + icons("rod") + '</div>' + resultInfo("", e.name || catalog().gear.rod?.levels[rank - 1]?.name || "Rod",
           '<div class="hud-result-row">' + pips(5, rank - 1) + '<em>→</em>' + pips(5, rank, { tone: "new" }) + '</div>'), "first", 4.6);
         return;
       }
-      if (e.type === "catch") {
-        celebrate(e);
-        const fish = catalog().species?.[e.species];
-        if (fish?.companion && !getWorld().state.tamed[e.species]) takeCatch(e.species);
-      } else if (e.type === "escape" && failures[e.reason]) {
-        lament(e);
-      } else if (e.message && !["cast", "bite", "tug", "passive", "dig", "harpoon"].includes(e.type)) {
-        const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
-        const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain", "treasure"].includes(e.type);
-        toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
-      }
+      say(e);
     }
 
     // ---- at sea
 
-    function showPrompt(copy, icon = "hook", className = "", key = "") {
-      const signature = copy + icon + className + key;
+    // The prompt is a picture of what to do: an icon, sometimes a second one after a dash, and the key that does it.
+    // The only word it ever carries is the name of a place to go in ("Dock").
+    function showPrompt(icon = "", { copy = "", cls = "", key = "", more = "" } = {}) {
+      const signature = icon + copy + cls + key + more;
       if (lastPrompt === signature) return;
       lastPrompt = signature;
-      prompt.hidden = !copy;
+      prompt.hidden = !icon;
       el("hud-prompt-text").textContent = copy;
-      el("hud-prompt-icon").setAttribute("href", "#h-icon-" + icon);
+      if (icon) el("hud-prompt-icon").setAttribute("href", "#h-icon-" + icon);
+      const extra = el("hud-prompt-more");
+      extra.hidden = !more;
+      extra.innerHTML = more ? more.split(" ").map((id) => icons(id)).join("") : "";
       const cap = el("hud-prompt-key");
       cap.hidden = !key;
       cap.textContent = key;
-      prompt.className = "hud-prompt" + (className ? " " + className : "");
+      prompt.className = "hud-prompt" + (cls ? " " + cls : "");
+    }
+
+    // The first minutes: beside the tool, a small looping picture. Click on a ripple; then wait, and click on the splash.
+    function showHint(kind) {
+      if (kind === lastHint) return;
+      lastHint = kind;
+      const hint = el("hud-hint");
+      hint.hidden = !kind;
+      hint.dataset.hint = kind;
+      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
     }
 
     function updateBoss(s) {
@@ -516,22 +650,23 @@
       updateBoss(s);
 
       const threat = Boolean(s.boss?.active) || s.shots?.some((shot) => shot.enemy);
-      if (s.line?.phase === "bite") showPrompt("A bite!", "spark", "hud-biting", "Click");
-      else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
-      else if (s.sinking) showPrompt("Going down", "wave", "hud-danger");
-      else if (s.boss?.stage === "stalk") showPrompt("It has seen you · sail away", "eye", "hud-danger");
-      else if (threat && s.tool === "gun") showPrompt(s.reload < 1 ? "Reloading" : "Fire", "cannon", "hud-danger", s.reload < 1 ? "" : "Click");
-      else if (threat) showPrompt("Under fire · take the gun", "cannon", "hud-danger", "Scroll");
-      else if (s.digging) showPrompt("Raising · hold still", "winch", "", "Hold E");
-      else if (s.digSite && !s.line) showPrompt(s.digSite.progress > 0 ? "Keep raising it" : "Something lies below", "winch", "", "Hold E");
-      else if (s.line) showPrompt("Wait for the splash", "hook");
-      else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt(s.net ? "The net is out" : "Hauling in", "net");
-      else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("Hauling in", "harpoon");
-      else if (!docked && w.atPort()) showPrompt("Dock", "anchor", "hud-dockable", "E");
-      else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("Turtles and large fish", "harpoon", "", "Click");
-      else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("Small fish near the surface", "net", "", "Click");
-      else if (s.tool === "rod" && !s.catches) showPrompt("Cast near a shoal", "hook", "", "Click");
+      const biting = s.line?.phase === "bite";
+      if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
+      else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
+      else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
+      else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
+      else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "Scroll" });
+      else if (s.digging || (s.digSite && !s.line)) showPrompt("winch", { key: "Hold E" });
+      else if (s.line) showPrompt("");
+      else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
+      else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("harpoon", { more: "early" });
+      else if (!docked && w.atPort()) showPrompt("anchor", { copy: "Dock", cls: "hud-dockable", key: "E" });
+      else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("harpoon", { more: "fish", key: "Click" });
+      else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
+      // Until three catches are in the hold, the rod comes with its picture.
+      const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
+      showHint(!learning ? "" : s.line ? (biting ? "bite" : "wait") : s.digSite || w.atPort() ? "" : "cast");
     }
 
     // ---- the field book
@@ -565,11 +700,14 @@
       const add = (key, picture, o) => { keys.push(key); return tile(key, picture, { ...o, fresh: fresh.has(key) }); };
       const held = Object.entries(s.inventory).filter(([id, amount]) => amount > 0 && species[id]);
       const pals = Object.entries(s.tamed || {}).filter(([id, tamed]) => tamed && species[id]);
+      const fleet = fleetOf(s);
       let html = section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
       html += section("bag", "Materials", add("mat:crowns", ico("crowns"), { badge: s.credits, title: "Crowns" }) +
         Object.keys(materials).map((id) => add("mat:" + id, ico(id), { badge: s.materials[id] || "", title: matName(id), state: s.materials[id] ? "" : "none" })).join(""));
       html += section("hook", "Bait", baitTiles(s, add)) + rodBlock(s);
-      if (pals.length) html += section("heart", "Companions", pals.map(([id]) => add("pal:" + id, picture(id, true), { title: species[id].name, mark: s.companion === id ? icons("tick") : "" })).join(""));
+      // The befriended: a click sends one out to swim alongside, or calls it back. The tick marks those in the fleet.
+      if (pals.length) html += section("heart", "Fleet · " + fleet.length + " / " + fleetMax(), pals.map(([id]) => add("pal:" + id, picture(id, true),
+        { title: species[id].name, action: "fleet", state: fleet.includes(id) ? "current" : "owned", mark: fleet.includes(id) ? icons("tick") : "" })).join(""));
       return { html, keys };
     }
 
@@ -622,14 +760,14 @@
     }
 
     function optionsView() {
-      let html = '<div class="hud-options"><h2>Art style</h2>' + segmented([["pastel", "Painterly pastel"], ["flat", "Flat-shaded pixel"]], currentStyle, "style", "Art style");
+      let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
-        definition("Click / Space", "Rod: cast, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
+        definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
         definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
-        definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") + definition("V", "Switch art style") +
+        definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
         definition("Esc", "Close, cast off, or reel in") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
@@ -674,7 +812,7 @@
           (item.fierce ? icons("skull", "hud-fierce") : '')) +
         (item.material ? fact("bag", "Gives " + item.amount + " " + matName(item.material) + (item.value ? " · sells for " + item.value : ""),
           '<div class="hud-chips">' + chip(item.material, item.amount, { sign: "×" }) + (item.value ? chip("crowns", item.value) : '') + '</div>') : '') +
-        (item.companion ? fact("heart", item.companion, '<span class="hud-fact-text">' + attr(item.companion) + '</span>') : '') +
+        (canBefriend(id) ? fact("heart", s.tamed?.[id] ? "Befriended" : "Can be befriended", icons("heart", s.tamed?.[id] ? "hud-needs" : "")) : '') +
         fact("tick", "Times caught", '<b class="hud-count">×' + (s.caught?.[id] || 0) + '</b>');
       return card(picture(id), tone, attr(item.rarity), item.name, body, "", item.description, "hud-bob");
     }
@@ -695,8 +833,8 @@
         return card(picture(id), tone, attr(item.rarity) + ' · ×' + count, item.name,
           fact("hammer", "Scrap for crowns", '<div class="hud-chips">' + chip("crowns", item.salvage, { sign: "+" }) + '</div>') +
           fact("anchor", "Sells for more at a port", '<div class="hud-chips">' + chip("crowns", item.value, { sign: "+" }) + '</div>'),
-          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (item.companion && !s.tamed[id] ? button("Tame", "tame", id, { primary: true, disabled: !count }) : ''),
-          item.companion && !s.tamed[id] ? item.companion : "", "hud-bob");
+          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !s.tamed?.[id] ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
+          canBefriend(id) && !s.tamed?.[id] ? "Befriend it and it can swim alongside in your fleet." : "", "hud-bob");
       }
       if (kind === "mat") {
         const crowns = id === "crowns";
@@ -713,9 +851,10 @@
       if (kind === "pal") {
         const item = species[id];
         if (!item) return "";
-        const aboard = s.companion === id;
-        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, "Companion", item.name, "",
-          aboard ? button("Leave ashore", "equipCompanion", "none") : button("Bring aboard", "equipCompanion", id, { primary: true }), item.companion || "", "hud-bob");
+        const fleet = fleetOf(s), along = fleet.includes(id), full = fleet.length >= fleetMax();
+        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, icons("heart") + fleet.length + " / " + fleetMax(), item.name, "",
+          along ? button("Call back", "fleet", "pal:" + id, { icon: "heart" }) : button("Swim alongside", "fleet", "pal:" + id, { primary: !full, disabled: full, icon: "heart" }),
+          along ? "Swimming alongside the boat." : full ? "The fleet is full. Call one back first." : "", "hud-bob");
       }
       if (kind === "curio") {
         const item = curios?.[id], owned = Boolean(s.curios?.[id]);
@@ -771,7 +910,7 @@
 
     function bookSignature(w) {
       const s = w.state;
-      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.companion, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.fleet, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
       if (book.tab === "journal") return JSON.stringify([s.known, s.seen, s.caught, journalWater, s.gear?.rod]);
       if (book.tab === "quests") return JSON.stringify(s.quests || null);
       if (book.tab === "curios") return JSON.stringify(s.curios || null);
@@ -929,7 +1068,7 @@
     // ---- opening, closing and acting
 
     function open(name) {
-      if (yardPanels[name]) return docked ? (dockside.tab = yardPanels[name], renderYard(false), true) : dock(yardPanels[name]) || (toast("Sail to a mooring, a trader's landing or a trading ship", { duration: 2.6 }), false);
+      if (yardPanels[name]) return docked ? (dockside.tab = yardPanels[name], renderYard(false), true) : dock(yardPanels[name]) || (pill("anchor", "", { key: "port" }), false);
       const tab = legacyPanels[name];
       if (!tab) return false;
       if (dialog.open && book.tab === tab) return close();
@@ -955,13 +1094,6 @@
       help.classList.toggle("hud-help-open", shown);
       el("hud-help-button").setAttribute("aria-expanded", String(shown));
       help.dataset.open = shown ? "true" : "false";
-    }
-
-    function changeStyle(next) {
-      currentStyle = next === "flat" ? "flat" : "pastel";
-      onStyle?.(currentStyle);
-      if (dialog.open && book.tab === "options") renderBook();
-      else toast(currentStyle === "flat" ? "Flat-shaded pixel" : "Painterly pastel", { duration: 2 });
     }
 
     function refresh(scope, trigger) {
@@ -1017,9 +1149,6 @@
           journalWater = id;
           renderBook(false);
           return;
-        case "style":
-          changeStyle(id);
-          return;
         case "audio":
           audioEnabled = id === "on";
           onAudio?.(audioEnabled);
@@ -1032,9 +1161,9 @@
             book.pick = {};
             dockside.pick = {};
             journalWater = "all";
-            clearCatch();
             results.length = 0;
-            while (toasts.length) toasts.shift().node.remove();
+            while (pills.length) pills.shift().node.remove();
+            lastHint = "\u0000";
             onNewVoyage?.();
           } else {
             confirmingNew = id !== "cancel";
@@ -1043,14 +1172,21 @@
           return;
         case "sellAll":
           for (let guard = 0; guard < 999 && w.state.inventory[id] > 0; guard++) if (!w.interact("sell", id)) break;
-          if (id === lastFish) clearCatch();
           refresh(scope, trigger);
           return;
+        case "fleet": {
+          // A fleet tile, or the button on its card: in or out of the fleet, and the card stays on it.
+          const pal = String(id || "").replace(/^pal:/, "");
+          book.pick.bag = "pal:" + pal;
+          w.interact("fleet", pal);
+          refresh(scope, trigger);
+          return;
+        }
         default:
           break;
       }
       const done = w.interact(name, id);
-      if (done && (name === "harvest" || name === "tame" || name === "sell") && id === lastFish && !w.state.inventory[id]) clearCatch();
+      if (done && name === "befriend" && w.state.tamed?.[id]) book.pick.bag = "pal:" + id;
       refresh(scope, trigger);
     }
 
@@ -1140,15 +1276,11 @@
         e.preventDefault?.();
         return e.repeat ? true : open("bag");
       }
-      if (e.repeat) return layered || ["i", "j", "h", "v"].includes(key);
+      if (e.repeat) return layered || ["i", "j", "h"].includes(key);
       if (key === "i") return open("bag");
       if (key === "j") return open("journal");
       if (layered && (key === "q" || key === "e")) { cycle(key === "q" ? -1 : 1); return true; }
       if (key === "h" && !layered) { setHelp(help.dataset.open !== "true"); return true; }
-      if (key === "v") {
-        changeStyle(currentStyle === "pastel" ? "flat" : "pastel");
-        return true;
-      }
       return false;
     }
 
@@ -1160,14 +1292,14 @@
         lastClocks = uiTime;
         if (docked && !w.atPort()) undock();
         updateStatus(w);
-        if (catchEnds >= 0 && (uiTime > catchEnds || !w.state.inventory[lastFish])) clearCatch();
+        if (spotEnds >= 0 && uiTime > spotEnds) { el("hud-spot").classList.remove("hud-spot-on"); spotEnds = -1; }
         if (noticeEnds >= 0 && uiTime > noticeEnds) { el("hud-dialog-notice").hidden = true; el("hud-yard-notice").hidden = true; noticeEnds = -1; }
         if (resultEnds >= 0 && uiTime > resultEnds) {
           if (results.length) present(results.shift());
           else { result.hidden = true; resultEnds = -1; }
         }
-        for (let i = toasts.length - 1; i >= 0; i -= 1) {
-          if (toasts[i].until < uiTime) toasts.splice(i, 1)[0].node.remove();
+        for (let i = pills.length - 1; i >= 0; i -= 1) {
+          if (pills[i].until < uiTime) pills.splice(i, 1)[0].node.remove();
         }
         if (dialog.open && bookSignature(w) !== book.sig) renderBook();
         if (docked) {
@@ -1201,7 +1333,6 @@
     yard.addEventListener("mouseleave", () => { if (hoverPv !== null) { hoverPv = null; if (docked) paintStats(getWorld()); } });
     el("hud-dialog-close").addEventListener("click", close);
     el("hud-yard-leave").addEventListener("click", undock);
-    el("hud-catch-dismiss").addEventListener("click", clearCatch);
     el("hud-help-button").addEventListener("click", () => setHelp(help.dataset.open !== "true"));
     prompt.addEventListener("click", () => { if (canDock()) dock(); });
     // Esc pressed with the focus somewhere the game's own key handler does not see.
@@ -1210,7 +1341,7 @@
     root.hidden = false;
     update(0);
     return { update, event, isBlocking: () => dialog.open || docked || !radial.hidden, isPaused: () => dialog.open || docked, isDocked: () => docked, canDock, dock, undock,
-      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast };
+      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill };
   }
 
   globalThis.HushHUD = { create };

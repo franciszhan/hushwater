@@ -93,6 +93,8 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-boss-flee { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; color: #f1dcae; font: 10px/1.3 var(--h-mono); letter-spacing: .06em; }
 .hud-boss-flee .hud-meter { height: 2px; background: #e5c78a2b; }
 .hud-boss-flee .hud-meter i { background: var(--h-brass); transition: transform .12s linear; }
+.hud-boss-away { display: inline-flex; align-items: center; gap: 3px; }
+#hush-hud .hud-boss-away svg { width: 15px; height: 15px; }
 @keyframes hud-boss-flash { 0% { box-shadow: 0 0 0 2px #fff3e6, 0 0 22px #ff9a78; filter: brightness(2.2); } 100% { box-shadow: 0 0 0 0 #fff3e600; filter: none; } }
 @keyframes hud-blink { 0%, 86%, 100% { transform: scaleY(1); } 92% { transform: scaleY(.15); } }
 
@@ -111,28 +113,57 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   background: var(--h-glass); box-shadow: 0 10px 30px #071d2466; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s ease, transform .16s ease, visibility .16s;
 }
 .hud-help:hover .hud-help-card, .hud-help:focus-within .hud-help-card, .hud-help.hud-help-open .hud-help-card { opacity: 1; visibility: visible; transform: none; }
-.hud-help-card span { display: grid; grid-template-columns: 74px 20px auto; align-items: center; gap: 8px; color: #e6ecd8; font-size: 12px; }
+.hud-help-card span { display: grid; grid-template-columns: 96px 20px auto; align-items: center; gap: 8px; color: #e6ecd8; font-size: 12px; }
 .hud-help-card kbd { justify-self: end; }
 .hud-help-card svg { width: 16px; height: 16px; color: var(--h-brass); }
 .hud-help-card em { font-style: normal; }
 
-/* Bottom centre: toasts, the winch, one short prompt, the tool in hand. */
+/* Bottom centre: pills, the winch, one prompt (an icon and a key), the tool in hand. */
 .hud-status { position: absolute; left: 50%; bottom: var(--h-bottom); transform: translateX(-50%); width: min(480px,45vw); display: grid; justify-items: center; gap: 8px; }
 .hud-prompt {
   max-width: 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; text-align: center; padding: 4px 13px;
   border: 1px solid #d4dfa341; border-radius: 99px; background: #10282bd4; color: #f7edcf; font: 600 13px/1.3 var(--h-sans); text-shadow: 0 1px 3px #061f2e;
   animation: hud-appear .2s ease-out both;
 }
-#hush-hud .hud-prompt > svg { width: 15px; height: 15px; color: #e4cc81; }
+#hush-hud .hud-prompt > svg { width: 17px; height: 17px; color: #e4cc81; }
+.hud-prompt > span:empty { display: none; }
+.hud-prompt-more { display: inline-flex; align-items: center; gap: 5px; }
+.hud-prompt-more::before { content: ""; width: 8px; height: 1px; background: currentColor; opacity: .5; }
+#hush-hud .hud-prompt-more svg { width: 17px; height: 17px; color: #e4cc81; }
 .hud-prompt.hud-biting { color: #fff2cd; border-color: #f0c772cc; background: #4b4b30e8; box-shadow: 0 0 24px #e9bb5938; animation: hud-pulse .6s ease-in-out infinite; }
-.hud-prompt.hud-towing { border-color: #82d7bf80; }
 .hud-prompt.hud-danger { border-color: #e6937086; color: #ffd9c6; }
 .hud-prompt.hud-dockable { pointer-events: auto; cursor: pointer; border-color: #e5c78a99; background: linear-gradient(180deg,#4a5142eb,#1a3b3bdc); transition: transform .15s ease, border-color .15s ease; }
 .hud-prompt.hud-dockable:hover { transform: translateY(-2px); border-color: #ffe7a8; }
-.hud-toast-list { display: grid; justify-items: center; gap: 5px; }
-.hud-toast { max-width: min(360px,44vw); padding: 5px 10px; color: #f5ead1; font-size: 12px; line-height: 1.38; text-align: center; border: 1px solid #d4dfa338; border-radius: 3px; background: #122e31e6; box-shadow: 0 3px 13px #071b222f; animation: hud-appear .18s ease-out both; }
-.hud-toast[data-tone="danger"] { border-color: #e6937086; color: #f6c2aa; }
-.hud-toast[data-tone="good"] { border-color: #a7d8a97a; color: #d5ebc9; }
+/* Pills: what just happened, as an icon and at most a number or a word or two. They rise and are gone in under two seconds. */
+.hud-pills { display: grid; justify-items: center; gap: 5px; min-height: 0; }
+.hud-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: min(300px,44vw); padding: 3px 11px; border: 1px solid #d4dfa34d; border-radius: 99px;
+  background: #122e31e6; color: #f5ead1; box-shadow: 0 3px 13px #071b2240; white-space: nowrap; animation: hud-pill 1.6s cubic-bezier(.2,.8,.3,1) both;
+}
+#hush-hud .hud-pill > svg { width: 17px; height: 17px; stroke-width: 1.6; color: var(--h-brass); }
+.hud-pill > b { font: 600 11px/1.3 var(--h-mono); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; }
+.hud-pill .hud-chip { padding: 0 2px; border: 0; background: none; }
+.hud-pill[data-tone="danger"] { border-color: #e6937099; color: #ffc9b3; background: #3a2623e6; }
+#hush-hud .hud-pill[data-tone="danger"] > svg { color: var(--h-coral); }
+.hud-pill[data-tone="good"] { border-color: #a7d8a98c; color: #e2f3d6; }
+#hush-hud .hud-pill[data-tone="good"] > svg { color: var(--h-sage); }
+@keyframes hud-pill { 0% { opacity: 0; transform: translateY(9px) scale(.86); } 11% { opacity: 1; transform: translateY(0) scale(1.06); } 18% { transform: none; } 68% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
+/* The tool in hand, and beside it the first-minutes picture of what to do with it. */
+.hud-hand { position: relative; display: flex; align-items: center; justify-content: center; }
+.hud-hint { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px dashed #e5c78a66; border-radius: 99px; background: #10282b8c; color: #f1e2b4; white-space: nowrap; }
+#hush-hud .hud-hint svg { width: 16px; height: 16px; stroke-width: 1.5; opacity: .35; animation: hud-hint-step 2.4s ease-in-out infinite; }
+#hush-hud .hud-hint svg:nth-of-type(2) { animation-delay: .8s; }
+#hush-hud .hud-hint svg:nth-of-type(3) { animation-delay: 1.2s; }
+.hud-hint i { width: 8px; height: 1px; background: currentColor; opacity: .5; }
+#hush-hud .hud-hint[data-hint="bite"] svg { animation: none; }
+#hush-hud .hud-hint[data-hint="bite"] svg:nth-of-type(n+2) { opacity: 1; color: #ffe08a; animation: hud-pulse .5s ease-in-out infinite; }
+@keyframes hud-hint-step { 0%, 45%, 100% { opacity: .35; transform: none; } 12%, 30% { opacity: 1; transform: scale(1.18); } }
+/* Something rare has come up: an eye opens at the edge of the screen, on the side it is on. */
+.hud-spot { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border: 1px solid #e5c78a99; border-radius: 50%; background: #10282bb8; color: #f6e2b0; opacity: 0; }
+#hush-hud .hud-spot svg { width: 22px; height: 22px; }
+.hud-spot.hud-spot-on { animation: hud-spot 1.7s ease-out both; }
+.hud-spot[data-tone="legend"] { border-color: #ffe08a; color: #fff3c2; box-shadow: 0 0 22px #ffd76a80; }
+@keyframes hud-spot { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.25); } 30% { transform: scale(1); } 46% { transform: scale(1.14); } 62% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9); } }
 .hud-tool { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #d4dfa32e; border-radius: 99px; background: #10282b8c; color: #e9e3c8; font: 600 11px/1.2 var(--h-sans); letter-spacing: .03em; }
 #hush-hud .hud-tool svg { width: 14px; height: 14px; stroke-width: 1.6; }
 .hud-tool[data-tool="gun"] { border-color: #e6937080; color: #ffd9c6; }
@@ -144,21 +175,6 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-dig .hud-meter i { background: var(--h-brass); transition: transform .12s linear; }
 .hud-dig output { color: var(--h-muted); font: 10px/1 var(--h-mono); min-width: 28px; text-align: right; }
 .hud-dig.hud-dig-idle { border-color: #d4dfa341; color: var(--h-muted); }
-
-/* The tame offer, bottom left. */
-.hud-catch {
-  position: absolute; left: var(--h-gutter); bottom: var(--h-bottom); pointer-events: auto;
-  display: flex; align-items: center; max-width: min(320px, calc(100vw - 42px)); padding: 8px 30px 8px 8px; gap: 10px;
-  border: 1px solid #e9c58580; border-radius: 4px; background: var(--h-glass); box-shadow: 0 8px 25px #071d2464; animation: hud-appear .2s ease-out both;
-}
-.hud-catch-art { width: 62px; height: 56px; display: grid; place-items: center; color: var(--h-sage); }
-.hud-catch-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.hud-catch-info { display: grid; gap: 4px; }
-.hud-catch-info strong { font: 400 18px/1.08 var(--h-serif); color: #f6e6bc; }
-.hud-catch-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-#hush-hud #hud-catch-dismiss { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; background: transparent; border: 0; color: var(--h-muted); cursor: pointer; }
-#hush-hud #hud-catch-dismiss > svg { width: 13px; height: 13px; }
-.hud-catch .hud-action { min-height: 26px; padding: 3px 10px; font-size: 11px; }
 
 /* The result card sits at the right, clear of the Lamplighter holding up the catch in the middle. */
 .hud-result {
@@ -185,8 +201,6 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-result-row em { font-style: normal; }
 .hud-result-find { justify-self: start; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(#5a6d4a,#173c3c); color: #ffe08a; }
 #hush-hud .hud-result-find svg { width: 30px; height: 30px; stroke-width: 1.2; }
-.hud-result-miss { width: 40px; height: 40px; background: #3a2a26; color: var(--h-coral); }
-#hush-hud .hud-result-miss svg { width: 20px; height: 20px; }
 .hud-result-level b { color: #fff3d2; font: 400 26px/1 var(--h-serif); }
 .hud-result-quest .hud-quest { border: 0; padding: 0; background: none; }
 .hud-thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -228,6 +242,9 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-action.hud-primary:hover:not(:disabled) { background: #f1d89b; color: #102826; }
 .hud-action:disabled { color: #bbcbc0a6; background: #213937a6; border-color: #e0e4ca1d; cursor: default; box-shadow: none; }
 .hud-action kbd { border-color: #17333255; background: #17333226; color: inherit; }
+:where(#hush-hud, .hud-dialog) .hud-action > svg { width: 14px; height: 14px; stroke-width: 1.8; }
+.hud-result-heart { background: #f2a78c; color: #3a1410; }
+:where(#hush-hud) .hud-result-heart svg { width: 11px; height: 11px; stroke-width: 2.2; vertical-align: -1px; }
 :where(#hush-hud, .hud-dialog) svg.hud-ico { width: 18px; height: 18px; stroke: none; stroke-width: 0; }
 .hud-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .hud-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border: 1px solid #e5c78a40; border-radius: 99px; background: #0f2928b3; color: #f3ecd2; white-space: nowrap; }
@@ -306,7 +323,6 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-fact > svg { width: 16px; height: 16px; color: var(--h-brass); opacity: .9; }
 .hud-fact > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .hud-fact .hud-ico { width: 22px; height: 22px; }
-.hud-fact-text { color: var(--h-muted); font-size: 11.5px; line-height: 1.35; }
 .hud-count { color: #f3ecd2; font: 600 12px/1 var(--h-mono); }
 .hud-stars { display: inline-flex; gap: 2px; }
 :where(.hud-dialog) .hud-stars svg { width: 14px; height: 14px; color: #e5c78a59; }
@@ -537,6 +553,25 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   <symbol id="h-icon-lamp" viewBox="0 0 24 24"><path d="M9 8h6l1.500 9h-9L9 8Zm1-3h4v3h-4V5Zm2-3v3M8 20h8"/></symbol>
   <symbol id="h-icon-shell" viewBox="0 0 24 24"><path d="M12 20c-6 0-9-5-9-10 3-4 6-6 9-6s6 2 9 6c0 5-3 10-9 10Zm0 0V4m0 16L6 7m6 13 6-13"/></symbol>
   <symbol id="h-icon-kite" viewBox="0 0 24 24"><path d="m12 2 6 8-6 8-6-8 6-8Zm0 16c0 2 2 2 2 4M6 10h12M12 2v16"/></symbol>
+  <symbol id="h-icon-nohook" viewBox="0 0 24 24"><circle cx="14.500" cy="4" r="2"/><path d="M14.500 6v10a4.500 4.500 0 0 1-9 0v-4M3 3l18 18"/></symbol>
+  <symbol id="h-icon-early" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M8 3c0 5 8 5 8 9s-8 4-8 9m8-18c0 5-8 5-8 9s8 4 8 9M10.500 18.500h3"/></symbol>
+  <symbol id="h-icon-out" viewBox="0 0 24 24"><circle cx="7" cy="12" r="4"/><path d="M13 12h9m-4-4 4 4-4 4"/></symbol>
+  <symbol id="h-icon-deep" viewBox="0 0 24 24"><path d="M2 6c3 0 3-2 6-2s3 2 6 2 3-2 6-2h2M12 10v11m-4.500-4.500L12 21l4.500-4.500"/></symbol>
+  <symbol id="h-icon-dive" viewBox="0 0 24 24"><path d="M12 2v12m-4.500-4.500L12 14l4.500-4.500M3 20c3-1.500 6-1.500 9 0s6 1.500 9 0"/></symbol>
+  <symbol id="h-icon-slip" viewBox="0 0 24 24"><path d="M2 14c3-6 6 6 9 0s5-5 8-3m-3.500-3.500L20 11l-3.500 4M4 4l3 3M7 4 4 7"/></symbol>
+  <symbol id="h-icon-snap" viewBox="0 0 24 24"><path d="M2 5c4 0 6 2 8 5m12 9c-4 0-6-2-8-5m-3 1-2 3m6-10 2-3m-8 1 .5 2.500m6 9-.5-2.500"/></symbol>
+  <symbol id="h-icon-click" viewBox="0 0 24 24"><path d="M12 3.200c-3.300 0-5.600 2.400-5.600 6.300H12Z" fill="currentColor"/><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6.500M6 9.500h12"/></symbol>
+  <symbol id="h-icon-ripple" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="2.600" ry="1.300"/><ellipse cx="12" cy="13" rx="6.300" ry="3.200"/><ellipse cx="12" cy="13" rx="10" ry="5.200"/></symbol>
+  <symbol id="h-icon-splash" viewBox="0 0 24 24"><path d="M12 12V3m-4 9L5 6m11 6 3-6"/><ellipse cx="12" cy="17" rx="9" ry="3.500"/></symbol>
+  <symbol id="h-icon-barrel" viewBox="0 0 24 24"><path d="M7.500 3h9c2 6 2 12 0 18h-9c-2-6-2-12 0-18Zm-1.300 5.500h11.600m-11.600 7h11.600M12 3v18"/></symbol>
+  <symbol id="h-icon-bottle" viewBox="0 0 24 24"><path d="M10 2h4v5c2 1 3 3 3 5v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8c0-2 1-4 3-5V2Zm-3 12h10m-10 4h10"/></symbol>
+  <symbol id="h-icon-crate" viewBox="0 0 24 24"><path d="M3 6h18v13H3V6Zm0 4.500h18M8 6v13m8-13v13"/></symbol>
+  <symbol id="h-icon-chest" viewBox="0 0 24 24"><path d="M3 11a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v8H3v-8Zm0 0h18m-9-2v4"/></symbol>
+  <symbol id="h-icon-current" viewBox="0 0 24 24"><path d="M4 7h9a4.500 4.500 0 0 1 0 9H4m4-4-4 4 4 4"/></symbol>
+  <symbol id="h-icon-bubbles" viewBox="0 0 24 24"><circle cx="8" cy="17" r="3.200"/><circle cx="15.500" cy="10.500" r="2.300"/><circle cx="10" cy="4.500" r="1.400"/></symbol>
+  <symbol id="h-icon-ruin" viewBox="0 0 24 24"><path d="M2 21h20M5 21V10m4 11V10M4 10h6V7H4v3Zm11 11v-6m4 6v-9m-5 2.500 6-3"/></symbol>
+  <symbol id="h-icon-sleep" viewBox="0 0 24 24"><path d="M2 10c2.600 3.700 6 5.500 10 5.500s7.400-1.800 10-5.500M5.500 14 4 16.500m8-1v3m6.500-4.500 1.500 2.500"/></symbol>
+  <symbol id="h-icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3.500v.2"/></symbol>
   <symbol id="h-curio-bell" viewBox="0 0 24 24"><path d="M6 17c1-2 1.500-4 1.500-7a4.500 4.500 0 0 1 9 0c0 3 .5 5 1.500 7H6Zm4 2.500a2 2 0 0 0 4 0M12 3v2.500"/></symbol>
   <symbol id="h-curio-mask" viewBox="0 0 24 24"><path d="M5 5c4-2 10-2 14 0v6c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5Zm2.500 5.500c1.500-1 3-1 4 0m1 0c1-1 2.500-1 4 0M10 16h4"/></symbol>
   <symbol id="h-curio-astrolabe" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="3"/><path d="M12 2v3M4 13h16M6.500 7.500l11 11"/></symbol>
@@ -591,7 +626,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
     <div class="hud-meter hud-boss-health"><i id="hud-boss-meter"></i></div>
     <div id="hud-boss-flee" class="hud-boss-flee" hidden>
       <div class="hud-meter"><i id="hud-boss-escape"></i></div>
-      <span>It has seen you — get away</span>
+      <span class="hud-boss-away" title="Get away"><svg aria-hidden="true"><use href="#h-icon-eye"/></svg><svg aria-hidden="true"><use href="#h-icon-out"/></svg></span>
     </div>
   </div>
   <div class="hud-corner">
@@ -600,7 +635,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       <button id="hud-help-button" class="hud-round" type="button" aria-label="Controls" aria-expanded="false" aria-controls="hud-help-card">?</button>
       <div id="hud-help-card" class="hud-help-card" role="tooltip">
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-sail"/></svg>Sail</span>
-        <span><kbd>Click</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
+        <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
         <span><kbd>Scroll</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">Rod / gun</em></span>
         <span><kbd>Hold RMB</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Bait</span>
         <span><kbd>Hold E</kbd><svg aria-hidden="true"><use href="#h-icon-winch"/></svg>Raise a find</span>
@@ -611,17 +646,13 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       </div>
     </div>
   </div>
+  <div id="hud-spot" class="hud-spot" aria-hidden="true"><svg aria-hidden="true"><use href="#h-icon-eye"/></svg></div>
   <div id="hud-result" class="hud-result" role="status" hidden></div>
-  <aside id="hud-catch" class="hud-catch" aria-label="Latest catch" hidden>
-    <div class="hud-catch-art" id="hud-catch-art"></div>
-    <div class="hud-catch-info"><strong id="hud-catch-name" aria-live="polite"></strong><div id="hud-catch-actions" class="hud-catch-actions"></div></div>
-    <button id="hud-catch-dismiss" class="hud-icon-control" type="button" aria-label="Dismiss catch choices" title="Dismiss"><svg aria-hidden="true"><use href="#h-icon-close"/></svg></button>
-  </aside>
   <div class="hud-status">
-    <div id="hud-toast-list" class="hud-toast-list" aria-live="polite" aria-atomic="false"></div>
+    <div id="hud-toast-list" class="hud-pills" aria-live="polite" aria-atomic="false"></div>
     <div id="hud-dig" class="hud-dig" role="status" hidden><svg aria-hidden="true"><use href="#h-icon-winch"/></svg><span id="hud-dig-name">Winch</span><div class="hud-meter"><i id="hud-dig-meter"></i></div><output id="hud-dig-count"></output></div>
-    <div id="hud-prompt" class="hud-prompt" role="status" hidden><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-text"></span><kbd id="hud-prompt-key" hidden></kbd></div>
-    <div id="hud-tool" class="hud-tool" title="Scroll to change"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><span id="hud-tool-name">Rod</span></div>
+    <div id="hud-prompt" class="hud-prompt" role="status" hidden><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-more" class="hud-prompt-more" hidden></span><span id="hud-prompt-text"></span><kbd id="hud-prompt-key" hidden></kbd></div>
+    <div class="hud-hand"><div id="hud-tool" class="hud-tool" title="Scroll to change"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><span id="hud-tool-name">Rod</span></div><div id="hud-hint" class="hud-hint" aria-hidden="true" hidden></div></div>
   </div>
   <div id="hud-radial" class="hud-radial" hidden aria-label="Quick tackle">
     <div class="hud-radial-ring"></div>
@@ -5698,6 +5729,7 @@ three/build/three.module.js:
   const MAX_LEVEL = 50;
   const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
+  const FLEET_MAX = 3;
   const HARPOON_LEVEL = 5, HARPOON_COOLDOWN = 1.6, HARPOON_REACH = 300;
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
@@ -5835,7 +5867,7 @@ three/build/three.module.js:
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      companion: tamed[save?.companion] ? save.companion : null, tow: null,
+      companion: null, tow: null,
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
@@ -5845,7 +5877,8 @@ three/build/three.module.js:
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
       net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
-      dread: 0, dockAt: null,
+      dread: 0, dockAt: null, flotsam: [], escort: [],
+      fleet: (Array.isArray(save?.fleet) ? save.fleet : tamed[save?.companion] ? [save.companion] : []).filter((id, i, list) => tamed[id] && list.indexOf(id) === i).slice(0, FLEET_MAX),
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3) : [],
       digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
@@ -5904,10 +5937,12 @@ three/build/three.module.js:
       const x = trench.x * k, y = trench.y * k;
       if (Math.hypot(x, y) < 3000 || !["trench", "current"].includes(biomeAt(x, y))) continue;
       fixedLandmarks.push({ id: "old-city", kind: "metropolis", x, y, angle: 0.3, scale: 1 });
-      fixedCreatures.push(entity("old-city/custodian", "custodian", x, y, 1, seed));
+      fixedCreatures.push(entity("old-city/custodian", "custodian", x + 126 * (Math.cos(0.3) - Math.sin(0.3)), y + 126 * (Math.sin(0.3) + Math.cos(0.3)), 1, seed));
       for (let n = 0; n < 4; n++) fixedCreatures.push(entity("old-city/warden" + n, "rustwarden", x + Math.cos(n * 1.7) * 380, y + Math.sin(n * 1.7) * 380, n, seed));
       break;
     }
+    // The water by the mooring is where the rod is learned: what lives there is up most of the time.
+    for (const item of fixedSchools) item.showing = 0.85;
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
     // One small cache a short sail from the mooring, in water any hull can reach, so the winch is learned early.
     const fixedDigs = [];
@@ -6136,7 +6171,7 @@ three/build/three.module.js:
         if (Math.hypot(x, y) > 4200 && ["trench", "current"].includes(biomeAt(x, y))) {
           const id = cx + "/" + cy + "/city";
           cells.landmarks.push({ id, kind: "metropolis", x, y, angle: room(63, 7) * TAU, scale: 1 });
-          cells.creatures.push(entity(id + "/custodian", "custodian", x, y, 1, seed));
+          { const a = room(63, 7) * TAU; cells.creatures.push(entity(id + "/custodian", "custodian", x + 126 * (Math.cos(a) - Math.sin(a)), y + 126 * (Math.sin(a) + Math.cos(a)), 1, seed)); }
           for (let n = 0; n < 4; n++) cells.creatures.push(entity(id + "/warden" + n, "rustwarden", x + Math.cos(n * 1.7 + 1) * 380, y + Math.sin(n * 1.7 + 1) * 380, n, seed));
         }
       }
@@ -6656,6 +6691,8 @@ three/build/three.module.js:
       }
       maintainBoss(dt);
       state.dockAt = dockSpot();
+      maintainFlotsam();
+      maintainSightings();
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
       if (city && !marks.has("seen:" + city.id)) {
         marks.add("seen:" + city.id);
@@ -6799,7 +6836,7 @@ three/build/three.module.js:
       const dx = clamp(Number(axes.x) || 0, -1, 1);
       const dy = clamp(Number(axes.y) || 0, -1, 1);
       const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + sailSpeed[state.gear.sail]) * (1 + (species[state.companion]?.towSpeed ?? 0)) * rig().speed;
+      let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed;
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.line.phase === "towing" ? 0.17 : 0.43;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
@@ -7079,46 +7116,96 @@ three/build/three.module.js:
       const xp = gainXp(20 + tier * 18);
       signal("excavate", digKinds[site.kind].name + " raised", { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, xp });
     }
+    // Befriended animals keep station around the boat: one off each quarter, one astern.
     function maintainCompanion(dt) {
-      const data = species[state.companion];
-      if (!data) {
-        state.tow = null;
-        towFresh = false;
-        return;
-      }
+      state.tow = null;
+      const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
+      state.escort = state.escort.filter((mate) => state.fleet.includes(mate.species));
+      state.fleet.forEach((id, slot) => {
+        const data = species[id];
+        if (!data) return;
+        const back = slot === 2 ? 95 : 30, side = slot === 2 ? 0 : (slot ? -1 : 1) * (52 + Math.sin(state.time * 0.7 + slot * 2) * 9);
+        const x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
+        let mate = state.escort.find((item) => item.species === id);
+        if (!mate) {
+          const far = towFresh ? 0 : 480;
+          mate = { id: "fleet-" + id, species: id, size: Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+            depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: slot * 2.1 + 1 };
+          state.escort.push(mate);
+        }
+        const follow = 1 - Math.exp(-dt * (2.2 - slot * 0.3));
+        let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
+        const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+        if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
+        mate.x += stepX;
+        mate.y += stepY;
+        turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5 + slot) * 0.15, dt, 3, 4);
+      });
+      towFresh = false;
+    }
+
+    // Things adrift: a barrel, a crate, a corked bottle, now and then a sea chest. Sail over one to take it.
+    let flotsamId = 0;
+    function maintainFlotsam() {
       const boat = state.boat;
-      const lateral = 21 + Math.sin(state.time * 1.5) * 8;
-      const forward = state.companion === "cairnback" ? 172 : Math.max(65, data.size * 0.32 + 26);
-      const x = boat.x + Math.cos(boat.angle) * forward - Math.sin(boat.angle) * lateral;
-      const y = boat.y + Math.sin(boat.angle) * forward + Math.cos(boat.angle) * lateral;
-      if (state.tow?.species !== state.companion || towFresh) {
-        // At the start of a session and after washing up it is simply there. Brought aboard in the middle of a voyage,
-        // it starts well astern, out of the view, and swims up to its place.
-        const back = towFresh ? 0 : 520;
-        state.tow = {
-          id: "tamed", species: state.companion, size: data.size * 0.78,
-          x: x - Math.cos(boat.angle) * back, y: y - Math.sin(boat.angle) * back, angle: boat.angle,
-          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise",
-        };
-        towFresh = false;
+      state.flotsam = state.flotsam.filter((item) => distance(item, boat) < 1500);
+      for (let tries = 0; state.flotsam.length < 5 && tries < 4; tries++) {
+        const a = random() * TAU, d = 400 + random() * 420, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
+        if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40)) continue;
+        const pick = random();
+        state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
       }
-      // It eases to its station and never covers more ground in a step than a strong swimmer could.
-      const tow = state.tow;
-      const follow = 1 - Math.exp(-dt * 2.7);
-      let stepX = (x - tow.x) * follow, stepY = (y - tow.y) * follow;
-      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
-      if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
-      tow.x += stepX;
-      tow.y += stepY;
-      // Far astern it faces the way it is swimming; in its place it faces the way the boat does.
-      turn(tow, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle, dt, 3, 4);
-      if (!data.passive) return;
-      state.passiveIn += dt;
-      if (state.passiveIn < data.passive) return;
-      state.passiveIn = 0;
-      state.inventory.reeffry += 1;
-      state.credits += 2;
-      signal("passive", data.name + " gathered a Reef Fry · +2 crowns", { x: tow.x, y: tow.y, species: "reeffry", amount: 2 });
+      for (const item of state.flotsam) {
+        if (distance(item, boat) > 36 || state.wrecked > 0) continue;
+        const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), gained = [];
+        let crowns = 0, xp = 3;
+        const basic = ["scale", "fiber", "chitin", "hide", "salvage"];
+        const give = (material, n) => { state.materials[material] += n; gained.push([material, n]); };
+        if (item.kind === "barrel") crowns = 4 + Math.floor(random() * (9 + far * 10));
+        else if (item.kind === "crate") give(basic[Math.floor(random() * basic.length)], 1 + Math.floor(random() * (2 + far)));
+        else if (item.kind === "bottle") { crowns = 2 + Math.floor(random() * 6); xp = 14 + Math.floor(far * 10); }
+        else {
+          crowns = 30 + Math.floor(random() * (50 + far * 60));
+          give(random() < 0.5 ? "pearl" : "plate", 1 + Math.floor(random() * 2));
+          if (random() < 0.12) give("glimmer", 1);
+          xp = 20;
+        }
+        state.credits += crowns;
+        item.taken = true;
+        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, xp: gainXp(xp) });
+      }
+      state.flotsam = state.flotsam.filter((item) => !item.taken);
+    }
+
+    // The moment worth the whole voyage: something rare comes up where you can see it. And the sea feeds on itself:
+    // now and then a hunter goes through a shoal.
+    let huntAt = 6;
+    function maintainSightings() {
+      const boat = state.boat;
+      for (const item of state.creatures) {
+        const data = species[item.species];
+        if (!item.visible || item.spent || !(data.rare || data.legend || item.shiny) || data.boss) continue;
+        const up = item.shown > 0.4 && distance(item, boat) < 430;
+        if (up && !item.spotted && state.time > (item.spotAgain || 0)) {
+          item.spotAgain = state.time + 25;
+          signal("spot", "", { x: item.x, y: item.y, species: item.species, legend: Boolean(data.legend), shiny: Boolean(item.shiny) });
+        }
+        item.spotted = up;
+      }
+      if (state.time < huntAt) return;
+      huntAt = state.time + 5 + random() * 6;
+      for (const hunter of state.creatures) {
+        const data = species[hunter.species];
+        if (!hunter.visible || !data.fierce || data.boss || data.size < 60 || distance(hunter, boat) > 620 || state.line?.targetId === hunter.id) continue;
+        const prey = state.schools.find((shoal) => shoal.visible && distance(shoal, hunter) < 300);
+        if (!prey) continue;
+        hunter.angle = Math.atan2(prey.y - hunter.y, prey.x - hunter.x);
+        hunter.v = Math.min(320, 150 + data.size * 0.5);
+        hunter.shown = Math.max(hunter.shown, 0.8);
+        scare(prey, 2.6);
+        signal("hunt", "", { x: prey.x, y: prey.y, species: hunter.species });
+        break;
+      }
     }
 
     function eligibleWater(item) {
@@ -7256,7 +7343,7 @@ three/build/three.module.js:
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, target, "The " + data.name + " turned on the boat");
         return endLine(under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
       }
-      if (!data.tug) return land(target, quality);
+      return land(target, quality);
       line.phase = "towing";
       line.quality = quality;
       line.togetherUntil = line.elapsed + data.tug;
@@ -7363,17 +7450,18 @@ three/build/three.module.js:
           signal("harvest", "+" + data.salvage + " crowns", { species: id });
           return true;
         case "tame":
-          if (!data || !state.inventory[id] || !data.companion || state.tamed[id]) return false;
+        case "befriend":
+          if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
           state.inventory[id]--;
           state.tamed[id] = true;
-          state.companion = id;
-          state.passiveIn = 0;
-          signal("tame", data.name + " now sails alongside you", { species: id, x: state.boat.x, y: state.boat.y });
+          if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
+          signal("befriend", "", { species: id, x: state.boat.x, y: state.boat.y });
           return true;
-        case "equipCompanion":
-          if (id !== "none" && (!data || !state.tamed[id])) return false;
-          state.companion = id === "none" ? null : id;
-          state.passiveIn = 0;
+        case "fleet":
+          if (!data || !state.tamed[id]) return false;
+          if (state.fleet.includes(id)) state.fleet = state.fleet.filter((other) => other !== id);
+          else if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
+          else return refuse("The fleet is full");
           return true;
       }
       switch (action) {
@@ -7470,7 +7558,7 @@ three/build/three.module.js:
         sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised,
-        look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
+        look: { ...state.look }, fleet: [...state.fleet], quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
     }
 
@@ -7478,7 +7566,7 @@ three/build/three.module.js:
     return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, harpoon, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, looks, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+  globalThis.HushWorld = { create, looks, FLEET_MAX, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());
 
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -7868,7 +7956,7 @@ three/build/three.module.js:
       tube.computeVertexNormals();
       return tube;
     })();
-    const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')) };
+    const flesh = { knotmother: aquatic(lambert('#6a2238')), palechoir: aquatic(lambert('#e2d6d4')), drowncoil: aquatic(lambert('#a9cdbd')), custodian: aquatic(lambert('#8a9488'), { rock: true }) };
     const limbs = pool(18, () => { const m = new T.Mesh(limbShape, flesh.knotmother); m.castShadow = true; m.frustumCulled = false; return m; });
     const strikes = [], splashes = [], bursts = [], debris = [];
     let bubbleAt = 0;
@@ -8356,7 +8444,7 @@ three/build/three.module.js:
       if (time > breathAt) breathAt = time + 1.9;
       armsUp += ((awake ? 1 : 0) - armsUp) * (1 - Math.exp(-dt * (awake ? .8 : 2.5)));
       arms.forEach((arm, k) => {
-        if (!awake || armsUp < .02) { arm.visible = false; return; }
+        if (!awake || armsUp < .02 || awake.species === 'custodian') { arm.visible = false; return; }
         const a = k / arms.length * TAU + time * .11, d = awake.size * (.30 + .05 * Math.sin(k * 2.1));
         arm.visible = true;
         arm.material = flesh[awake.species] || flesh.knotmother;
@@ -8904,33 +8992,61 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       for (let k = 0; k < 18; k++) { const x = .1 - k * .032; w.tube([[x, .036, 0], [x - .012, .036 + .02 + (k > 6 ? .012 : 0), 0]], t => .009 * (1 - t), flat(P.accent), 3); }
     };
 
-    // An old machine: barrel chest, small flat head with two eyes that do not match, arms down to its knees.
+    // A keeper from the old world: stacked stone blocks under two centuries of moss, weed hanging off it like hair,
+    // two hollow eyes with a light far back in each.
     plans.robot = (w, P, o, rnd) => {
-      const moss = [.2, .36, .16], plate = (t, a) => mix(mix(P.base, P.dark, noise(t * 9, a * 2) * .7), P.light, sm(.7, 1, Math.sin(a + 1)) * .35);
-      const band = (t, a) => mix(plate(t, a), P.dark, sm(.6, .9, Math.sin(t * 40)) * .7);
-      w.tube([[0, -.04, 0], [0, .02, 0], [.01, .12, 0], [.01, .2, 0], [0, .23, 0]], t => .055 + Math.sin(t * Math.PI) * .03, band, 10, 1.6);
-      w.tube([[0, .22, 0], [.005, .26, 0]], () => .022, plate, 6);
-      w.ball([.012, .29, 0], [.05, .036, .062], P.base, 0, 7);
-      w.ball([.052, .292, .026], [.016, .016, .016], [P.accent[0], P.accent[1], P.accent[2]], 2.6, 5);
-      w.ball([.05, .285, -.03], [.009, .009, .009], [.02, .02, .03], 0, 4);
-      w.ball([.07, .13, 0], [.014, .02, .02], [P.accent[0], P.accent[1], P.accent[2]], 1.2, 5);
+      const moss = [.2, .36, .13], mossDark = [.11, .23, .09], stoneA = mix(P.base, [.55, .58, .55], .55), stoneB = mix(P.dark, [.3, .34, .34], .5);
+      const box = (c, h, mossy = 1) => {
+        const corner = (sx, sy, sz) => [c[0] + sx * h[0], c[1] + sy * h[1], c[2] + sz * h[2]];
+        const tint = (p, top) => {
+          const n = noise(p[0] * 31 + p[2] * 17, p[1] * 23), stone = mix(stoneA, stoneB, n);
+          return top ? mix(moss, mossDark, n * .7) : mix(stone, moss, clamp((p[1] - c[1]) / h[1] * .5 + .1 + (n - .5) * .8, 0, 1) * mossy);
+        };
+        const face = (pts, top) => { const ids = pts.map(p => w.v(p, tint(p, top))); w.quad(ids[0], ids[1], ids[2], ids[3]); };
+        face([corner(-1, 1, -1), corner(1, 1, -1), corner(1, 1, 1), corner(-1, 1, 1)], mossy > 0);
+        face([corner(-1, -1, -1), corner(1, -1, -1), corner(1, -1, 1), corner(-1, -1, 1)], false);
+        for (const sx of [-1, 1]) face([corner(sx, -1, -1), corner(sx, 1, -1), corner(sx, 1, 1), corner(sx, -1, 1)], false);
+        for (const sz of [-1, 1]) face([corner(-1, -1, sz), corner(1, -1, sz), corner(1, 1, sz), corner(-1, 1, sz)], false);
+      };
+      const weed = (from, len, r = .008) => w.tube([from, [from[0] + (rnd() - .5) * .02, from[1] - len * .5, from[2] + (rnd() - .5) * .02], [from[0] + (rnd() - .5) * .03, from[1] - len, from[2]]], t => r * (1 - t * .7), t => mix(moss, mossDark, t), 3);
+      // Hips, belly, chest: three blocks that do not quite line up.
+      box([0, -.085, 0], [.085, .045, .13]);
+      box([.008, .01, .006], [.1, .055, .15]);
+      box([-.004, .1, -.004], [.108, .04, .165]);
+      // The head: one great block, wider than it is tall, sitting straight on the shoulders.
+      box([.012, .215, 0], [.125, .078, .135]);
       for (const s of [1, -1]) {
-        const sh = [0, .2, .13 * s], hip = [0, -.03, .055 * s];
-        w.ball(sh, [.04, .035, .04], P.dark, 0, 5);
-        // The arms swing from the shoulder, opposite the legs; each is three plates and a hand of three fingers.
-        w.part(sh, [0, 0, .38], [s > 0 ? 0 : Math.PI, 1, 0, 0], () => {
-          w.tube([sh, [.01, .06, .15 * s], [.03, -.09, .15 * s]], t => .024 - t * .006, band, 6);
-          w.ball([.03, -.1, .15 * s], [.026, .03, .026], P.dark, 0, 5);
-          for (let k = -1; k <= 1; k++) w.tube([[.03, -.11, .15 * s], [.04 + k * .012, -.17, (.15 + k * .012) * s]], t => .008 * (1 - t * .5), plate, 4);
-        });
-        w.part(hip, [0, 0, .34], [s > 0 ? Math.PI : 0, 1, 0, 0], () => {
-          w.tube([hip, [.012, -.14, .06 * s], [0, -.26, .062 * s]], t => .032 - t * .008, band, 6);
-          w.ball([.02, -.275, .062 * s], [.05, .016, .034], P.dark, 0, 5);
-        });
-        w.ball([-.01, .235, .12 * s], [.05, .02, .045], moss, 0, 5);
+        w.ball([.132, .225, .055 * s], [.02, .034, .034], [.02, .03, .03], 0, 6);
+        w.ball([.128, .225, .055 * s], [.01, .012, .012], [P.accent[0], P.accent[1], P.accent[2]], 2.4, 4);
       }
-      w.ball([-.01, .325, 0], [.04, .014, .05], moss, 0, 5);
-      for (let k = 0; k < 6; k++) w.ball([-.04 + rnd() * .06, .0 + rnd() * .2, (rnd() - .5) * .16], [.02, .012, .02], moss, 0, 4);
+      // Moss heaped on the crown and shoulders, with things growing out of it.
+      w.ball([0, .3, 0], [.12, .03, .13], moss, 0, 7);
+      w.ball([-.04, .315, .05], [.06, .03, .06], mossDark, 0, 6);
+      for (let k = 0; k < 7; k++) {
+        const x = (rnd() - .5) * .18, z = (rnd() - .5) * .2, h = .03 + rnd() * .05;
+        w.tube([[x, .31, z], [x + .01, .31 + h, z]], t => .004, () => mossDark, 3);
+        w.ball([x + .012, .315 + h, z], [.014, .006, .009], [.3, .5, .18], 0, 4);
+      }
+      w.ball([.01, .345, -.06], [.012, .012, .012], [.95, .5, .2], 0, 4);
+      // Weed hanging over the brow and off the jaw like a beard.
+      for (let k = 0; k < 12; k++) weed([.128, .29 - rnd() * .03, (rnd() - .5) * .25], .07 + rnd() * .12);
+      for (let k = 0; k < 8; k++) weed([(rnd() - .5) * .2, .14, (rnd() < .5 ? -1 : 1) * .137], .08 + rnd() * .1);
+      for (const s of [1, -1]) {
+        const sh = [0, .13, .215 * s], hip = [0, -.1, .07 * s];
+        box([0, .125, .225 * s], [.075, .06, .062]);
+        w.ball([0, .19, .225 * s], [.07, .022, .06], moss, 0, 6);
+        // Arms of two blocks each, hanging past the knees, swinging from the shoulder against the legs.
+        w.part(sh, [0, 0, .3], [s > 0 ? 0 : Math.PI, 1, 0, 0], () => {
+          box([.004, .005, .232 * s], [.055, .062, .052]);
+          box([.012, -.135, .236 * s], [.062, .075, .058]);
+          for (let k = 0; k < 4; k++) weed([(rnd() - .5) * .1, .06, (.232 + (rnd() - .5) * .08) * s], .06 + rnd() * .1);
+        });
+        w.part(hip, [0, 0, .3], [s > 0 ? Math.PI : 0, 1, 0, 0], () => {
+          box([0, -.165, .075 * s], [.062, .04, .058]);
+          box([.01, -.245, .078 * s], [.075, .04, .066], .5);
+        });
+      }
+      for (let k = 0; k < 9; k++) w.ball([(rnd() - .5) * .2, -.1 + rnd() * .2, (rnd() < .5 ? -1 : 1) * (.15 + rnd() * .02)], [.03, .014, .012], k % 2 ? moss : mossDark, 0, 4);
     };
 
     plans.jelly = (w, P, o, rnd) => {
@@ -9212,7 +9328,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow; uniform float uFade;')
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
-            .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x + uGlow.y);\n#include <tonemapping_fragment>');
+            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = gl_FragColor.rgb * 1.1 + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
         },
       };
     }
@@ -9652,6 +9768,32 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         figure.add(arm);
       }
       for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
+      {
+        const leather = new T.MeshLambertMaterial({ color: '#7a4a2a' }), ink = new T.MeshLambertMaterial({ color: '#1d1a1c' });
+        const brass = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#6a4a08' }), warm = new T.MeshBasicMaterial({ color: '#ffd778' });
+        const add = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; figure.add(m); return m; };
+        // A face under the brim: two eyes and a tuft of dark hair tied behind.
+        for (const z of [-1.05, 1.05]) add(new T.SphereGeometry(.42, 6, 5), ink, 2.55, 17.7, z);
+        add(new T.SphereGeometry(2.7, 10, 8), ink, -.9, 17.9, 0).scale.set(1, .95, 1.04);
+        add(new T.CapsuleGeometry(.7, 4.4, 3, 6), ink, -3.2, 14.6, 0, 0, 0, .35);
+        add(new T.SphereGeometry(.55, 6, 5), red, -3.9, 12.6, 0);
+        // A high collar, cuffs and a pale hem on the coat.
+        add(new T.CylinderGeometry(2.7, 3.1, 1.8, 12, 1, true), reed, 0, 15.2, 0);
+        add(new T.TorusGeometry(4.75, .38, 6, 20), reed, 0, .5, 0, Math.PI / 2);
+        add(new T.CylinderGeometry(.5, .5, 13, 5), reed, 2.5, 7.4, 0, 0, 0, .16);
+        for (let k = 0; k < 3; k++) add(new T.SphereGeometry(.36, 5, 4), brass, 2.7 + k * .34, 11.5 - k * 2.2, 0);
+        // A pack with a bedroll, a net float and a small brass lamp at the belt that is always lit.
+        add(new T.BoxGeometry(3.4, 5.6, 5), leather, -3.9, 10.2, 0);
+        add(new T.CylinderGeometry(1.3, 1.3, 6.2, 8), new T.MeshLambertMaterial({ color: '#9fb8a8' }), -4, 13.8, 0, Math.PI / 2);
+        for (const z of [-2, 2]) add(new T.BoxGeometry(.4, 5.8, .5), ink, -2.2, 10.2, z);
+        add(new T.SphereGeometry(1.1, 8, 6), new T.MeshLambertMaterial({ color: '#e07a3c' }), -5.4, 8.6, 2.6);
+        add(new T.BoxGeometry(1.5, 1.9, 1.5), warm, 2.4, 6.6, 3.3);
+        add(new T.ConeGeometry(1.2, .9, 4), brass, 2.4, 8, 3.3, 0, Math.PI / 4);
+        add(new T.BoxGeometry(2, 2.2, 1.2), leather, .4, 7, -3.9);
+        // A woven band and two tassels on the hat.
+        add(new T.TorusGeometry(6.2, .3, 5, 22), red, 0, 20.6, 0, Math.PI / 2);
+        for (const z of [-9.6, 9.6]) { add(new T.CylinderGeometry(.14, .14, 3.4, 4), red, 0, 17.6, z); add(new T.SphereGeometry(.6, 6, 5), red, 0, 15.8, z); }
+      }
       group.add(figure);
       crew.figure = figure;
       crew.hat = hat;
@@ -10254,6 +10396,69 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const flag = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshLambertMaterial({ color: '#d9603f', side: T.DoubleSide }));
       flag.position.set(37, 32, -9);
       dock.add(pole, flag);
+      {
+        // Mosslight Keep: a raft of old hulls and stilts grown into a small fortress. Shipwright's crane, lamp tower,
+        // roofs, awnings, lantern lines. It stands behind the pier, out of the way of the boat.
+        const keep = new T.Group();
+        keep.position.set(-6, 0, -118);
+        keep.scale.setScalar(1.7);
+        const mat = (c, o) => new T.MeshLambertMaterial({ color: c, ...o });
+        const deck = mat('#b98f5c'), timber = mat('#7a5a3c'), wall = mat('#d8cdb4'), tile = mat('#2f8f84'), tile2 = mat('#c8573a'), cloth = mat('#e8b64a', { side: T.DoubleSide });
+        const glow = new T.MeshBasicMaterial({ color: '#ffd778' }), stoneM = aquatic(mat('#8f8a7c'), { rock: true }), mossM = mat('#5f9a4a');
+        const put = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; keep.add(m); return m; };
+        // Three decks on stilts.
+        put(new T.CylinderGeometry(52, 56, 5, 8), deck, 0, 6, 0, 0, .39);
+        put(new T.CylinderGeometry(30, 32, 4, 8), deck, -64, 5, 18, 0, .2);
+        put(new T.CylinderGeometry(24, 26, 4, 6), deck, 62, 5, 10);
+        for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; put(new T.CylinderGeometry(2.4, 2.8, 50, 7), aquatic(mat('#5a4634')), Math.cos(a) * 46, -18, Math.sin(a) * 46); }
+        for (const [x, z] of [[-64, 18], [-82, 30], [-50, 2], [62, 10], [78, 22], [50, -4]]) put(new T.CylinderGeometry(2.2, 2.6, 50, 7), aquatic(mat('#5a4634')), x, -19, z);
+        // A stone footing left from something older, mossed over.
+        put(new T.CylinderGeometry(22, 26, 14, 9), stoneM, 0, 12, -8);
+        put(new T.SphereGeometry(8, 8, 6), mossM, -16, 17, -2).scale.set(1.4, .5, 1);
+        put(new T.SphereGeometry(6, 8, 6), mossM, 14, 18, -18).scale.set(1.3, .5, 1.2);
+        // The lamp tower: three storeys, each smaller, each roofed.
+        let y = 19;
+        for (const [r, h] of [[15, 20], [11.5, 16], [8, 13]]) {
+          put(new T.CylinderGeometry(r, r + 1.5, h, 8), wall, 0, y + h / 2, -8, 0, .39);
+          for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .39; put(new T.BoxGeometry(3.4, 5, .8), glow, Math.cos(a) * (r + .9), y + h * .55, -8 + Math.sin(a) * (r + .9), 0, -a + Math.PI / 2); }
+          y += h;
+          put(new T.ConeGeometry(r + 7, 6, 8), y > 60 ? tile2 : tile, 0, y + 2.5, -8, 0, .39);
+          y += 3.5;
+        }
+        put(new T.SphereGeometry(4.2, 12, 9), glow, 0, y + 6, -8);
+        put(new T.CylinderGeometry(.6, .6, 8, 5), timber, 0, y + 2, -8);
+        // The shipwright's shed and crane on the west deck, with a hull on the slip.
+        put(new T.BoxGeometry(26, 12, 18), wall, -66, 13, 22);
+        put(new T.ConeGeometry(21, 9, 4), tile2, -66, 23.5, 22, 0, Math.PI / 4).scale.set(1, 1, .75);
+        put(new T.BoxGeometry(5, 7, .8), glow, -66, 12, 31.2);
+        put(new T.CylinderGeometry(1.4, 1.8, 44, 6), timber, -44, 29, 4);
+        put(new T.CylinderGeometry(1, 1, 40, 6), timber, -30, 50, 12, 0, .5, 1.25);
+        put(new T.CylinderGeometry(.25, .25, 26, 4), mat('#2a2622'), -15, 43, 20);
+        put(new T.BoxGeometry(5, 4, 5), timber, -15, 29, 20);
+        put(new T.BoxGeometry(22, 4, 8), mat('#a84a2c'), -40, 10, -14, 0, .6, .12);
+        // A market under awnings on the east deck.
+        for (const [x, z, c] of [[56, 2, cloth], [70, 18, mat('#d9603f', { side: T.DoubleSide })], [52, 22, mat('#3f8fa8', { side: T.DoubleSide })]]) {
+          put(new T.BoxGeometry(11, 5, 8), timber, x, 9.5, z);
+          put(new T.ConeGeometry(10, 5, 4), c, x, 18, z, 0, Math.PI / 4);
+          for (const [dx, dz] of [[-5, -4], [5, -4], [-5, 4], [5, 4]]) put(new T.CylinderGeometry(.4, .4, 9, 4), timber, x + dx, 12, z + dz);
+        }
+        // Barrels, crates, coiled rope, a rack of drying fish.
+        for (let k = 0; k < 9; k++) { const a = k * 1.9, d = 30 + (k % 3) * 6; put(k % 2 ? new T.CylinderGeometry(2.6, 2.6, 5.5, 9) : new T.BoxGeometry(5, 4.5, 5), k % 3 ? timber : mat('#a8743e'), Math.cos(a) * d, 11, Math.sin(a) * d * .8 + 6, 0, a); }
+        put(new T.BoxGeometry(20, .8, .8), timber, 28, 20, 30);
+        for (const x of [18, 38]) put(new T.CylinderGeometry(.5, .5, 12, 5), timber, x, 14, 30);
+        for (let k = 0; k < 6; k++) put(new T.ConeGeometry(1.1, 5, 5), mat(k % 2 ? '#e8a23a' : '#c9d4d0'), 20 + k * 3.2, 17, 30, Math.PI);
+        // Lantern lines from the tower to the far decks, and a rail of posts round the main deck.
+        for (const [tx, tz] of [[-66, 22], [62, 10], [20, 44], [-30, 40]]) for (let k = 1; k < 7; k++) {
+          const u = k / 7, sag = Math.sin(u * Math.PI) * 9;
+          put(new T.SphereGeometry(1.5, 7, 5), k % 2 ? glow : new T.MeshBasicMaterial({ color: '#ff8a4a' }), tx * u, 62 - 40 * u - sag, -8 + (tz + 8) * u);
+        }
+        for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; if (Math.sin(a) > .55) continue; put(new T.CylinderGeometry(.7, .7, 6, 5), timber, Math.cos(a) * 50, 11.5, Math.sin(a) * 50); }
+        // Banners.
+        for (const [x, z, c] of [[-22, 30, '#d9603f'], [22, 34, '#e8b64a']]) { put(new T.CylinderGeometry(.6, .6, 26, 5), timber, x, 21, z); put(new T.PlaneGeometry(7, 16), mat(c, { side: T.DoubleSide }), x + 4, 25, z); }
+        // The gangway down to the pier.
+        put(new T.BoxGeometry(12, 1.4, 34), deck, 6, 7.2, 58);
+        dock.add(keep);
+      }
       dock.rotation.y = .25;
       scene.add(dock);
     }
@@ -10577,9 +10782,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 } },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread; uniform vec3 uTint;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -10616,6 +10821,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
+          color = pow(color, vec3(1.) / max(uTint, vec3(.5)));
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
@@ -10805,7 +11011,43 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       return { x: hit.x, y: hit.z };
     }
 
+    const EMOTES = {
+      spot: ['!', '#ffd24a', '#3a2a08'], hunt: ['!', '#fff3d6', '#3a2a08'], omen: ['?', '#cfd6ff', '#1a2040'], discovery: ['?', '#fff3d6', '#3a2a08'],
+      boss: ['!!', '#ff5a4a', '#fff'], damage: ['\u00d7', '#ff8a7a', '#3a0a08'], wreck: ['\u00d7', '#ff5a4a', '#fff'], catch: ['\u2665', '#ffd6dc', '#c0283a'],
+      befriend: ['\u2665', '#ffd6dc', '#c0283a'], escape: ['\u2026', '#e8ecef', '#39424a'], pickup: ['\u2605', '#ffe9a8', '#8a5a08'], treasure: ['\u2605', '#ffe9a8', '#8a5a08'],
+      levelup: ['\u2605', '#ffd24a', '#5a3a00'], quest: ['\u2605', '#ffd24a', '#5a3a00'], rod: ['\u2605', '#ffd24a', '#5a3a00'], excavate: ['\u2605', '#ffe9a8', '#8a5a08'],
+    };
+    const emoteMaps = new Map();
+    function emoteMap(kind) {
+      if (emoteMaps.has(kind)) return emoteMaps.get(kind);
+      const [glyph, fill, ink] = EMOTES[kind], c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = fill; g.strokeStyle = '#1c2226'; g.lineWidth = 7;
+      g.beginPath(); g.arc(64, 56, 46, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(50, 96); g.lineTo(64, 124); g.lineTo(78, 96); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = fill; g.fillRect(48, 86, 32, 12);
+      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(glyph, 64, glyph === '\u2026' ? 44 : 60);
+      const map = new T.CanvasTexture(c);
+      map.colorSpace = T.SRGBColorSpace;
+      emoteMaps.set(kind, map);
+      return map;
+    }
+    const emote = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false }));
+    emote.renderOrder = 30;
+    emote.visible = false;
+    scene.add(emote);
+    let emoteAt = -9, emoteRank = 0;
+    function react(kind, rank = 1) {
+      if (!EMOTES[kind] || (time - emoteAt < 1.1 && rank < emoteRank)) return;
+      emote.material.map = emoteMap(kind);
+      emote.material.needsUpdate = true;
+      emoteAt = time; emoteRank = rank;
+    }
     function event(e) {
+      if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
+      else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
@@ -10825,6 +11067,60 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
 
     // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
+    const TINTS = { shelf: [1, 1, 1], reef: [1.16, 1.0, 1.06], kelp: [.84, 1.08, .86], shoal: [1.14, 1.1, .96], mangrove: [1.2, 1.02, .74],
+      current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22] };
+    const adrift = new Map(), eyes = new Map();
+    const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const eyeMaps = new Map();
+    function eyeMap(colour) {
+      if (eyeMaps.has(colour)) return eyeMaps.get(colour);
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.save(); g.translate(128, 64); g.scale(2, 1);
+      const glow = g.createRadialGradient(0, 0, 4, 0, 0, 62);
+      glow.addColorStop(0, '#ffffff'); glow.addColorStop(.25, colour); glow.addColorStop(.7, colour + '55'); glow.addColorStop(1, '#00000000');
+      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 62, 0, TAU); g.fill();
+      g.restore();
+      g.fillStyle = '#050608'; g.beginPath(); g.ellipse(128, 64, 9, 40, 0, 0, TAU); g.fill();
+      const map = new T.CanvasTexture(c);
+      map.colorSpace = T.SRGBColorSpace;
+      eyeMaps.set(colour, map);
+      return map;
+    }
+    function buildFlotsam(kind) {
+      const group = new T.Group(), wood = new T.MeshLambertMaterial({ color: '#a8743e' }), band = new T.MeshLambertMaterial({ color: '#3f3a36' });
+      const add = (mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); mesh.castShadow = true; group.add(mesh); return mesh; };
+      if (kind === 'barrel') {
+        add(new T.Mesh(new T.CylinderGeometry(4.2, 4.2, 9, 12), wood)).rotation.z = Math.PI / 2;
+        for (const x of [-2.6, 2.6]) add(new T.Mesh(new T.CylinderGeometry(4.5, 4.5, .9, 12), band), x).rotation.z = Math.PI / 2;
+      } else if (kind === 'crate') {
+        add(new T.Mesh(new T.BoxGeometry(8, 6, 8), wood));
+        add(new T.Mesh(new T.BoxGeometry(8.4, 1, 8.4), band), 0, 2);
+        add(new T.Mesh(new T.BoxGeometry(3, .5, 3), new T.MeshLambertMaterial({ color: '#d83a2a' })), 0, 3.1);
+      } else if (kind === 'bottle') {
+        const glass = new T.MeshLambertMaterial({ color: '#6fd0a8', emissive: '#1a5a48' });
+        add(new T.Mesh(new T.CylinderGeometry(1.6, 1.6, 6, 10), glass)).rotation.z = 1.2;
+        add(new T.Mesh(new T.CylinderGeometry(.6, .9, 2.6, 8), glass), 3.4, 1.3).rotation.z = 1.2;
+        add(new T.Mesh(new T.CylinderGeometry(.7, .7, .9, 8), wood), 4.8, 1.9).rotation.z = 1.2;
+        add(new T.Mesh(new T.BoxGeometry(2.6, 1.6, .4), new T.MeshLambertMaterial({ color: '#f4ecd0' })), -.4, 0, 0).rotation.z = 1.2;
+      } else {
+        const gold = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#7a5208' });
+        add(new T.Mesh(new T.BoxGeometry(11, 5.5, 7.5), new T.MeshLambertMaterial({ color: '#7a4a2a' })));
+        const lid = add(new T.Mesh(new T.CylinderGeometry(3.75, 3.75, 11, 12, 1, false, 0, Math.PI), new T.MeshLambertMaterial({ color: '#8f5a32' })), 0, 2.7);
+        lid.rotation.set(0, 0, Math.PI / 2); lid.rotation.x = Math.PI / 2;
+        for (const x of [-3.6, 3.6]) add(new T.Mesh(new T.BoxGeometry(1.1, 6, 7.9), gold), x, .2);
+        add(new T.Mesh(new T.BoxGeometry(1.8, 2, .6), gold), 0, 1.2, 3.9);
+      }
+      if (kind === 'chest' || kind === 'bottle') {
+        const glint = new T.Mesh(new T.OctahedronGeometry(1.3), new T.MeshBasicMaterial({ color: '#fff6c8' }));
+        glint.position.set(0, 9, 0);
+        group.add(glint);
+        group.userData.glint = glint;
+      }
+      group.scale.setScalar(kind === 'chest' ? 1.5 : 1.25);
+      return group;
+    }
     function swimDepth(entity, state, floor) {
       const size = entity.size || 16;
       const seed = randomAt((entity.phase || 1) * 3.1, size);
@@ -10835,7 +11131,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
-      if (entity === state.tow || entity.id === 'tamed') return 3.5 + size * .03 + Math.sin(time * .79) * .8;
+      if (String(entity.id).startsWith('fleet-')) return 3.5 + size * .03 + Math.sin(time * .79) * .8;
       // Where it keeps itself: shell-backs and newts rest on the bottom among the rock, rays skim just above it,
       // jellies hang near the light, and the giants stay far down where the water closes over them.
       const habit = habitOf(entity.species);
@@ -11054,6 +11350,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
       // Water events.
       for (const e of pendingEvents) {
+        if (e.type === 'spot') { ripple(e.x, e.y, 70, 1.8, 1); ripple(e.x, e.y, 40, 1.4, 1, .25); }
+        if (e.type === 'hunt') { ripple(e.x, e.y, 46, 1.2, 1); sandPuff(e.x, -3, e.y, 30, 1); }
+        if (e.type === 'pickup') ripple(e.x, e.y, 30, 1.1, .9);
         if (e.type === 'cast' && state.line) {
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
@@ -11109,11 +11408,56 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         }
       }
 
+      {
+        const age = time - emoteAt, pop = age < 1.9 ? Math.min(1, age / .12) * clamp((1.9 - age) / .3, 0, 1) : 0;
+        emote.visible = pop > 0;
+        if (pop > 0) {
+          const s = 26 * (pop + Math.max(0, .25 - age) * 1.6);
+          emote.scale.set(s, s, 1);
+          emote.position.set(b.x - cos * 23, 46 + Math.sin(age * 9) * Math.max(0, 1 - age) * 3 + age * 3, b.y - sin * 23);
+        }
+        // Each water has its own light. The grade drifts toward the water under the keel.
+        const want = TINTS[state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
+        tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
+        // Things adrift.
+        const live = new Set();
+        for (const item of state.flotsam || []) {
+          live.add(item.id);
+          let thing = adrift.get(item.id);
+          if (!thing) { thing = buildFlotsam(item.kind); scene.add(thing); adrift.set(item.id, thing); }
+          thing.position.set(item.x, swellAt(item.x, item.y) * 2.4 - 1.2, item.y);
+          thing.rotation.set(Math.sin(time * 1.3 + item.phase) * .16, item.angle + time * .05, Math.cos(time * 1.1 + item.phase) * .14);
+          if (thing.userData.glint) thing.userData.glint.scale.setScalar(.6 + Math.max(0, Math.sin(time * 2.4 + item.phase)) ** 6 * 2.2);
+          if (time > (thing.userData.ringAt || 0)) { thing.userData.ringAt = time + 2.6; ripple(item.x, item.y, 16, 1.6, .5); }
+        }
+        for (const [id, thing] of adrift) if (!live.has(id)) { scene.remove(thing); adrift.delete(id); }
+        // What sleeps in the trench is not seen. Its eye is.
+        const watched = new Set();
+        for (const e of state.creatures) {
+          if (!speciesInfo()[e.species]?.boss || !e.asleep || e.visible === false || Math.hypot(e.x - b.x, e.y - b.y) > 760) continue;
+          watched.add(e.id);
+          let eye = eyes.get(e.id);
+          if (!eye) {
+            eye = new T.Mesh(eyeShape, new T.MeshBasicMaterial({ map: eyeMap(e.species === 'custodian' ? '#ff4a2a' : e.species === 'palechoir' ? '#ff2a3a' : '#ffc23a'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+            eye.renderOrder = 4;
+            scene.add(eye);
+            eyes.set(e.id, eye);
+          }
+          // It opens when it lifts toward the light or when it has noticed the boat, and it follows the boat.
+          const open = clamp(Math.max((e.shown || 0) * 2.6 - .1, (e.watch || 0) * 1.2), 0, 1), blink = Math.sin(time * .9 + (e.phase || 0)) > .97 ? .08 : 1;
+          eye.visible = open > .02;
+          eye.material.opacity = open * .95;
+          const look = Math.atan2(b.y - e.y, b.x - e.x), drift = Math.min(18, Math.hypot(b.x - e.x, b.y - e.y) * .06);
+          eye.position.set(e.x + Math.cos(look) * drift, -26 + open * 16, e.y + Math.sin(look) * drift);
+          eye.scale.set(62 + open * 26, 1, (34 + open * 14) * open * blink);
+        }
+        for (const [id, eye] of eyes) if (!watched.has(id)) { scene.remove(eye); eye.material.dispose(); eyes.delete(id); }
+      }
       // Life in the water.
       const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set();
       const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
       const all = [...state.creatures, ...state.schools];
-      if (state.tow) all.push(state.tow);
+      for (const mate of state.escort || []) all.push(mate);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
         if (e.species === 'fort') continue;
@@ -11143,6 +11487,49 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
               sail.castShadow = pole.castShadow = true;
               craft.add(sail, pole);
             }
+            if (!junk) {
+              const black = new T.MeshLambertMaterial({ color: '#141518', side: T.DoubleSide }), blood = new T.MeshLambertMaterial({ color: '#b32a22', side: T.DoubleSide });
+              const bone = new T.MeshLambertMaterial({ color: '#efe8d4' }), iron = new T.MeshLambertMaterial({ color: '#2a2c30' });
+              const ember = new T.MeshBasicMaterial({ color: '#ff5a2a' });
+              const put = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = true; craft.add(mesh); return mesh; };
+              // A ragged pennant at every masthead and a stripe of red across every sail.
+              for (const x of grand ? [-18, 4, 24] : [4]) {
+                const tall = grand && x === 4 ? 56 : 46;
+                const pennant = new T.BufferGeometry();
+                pennant.setAttribute('position', new T.Float32BufferAttribute([x, tall + 8, 0, x, tall + 1, 0, x - 16, tall + 6, 2, x, tall + 1, 0, x - 9, tall + 2, -1, x - 16, tall + 6, 2], 3));
+                pennant.computeVertexNormals();
+                put(new T.Mesh(pennant, black), 0, 0, 0);
+                const stripe = new T.BufferGeometry(), w = grand ? 17 : 28;
+                stripe.setAttribute('position', new T.Float32BufferAttribute([x - .3, tall * .62, .4, x - .3, tall * .44, .4, x - w * .62, 13 + (tall - 13) * .2, 3.6, x - .3, tall * .62, .4, x - w * .62, 13 + (tall - 13) * .2, 3.6, x - w * .42, 13 + (tall - 13) * .48, 2.6], 3));
+                stripe.computeVertexNormals();
+                put(new T.Mesh(stripe, captain || grand ? bone : blood), 0, 0, 0);
+              }
+              // Round shields hung along the rail, an iron ram at the stem, a tiller lamp burning red.
+              for (let k = 0; k < (grand ? 7 : 4); k++) for (const side of [-1, 1]) {
+                const x = -22 + k * (grand ? 8 : 12);
+                put(new T.Mesh(new T.CylinderGeometry(3, 3, .8, 10), k % 2 ? blood : iron), x, 9.5, side * 10.4, Math.PI / 2);
+                put(new T.Mesh(new T.SphereGeometry(.9, 6, 5), bone), x, 9.5, side * 11);
+              }
+              put(new T.Mesh(new T.ConeGeometry(2.6, 16, 6), iron), 44, 7, 0, 0, 0, -Math.PI / 2);
+              put(new T.Mesh(new T.SphereGeometry(1.8, 8, 6), ember), -36, 17, 0);
+              put(new T.Mesh(new T.CylinderGeometry(.5, .5, 9, 5), iron), -36, 12, 0);
+              // Gun barrels over the side.
+              for (let k = 0; k < (grand ? 3 : 1); k++) for (const side of [-1, 1]) put(new T.Mesh(new T.CylinderGeometry(1.3, 1.6, 9, 8), iron), grand ? -14 + k * 14 : 6, 10.5, side * 9, Math.PI / 2);
+              if (grand || captain) {
+                // A castle on the stern with lit windows, and a skull on the mainsail.
+                const timber = new T.MeshLambertMaterial({ color: grand ? '#2e2624' : '#5a3a30' });
+                put(new T.Mesh(new T.BoxGeometry(18, 9, 17), timber), -28, 12, 0);
+                put(new T.Mesh(new T.BoxGeometry(20, 1.4, 19), iron), -28, 17, 0);
+                for (const z of [-5, 0, 5]) put(new T.Mesh(new T.BoxGeometry(.6, 3, 2.6), ember), -37.2, 12.5, z);
+                for (const z of [-8.7, 8.7]) for (const x of [-32, -25]) put(new T.Mesh(new T.BoxGeometry(2.6, 3, .6), ember), x, 12.5, z);
+                put(new T.Mesh(new T.SphereGeometry(3.4, 10, 8), bone), 4 - 9, 34, 3.2).scale.set(1, 1.1, .3);
+                for (const dx of [-1.3, 1.3]) put(new T.Mesh(new T.SphereGeometry(.9, 6, 5), iron), 4 - 9 + dx, 34.6, 4.2).scale.set(1, 1, .3);
+              }
+              if (grand) {
+                put(new T.Mesh(new T.BoxGeometry(14, 7, 15), new T.MeshLambertMaterial({ color: '#2e2624' })), 24, 11, 0);
+                for (const x of [-30, -8, 14, 30]) put(new T.Mesh(new T.SphereGeometry(1.6, 8, 6), ember), x, 20, 0);
+              }
+            }
             scene.add(craft);
             raiders.set(e.id, craft);
           }
@@ -11160,6 +11547,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           const schoolFade = clamp(((e.shown ?? 1) - .03) / .3, 0, 1);
           group.visible = schoolFade > .02;
           group.userData.fish.forEach(model => model.fade(schoolFade));
+          if (schoolFade > .7 && time > (group.userData.tellAt || 0) && Math.hypot(e.x - b.x, e.y - b.y) < 520) {
+            group.userData.tellAt = time + 1.6 + randomAt(e.phase || 1, 5) * 1.5;
+            ripple(e.x + (randomAt(time, 3) - .5) * 30, e.y + (randomAt(time, 7) - .5) * 30, 10, 1.1, .6);
+          }
           group.position.set(e.x, -2.5 - depth * .55, e.y);
           // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
           const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
@@ -11183,11 +11574,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         if (!item) continue;
         seen.add(e.id);
         // Out of sight means out of sight: a sleeping giant is a faint shape, everything else fades in as it rises.
-        const isBoss = Boolean(speciesInfo()[e.species]?.boss), shownNow = e === state.tow ? 1 : e.shown ?? 1;
+        const isBoss = Boolean(speciesInfo()[e.species]?.boss), shownNow = String(e.id).startsWith('fleet-') ? 1 : e.shown ?? 1;
         const fade = isBoss ? clamp(.10 + shownNow * 1.5, 0, 1) : clamp((shownNow - .03) / .3, 0, 1);
         item.group.visible = fade > .02;
         item.mesh.castShadow = fade > .6;
         item.model.fade(fade);
+        if (fade > .7 && !isBoss && time > (item.tellAt || 0) && Math.hypot(e.x - b.x, e.y - b.y) < 520) {
+          item.tellAt = time + 2.2 + randomAt(e.phase || 1, 5) * 2;
+          ripple(e.x, e.y, 9 + e.size * .1, 1.3, .55);
+        }
         const heading = e.angle || 0, long = e.size;
         const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt) : 0;
         let swing = heading - (item.lastAngle ?? heading);
@@ -11316,7 +11711,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     return { ready, resize, draw, point, event, view, touchesIsland,
       yard: on => { yardOn = Boolean(on); },
-      style: mode => { flat = mode === 'flat'; resize(); },
+      style: () => {},
       hover: position => { hover = position; }, scene };
   }
 
@@ -11326,7 +11721,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 /* PROTOTYPE - NOT FOR PRODUCTION
    Question: Can quiet sailing and one-chance encounters share a readable interface?
    Date: 2026-12-07 */
-// At sea almost nothing is on screen: hull and level, the tool in hand, a short prompt, and two small buttons.
+// At sea almost nothing is on screen: hull and level, the tool in hand, a prompt that is an icon and a key, and two
+// small buttons. What happens out there is told in pictures: a pill with an icon and at most a number or a word or two.
+// Sentences are written only in the field book and the yard.
 // Everything else lives in two places. The field book (Tab) is grids of picture tiles with one detail pane. The yard
 // is what you enter by docking: the ship stays in the middle of the screen, services down the left, the chosen
 // service on the right, the ship's numbers along the bottom.
@@ -11370,9 +11767,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const clamp = (value, lower, upper) => Math.max(lower, Math.min(upper, value));
   const round = (value) => Math.round(value * 10) / 10;
   const fieldName = (entry, fallback) => entry?.name ?? entry ?? fallback;
-  const button = (name, action, id, { primary = false, disabled = false } = {}) =>
+  const button = (name, action, id, { primary = false, disabled = false, icon = "" } = {}) =>
     '<button type="button" class="hud-action' + (primary ? ' hud-primary' : '') + '" data-hud-action="' + action +
-    '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + attr(name) + '</button>';
+    '" data-hud-id="' + attr(id) + '"' + (disabled ? ' disabled' : '') + '>' + (icon ? icons(icon) : '') + attr(name) + '</button>';
   const definition = (label, value) => value ? '<dt>' + attr(label) + '</dt><dd>' + attr(value) + '</dd>' : "";
   const lv = (level, short) => '<span class="hud-lv' + (short ? ' hud-lv-short' : '') + '" title="Needs level ' + level + '">Lv ' + level + '</span>';
   // A row of pips: `lit` of them filled. `have` marks how far the player's own rank reaches.
@@ -11392,7 +11789,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const empty = (icon, text = "") => '<div class="hud-empty">' + icons(icon) + (text ? '<p>' + attr(text) + '</p>' : '') + '</div>';
   // A tile is a picture, a count, and nothing else. Its name is only a tooltip; the words are in the detail pane.
   function tile(key, art, o = {}) {
-    return '<button type="button" class="hud-tile' + (o.cls ? ' ' + o.cls : '') + '" data-hud-action="pick" data-hud-id="' + attr(key) + '" aria-pressed="false"' +
+    return '<button type="button" class="hud-tile' + (o.cls ? ' ' + o.cls : '') + '" data-hud-action="' + (o.action || "pick") + '" data-hud-id="' + attr(key) + '" aria-pressed="false"' +
       (o.state ? ' data-state="' + o.state + '"' : '') + (o.pv ? ' data-pv="' + attr(o.pv) + '"' : '') + (o.fresh ? ' data-fresh="true"' : '') +
       (o.title ? ' title="' + attr(o.title) + '" aria-label="' + attr(o.title) + '"' : '') + '>' + art +
       (o.badge !== undefined && o.badge !== "" && o.badge !== null ? '<b class="hud-badge">' + attr(o.badge) + '</b>' : '') +
@@ -11400,14 +11797,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   }
   const press = (html, key) => key ? html.replace('data-hud-id="' + attr(key) + '" aria-pressed="false"', 'data-hud-id="' + attr(key) + '" aria-pressed="true"') : html;
 
-  function create({ world, onStyle, onNewVoyage, onAudio, onDock, style = "pastel", audio = true, art = {} }) {
+  function create({ world, onNewVoyage, onAudio, onDock, audio = true, art = {} }) {
     const el = (id) => document.getElementById(id);
     const root = el("hush-hud");
     const dialog = el("hud-dialog");
     const yard = el("hud-yard");
     const radial = el("hud-radial");
     const prompt = el("hud-prompt");
-    const catchTray = el("hud-catch");
     const result = el("hud-result");
     const toastList = el("hud-toast-list");
     const help = el("hud-help");
@@ -11417,7 +11813,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const book = { tab: "bag", pick: {}, sig: "" };
     const dockside = { tab: "hull", pick: {}, sig: "" };
     const fresh = new Set();
-    const toasts = [];
+    const pills = [];
     const results = [];
     let docked = false;
     let hoverPv = null;
@@ -11428,12 +11824,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     let rmbStart = null;
     let radialChoices = [];
     let radialSelection = null;
-    let lastFish = null;
-    let currentStyle = style === "flat" ? "flat" : "pastel";
     let audioEnabled = audio;
     let lastClocks = -1;
     let uiTime = 0;
-    let catchEnds = -1;
+    let spotEnds = -1;
+    let lastHint = "";
     let noticeEnds = -1;
     let resultEnds = -1;
     let lastPrompt = "";
@@ -11462,6 +11857,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     function gains(pairs, { xp = 0, crowns = 0 } = {}) {
       return '<div class="hud-chips">' + (crowns ? chip("crowns", crowns, { sign: "+" }) : '') +
         (pairs || []).filter(([, n]) => n > 0).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (xp ? chip("xp", xp, { sign: "+" }) : '') + '</div>';
+    }
+    // Befriended creatures (`state.tamed`) can swim alongside: `state.fleet` holds up to FLEET_MAX of them.
+    const fleetMax = () => catalog().FLEET_MAX ?? 3;
+    const fleetOf = (s) => Array.isArray(s.fleet) ? s.fleet : [];
+    function canBefriend(id) {
+      const ask = catalog().canBefriend;
+      if (typeof ask === "function") return Boolean(ask(id));
+      const item = catalog().species[id];
+      return Boolean(item) && (item.size || 0) <= 160 && !item.boss && !item.hostile && !item.vessel && !item.machine;
     }
     const rodRank = (s) => clamp(s.gear?.rod || s.equippedRod || 1, 1, 9);
     const waterChip = (id) => '<i class="hud-water" style="--tone:' + (chart[id]?.color || "#b8deb3") + '" title="' + attr(fieldName(catalog().biomes[id], id)) + '"></i>';
@@ -11579,46 +11983,170 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         '<path d="M50 44v8" stroke="#e5c78a" stroke-width="1"/><rect x="47" y="52" width="6" height="8" rx="1" fill="#ffd76a"/></svg>';
     }
 
-    // ---- toasts and result cards
+    // ---- pills, the eye at the edge, and result cards
 
-    function toast(message, { tone = "normal", duration = 3.6 } = {}) {
-      if (!message || toasts.some((entry) => entry.node.textContent === message)) return;
+    // A pill is an icon with at most a number or a word or two. At most three at once; each is gone in 1.6 seconds.
+    // The same thing happening again refreshes its pill instead of stacking another.
+    function pill(icon, label = "", { tone = "normal", key = "", html = "", cap = "" } = {}) {
+      const inner = (icon ? (icon[0] === "<" ? icon : icons(icon)) : "") + (label ? '<b>' + attr(label) + '</b>' : '') + html + (cap ? '<kbd>' + attr(cap) + '</kbd>' : '');
+      if (!inner) return;
+      const id = key || inner;
+      const old = pills.find((entry) => entry.key === id);
+      if (old) {
+        // Something said every frame (a refusal while a key is held) must not restart the pill each time, or it would
+        // never get past its first, invisible, moment: it is shown again only once it has had most of its turn.
+        const young = uiTime - old.born < 1;
+        if (old.node.innerHTML !== inner) old.node.innerHTML = inner;
+        old.node.dataset.tone = tone;
+        if (young) return;
+        old.born = uiTime;
+        old.until = uiTime + 1.6;
+        old.node.style.animation = "none";
+        void old.node.offsetWidth;
+        old.node.style.animation = "";
+        return;
+      }
       const node = document.createElement("div");
-      node.className = "hud-toast";
+      node.className = "hud-pill";
       node.dataset.tone = tone;
-      node.textContent = message;
+      node.innerHTML = inner;
       toastList.append(node);
-      toasts.push({ node, until: uiTime + duration });
-      if (toasts.length > 3) toasts.shift().node.remove();
-      // Under an open book or in the yard the toast list is covered, so the same words go in that screen's notice line.
+      pills.push({ node, key: id, born: uiTime, until: uiTime + 1.6 });
+      if (pills.length > 3) pills.shift().node.remove();
+    }
+    const brief = (text) => {
+      const words = String(text ?? "").split(/[.·:;!?]\s|\s[—–-]\s/)[0].trim().split(/\s+/).slice(0, 3).join(" ");
+      return words.length > 22 ? words.slice(0, 21) + "…" : words;
+    };
+    // Sentences are for the field book and the yard, where there is a line to write them on. At sea the same call
+    // gives a pill with the first few words.
+    function toast(message, { tone = "normal", duration = 3.6, icon = "" } = {}) {
+      if (!message) return;
       const notice = dialog.open ? el("hud-dialog-notice") : docked ? el("hud-yard-notice") : null;
-      if (notice) {
-        notice.textContent = message;
-        notice.dataset.tone = tone;
-        notice.hidden = false;
-        noticeEnds = uiTime + duration;
+      if (!notice) return pill(icon || (tone === "danger" ? "alert" : tone === "good" ? "tick" : ""), brief(message), { tone });
+      notice.textContent = message;
+      notice.dataset.tone = tone;
+      notice.hidden = false;
+      noticeEnds = uiTime + duration;
+    }
+
+    // What a thing gave, read from the event; older events only said it in their sentence.
+    function loot(e) {
+      const pairs = (Array.isArray(e.gained) ? e.gained : []).filter((pair) => pair?.[1] > 0).map(([id, n]) => [id, n]);
+      let crowns = Math.max(0, Math.round(e.crowns || 0));
+      if (!pairs.length && !crowns && e.message) {
+        const { materials } = catalog();
+        for (const [, n, word] of String(e.message).matchAll(/\+(\d+) ([a-z]+)/gi)) {
+          const stem = word.toLowerCase().replace(/s$/, "");
+          if (stem === "crown") crowns += Number(n);
+          else {
+            const id = Object.keys(materials).find((key) => key === stem || String(fieldName(materials[key], key)).toLowerCase().replace(/s$/, "") === stem);
+            if (id) pairs.push([id, Number(n)]);
+          }
+        }
+      }
+      return { pairs, crowns };
+    }
+    function gainPill(icon, e, key) {
+      const { pairs, crowns } = loot(e);
+      for (const [id] of pairs) fresh.add("mat:" + id);
+      if (crowns) fresh.add("mat:crowns");
+      if (pairs.length || crowns) el("hud-book-dot").hidden = false;
+      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') });
+    }
+
+    // A refusal, as [icon, label, tone, key cap]. The world says why in `reason`; older worlds only wrote a sentence.
+    function refusal(e) {
+      const s = getWorld().state, text = String(e.message || ""), why = e.reason || e.why || "";
+      const is = (code, pattern) => why ? why === code : pattern.test(text);
+      const level = Number(e.level) || Number((text.match(/level (\d+)/i) || [])[1]) || 0;
+      if (is("range", /closer|beyond/i)) return ["out", "too far"];
+      if (is("deep", /too deep/i)) return ["deep", "too deep"];
+      if (is("heavy", /too heavy/i)) return level > s.level ? ["harpoon", "Lv " + level, "danger"] : ["harpoon", "", "", "Scroll"];
+      if (is("boss", /will not hold/i)) return ["cannon", "", "danger", "Scroll"];
+      if (is("empty", /ripple|shadow/i)) return ["nohook"];
+      if (is("fire", /under fire/i)) return ["cannon", "", "danger"];
+      if (is("still", /hold the boat still/i)) return ["winch", "hold still"];
+      if (is("bait", /out of/i)) return ["hook", "0", "danger"];
+      if (is("current", /current is carrying/i)) return ["current"];
+      if (is("bubbles", /bubbles/i)) return ["bubbles", "", "good"];
+      if (is("oldworld", /streets|rooftops/i)) return ["ruin"];
+      if (is("sleep", /lets you go|sinks back/i)) return ["sleep"];
+      if (is("lens", /field lens/i)) return ["lens"];
+      if (is("fleet", /fleet/i)) return ["heart", (Array.isArray(s.fleet) ? s.fleet.length : 0) + " / " + fleetMax(), "danger"];
+      if (is("cost", /need more|not enough/i)) return ["coin", "", "danger"];
+      if (is("level", /level \d+/i)) return ["lock", level ? "Lv " + level : "", "danger"];
+      if (is("port", /sail to/i)) return ["anchor"];
+      if (is("rod", /rod grows/i)) return ["rod"];
+      return ["alert"];
+    }
+
+    // Why it got away, the same way.
+    function getaway(e) {
+      const s = getWorld().state, text = String(e.message || "");
+      const fish = catalog().species[e.species];
+      const thrown = /harpoon/i.test(text);
+      switch (e.reason) {
+        case "early": return ["early", "early"];
+        case "missed": return thrown ? (/too small/i.test(text) ? ["hook", "too small"] : ["harpoon", "miss"]) : ["clock", "late"];
+        case "slip": return thrown ? ["harpoon", "miss"] : ["slip"];
+        case "gone": return ["dive"];
+        case "range": return ["out", "too far"];
+        case "break": return ["snap", "", "danger"];
+        case "outmatched": {
+          if (fish && (catalog().heavy?.(fish) ?? fish.harpoon)) return ["harpoon", "", "danger"];
+          const needs = fish && fish.requiredRod > rodRank(s) ? catalog().gear.rod?.levels[fish.requiredRod - 1]?.level : 0;
+          return ["rod", needs ? "Lv " + needs : "", "danger"];
+        }
+        case "wrecked": return null;
+        default: return ["dive"];
       }
     }
 
-    function clearCatch() {
-      catchTray.hidden = true;
-      lastFish = null;
-      catchEnds = -1;
+    // Everything that used to be a line of words. With the book or the yard open there is a notice line, and the
+    // sentence goes there instead.
+    function say(e) {
+      if ((dialog.open || docked) && e.message && ["notice", "purchase", "harvest", "tame"].includes(e.type)) {
+        return toast(e.message, { tone: e.type === "notice" ? "normal" : "good" });
+      }
+      const show = (look, key) => { if (look) pill(look[0], look[1] || "", { tone: look[2] || "normal", cap: look[3] || "", key }); };
+      switch (e.type) {
+        case "notice": return show(refusal(e), "notice");
+        case "escape": return show(getaway(e), "escape");
+        case "damage": return pill("hull", e.amount ? "-" + Math.max(1, Math.round(e.amount)) : "", { tone: "danger", key: "damage" });
+        case "omen": return pill("eye", "", { tone: "danger", key: "omen" });
+        case "boss": return pill("skull", "", { tone: "danger", key: "boss" });
+        case "wreck": return pill("dive", "", { tone: "danger", key: "wreck" });
+        case "adrift": return pill("compass", "", { tone: "good", key: "adrift" });
+        case "discovery": return /journal/i.test(e.message || "") ? pill("book", "+1", { tone: "good", key: "journal" }) : pill("eye", "", { tone: "good", key: "rare" });
+        case "harvest": return gainPill("hammer", e.message || e.crowns || e.gained ? e : { crowns: catalog().species[e.species]?.salvage }, "harvest");
+        case "purchase": return pill("tick", "", { tone: "good", key: "purchase" });
+        case "tame": return pill("heart", "", { tone: "good", key: "heart" });
+        case "sunk": return gainPill("cannon", e, "sunk");
+        case "slain": return gainPill("skull", e, "slain");
+        case "treasure": return gainPill("chest", e, "treasure");
+        case "pickup": return gainPill(["barrel", "bottle", "crate", "chest"].includes(e.kind) ? e.kind : "crate", e, "pickup:" + (e.kind || ""));
+        default: return undefined;
+      }
     }
 
-    function takeCatch(id) {
-      const fish = catalog().species?.[id];
-      if (!fish) return;
-      lastFish = id;
-      catchEnds = uiTime + 18;
-      el("hud-catch-name").textContent = fish.name;
-      el("hud-catch-art").innerHTML = picture(id);
-      el("hud-catch-actions").innerHTML = button("Tame", "tame", id, { primary: true });
-      catchTray.hidden = false;
+    // Something rare has surfaced: an eye opens at the edge of the screen on the side it is on. (+x is right, +y is down.)
+    function spot(e) {
+      const boat = getWorld().state.boat, node = el("hud-spot");
+      const dx = e.x - boat.x, dy = e.y - boat.y;
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const far = Math.hypot(dx, dy) || 1;
+      node.style.left = (50 + dx / far * 44).toFixed(1) + "%";
+      node.style.top = (50 + dy / far * 38).toFixed(1) + "%";
+      node.dataset.tone = e.legend ? "legend" : "rare";
+      node.classList.remove("hud-spot-on");
+      void node.offsetWidth;
+      node.classList.add("hud-spot-on");
+      spotEnds = uiTime + 1.7;
     }
 
-    // The card at the side of the screen: what came up, what it gave, or why it got away. The middle is left clear for
-    // the Lamplighter holding up the catch. Cards that arrive together take turns.
+    // The card at the side of the screen: what came up and what it gave. The middle is left clear for the Lamplighter
+    // holding up the catch. Cards that arrive together take turns.
     function present(card) {
       result.innerHTML = card.html;
       result.dataset.tone = card.tone;
@@ -11646,28 +12174,20 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         e.first || e.shiny ? "first" : "catch", e.first || e.shiny ? 4.6 : 2.8);
     }
 
-    const failures = { slip: "It got away", outmatched: "Outmatched", missed: "Too slow", early: "Too early", break: "Line snapped", gone: "Gone", range: "Out of reach" };
-    function lament(e) {
-      const title = failures[e.reason];
-      if (!title) return;
+    // A creature has joined the befriended: its picture and a heart.
+    function befriended(e) {
       const fish = catalog().species[e.species];
-      const rank = rodRank(getWorld().state);
-      const needs = e.reason === "outmatched" && fish && !catalog().heavy?.(fish) && fish.requiredRod > rank && fish.requiredRod <= 5
-        ? '<div class="hud-result-row">' + icons("rod") + pips(5, fish.requiredRod, { have: rank, tone: "short" }) + '</div>' : '';
-      const tip = e.message && e.message !== title ? e.message : e.reason === "missed" ? "Click as soon as the float goes under." : "";
-      showResult('<div class="hud-result-find hud-result-miss">' + icons(e.reason === "outmatched" ? "lock" : "wave") + '</div>' +
-        resultInfo("", title, needs + (tip ? '<p>' + attr(tip) + '</p>' : '')), "fail", 2.6);
+      if (!fish) return pill("heart", "", { tone: "good", key: "heart" });
+      fresh.add("pal:" + e.species);
+      el("hud-book-dot").hidden = false;
+      showResult('<div class="hud-result-art">' + picture(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
+        resultInfo(icons("heart"), fish.name), "first", 3.4);
     }
 
     // One card for the whole haul: the first kind pictured large, the others as small pictures with their counts.
     function haul(e) {
       const { species } = catalog();
-      if (!e.count) {
-        const torn = e.torn?.[0];
-        showResult('<div class="hud-result-find hud-result-miss">' + icons("net") + '</div>' + resultInfo("", torn ? "Tore through" : "Empty net",
-          '<p>' + attr(torn ? "The " + torn + " is too big for a net." : "Throw it over small fish near the surface.") + '</p>'), "fail", 2.4);
-        return;
-      }
+      if (!e.count) return e.torn?.[0] ? pill("net", "too big", { tone: "danger", key: "net" }) : pill("net", "0", { key: "net" });
       const lead = e.caught[0];
       const total = {};
       for (const got of e.caught) for (const [id, n] of got.gained) total[id] = (total[id] || 0) + n;
@@ -11675,10 +12195,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const isNew = e.caught.some((got) => got.first || got.shiny);
       showResult('<div class="hud-result-art">' + picture(lead.species) + (isNew ? '<div class="hud-result-tags"><span class="hud-result-tag">New</span></div>' : '') + '</div>' +
         resultInfo(icons("net") + ' ×' + e.count, (species[lead.species]?.name || "") + (lead.count > 1 ? " ×" + lead.count : ""),
-          (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 }) +
-          (e.torn?.length ? '<p>The ' + attr(e.torn[0]) + ' tore through.</p>' : '')), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
-      const pet = e.caught.find((got) => species[got.species]?.companion && !getWorld().state.tamed[got.species]);
-      if (pet) takeCatch(pet.species);
+          (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 })), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
+      if (e.torn?.length) pill("net", "too big", { tone: "danger", key: "net" });
     }
 
     // What the winch brought up.
@@ -11704,13 +12222,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         gains(reward.material ? [[reward.material, reward.amount || 0]] : [], { xp: reward.xp || 0, crowns: reward.crowns || 0 }) + '</article>';
     }
 
+    // A new level: the number, and an icon for each thing it brought. What they do is shown where they are used.
     function levelCard(e) {
       const opened = Array.isArray(e.opened) ? e.opened : [];
       const tools = (e.net ? '<span class="hud-chip">' + icons("net") + '<b>Net</b></span>' : '') + (e.harpoon ? '<span class="hud-chip">' + icons("harpoon") + '<b>Harpoon</b></span>' : '') +
-        (opened.length ? '<span class="hud-chip" title="Opened at the yard">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '');
-      const tip = e.harpoon ? "Scroll to the harpoon for turtles and large fish." : e.net ? "Scroll to the net and throw it over small fish." : opened.slice(0, 3).join(", ");
+        (opened.length ? '<span class="hud-chip" title="' + attr(opened.join(", ")) + '">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '');
       showResult('<div class="hud-result-find hud-result-level"><b>' + attr(e.level ?? "") + '</b></div>' + resultInfo("Level up", "Level " + (e.level ?? ""),
-        (tools ? '<div class="hud-chips">' + tools + '</div>' : '') + (tip ? '<p>' + attr(tip) + '</p>' : '')), "first", 5);
+        tools ? '<div class="hud-chips">' + tools + '</div>' : ''), "first", 4.2);
     }
 
     function gained(e) {
@@ -11723,8 +12241,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       el("hud-book-dot").hidden = fresh.size === 0;
     }
 
+    // Seen by the renderer or heard only, not shown here: the Lamplighter's own reaction is drawn over his head.
+    const silent = new Set(["cast", "bite", "tug", "passive", "dig", "harpoon", "hunt", "dock", "fire", "volley", "splash", "hit", "tool"]);
+
     function event(e) {
-      if (!e) return;
+      if (!e || silent.has(e.type)) return;
       gained(e);
       if (e.type === "damage") {
         // The hull bar jolts when the hull is hit.
@@ -11733,45 +12254,53 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         void gauge.offsetWidth;
         gauge.classList.add("hud-hit");
       }
+      if (e.type === "spot") return spot(e);
+      if (e.type === "befriend") return befriended(e);
       if (e.type === "net") return haul(e);
       if (e.type === "excavate") return unearth(e);
       if (e.type === "levelup") return levelCard(e);
+      if (e.type === "catch") return celebrate(e);
       if (e.type === "quest") {
         if (e.quest) showResult('<div class="hud-result-quest">' + questCard(e.quest, true) + '</div>', "first", 4.4);
         return;
       }
       if (e.type === "rod") {
         const rank = clamp(e.rank | 0, 1, 5);
-        showResult('<div class="hud-result-find">' + icons("rod") + '</div>' + resultInfo("Rod upgraded", e.name || catalog().gear.rod?.levels[rank - 1]?.name || "Rod",
+        showResult('<div class="hud-result-find">' + icons("rod") + '</div>' + resultInfo("", e.name || catalog().gear.rod?.levels[rank - 1]?.name || "Rod",
           '<div class="hud-result-row">' + pips(5, rank - 1) + '<em>→</em>' + pips(5, rank, { tone: "new" }) + '</div>'), "first", 4.6);
         return;
       }
-      if (e.type === "catch") {
-        celebrate(e);
-        const fish = catalog().species?.[e.species];
-        if (fish?.companion && !getWorld().state.tamed[e.species]) takeCatch(e.species);
-      } else if (e.type === "escape" && failures[e.reason]) {
-        lament(e);
-      } else if (e.message && !["cast", "bite", "tug", "passive", "dig", "harpoon"].includes(e.type)) {
-        const danger = ["damage", "escape", "wreck", "boss", "omen"].includes(e.type);
-        const good = ["harvest", "tame", "discovery", "purchase", "dock", "sunk", "slain", "treasure"].includes(e.type);
-        toast(e.message, { tone: danger ? "danger" : good ? "good" : "normal" });
-      }
+      say(e);
     }
 
     // ---- at sea
 
-    function showPrompt(copy, icon = "hook", className = "", key = "") {
-      const signature = copy + icon + className + key;
+    // The prompt is a picture of what to do: an icon, sometimes a second one after a dash, and the key that does it.
+    // The only word it ever carries is the name of a place to go in ("Dock").
+    function showPrompt(icon = "", { copy = "", cls = "", key = "", more = "" } = {}) {
+      const signature = icon + copy + cls + key + more;
       if (lastPrompt === signature) return;
       lastPrompt = signature;
-      prompt.hidden = !copy;
+      prompt.hidden = !icon;
       el("hud-prompt-text").textContent = copy;
-      el("hud-prompt-icon").setAttribute("href", "#h-icon-" + icon);
+      if (icon) el("hud-prompt-icon").setAttribute("href", "#h-icon-" + icon);
+      const extra = el("hud-prompt-more");
+      extra.hidden = !more;
+      extra.innerHTML = more ? more.split(" ").map((id) => icons(id)).join("") : "";
       const cap = el("hud-prompt-key");
       cap.hidden = !key;
       cap.textContent = key;
-      prompt.className = "hud-prompt" + (className ? " " + className : "");
+      prompt.className = "hud-prompt" + (cls ? " " + cls : "");
+    }
+
+    // The first minutes: beside the tool, a small looping picture. Click on a ripple; then wait, and click on the splash.
+    function showHint(kind) {
+      if (kind === lastHint) return;
+      lastHint = kind;
+      const hint = el("hud-hint");
+      hint.hidden = !kind;
+      hint.dataset.hint = kind;
+      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
     }
 
     function updateBoss(s) {
@@ -11841,22 +12370,23 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       updateBoss(s);
 
       const threat = Boolean(s.boss?.active) || s.shots?.some((shot) => shot.enemy);
-      if (s.line?.phase === "bite") showPrompt("A bite!", "spark", "hud-biting", "Click");
-      else if (s.line?.phase === "towing") showPrompt("It’s pulling the boat", "wave", "hud-towing");
-      else if (s.sinking) showPrompt("Going down", "wave", "hud-danger");
-      else if (s.boss?.stage === "stalk") showPrompt("It has seen you · sail away", "eye", "hud-danger");
-      else if (threat && s.tool === "gun") showPrompt(s.reload < 1 ? "Reloading" : "Fire", "cannon", "hud-danger", s.reload < 1 ? "" : "Click");
-      else if (threat) showPrompt("Under fire · take the gun", "cannon", "hud-danger", "Scroll");
-      else if (s.digging) showPrompt("Raising · hold still", "winch", "", "Hold E");
-      else if (s.digSite && !s.line) showPrompt(s.digSite.progress > 0 ? "Keep raising it" : "Something lies below", "winch", "", "Hold E");
-      else if (s.line) showPrompt("Wait for the splash", "hook");
-      else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt(s.net ? "The net is out" : "Hauling in", "net");
-      else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("Hauling in", "harpoon");
-      else if (!docked && w.atPort()) showPrompt("Dock", "anchor", "hud-dockable", "E");
-      else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("Turtles and large fish", "harpoon", "", "Click");
-      else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("Small fish near the surface", "net", "", "Click");
-      else if (s.tool === "rod" && !s.catches) showPrompt("Cast near a shoal", "hook", "", "Click");
+      const biting = s.line?.phase === "bite";
+      if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
+      else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
+      else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
+      else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
+      else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "Scroll" });
+      else if (s.digging || (s.digSite && !s.line)) showPrompt("winch", { key: "Hold E" });
+      else if (s.line) showPrompt("");
+      else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
+      else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("harpoon", { more: "early" });
+      else if (!docked && w.atPort()) showPrompt("anchor", { copy: "Dock", cls: "hud-dockable", key: "E" });
+      else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("harpoon", { more: "fish", key: "Click" });
+      else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
+      // Until three catches are in the hold, the rod comes with its picture.
+      const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
+      showHint(!learning ? "" : s.line ? (biting ? "bite" : "wait") : s.digSite || w.atPort() ? "" : "cast");
     }
 
     // ---- the field book
@@ -11890,11 +12420,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const add = (key, picture, o) => { keys.push(key); return tile(key, picture, { ...o, fresh: fresh.has(key) }); };
       const held = Object.entries(s.inventory).filter(([id, amount]) => amount > 0 && species[id]);
       const pals = Object.entries(s.tamed || {}).filter(([id, tamed]) => tamed && species[id]);
+      const fleet = fleetOf(s);
       let html = section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
       html += section("bag", "Materials", add("mat:crowns", ico("crowns"), { badge: s.credits, title: "Crowns" }) +
         Object.keys(materials).map((id) => add("mat:" + id, ico(id), { badge: s.materials[id] || "", title: matName(id), state: s.materials[id] ? "" : "none" })).join(""));
       html += section("hook", "Bait", baitTiles(s, add)) + rodBlock(s);
-      if (pals.length) html += section("heart", "Companions", pals.map(([id]) => add("pal:" + id, picture(id, true), { title: species[id].name, mark: s.companion === id ? icons("tick") : "" })).join(""));
+      // The befriended: a click sends one out to swim alongside, or calls it back. The tick marks those in the fleet.
+      if (pals.length) html += section("heart", "Fleet · " + fleet.length + " / " + fleetMax(), pals.map(([id]) => add("pal:" + id, picture(id, true),
+        { title: species[id].name, action: "fleet", state: fleet.includes(id) ? "current" : "owned", mark: fleet.includes(id) ? icons("tick") : "" })).join(""));
       return { html, keys };
     }
 
@@ -11947,14 +12480,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
 
     function optionsView() {
-      let html = '<div class="hud-options"><h2>Art style</h2>' + segmented([["pastel", "Painterly pastel"], ["flat", "Flat-shaded pixel"]], currentStyle, "style", "Art style");
+      let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
-        definition("Click / Space", "Rod: cast, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
+        definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
         definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
-        definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") + definition("V", "Switch art style") +
+        definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
         definition("Esc", "Close, cast off, or reel in") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
@@ -11999,7 +12532,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           (item.fierce ? icons("skull", "hud-fierce") : '')) +
         (item.material ? fact("bag", "Gives " + item.amount + " " + matName(item.material) + (item.value ? " · sells for " + item.value : ""),
           '<div class="hud-chips">' + chip(item.material, item.amount, { sign: "×" }) + (item.value ? chip("crowns", item.value) : '') + '</div>') : '') +
-        (item.companion ? fact("heart", item.companion, '<span class="hud-fact-text">' + attr(item.companion) + '</span>') : '') +
+        (canBefriend(id) ? fact("heart", s.tamed?.[id] ? "Befriended" : "Can be befriended", icons("heart", s.tamed?.[id] ? "hud-needs" : "")) : '') +
         fact("tick", "Times caught", '<b class="hud-count">×' + (s.caught?.[id] || 0) + '</b>');
       return card(picture(id), tone, attr(item.rarity), item.name, body, "", item.description, "hud-bob");
     }
@@ -12020,8 +12553,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         return card(picture(id), tone, attr(item.rarity) + ' · ×' + count, item.name,
           fact("hammer", "Scrap for crowns", '<div class="hud-chips">' + chip("crowns", item.salvage, { sign: "+" }) + '</div>') +
           fact("anchor", "Sells for more at a port", '<div class="hud-chips">' + chip("crowns", item.value, { sign: "+" }) + '</div>'),
-          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (item.companion && !s.tamed[id] ? button("Tame", "tame", id, { primary: true, disabled: !count }) : ''),
-          item.companion && !s.tamed[id] ? item.companion : "", "hud-bob");
+          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !s.tamed?.[id] ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
+          canBefriend(id) && !s.tamed?.[id] ? "Befriend it and it can swim alongside in your fleet." : "", "hud-bob");
       }
       if (kind === "mat") {
         const crowns = id === "crowns";
@@ -12038,9 +12571,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (kind === "pal") {
         const item = species[id];
         if (!item) return "";
-        const aboard = s.companion === id;
-        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, "Companion", item.name, "",
-          aboard ? button("Leave ashore", "equipCompanion", "none") : button("Bring aboard", "equipCompanion", id, { primary: true }), item.companion || "", "hud-bob");
+        const fleet = fleetOf(s), along = fleet.includes(id), full = fleet.length >= fleetMax();
+        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, icons("heart") + fleet.length + " / " + fleetMax(), item.name, "",
+          along ? button("Call back", "fleet", "pal:" + id, { icon: "heart" }) : button("Swim alongside", "fleet", "pal:" + id, { primary: !full, disabled: full, icon: "heart" }),
+          along ? "Swimming alongside the boat." : full ? "The fleet is full. Call one back first." : "", "hud-bob");
       }
       if (kind === "curio") {
         const item = curios?.[id], owned = Boolean(s.curios?.[id]);
@@ -12096,7 +12630,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function bookSignature(w) {
       const s = w.state;
-      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.companion, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.fleet, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
       if (book.tab === "journal") return JSON.stringify([s.known, s.seen, s.caught, journalWater, s.gear?.rod]);
       if (book.tab === "quests") return JSON.stringify(s.quests || null);
       if (book.tab === "curios") return JSON.stringify(s.curios || null);
@@ -12254,7 +12788,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // ---- opening, closing and acting
 
     function open(name) {
-      if (yardPanels[name]) return docked ? (dockside.tab = yardPanels[name], renderYard(false), true) : dock(yardPanels[name]) || (toast("Sail to a mooring, a trader's landing or a trading ship", { duration: 2.6 }), false);
+      if (yardPanels[name]) return docked ? (dockside.tab = yardPanels[name], renderYard(false), true) : dock(yardPanels[name]) || (pill("anchor", "", { key: "port" }), false);
       const tab = legacyPanels[name];
       if (!tab) return false;
       if (dialog.open && book.tab === tab) return close();
@@ -12280,13 +12814,6 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       help.classList.toggle("hud-help-open", shown);
       el("hud-help-button").setAttribute("aria-expanded", String(shown));
       help.dataset.open = shown ? "true" : "false";
-    }
-
-    function changeStyle(next) {
-      currentStyle = next === "flat" ? "flat" : "pastel";
-      onStyle?.(currentStyle);
-      if (dialog.open && book.tab === "options") renderBook();
-      else toast(currentStyle === "flat" ? "Flat-shaded pixel" : "Painterly pastel", { duration: 2 });
     }
 
     function refresh(scope, trigger) {
@@ -12342,9 +12869,6 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           journalWater = id;
           renderBook(false);
           return;
-        case "style":
-          changeStyle(id);
-          return;
         case "audio":
           audioEnabled = id === "on";
           onAudio?.(audioEnabled);
@@ -12357,9 +12881,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             book.pick = {};
             dockside.pick = {};
             journalWater = "all";
-            clearCatch();
             results.length = 0;
-            while (toasts.length) toasts.shift().node.remove();
+            while (pills.length) pills.shift().node.remove();
+            lastHint = "\u0000";
             onNewVoyage?.();
           } else {
             confirmingNew = id !== "cancel";
@@ -12368,14 +12892,21 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           return;
         case "sellAll":
           for (let guard = 0; guard < 999 && w.state.inventory[id] > 0; guard++) if (!w.interact("sell", id)) break;
-          if (id === lastFish) clearCatch();
           refresh(scope, trigger);
           return;
+        case "fleet": {
+          // A fleet tile, or the button on its card: in or out of the fleet, and the card stays on it.
+          const pal = String(id || "").replace(/^pal:/, "");
+          book.pick.bag = "pal:" + pal;
+          w.interact("fleet", pal);
+          refresh(scope, trigger);
+          return;
+        }
         default:
           break;
       }
       const done = w.interact(name, id);
-      if (done && (name === "harvest" || name === "tame" || name === "sell") && id === lastFish && !w.state.inventory[id]) clearCatch();
+      if (done && name === "befriend" && w.state.tamed?.[id]) book.pick.bag = "pal:" + id;
       refresh(scope, trigger);
     }
 
@@ -12465,15 +12996,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         e.preventDefault?.();
         return e.repeat ? true : open("bag");
       }
-      if (e.repeat) return layered || ["i", "j", "h", "v"].includes(key);
+      if (e.repeat) return layered || ["i", "j", "h"].includes(key);
       if (key === "i") return open("bag");
       if (key === "j") return open("journal");
       if (layered && (key === "q" || key === "e")) { cycle(key === "q" ? -1 : 1); return true; }
       if (key === "h" && !layered) { setHelp(help.dataset.open !== "true"); return true; }
-      if (key === "v") {
-        changeStyle(currentStyle === "pastel" ? "flat" : "pastel");
-        return true;
-      }
       return false;
     }
 
@@ -12485,14 +13012,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         lastClocks = uiTime;
         if (docked && !w.atPort()) undock();
         updateStatus(w);
-        if (catchEnds >= 0 && (uiTime > catchEnds || !w.state.inventory[lastFish])) clearCatch();
+        if (spotEnds >= 0 && uiTime > spotEnds) { el("hud-spot").classList.remove("hud-spot-on"); spotEnds = -1; }
         if (noticeEnds >= 0 && uiTime > noticeEnds) { el("hud-dialog-notice").hidden = true; el("hud-yard-notice").hidden = true; noticeEnds = -1; }
         if (resultEnds >= 0 && uiTime > resultEnds) {
           if (results.length) present(results.shift());
           else { result.hidden = true; resultEnds = -1; }
         }
-        for (let i = toasts.length - 1; i >= 0; i -= 1) {
-          if (toasts[i].until < uiTime) toasts.splice(i, 1)[0].node.remove();
+        for (let i = pills.length - 1; i >= 0; i -= 1) {
+          if (pills[i].until < uiTime) pills.splice(i, 1)[0].node.remove();
         }
         if (dialog.open && bookSignature(w) !== book.sig) renderBook();
         if (docked) {
@@ -12526,7 +13053,6 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     yard.addEventListener("mouseleave", () => { if (hoverPv !== null) { hoverPv = null; if (docked) paintStats(getWorld()); } });
     el("hud-dialog-close").addEventListener("click", close);
     el("hud-yard-leave").addEventListener("click", undock);
-    el("hud-catch-dismiss").addEventListener("click", clearCatch);
     el("hud-help-button").addEventListener("click", () => setHelp(help.dataset.open !== "true"));
     prompt.addEventListener("click", () => { if (canDock()) dock(); });
     // Esc pressed with the focus somewhere the game's own key handler does not see.
@@ -12535,7 +13061,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     root.hidden = false;
     update(0);
     return { update, event, isBlocking: () => dialog.open || docked || !radial.hidden, isPaused: () => dialog.open || docked, isDocked: () => docked, canDock, dock, undock,
-      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast };
+      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill };
   }
 
   globalThis.HushHUD = { create };
@@ -12723,7 +13249,6 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
-  let mode = settings.mode === 'flat' ? 'flat' : 'pastel';
   let audio = settings.audio !== false;
   let ready = false;
   let saveRequested = false;
@@ -12751,15 +13276,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     saveRequested = false;
   }
 
-  function changeMode(nextMode) {
-    mode = nextMode === 'flat' ? 'flat' : 'pastel';
-    renderer.style(mode);
-    writeStorage(optionKey, {mode, audio});
-  }
-
   function changeAudio(enabled) {
     audio = enabled;
-    writeStorage(optionKey, {mode, audio});
+    writeStorage(optionKey, {audio});
     if (audio) unlockAudio();
     if (audioGain) audioGain.gain.setTargetAtTime(audio ? .42 : 0, audioContext.currentTime, .18);
   }
@@ -12799,7 +13318,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       cast:[[305,125,.17,.13]], bite:[[980,540,.12,.26],[620,350,.16,.13]],
       catch:[[440,402,.31,.18],[659,632,.38,.12]], escape:[[293,102,.23,.09]],
       damage:[[102,53,.47,.24]], purchase:[[393,360,.21,.13],[587,563,.27,.095]],
-      tame:[[392,370,.31,.11],[523,496,.42,.09]],
+      tame:[[392,370,.31,.11],[523,496,.42,.09]], befriend:[[392,392,.22,.1],[523,523,.26,.1],[659,659,.5,.09]],
+      // Something rare has come up: two soft notes, a fourth apart. A legend rings a little higher and adds a third.
+      spot:[[784,784,.5,.05],[1047,1047,.9,.045]], spotLegend:[[880,880,.5,.055],[1175,1175,.6,.05],[1760,1760,1.1,.035]],
+      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], fleet:[[523,587,.12,.07]],
       wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
@@ -12821,10 +13343,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
-    const notes = palettes[event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    const notes = palettes[event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
-      const at = audioContext.currentTime + i * .09;
+      const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);
       const oscillator = audioContext.createOscillator();
       const fader = audioContext.createGain();
       oscillator.type = event.type === 'damage' ? 'triangle' : 'sine';
@@ -12875,7 +13397,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon', 'spot', 'hunt'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -12920,7 +13442,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   }
 
   world = makeWorld(readStorage(saveKey));
-  renderer.style(mode);
+  // The low-resolution style is gone: a preference saved for it is dropped here.
+  if ('mode' in settings) writeStorage(optionKey, {audio});
   // Docking swings the camera in on the boat and stops the sea (the yard counts as an open panel).
   function onDock(docked) {
     resetInput();
@@ -12929,8 +13452,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     else save();
   }
 
-  hud = globalThis.HushHUD.create({world: () => world, onStyle: changeMode, onNewVoyage: newVoyage,
-    style:mode, art:assets, onAudio:changeAudio, audio, onDock});
+  hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock});
 
   window.addEventListener('resize', renderer.resize);
   window.addEventListener('blur', resetInput);
@@ -12969,13 +13491,29 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
-  let wheelAt = 0;
+  // One notch of the wheel is one tool, never two. A mouse wheel sends one large step a notch; a trackpad or a smooth
+  // wheel sends a stream of small ones (and keeps sending them as it coasts), and the whole stream counts as one notch.
+  const wheel = {last:-1e9, sum:0, stepped:false};
+  function wheelStep(delta, mode, now) {
+    const amount = delta * (mode === 1 ? 40 : mode === 2 ? 400 : 1);
+    if (!amount) return 0;
+    const gap = now - wheel.last;
+    wheel.last = now;
+    // A new gesture: a pause, a change of direction, or another distinct click of a notched wheel.
+    if (gap > 150 || Math.sign(amount) !== Math.sign(wheel.sum || amount) || (gap >= 45 && Math.abs(amount) >= 80)) {
+      wheel.sum = 0;
+      wheel.stepped = false;
+    }
+    wheel.sum += amount;
+    if (wheel.stepped || Math.abs(wheel.sum) < 30) return 0;
+    wheel.stepped = true;
+    return Math.sign(wheel.sum);
+  }
   canvas.addEventListener('wheel', event => {
     if (!ready || hud.isPaused()) return;
     event.preventDefault();
-    if (performance.now() < wheelAt) return;
-    wheelAt = performance.now() + 220;
-    switchTool(event.deltaY);
+    const step = wheelStep(event.deltaY, event.deltaMode, performance.now());
+    if (step) switchTool(step);
   }, {passive:false});
 
   window.addEventListener('keydown', event => {
@@ -12987,10 +13525,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       held.add(event.code);
     }
     // E docks at a port. Anywhere else, or with a find under the boat, it works the winch for as long as it is held
-    // (see maintainDigs in world.js).
+    // (see maintainDigs in world.js). Only a fresh press docks: a hold that began as winching never turns into docking,
+    // even if the find comes up while the boat lies at a mooring.
     if (event.code === 'KeyE') {
       event.preventDefault();
-      if (!event.repeat && !winching && hud.canDock()) { hud.dock(); return; }
+      if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
@@ -13000,10 +13539,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       world.fire(at.x, at.y);
       return;
     }
+    // Space is the left mouse button: whatever is in hand, at the cursor. With no cursor over the sea it acts ahead of the bow.
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
+    if (hud.radialActive()) { rightDown = false; hud.setRadial(false); }
     const {x, y, angle} = world.state.boat;
-    act(world.state.tool !== 'rod' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
+    act(currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
   window.addEventListener('keyup', event => { held.delete(event.code); if (event.code === 'KeyE') winching = false; });
 

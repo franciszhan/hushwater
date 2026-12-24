@@ -381,6 +381,32 @@
         figure.add(arm);
       }
       for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
+      {
+        const leather = new T.MeshLambertMaterial({ color: '#7a4a2a' }), ink = new T.MeshLambertMaterial({ color: '#1d1a1c' });
+        const brass = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#6a4a08' }), warm = new T.MeshBasicMaterial({ color: '#ffd778' });
+        const add = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; figure.add(m); return m; };
+        // A face under the brim: two eyes and a tuft of dark hair tied behind.
+        for (const z of [-1.05, 1.05]) add(new T.SphereGeometry(.42, 6, 5), ink, 2.55, 17.7, z);
+        add(new T.SphereGeometry(2.7, 10, 8), ink, -.9, 17.9, 0).scale.set(1, .95, 1.04);
+        add(new T.CapsuleGeometry(.7, 4.4, 3, 6), ink, -3.2, 14.6, 0, 0, 0, .35);
+        add(new T.SphereGeometry(.55, 6, 5), red, -3.9, 12.6, 0);
+        // A high collar, cuffs and a pale hem on the coat.
+        add(new T.CylinderGeometry(2.7, 3.1, 1.8, 12, 1, true), reed, 0, 15.2, 0);
+        add(new T.TorusGeometry(4.75, .38, 6, 20), reed, 0, .5, 0, Math.PI / 2);
+        add(new T.CylinderGeometry(.5, .5, 13, 5), reed, 2.5, 7.4, 0, 0, 0, .16);
+        for (let k = 0; k < 3; k++) add(new T.SphereGeometry(.36, 5, 4), brass, 2.7 + k * .34, 11.5 - k * 2.2, 0);
+        // A pack with a bedroll, a net float and a small brass lamp at the belt that is always lit.
+        add(new T.BoxGeometry(3.4, 5.6, 5), leather, -3.9, 10.2, 0);
+        add(new T.CylinderGeometry(1.3, 1.3, 6.2, 8), new T.MeshLambertMaterial({ color: '#9fb8a8' }), -4, 13.8, 0, Math.PI / 2);
+        for (const z of [-2, 2]) add(new T.BoxGeometry(.4, 5.8, .5), ink, -2.2, 10.2, z);
+        add(new T.SphereGeometry(1.1, 8, 6), new T.MeshLambertMaterial({ color: '#e07a3c' }), -5.4, 8.6, 2.6);
+        add(new T.BoxGeometry(1.5, 1.9, 1.5), warm, 2.4, 6.6, 3.3);
+        add(new T.ConeGeometry(1.2, .9, 4), brass, 2.4, 8, 3.3, 0, Math.PI / 4);
+        add(new T.BoxGeometry(2, 2.2, 1.2), leather, .4, 7, -3.9);
+        // A woven band and two tassels on the hat.
+        add(new T.TorusGeometry(6.2, .3, 5, 22), red, 0, 20.6, 0, Math.PI / 2);
+        for (const z of [-9.6, 9.6]) { add(new T.CylinderGeometry(.14, .14, 3.4, 4), red, 0, 17.6, z); add(new T.SphereGeometry(.6, 6, 5), red, 0, 15.8, z); }
+      }
       group.add(figure);
       crew.figure = figure;
       crew.hat = hat;
@@ -983,6 +1009,69 @@
       const flag = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshLambertMaterial({ color: '#d9603f', side: T.DoubleSide }));
       flag.position.set(37, 32, -9);
       dock.add(pole, flag);
+      {
+        // Mosslight Keep: a raft of old hulls and stilts grown into a small fortress. Shipwright's crane, lamp tower,
+        // roofs, awnings, lantern lines. It stands behind the pier, out of the way of the boat.
+        const keep = new T.Group();
+        keep.position.set(-6, 0, -118);
+        keep.scale.setScalar(1.7);
+        const mat = (c, o) => new T.MeshLambertMaterial({ color: c, ...o });
+        const deck = mat('#b98f5c'), timber = mat('#7a5a3c'), wall = mat('#d8cdb4'), tile = mat('#2f8f84'), tile2 = mat('#c8573a'), cloth = mat('#e8b64a', { side: T.DoubleSide });
+        const glow = new T.MeshBasicMaterial({ color: '#ffd778' }), stoneM = aquatic(mat('#8f8a7c'), { rock: true }), mossM = mat('#5f9a4a');
+        const put = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; keep.add(m); return m; };
+        // Three decks on stilts.
+        put(new T.CylinderGeometry(52, 56, 5, 8), deck, 0, 6, 0, 0, .39);
+        put(new T.CylinderGeometry(30, 32, 4, 8), deck, -64, 5, 18, 0, .2);
+        put(new T.CylinderGeometry(24, 26, 4, 6), deck, 62, 5, 10);
+        for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; put(new T.CylinderGeometry(2.4, 2.8, 50, 7), aquatic(mat('#5a4634')), Math.cos(a) * 46, -18, Math.sin(a) * 46); }
+        for (const [x, z] of [[-64, 18], [-82, 30], [-50, 2], [62, 10], [78, 22], [50, -4]]) put(new T.CylinderGeometry(2.2, 2.6, 50, 7), aquatic(mat('#5a4634')), x, -19, z);
+        // A stone footing left from something older, mossed over.
+        put(new T.CylinderGeometry(22, 26, 14, 9), stoneM, 0, 12, -8);
+        put(new T.SphereGeometry(8, 8, 6), mossM, -16, 17, -2).scale.set(1.4, .5, 1);
+        put(new T.SphereGeometry(6, 8, 6), mossM, 14, 18, -18).scale.set(1.3, .5, 1.2);
+        // The lamp tower: three storeys, each smaller, each roofed.
+        let y = 19;
+        for (const [r, h] of [[15, 20], [11.5, 16], [8, 13]]) {
+          put(new T.CylinderGeometry(r, r + 1.5, h, 8), wall, 0, y + h / 2, -8, 0, .39);
+          for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .39; put(new T.BoxGeometry(3.4, 5, .8), glow, Math.cos(a) * (r + .9), y + h * .55, -8 + Math.sin(a) * (r + .9), 0, -a + Math.PI / 2); }
+          y += h;
+          put(new T.ConeGeometry(r + 7, 6, 8), y > 60 ? tile2 : tile, 0, y + 2.5, -8, 0, .39);
+          y += 3.5;
+        }
+        put(new T.SphereGeometry(4.2, 12, 9), glow, 0, y + 6, -8);
+        put(new T.CylinderGeometry(.6, .6, 8, 5), timber, 0, y + 2, -8);
+        // The shipwright's shed and crane on the west deck, with a hull on the slip.
+        put(new T.BoxGeometry(26, 12, 18), wall, -66, 13, 22);
+        put(new T.ConeGeometry(21, 9, 4), tile2, -66, 23.5, 22, 0, Math.PI / 4).scale.set(1, 1, .75);
+        put(new T.BoxGeometry(5, 7, .8), glow, -66, 12, 31.2);
+        put(new T.CylinderGeometry(1.4, 1.8, 44, 6), timber, -44, 29, 4);
+        put(new T.CylinderGeometry(1, 1, 40, 6), timber, -30, 50, 12, 0, .5, 1.25);
+        put(new T.CylinderGeometry(.25, .25, 26, 4), mat('#2a2622'), -15, 43, 20);
+        put(new T.BoxGeometry(5, 4, 5), timber, -15, 29, 20);
+        put(new T.BoxGeometry(22, 4, 8), mat('#a84a2c'), -40, 10, -14, 0, .6, .12);
+        // A market under awnings on the east deck.
+        for (const [x, z, c] of [[56, 2, cloth], [70, 18, mat('#d9603f', { side: T.DoubleSide })], [52, 22, mat('#3f8fa8', { side: T.DoubleSide })]]) {
+          put(new T.BoxGeometry(11, 5, 8), timber, x, 9.5, z);
+          put(new T.ConeGeometry(10, 5, 4), c, x, 18, z, 0, Math.PI / 4);
+          for (const [dx, dz] of [[-5, -4], [5, -4], [-5, 4], [5, 4]]) put(new T.CylinderGeometry(.4, .4, 9, 4), timber, x + dx, 12, z + dz);
+        }
+        // Barrels, crates, coiled rope, a rack of drying fish.
+        for (let k = 0; k < 9; k++) { const a = k * 1.9, d = 30 + (k % 3) * 6; put(k % 2 ? new T.CylinderGeometry(2.6, 2.6, 5.5, 9) : new T.BoxGeometry(5, 4.5, 5), k % 3 ? timber : mat('#a8743e'), Math.cos(a) * d, 11, Math.sin(a) * d * .8 + 6, 0, a); }
+        put(new T.BoxGeometry(20, .8, .8), timber, 28, 20, 30);
+        for (const x of [18, 38]) put(new T.CylinderGeometry(.5, .5, 12, 5), timber, x, 14, 30);
+        for (let k = 0; k < 6; k++) put(new T.ConeGeometry(1.1, 5, 5), mat(k % 2 ? '#e8a23a' : '#c9d4d0'), 20 + k * 3.2, 17, 30, Math.PI);
+        // Lantern lines from the tower to the far decks, and a rail of posts round the main deck.
+        for (const [tx, tz] of [[-66, 22], [62, 10], [20, 44], [-30, 40]]) for (let k = 1; k < 7; k++) {
+          const u = k / 7, sag = Math.sin(u * Math.PI) * 9;
+          put(new T.SphereGeometry(1.5, 7, 5), k % 2 ? glow : new T.MeshBasicMaterial({ color: '#ff8a4a' }), tx * u, 62 - 40 * u - sag, -8 + (tz + 8) * u);
+        }
+        for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; if (Math.sin(a) > .55) continue; put(new T.CylinderGeometry(.7, .7, 6, 5), timber, Math.cos(a) * 50, 11.5, Math.sin(a) * 50); }
+        // Banners.
+        for (const [x, z, c] of [[-22, 30, '#d9603f'], [22, 34, '#e8b64a']]) { put(new T.CylinderGeometry(.6, .6, 26, 5), timber, x, 21, z); put(new T.PlaneGeometry(7, 16), mat(c, { side: T.DoubleSide }), x + 4, 25, z); }
+        // The gangway down to the pier.
+        put(new T.BoxGeometry(12, 1.4, 34), deck, 6, 7.2, 58);
+        dock.add(keep);
+      }
       dock.rotation.y = .25;
       scene.add(dock);
     }
@@ -1306,9 +1395,9 @@
     const paint = new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 } },
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread;
+      fragmentShader: `uniform sampler2D tScene; uniform vec2 uTexel; uniform vec3 uHue; uniform float uAspect, uTime, uDread; uniform vec3 uTint;
         varying vec2 vUv;
         ${noiseGLSL}
         void main() {
@@ -1345,6 +1434,7 @@
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
+          color = pow(color, vec3(1.) / max(uTint, vec3(.5)));
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
@@ -1534,7 +1624,43 @@
       return { x: hit.x, y: hit.z };
     }
 
+    const EMOTES = {
+      spot: ['!', '#ffd24a', '#3a2a08'], hunt: ['!', '#fff3d6', '#3a2a08'], omen: ['?', '#cfd6ff', '#1a2040'], discovery: ['?', '#fff3d6', '#3a2a08'],
+      boss: ['!!', '#ff5a4a', '#fff'], damage: ['\u00d7', '#ff8a7a', '#3a0a08'], wreck: ['\u00d7', '#ff5a4a', '#fff'], catch: ['\u2665', '#ffd6dc', '#c0283a'],
+      befriend: ['\u2665', '#ffd6dc', '#c0283a'], escape: ['\u2026', '#e8ecef', '#39424a'], pickup: ['\u2605', '#ffe9a8', '#8a5a08'], treasure: ['\u2605', '#ffe9a8', '#8a5a08'],
+      levelup: ['\u2605', '#ffd24a', '#5a3a00'], quest: ['\u2605', '#ffd24a', '#5a3a00'], rod: ['\u2605', '#ffd24a', '#5a3a00'], excavate: ['\u2605', '#ffe9a8', '#8a5a08'],
+    };
+    const emoteMaps = new Map();
+    function emoteMap(kind) {
+      if (emoteMaps.has(kind)) return emoteMaps.get(kind);
+      const [glyph, fill, ink] = EMOTES[kind], c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = fill; g.strokeStyle = '#1c2226'; g.lineWidth = 7;
+      g.beginPath(); g.arc(64, 56, 46, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(50, 96); g.lineTo(64, 124); g.lineTo(78, 96); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = fill; g.fillRect(48, 86, 32, 12);
+      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(glyph, 64, glyph === '\u2026' ? 44 : 60);
+      const map = new T.CanvasTexture(c);
+      map.colorSpace = T.SRGBColorSpace;
+      emoteMaps.set(kind, map);
+      return map;
+    }
+    const emote = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false }));
+    emote.renderOrder = 30;
+    emote.visible = false;
+    scene.add(emote);
+    let emoteAt = -9, emoteRank = 0;
+    function react(kind, rank = 1) {
+      if (!EMOTES[kind] || (time - emoteAt < 1.1 && rank < emoteRank)) return;
+      emote.material.map = emoteMap(kind);
+      emote.material.needsUpdate = true;
+      emoteAt = time; emoteRank = rank;
+    }
     function event(e) {
+      if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
+      else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
@@ -1554,6 +1680,60 @@
     }
 
     // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
+    const TINTS = { shelf: [1, 1, 1], reef: [1.16, 1.0, 1.06], kelp: [.84, 1.08, .86], shoal: [1.14, 1.1, .96], mangrove: [1.2, 1.02, .74],
+      current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22] };
+    const adrift = new Map(), eyes = new Map();
+    const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const eyeMaps = new Map();
+    function eyeMap(colour) {
+      if (eyeMaps.has(colour)) return eyeMaps.get(colour);
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.save(); g.translate(128, 64); g.scale(2, 1);
+      const glow = g.createRadialGradient(0, 0, 4, 0, 0, 62);
+      glow.addColorStop(0, '#ffffff'); glow.addColorStop(.25, colour); glow.addColorStop(.7, colour + '55'); glow.addColorStop(1, '#00000000');
+      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 62, 0, TAU); g.fill();
+      g.restore();
+      g.fillStyle = '#050608'; g.beginPath(); g.ellipse(128, 64, 9, 40, 0, 0, TAU); g.fill();
+      const map = new T.CanvasTexture(c);
+      map.colorSpace = T.SRGBColorSpace;
+      eyeMaps.set(colour, map);
+      return map;
+    }
+    function buildFlotsam(kind) {
+      const group = new T.Group(), wood = new T.MeshLambertMaterial({ color: '#a8743e' }), band = new T.MeshLambertMaterial({ color: '#3f3a36' });
+      const add = (mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); mesh.castShadow = true; group.add(mesh); return mesh; };
+      if (kind === 'barrel') {
+        add(new T.Mesh(new T.CylinderGeometry(4.2, 4.2, 9, 12), wood)).rotation.z = Math.PI / 2;
+        for (const x of [-2.6, 2.6]) add(new T.Mesh(new T.CylinderGeometry(4.5, 4.5, .9, 12), band), x).rotation.z = Math.PI / 2;
+      } else if (kind === 'crate') {
+        add(new T.Mesh(new T.BoxGeometry(8, 6, 8), wood));
+        add(new T.Mesh(new T.BoxGeometry(8.4, 1, 8.4), band), 0, 2);
+        add(new T.Mesh(new T.BoxGeometry(3, .5, 3), new T.MeshLambertMaterial({ color: '#d83a2a' })), 0, 3.1);
+      } else if (kind === 'bottle') {
+        const glass = new T.MeshLambertMaterial({ color: '#6fd0a8', emissive: '#1a5a48' });
+        add(new T.Mesh(new T.CylinderGeometry(1.6, 1.6, 6, 10), glass)).rotation.z = 1.2;
+        add(new T.Mesh(new T.CylinderGeometry(.6, .9, 2.6, 8), glass), 3.4, 1.3).rotation.z = 1.2;
+        add(new T.Mesh(new T.CylinderGeometry(.7, .7, .9, 8), wood), 4.8, 1.9).rotation.z = 1.2;
+        add(new T.Mesh(new T.BoxGeometry(2.6, 1.6, .4), new T.MeshLambertMaterial({ color: '#f4ecd0' })), -.4, 0, 0).rotation.z = 1.2;
+      } else {
+        const gold = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#7a5208' });
+        add(new T.Mesh(new T.BoxGeometry(11, 5.5, 7.5), new T.MeshLambertMaterial({ color: '#7a4a2a' })));
+        const lid = add(new T.Mesh(new T.CylinderGeometry(3.75, 3.75, 11, 12, 1, false, 0, Math.PI), new T.MeshLambertMaterial({ color: '#8f5a32' })), 0, 2.7);
+        lid.rotation.set(0, 0, Math.PI / 2); lid.rotation.x = Math.PI / 2;
+        for (const x of [-3.6, 3.6]) add(new T.Mesh(new T.BoxGeometry(1.1, 6, 7.9), gold), x, .2);
+        add(new T.Mesh(new T.BoxGeometry(1.8, 2, .6), gold), 0, 1.2, 3.9);
+      }
+      if (kind === 'chest' || kind === 'bottle') {
+        const glint = new T.Mesh(new T.OctahedronGeometry(1.3), new T.MeshBasicMaterial({ color: '#fff6c8' }));
+        glint.position.set(0, 9, 0);
+        group.add(glint);
+        group.userData.glint = glint;
+      }
+      group.scale.setScalar(kind === 'chest' ? 1.5 : 1.25);
+      return group;
+    }
     function swimDepth(entity, state, floor) {
       const size = entity.size || 16;
       const seed = randomAt((entity.phase || 1) * 3.1, size);
@@ -1564,7 +1744,7 @@
       let up = entity.shown === undefined ? Math.sin(Math.PI * t) ** .8 : clamp(entity.shown, 0, 1) ** .8;
       if (state.line?.targetId === entity.id) up = Math.max(up, state.line.phase === 'towing' || state.line.phase === 'bite' ? 1 : .55);
       if (state.boss?.id === entity.id && state.boss.phase === 'lunge') up = 1;
-      if (entity === state.tow || entity.id === 'tamed') return 3.5 + size * .03 + Math.sin(time * .79) * .8;
+      if (String(entity.id).startsWith('fleet-')) return 3.5 + size * .03 + Math.sin(time * .79) * .8;
       // Where it keeps itself: shell-backs and newts rest on the bottom among the rock, rays skim just above it,
       // jellies hang near the light, and the giants stay far down where the water closes over them.
       const habit = habitOf(entity.species);
@@ -1783,6 +1963,9 @@
 
       // Water events.
       for (const e of pendingEvents) {
+        if (e.type === 'spot') { ripple(e.x, e.y, 70, 1.8, 1); ripple(e.x, e.y, 40, 1.4, 1, .25); }
+        if (e.type === 'hunt') { ripple(e.x, e.y, 46, 1.2, 1); sandPuff(e.x, -3, e.y, 30, 1); }
+        if (e.type === 'pickup') ripple(e.x, e.y, 30, 1.1, .9);
         if (e.type === 'cast' && state.line) {
           castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
@@ -1838,11 +2021,56 @@
         }
       }
 
+      {
+        const age = time - emoteAt, pop = age < 1.9 ? Math.min(1, age / .12) * clamp((1.9 - age) / .3, 0, 1) : 0;
+        emote.visible = pop > 0;
+        if (pop > 0) {
+          const s = 26 * (pop + Math.max(0, .25 - age) * 1.6);
+          emote.scale.set(s, s, 1);
+          emote.position.set(b.x - cos * 23, 46 + Math.sin(age * 9) * Math.max(0, 1 - age) * 3 + age * 3, b.y - sin * 23);
+        }
+        // Each water has its own light. The grade drifts toward the water under the keel.
+        const want = TINTS[state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
+        tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
+        // Things adrift.
+        const live = new Set();
+        for (const item of state.flotsam || []) {
+          live.add(item.id);
+          let thing = adrift.get(item.id);
+          if (!thing) { thing = buildFlotsam(item.kind); scene.add(thing); adrift.set(item.id, thing); }
+          thing.position.set(item.x, swellAt(item.x, item.y) * 2.4 - 1.2, item.y);
+          thing.rotation.set(Math.sin(time * 1.3 + item.phase) * .16, item.angle + time * .05, Math.cos(time * 1.1 + item.phase) * .14);
+          if (thing.userData.glint) thing.userData.glint.scale.setScalar(.6 + Math.max(0, Math.sin(time * 2.4 + item.phase)) ** 6 * 2.2);
+          if (time > (thing.userData.ringAt || 0)) { thing.userData.ringAt = time + 2.6; ripple(item.x, item.y, 16, 1.6, .5); }
+        }
+        for (const [id, thing] of adrift) if (!live.has(id)) { scene.remove(thing); adrift.delete(id); }
+        // What sleeps in the trench is not seen. Its eye is.
+        const watched = new Set();
+        for (const e of state.creatures) {
+          if (!speciesInfo()[e.species]?.boss || !e.asleep || e.visible === false || Math.hypot(e.x - b.x, e.y - b.y) > 760) continue;
+          watched.add(e.id);
+          let eye = eyes.get(e.id);
+          if (!eye) {
+            eye = new T.Mesh(eyeShape, new T.MeshBasicMaterial({ map: eyeMap(e.species === 'custodian' ? '#ff4a2a' : e.species === 'palechoir' ? '#ff2a3a' : '#ffc23a'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+            eye.renderOrder = 4;
+            scene.add(eye);
+            eyes.set(e.id, eye);
+          }
+          // It opens when it lifts toward the light or when it has noticed the boat, and it follows the boat.
+          const open = clamp(Math.max((e.shown || 0) * 2.6 - .1, (e.watch || 0) * 1.2), 0, 1), blink = Math.sin(time * .9 + (e.phase || 0)) > .97 ? .08 : 1;
+          eye.visible = open > .02;
+          eye.material.opacity = open * .95;
+          const look = Math.atan2(b.y - e.y, b.x - e.x), drift = Math.min(18, Math.hypot(b.x - e.x, b.y - e.y) * .06);
+          eye.position.set(e.x + Math.cos(look) * drift, -26 + open * 16, e.y + Math.sin(look) * drift);
+          eye.scale.set(62 + open * 26, 1, (34 + open * 14) * open * blink);
+        }
+        for (const [id, eye] of eyes) if (!watched.has(id)) { scene.remove(eye); eye.material.dispose(); eyes.delete(id); }
+      }
       // Life in the water.
       const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set();
       const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
       const all = [...state.creatures, ...state.schools];
-      if (state.tow) all.push(state.tow);
+      for (const mate of state.escort || []) all.push(mate);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
         if (e.species === 'fort') continue;
@@ -1872,6 +2100,49 @@
               sail.castShadow = pole.castShadow = true;
               craft.add(sail, pole);
             }
+            if (!junk) {
+              const black = new T.MeshLambertMaterial({ color: '#141518', side: T.DoubleSide }), blood = new T.MeshLambertMaterial({ color: '#b32a22', side: T.DoubleSide });
+              const bone = new T.MeshLambertMaterial({ color: '#efe8d4' }), iron = new T.MeshLambertMaterial({ color: '#2a2c30' });
+              const ember = new T.MeshBasicMaterial({ color: '#ff5a2a' });
+              const put = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = true; craft.add(mesh); return mesh; };
+              // A ragged pennant at every masthead and a stripe of red across every sail.
+              for (const x of grand ? [-18, 4, 24] : [4]) {
+                const tall = grand && x === 4 ? 56 : 46;
+                const pennant = new T.BufferGeometry();
+                pennant.setAttribute('position', new T.Float32BufferAttribute([x, tall + 8, 0, x, tall + 1, 0, x - 16, tall + 6, 2, x, tall + 1, 0, x - 9, tall + 2, -1, x - 16, tall + 6, 2], 3));
+                pennant.computeVertexNormals();
+                put(new T.Mesh(pennant, black), 0, 0, 0);
+                const stripe = new T.BufferGeometry(), w = grand ? 17 : 28;
+                stripe.setAttribute('position', new T.Float32BufferAttribute([x - .3, tall * .62, .4, x - .3, tall * .44, .4, x - w * .62, 13 + (tall - 13) * .2, 3.6, x - .3, tall * .62, .4, x - w * .62, 13 + (tall - 13) * .2, 3.6, x - w * .42, 13 + (tall - 13) * .48, 2.6], 3));
+                stripe.computeVertexNormals();
+                put(new T.Mesh(stripe, captain || grand ? bone : blood), 0, 0, 0);
+              }
+              // Round shields hung along the rail, an iron ram at the stem, a tiller lamp burning red.
+              for (let k = 0; k < (grand ? 7 : 4); k++) for (const side of [-1, 1]) {
+                const x = -22 + k * (grand ? 8 : 12);
+                put(new T.Mesh(new T.CylinderGeometry(3, 3, .8, 10), k % 2 ? blood : iron), x, 9.5, side * 10.4, Math.PI / 2);
+                put(new T.Mesh(new T.SphereGeometry(.9, 6, 5), bone), x, 9.5, side * 11);
+              }
+              put(new T.Mesh(new T.ConeGeometry(2.6, 16, 6), iron), 44, 7, 0, 0, 0, -Math.PI / 2);
+              put(new T.Mesh(new T.SphereGeometry(1.8, 8, 6), ember), -36, 17, 0);
+              put(new T.Mesh(new T.CylinderGeometry(.5, .5, 9, 5), iron), -36, 12, 0);
+              // Gun barrels over the side.
+              for (let k = 0; k < (grand ? 3 : 1); k++) for (const side of [-1, 1]) put(new T.Mesh(new T.CylinderGeometry(1.3, 1.6, 9, 8), iron), grand ? -14 + k * 14 : 6, 10.5, side * 9, Math.PI / 2);
+              if (grand || captain) {
+                // A castle on the stern with lit windows, and a skull on the mainsail.
+                const timber = new T.MeshLambertMaterial({ color: grand ? '#2e2624' : '#5a3a30' });
+                put(new T.Mesh(new T.BoxGeometry(18, 9, 17), timber), -28, 12, 0);
+                put(new T.Mesh(new T.BoxGeometry(20, 1.4, 19), iron), -28, 17, 0);
+                for (const z of [-5, 0, 5]) put(new T.Mesh(new T.BoxGeometry(.6, 3, 2.6), ember), -37.2, 12.5, z);
+                for (const z of [-8.7, 8.7]) for (const x of [-32, -25]) put(new T.Mesh(new T.BoxGeometry(2.6, 3, .6), ember), x, 12.5, z);
+                put(new T.Mesh(new T.SphereGeometry(3.4, 10, 8), bone), 4 - 9, 34, 3.2).scale.set(1, 1.1, .3);
+                for (const dx of [-1.3, 1.3]) put(new T.Mesh(new T.SphereGeometry(.9, 6, 5), iron), 4 - 9 + dx, 34.6, 4.2).scale.set(1, 1, .3);
+              }
+              if (grand) {
+                put(new T.Mesh(new T.BoxGeometry(14, 7, 15), new T.MeshLambertMaterial({ color: '#2e2624' })), 24, 11, 0);
+                for (const x of [-30, -8, 14, 30]) put(new T.Mesh(new T.SphereGeometry(1.6, 8, 6), ember), x, 20, 0);
+              }
+            }
             scene.add(craft);
             raiders.set(e.id, craft);
           }
@@ -1889,6 +2160,10 @@
           const schoolFade = clamp(((e.shown ?? 1) - .03) / .3, 0, 1);
           group.visible = schoolFade > .02;
           group.userData.fish.forEach(model => model.fade(schoolFade));
+          if (schoolFade > .7 && time > (group.userData.tellAt || 0) && Math.hypot(e.x - b.x, e.y - b.y) < 520) {
+            group.userData.tellAt = time + 1.6 + randomAt(e.phase || 1, 5) * 1.5;
+            ripple(e.x + (randomAt(time, 3) - .5) * 30, e.y + (randomAt(time, 7) - .5) * 30, 10, 1.1, .6);
+          }
           group.position.set(e.x, -2.5 - depth * .55, e.y);
           // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
           const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
@@ -1912,11 +2187,15 @@
         if (!item) continue;
         seen.add(e.id);
         // Out of sight means out of sight: a sleeping giant is a faint shape, everything else fades in as it rises.
-        const isBoss = Boolean(speciesInfo()[e.species]?.boss), shownNow = e === state.tow ? 1 : e.shown ?? 1;
+        const isBoss = Boolean(speciesInfo()[e.species]?.boss), shownNow = String(e.id).startsWith('fleet-') ? 1 : e.shown ?? 1;
         const fade = isBoss ? clamp(.10 + shownNow * 1.5, 0, 1) : clamp((shownNow - .03) / .3, 0, 1);
         item.group.visible = fade > .02;
         item.mesh.castShadow = fade > .6;
         item.model.fade(fade);
+        if (fade > .7 && !isBoss && time > (item.tellAt || 0) && Math.hypot(e.x - b.x, e.y - b.y) < 520) {
+          item.tellAt = time + 2.2 + randomAt(e.phase || 1, 5) * 2;
+          ripple(e.x, e.y, 9 + e.size * .1, 1.3, .55);
+        }
         const heading = e.angle || 0, long = e.size;
         const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt) : 0;
         let swing = heading - (item.lastAngle ?? heading);
@@ -2045,7 +2324,7 @@
 
     return { ready, resize, draw, point, event, view, touchesIsland,
       yard: on => { yardOn = Boolean(on); },
-      style: mode => { flat = mode === 'flat'; resize(); },
+      style: () => {},
       hover: position => { hover = position; }, scene };
   }
 

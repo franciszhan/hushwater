@@ -357,33 +357,61 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       for (let k = 0; k < 18; k++) { const x = .1 - k * .032; w.tube([[x, .036, 0], [x - .012, .036 + .02 + (k > 6 ? .012 : 0), 0]], t => .009 * (1 - t), flat(P.accent), 3); }
     };
 
-    // An old machine: barrel chest, small flat head with two eyes that do not match, arms down to its knees.
+    // A keeper from the old world: stacked stone blocks under two centuries of moss, weed hanging off it like hair,
+    // two hollow eyes with a light far back in each.
     plans.robot = (w, P, o, rnd) => {
-      const moss = [.2, .36, .16], plate = (t, a) => mix(mix(P.base, P.dark, noise(t * 9, a * 2) * .7), P.light, sm(.7, 1, Math.sin(a + 1)) * .35);
-      const band = (t, a) => mix(plate(t, a), P.dark, sm(.6, .9, Math.sin(t * 40)) * .7);
-      w.tube([[0, -.04, 0], [0, .02, 0], [.01, .12, 0], [.01, .2, 0], [0, .23, 0]], t => .055 + Math.sin(t * Math.PI) * .03, band, 10, 1.6);
-      w.tube([[0, .22, 0], [.005, .26, 0]], () => .022, plate, 6);
-      w.ball([.012, .29, 0], [.05, .036, .062], P.base, 0, 7);
-      w.ball([.052, .292, .026], [.016, .016, .016], [P.accent[0], P.accent[1], P.accent[2]], 2.6, 5);
-      w.ball([.05, .285, -.03], [.009, .009, .009], [.02, .02, .03], 0, 4);
-      w.ball([.07, .13, 0], [.014, .02, .02], [P.accent[0], P.accent[1], P.accent[2]], 1.2, 5);
+      const moss = [.2, .36, .13], mossDark = [.11, .23, .09], stoneA = mix(P.base, [.55, .58, .55], .55), stoneB = mix(P.dark, [.3, .34, .34], .5);
+      const box = (c, h, mossy = 1) => {
+        const corner = (sx, sy, sz) => [c[0] + sx * h[0], c[1] + sy * h[1], c[2] + sz * h[2]];
+        const tint = (p, top) => {
+          const n = noise(p[0] * 31 + p[2] * 17, p[1] * 23), stone = mix(stoneA, stoneB, n);
+          return top ? mix(moss, mossDark, n * .7) : mix(stone, moss, clamp((p[1] - c[1]) / h[1] * .5 + .1 + (n - .5) * .8, 0, 1) * mossy);
+        };
+        const face = (pts, top) => { const ids = pts.map(p => w.v(p, tint(p, top))); w.quad(ids[0], ids[1], ids[2], ids[3]); };
+        face([corner(-1, 1, -1), corner(1, 1, -1), corner(1, 1, 1), corner(-1, 1, 1)], mossy > 0);
+        face([corner(-1, -1, -1), corner(1, -1, -1), corner(1, -1, 1), corner(-1, -1, 1)], false);
+        for (const sx of [-1, 1]) face([corner(sx, -1, -1), corner(sx, 1, -1), corner(sx, 1, 1), corner(sx, -1, 1)], false);
+        for (const sz of [-1, 1]) face([corner(-1, -1, sz), corner(1, -1, sz), corner(1, 1, sz), corner(-1, 1, sz)], false);
+      };
+      const weed = (from, len, r = .008) => w.tube([from, [from[0] + (rnd() - .5) * .02, from[1] - len * .5, from[2] + (rnd() - .5) * .02], [from[0] + (rnd() - .5) * .03, from[1] - len, from[2]]], t => r * (1 - t * .7), t => mix(moss, mossDark, t), 3);
+      // Hips, belly, chest: three blocks that do not quite line up.
+      box([0, -.085, 0], [.085, .045, .13]);
+      box([.008, .01, .006], [.1, .055, .15]);
+      box([-.004, .1, -.004], [.108, .04, .165]);
+      // The head: one great block, wider than it is tall, sitting straight on the shoulders.
+      box([.012, .215, 0], [.125, .078, .135]);
       for (const s of [1, -1]) {
-        const sh = [0, .2, .13 * s], hip = [0, -.03, .055 * s];
-        w.ball(sh, [.04, .035, .04], P.dark, 0, 5);
-        // The arms swing from the shoulder, opposite the legs; each is three plates and a hand of three fingers.
-        w.part(sh, [0, 0, .38], [s > 0 ? 0 : Math.PI, 1, 0, 0], () => {
-          w.tube([sh, [.01, .06, .15 * s], [.03, -.09, .15 * s]], t => .024 - t * .006, band, 6);
-          w.ball([.03, -.1, .15 * s], [.026, .03, .026], P.dark, 0, 5);
-          for (let k = -1; k <= 1; k++) w.tube([[.03, -.11, .15 * s], [.04 + k * .012, -.17, (.15 + k * .012) * s]], t => .008 * (1 - t * .5), plate, 4);
-        });
-        w.part(hip, [0, 0, .34], [s > 0 ? Math.PI : 0, 1, 0, 0], () => {
-          w.tube([hip, [.012, -.14, .06 * s], [0, -.26, .062 * s]], t => .032 - t * .008, band, 6);
-          w.ball([.02, -.275, .062 * s], [.05, .016, .034], P.dark, 0, 5);
-        });
-        w.ball([-.01, .235, .12 * s], [.05, .02, .045], moss, 0, 5);
+        w.ball([.132, .225, .055 * s], [.02, .034, .034], [.02, .03, .03], 0, 6);
+        w.ball([.128, .225, .055 * s], [.01, .012, .012], [P.accent[0], P.accent[1], P.accent[2]], 2.4, 4);
       }
-      w.ball([-.01, .325, 0], [.04, .014, .05], moss, 0, 5);
-      for (let k = 0; k < 6; k++) w.ball([-.04 + rnd() * .06, .0 + rnd() * .2, (rnd() - .5) * .16], [.02, .012, .02], moss, 0, 4);
+      // Moss heaped on the crown and shoulders, with things growing out of it.
+      w.ball([0, .3, 0], [.12, .03, .13], moss, 0, 7);
+      w.ball([-.04, .315, .05], [.06, .03, .06], mossDark, 0, 6);
+      for (let k = 0; k < 7; k++) {
+        const x = (rnd() - .5) * .18, z = (rnd() - .5) * .2, h = .03 + rnd() * .05;
+        w.tube([[x, .31, z], [x + .01, .31 + h, z]], t => .004, () => mossDark, 3);
+        w.ball([x + .012, .315 + h, z], [.014, .006, .009], [.3, .5, .18], 0, 4);
+      }
+      w.ball([.01, .345, -.06], [.012, .012, .012], [.95, .5, .2], 0, 4);
+      // Weed hanging over the brow and off the jaw like a beard.
+      for (let k = 0; k < 12; k++) weed([.128, .29 - rnd() * .03, (rnd() - .5) * .25], .07 + rnd() * .12);
+      for (let k = 0; k < 8; k++) weed([(rnd() - .5) * .2, .14, (rnd() < .5 ? -1 : 1) * .137], .08 + rnd() * .1);
+      for (const s of [1, -1]) {
+        const sh = [0, .13, .215 * s], hip = [0, -.1, .07 * s];
+        box([0, .125, .225 * s], [.075, .06, .062]);
+        w.ball([0, .19, .225 * s], [.07, .022, .06], moss, 0, 6);
+        // Arms of two blocks each, hanging past the knees, swinging from the shoulder against the legs.
+        w.part(sh, [0, 0, .3], [s > 0 ? 0 : Math.PI, 1, 0, 0], () => {
+          box([.004, .005, .232 * s], [.055, .062, .052]);
+          box([.012, -.135, .236 * s], [.062, .075, .058]);
+          for (let k = 0; k < 4; k++) weed([(rnd() - .5) * .1, .06, (.232 + (rnd() - .5) * .08) * s], .06 + rnd() * .1);
+        });
+        w.part(hip, [0, 0, .3], [s > 0 ? Math.PI : 0, 1, 0, 0], () => {
+          box([0, -.165, .075 * s], [.062, .04, .058]);
+          box([.01, -.245, .078 * s], [.075, .04, .066], .5);
+        });
+      }
+      for (let k = 0; k < 9; k++) w.ball([(rnd() - .5) * .2, -.1 + rnd() * .2, (rnd() < .5 ? -1 : 1) * (.15 + rnd() * .02)], [.03, .014, .012], k % 2 ? moss : mossDark, 0, 4);
     };
 
     plans.jelly = (w, P, o, rnd) => {
@@ -665,7 +693,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow; uniform float uFade;')
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
-            .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x + uGlow.y);\n#include <tonemapping_fragment>');
+            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = gl_FragColor.rgb * 1.1 + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
         },
       };
     }
