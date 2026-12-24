@@ -2318,14 +2318,33 @@
       tryBoat = held; dressBoat(state);
       return shot.toDataURL('image/png');
     }
+    // An animal is photographed the way the game shows it: from above and a little to the side, mid-stroke.
+    function shootAnimal(id) {
+      if (globalThis.HushBosses?.has(id)) return portrait(id);
+      const body = bodyOf({ species: id, phase: 1.3, id: 'shot-' + id });
+      if (!body) return null;
+      const g = body.group, keep = g.parent;
+      g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(60);
+      body.fade?.(1);
+      body.update(.016, { pace: 34, turn: .5, size: 60, time: 2.1 });
+      body.update(.016, { pace: 34, turn: .5, size: 60, time: 2.12 });
+      shotStage.add(g);
+      const eye = new T.PerspectiveCamera(22, 320 / 220, 1, 4000);
+      frameOn(g, eye, new T.Vector3(.5, 1.05, .95), .78);
+      const shot = snapshot(shotStage, eye, 320, 220);
+      shotStage.remove(g); if (keep) keep.add(g);
+      body.dispose?.();
+      return shot.toDataURL('image/png');
+    }
+    let shotAt = 0;
     function developShot(state) {
       const key = shotQueue.shift();
       if (!key || shots.has(key)) return;
       let url = null;
-      try { const [kind, id] = key.split(':'); if (kind === 'boat' && globalThis.HushBoats?.byId[id]) url = shootBoat(id, state); }
+      try { const [kind, id] = key.split(':'); if (kind === 'boat' && globalThis.HushBoats?.byId[id]) url = shootBoat(id, state); else if (kind === 'animal') url = shootAnimal(id); }
       catch (error) { console.warn('shot', key, error); }
       shots.set(key, url);
-      if (url && typeof document !== 'undefined') document.querySelectorAll('[data-shot="' + key + '"]').forEach(node => { node.style.background = 'url(' + url + ') center / contain no-repeat'; node.dataset.on = '1'; });
+      if (url && typeof document !== 'undefined') document.querySelectorAll('[data-shot="' + key + '"]').forEach(node => { if (node.tagName === 'IMG') node.src = url; else { node.style.background = 'url(' + url + ') center / contain no-repeat'; node.dataset.on = '1'; } });
     }
     globalThis.HushShot = (key) => { if (shots.has(key)) return shots.get(key); if (!shotQueue.includes(key)) shotQueue.push(key); return null; };
     globalThis.HushTryBoat = (id) => { tryBoat = id || null; };
@@ -2554,7 +2573,7 @@
       skiff.group.rotation.order = 'YXZ';
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
-      if (shotQueue.length && yardOn && yardView > .9) developShot(state);
+      if (shotQueue.length && (shotQueue[0].startsWith('animal:') ? time > shotAt : yardOn && yardView > .9)) { shotAt = time + .12; developShot(state); }
       dressBoat(state);
       {
         const crew = skiff.crew, wear = state.look || {};

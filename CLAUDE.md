@@ -248,6 +248,26 @@ git push -u origin 3d-rebuild
 - Reef scenery is a planted coral garden (`coralKit` in `scenery3d.js`: staghorn, table, fan, pillar, brain), one colour family
   per stretch of reef, each stand one big growth, a few middling, many small.
 
+- `src/ships3d.js` (`HushShips.build(T, kind, seed, { material })`): `raider` (longboat with outrigger), `corsair` (war junk), `flagship` (the black
+  anglerfish ship) and `fort` (sea fort on rock stacks). Four draw calls each; the ship rocks itself, so the renderer sets only position and
+  `rotation.y`, then `update(dt, { time, speed, turn, hp, firing, sinking, alert, wind })`. Pirates in the swimmer loop and forts in
+  `scenery3d.js` use it; `firing` is inferred from fresh entries in `state.shots` near the ship.
+- Lab kinds `ray`, `shark`, `whale` (block `// >>> big kinds` in `creaturelab.js`; per-species genes in the `BIG` table of `creatures3d.js`): one mesh,
+  one canvas skin, vertices moved on the CPU. `CreatureStudio.html` has the three kinds.
+- Shop pictures are photographs of the real models (`HushShot(key)` in `render3d.js`: returns a data URL or null and queues the shot; when it is
+  developed every element with `data-shot="key"` is filled in). Keys: `boat:<id>` (the live skiff is dressed as that hull and shot; only while
+  docked) and `animal:<species>` (used by `picture()` in `hud.js` for every species whose poster is a drawn PNG; the painted webp posters stay).
+  `HushTryBoat(id)` stands another hull at the dock while its tile is picked in the shipwright (`stage.js` reads the pressed tile each frame).
+- The trader is a wading tortoise (`buildEatery`: shell with scutes, four stepping legs, neck, blinking head, a lantern hung before its nose;
+  `userData.walk(dt, time, speed, step)`), drawn at `size / 150`, not riding the swell.
+- Birds (`scenery3d.js`): eight kinds (`BIRDS`), picked by water (`skyOf`), in formations vee, echelon, line and loose; gulls, albatrosses and petrels
+  curl round. A pelican, crane or albatross flock sometimes carries a parcel and drops it near the boat, calling `world.interact('gift', 'x,y')`.
+  `?verify&birds=pelican!` sends that kind over and over (`!` = carrier).
+- Gun tiers have their own shot (`GUNS` in `scenery3d.js`: head and tail colour, length, width, trail reach, flash colour).
+- `stage.js` also holds the level-up banner (`HushStage.rise(level)`, shown when `state.level` goes up) and the first-voyage key hints
+  (`#hud-coach`: sail, cast, field book, tools; progress in localStorage `hushwater-coach`).
+- The home pointer (anchor on the overlay canvas) rides an inner oval and carries a chevron; lair moods tint through `uMood` (never `uTint`).
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

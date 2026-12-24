@@ -54,6 +54,29 @@
       #spoils .open .prize{opacity:1}#spoils .prize b{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:.3em}
       #spoils .lid{transform-origin:50% 46%;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}#spoils .open .lid{transform:translateY(-16px) rotate(-14deg)}
       #spoils .glow{opacity:0;transition:opacity .5s}#spoils .open .glow{opacity:1}`;
+    style.textContent += `
+      #hud-rise{position:fixed;left:50%;top:21vh;transform:translateX(-50%);z-index:7;pointer-events:none;opacity:0;font-family:Georgia,'Times New Roman',serif;color:#fbf3dc;text-align:center;min-width:420px}
+      #hud-rise.on{animation:riseshow 3.4s ease both}
+      #hud-rise svg{position:absolute;left:50%;top:50%;width:560px;height:150px;transform:translate(-50%,-50%);z-index:-1;overflow:visible}
+      #hud-rise.on svg path{animation:risewipe .55s cubic-bezier(.2,.7,.2,1) both}
+      #hud-rise .k{font-size:13px;letter-spacing:.62em;text-indent:.62em;text-transform:uppercase;opacity:.9}
+      #hud-rise .n{font-size:86px;line-height:.95;font-weight:700;text-shadow:0 3px 0 rgba(40,8,4,.55),0 0 28px rgba(255,220,150,.35)}
+      #hud-rise .w{margin-top:6px;font-size:15px;letter-spacing:.08em;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+      #hud-rise .w span{padding:3px 12px;border-radius:14px;background:rgba(12,24,28,.55);border:1px solid rgba(244,220,150,.45)}
+      #hud-rise.on .n{animation:risepop .7s cubic-bezier(.2,1.5,.4,1) .12s both}
+      #hud-rise.on .w{animation:risefade .5s ease .5s both}
+      @keyframes riseshow{0%{opacity:0}6%{opacity:1}82%{opacity:1}100%{opacity:0}}
+      @keyframes risewipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+      @keyframes risepop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+      @keyframes risefade{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+      #hud-coach{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border-radius:26px;background:rgba(10,22,26,.5);backdrop-filter:blur(3px);border:1px dashed rgba(244,220,150,.5);color:#f6ecd2;font:600 13px/1 Georgia,serif;letter-spacing:.06em;transition:opacity .5s,transform .5s}
+      #hud-coach.off{opacity:0;transform:translateX(-50%) translateY(10px)}
+      #hud-coach kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:6px;border:1px solid rgba(244,236,212,.75);border-bottom-width:3px;font:700 12px/1 system-ui,sans-serif;color:#fff7de;background:rgba(244,236,212,.08);animation:coachkey 1.6s ease-in-out infinite}
+      #hud-coach kbd:nth-of-type(2){animation-delay:.2s}#hud-coach kbd:nth-of-type(3){animation-delay:.4s}#hud-coach kbd:nth-of-type(4){animation-delay:.6s}
+      #hud-coach .keys{display:flex;gap:4px}#hud-coach kbd{box-sizing:border-box;margin:0;position:static;flex:none}#hud-coach>span:last-child{white-space:nowrap}
+      #hud-coach svg{width:26px;height:26px}
+      @keyframes coachkey{0%,60%,100%{transform:none;background:rgba(244,236,212,.08)}25%{transform:translateY(2px);background:rgba(244,212,112,.5)}}
+    `;
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = 'stage';
@@ -122,15 +145,62 @@
     if (key === trackKey) return;
     trackKey = key;
     track.innerHTML = quests.map(q => {
-      const need = Math.max(1, q.need | 0), got = Math.min(need, q.have | 0), art = q.species && globalThis.HushAssets?.[q.species];
+      const need = Math.max(1, q.need | 0), got = Math.min(need, q.have | 0), poster = q.species && globalThis.HushAssets?.[q.species];
+      const art = poster && poster.startsWith('data:image/png') ? (globalThis.HushShot?.('animal:' + q.species) || poster) : poster;
       const bump = haves.has(q.id) && haves.get(q.id) !== got;
       haves.set(q.id, got);
       const pips = need <= 8 ? '<span class="pips">' + Array.from({ length: need }, (_, i) => '<i class="' + (i < got ? 'on' : '') + '"></i>').join('') + '</span>' : '<span>' + got + ' / ' + need + '</span>';
-      return '<div class="row' + (bump ? ' bump' : '') + (got >= need ? ' done' : '') + '">' + pips + '<span class="pic">' + (art ? '<img src="' + art + '" alt="">' : GLYPH[q.kind] || GLYPH.net) + '</span></div>';
+      return '<div class="row' + (bump ? ' bump' : '') + (got >= need ? ' done' : '') + '">' + pips + '<span class="pic">' + (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : GLYPH[q.kind] || GLYPH.net) + '</span></div>';
     }).join('');
   }
 
+  // A level gained is an occasion: a fat red brush stroke, the number, and what it opened.
+  let rise = null, lastLevel = null;
+  function celebrate(level) {
+    if (!rise) { rise = document.createElement('div'); rise.id = 'hud-rise'; document.body.appendChild(rise); }
+    const W = globalThis.HushWorld || {}, opened = [];
+    const hull = (globalThis.HushBoats?.list || []).find(boat => boat.level === level);
+    if (hull) opened.push('Hull · ' + hull.name);
+    if (level === (W.NET_LEVEL ?? 3)) opened.push('Net');
+    if (level === (W.HARPOON_LEVEL ?? 5)) opened.push('Harpoon');
+    const gun = (W.weapon || []).findIndex(tier => tier.level === level);
+    if (gun > 0) opened.push('Gun · ' + (W.weapon[gun].name || 'tier ' + (gun + 1)));
+    rise.innerHTML = '<svg viewBox="0 0 560 150"><path d="M18 78 C60 40 150 30 250 34 C350 30 470 36 540 62 C552 70 548 86 534 96 C470 122 330 126 230 120 C140 124 60 118 22 100 C8 94 8 86 18 78 Z M40 52 l-22 10 M530 108 l20 6 M70 128 l-30 4" fill="#b8301f" stroke="#b8301f" stroke-width="5" stroke-linejoin="round" opacity=".9"/><path d="M60 60 C160 46 380 44 500 66" fill="none" stroke="#e2573f" stroke-width="7" stroke-linecap="round" opacity=".5"/></svg>' +
+      '<div class="k">Level</div><div class="n">' + level + '</div>' + (opened.length ? '<div class="w">' + opened.map(text => '<span>' + text + '</span>').join('') + '</div>' : '');
+    rise.classList.remove('on'); void rise.offsetWidth; rise.classList.add('on');
+  }
+
+  // The first voyage: one small picture at a time of the next thing to try, gone for good once it has been done.
+  let coach = null, coachStep = -1, sailed = 0, lastAt = null;
+  const MOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v7M7 10h10"/><path d="M7.5 9V8a4.5 4.500 0 0 1 4.500-4.500V9Z" fill="#f4d470" stroke="none"/></svg>';
+  const STEPS = [
+    ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'Sail'],
+    [MOUSE, 'Cast on a ring in the water'],
+    ['<kbd>Tab</kbd>', 'Field book'],
+    ['<kbd>1</kbd><kbd>4</kbd>', 'Rod and gun'],
+  ];
+  function teach(world, hud) {
+    const state = world.state;
+    if (coachStep < 0) { let saved = 0; try { saved = Number(localStorage.getItem('hushwater-coach')) || 0; } catch (error) { saved = 0; } coachStep = state.level > 1 || (state.catches | 0) >= 3 ? STEPS.length : saved; }
+    if (coachStep >= STEPS.length) { if (coach) coach.classList.add('off'); return; }
+    const b = state.boat;
+    if (lastAt) sailed += Math.min(40, Math.hypot(b.x - lastAt[0], b.y - lastAt[1]));
+    lastAt = [b.x, b.y];
+    const done = [sailed > 260, Boolean(state.line) || (state.catches | 0) > 0, Boolean(hud?.isPaused?.()), state.tool && state.tool !== 'rod'][coachStep];
+    if (done) { coachStep++; try { localStorage.setItem('hushwater-coach', String(coachStep)); } catch (error) { /* private mode */ } if (coach) coach.dataset.step = ''; }
+    if (!coach) { coach = document.createElement('div'); coach.id = 'hud-coach'; coach.className = 'off'; document.body.appendChild(coach); }
+    const busy = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.boss?.active || root?.classList.contains('on') || (coachStep === 2 && (state.catches | 0) < 1);
+    if (coachStep < STEPS.length && coach.dataset.step !== String(coachStep)) { coach.dataset.step = String(coachStep); coach.innerHTML = STEPS[coachStep][0] + '<span>' + STEPS[coachStep][1] + '</span>'; }
+    coach.classList.toggle('off', Boolean(busy) || coachStep >= STEPS.length);
+  }
+
   function update(world, hud, dt) {
+    if (world?.state) {
+      const level = world.state.level | 0;
+      if (lastLevel !== null && level > lastLevel && !hud?.isDocked?.()) celebrate(level);
+      lastLevel = level;
+      teach(world, hud);
+    }
     // The hull picked in the shipwright's list stands at the dock while it is looked at.
     if (globalThis.HushTryBoat) { const pick = (document.querySelector('#hush-hud.hud-docked') && document.querySelector('#hud-yard-main .hud-tile[aria-pressed="true"]')?.dataset.hudId) || ''; globalThis.HushTryBoat(pick.startsWith('boat:') ? pick.slice(5) : null); }
     mount();
@@ -167,5 +237,5 @@
     drawTrack(world, hud);
   }
 
-  globalThis.HushStage = { update, show, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
+  globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
 })();

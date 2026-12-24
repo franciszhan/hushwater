@@ -148,6 +148,11 @@
     const artOf = (id) => typeof art === "function" ? art(id) : art?.[id];
     function picture(id, lazy = false) {
       const source = artOf(id);
+      // Animals that only have a drawn poster are photographed from their real bodies instead; the poster stands in until the picture is taken.
+      if (source && source.startsWith("data:image/png") && globalThis.HushShot && catalog().species?.[id]) {
+        const shot = globalThis.HushShot("animal:" + id);
+        return '<img src="' + attr(shot || source) + '" data-shot="animal:' + attr(id) + '" alt="" draggable="false"' + (lazy ? ' loading="lazy" decoding="async"' : '') + '>';
+      }
       return source ? '<img src="' + attr(source) + '" alt="" draggable="false"' + (lazy ? ' loading="lazy" decoding="async"' : '') + '>' : icons("fish");
     }
     const matName = (id) => id === "credits" || id === "crowns" ? "Crowns" : id === "xp" ? "Experience" : fieldName(catalog().materials[id], id);
