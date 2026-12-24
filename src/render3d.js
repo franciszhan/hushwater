@@ -1729,8 +1729,88 @@
         const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
         m.position.set(x, y, z); m.castShadow = true; g.add(m);
       };
-      const beast = menagerie.make({ species: 'greendrifter', phase: 1.3 }, lifeOf('greendrifter'));
-      beast.group.scale.setScalar(104); beast.group.position.set(5, -3.2, 0); g.add(beast.group); g.userData.beast = beast;
+      // The beast itself: an old tortoise that wades the sea floor, slow as a tide, head high, a lantern hung before its nose.
+      {
+        const hide = (c) => aquatic(new T.MeshLambertMaterial({ color: c, flatShading: true }));
+        const skin = hide('#7f8c58'), fold = hide('#58653c'), horn = hide('#ece2c0'), ink = new T.MeshBasicMaterial({ color: '#14140f' }), amber = new T.MeshBasicMaterial({ color: '#f2b53a' });
+        const base = new T.IcosahedronGeometry(1, 4).toNonIndexed(), p = base.attributes.position, pos = [], col = [], cells = [];
+        for (let k = 0; k < 5; k++) cells.push([-.72 + k * .36, .95, 0]);
+        for (let k = 0; k < 4; k++) for (const side of [-1, 1]) cells.push([-.54 + k * .36, .6, side * .62]);
+        for (let k = 0; k < 14; k++) { const a = k / 14 * turn; cells.push([Math.cos(a) * .97, .1, Math.sin(a) * .97]); }
+        for (const q of cells) { const l = Math.hypot(q[0], q[1], q[2]); q[0] /= l; q[1] /= l; q[2] /= l; }
+        const pale = new T.Color('#c2b86a'), mid = new T.Color('#6f8140'), seam = new T.Color('#2f3d1d'), moss = new T.Color('#4f9a4a'), c = new T.Color();
+        for (let i = 0; i < p.count; i += 3) {
+          const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+          if (cy < -.34) continue;
+          let d1 = 9, d2 = 9;
+          for (const q of cells) { const d = Math.hypot(cx - q[0], cy - q[1], cz - q[2]); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+          const lip = d2 - d1 < .05, bump = lip ? .985 : 1 + clamp(.2 - d1, 0, .2) * .28;
+          if (lip) c.copy(seam); else { c.copy(mid).lerp(pale, clamp(1 - d1 * 4.2, 0, 1)); if (randomAt(i, 4.7) > .86 && cy < .5) c.lerp(moss, .7); }
+          for (let q = 0; q < 3; q++) { pos.push(p.getX(i + q) * bump, p.getY(i + q) * bump, p.getZ(i + q) * bump); col.push(c.r, c.g, c.b); }
+        }
+        const dome = new T.BufferGeometry();
+        dome.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); dome.setAttribute('color', new T.Float32BufferAttribute(col, 3)); dome.computeVertexNormals();
+        const shell = new T.Mesh(dome, aquatic(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+        shell.scale.set(39, 17, 32); shell.position.y = -8.4; shell.castShadow = true; g.add(shell);
+        const lip = new T.Mesh(new T.TorusGeometry(1, .09, 5, 22), fold);
+        lip.rotation.x = Math.PI / 2; lip.scale.set(38.5, 31.5, 26); lip.position.y = -11.5; g.add(lip);
+        const legs = [];
+        for (const [lx, lz] of [[24, 19], [24, -19], [-24, 19], [-24, -19]]) {
+          const leg = new T.Group(); leg.position.set(lx, -9, lz);
+          const shank = new T.Mesh(new T.CylinderGeometry(6.6, 7.8, 30, 7), skin); shank.position.y = -15;
+          const knee = new T.Mesh(new T.CylinderGeometry(7.4, 7, 5, 7), fold); knee.position.y = -6;
+          const foot = new T.Mesh(new T.CylinderGeometry(8.6, 9.6, 4.6, 7), fold); foot.position.y = -31;
+          leg.add(shank, knee, foot);
+          for (let k = -1; k <= 1; k++) { const claw = new T.Mesh(new T.ConeGeometry(1.6, 5, 4), horn); claw.rotation.z = -Math.PI / 2; claw.position.set(9.4, -32, k * 4.6); leg.add(claw); }
+          leg.children.forEach(m => { m.castShadow = true; });
+          leg.userData.home = -9; g.add(leg); legs.push(leg);
+        }
+        const neck = new T.Group(); neck.position.set(33, -4, 0);
+        for (let k = 0; k < 4; k++) { const ring = new T.Mesh(new T.CylinderGeometry(6.2 - k * .5, 7 - k * .5, 7.4, 8), k % 2 ? fold : skin); ring.position.set(k * 4.6, k * 4.4, 0); ring.rotation.z = -.82; ring.castShadow = true; neck.add(ring); }
+        const head = new T.Group(); head.position.set(19, 18.5, 0);
+        const skull = new T.Mesh(new T.IcosahedronGeometry(1, 1), skin); skull.scale.set(9.2, 6.2, 7.2); skull.castShadow = true;
+        const beak = new T.Mesh(new T.ConeGeometry(4.6, 8, 5), fold); beak.rotation.z = -Math.PI / 2 - .25; beak.position.set(9.4, -1.4, 0);
+        const jaw = new T.Mesh(new T.BoxGeometry(9, 1.6, 8), fold); jaw.position.set(4, -4.6, 0);
+        head.add(skull, beak, jaw);
+        const lids = [];
+        for (const side of [-1, 1]) {
+          const eye = new T.Mesh(new T.SphereGeometry(1.9, 8, 6), amber); eye.position.set(3.4, 1.9, side * 6.1);
+          const pupil = new T.Mesh(new T.SphereGeometry(1, 6, 5), ink); pupil.position.set(3.9, 1.9, side * 7.3);
+          const lid = new T.Mesh(new T.SphereGeometry(2.3, 8, 5, 0, turn, 0, Math.PI * .5), fold); lid.position.set(3.4, 2.1, side * 6.1); lid.rotation.x = side * .5;
+          const brow = new T.Mesh(new T.BoxGeometry(6, 1.3, 2.2), fold); brow.position.set(3.2, 4.2, side * 5.4); brow.rotation.y = side * .2;
+          head.add(eye, pupil, lid, brow); lids.push(lid);
+        }
+        // A rod lashed to its crown, and the lantern it has followed for a hundred years.
+        const rodPole = new T.Mesh(new T.CylinderGeometry(.5, .7, 26, 5), new T.MeshLambertMaterial({ color: '#5b3a25' })); rodPole.rotation.z = -1.25; rodPole.position.set(10, 9.4, 0);
+        const lamp = new T.Group(); lamp.position.set(22, 13, 0);
+        const cord = new T.Mesh(new T.CylinderGeometry(.18, .18, 6, 4), new T.MeshLambertMaterial({ color: '#3a2c20' })); cord.position.y = -3;
+        const lampBody = new T.Mesh(new T.BoxGeometry(3.4, 4.4, 3.4), new T.MeshBasicMaterial({ color: '#ffd98a' })); lampBody.position.y = -8;
+        const lampRoof = new T.Mesh(new T.ConeGeometry(3.3, 2.2, 4), new T.MeshLambertMaterial({ color: '#c8452f' })); lampRoof.position.y = -5; lampRoof.rotation.y = Math.PI / 4;
+        lamp.add(cord, lampBody, lampRoof);
+        const strap = new T.Mesh(new T.TorusGeometry(6.6, .7, 5, 14), new T.MeshLambertMaterial({ color: '#c8452f' })); strap.rotation.y = Math.PI / 2; strap.position.set(-1, 0, 0); strap.scale.set(1, .95, 1);
+        head.add(rodPole, lamp, strap); neck.add(head); g.add(neck);
+        const tail = new T.Mesh(new T.ConeGeometry(4.4, 15, 6), skin); tail.rotation.z = Math.PI / 2 + .2; tail.position.set(-42, -9, 0); g.add(tail);
+        let stride = 0, gait = 0, blinkAt = 3;
+        g.userData.walk = (dt, time, speed, step) => {
+          stride += (clamp(speed / 12, 0, 1) - stride) * Math.min(1, dt * 1.5);
+          const before = gait; gait += dt * (.55 + stride * .75) * (stride > .04 ? 1 : 0);
+          legs.forEach((leg, i) => {
+            const ph = gait + (i === 0 || i === 3 ? 0 : Math.PI);
+            leg.rotation.z = Math.sin(ph) * .2 * stride;
+            leg.position.y = leg.userData.home + Math.max(0, Math.cos(ph)) * 4.4 * stride;
+            if (step && stride > .2 && Math.floor((ph + Math.PI / 2) / turn) > Math.floor((ph - (gait - before) + Math.PI / 2) / turn)) step(leg.position.x, leg.position.z);
+          });
+          neck.rotation.z = Math.sin(time * .45) * .045 + Math.sin(gait * 2) * .035 * stride;
+          head.rotation.y = Math.sin(time * .23) * .22;
+          head.rotation.z = Math.sin(time * .6 + 1) * .05;
+          lamp.rotation.z = Math.sin(time * 1.3) * .22 + Math.sin(gait * 2 + 1) * .2 * stride; lamp.rotation.x = Math.sin(time * 1.7) * .12;
+          tail.rotation.y = Math.sin(time * .7) * .25;
+          if (time > blinkAt) blinkAt = time + 2.5 + randomAt(time, 3) * 5;
+          const shut = clamp(1 - Math.abs(blinkAt - time - .12) / .12, 0, 1);
+          lids.forEach((lid, i) => { lid.rotation.z = -.9 + shut * .9; });
+          return Math.sin(gait) * .016 * stride;
+        };
+      }
       const wood = lam('#b9793f'), dark = lam('#5b3a25'), cream = lam('#f1e2bd'), red = lam('#c8452f'), teal = lam('#2f8f8a'), gold = lam('#e8b23a'), glow = lit('#ffd98a'), ember = lit('#ff8a3a');
       // The deck, on posts driven into the shell.
       put(new T.CylinderGeometry(25, 23, 1.6, 20), wood, 0, 8, 0);
@@ -2896,6 +2976,18 @@
             }
             scene.add(craft);
             raiders.set(e.id, craft);
+          }
+          if (craft.userData.walk) {
+            // The tea house walks: it does not ride the swell, it sways with each slow step and leaves rings where its feet come down.
+            const S = e.size / 150, was = craft.userData.at || [e.x, e.y], ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
+            const pace = dt > 0 ? Math.min(60, Math.hypot(e.x - was[0], e.y - was[1]) / dt) : 0;
+            craft.userData.at = [e.x, e.y];
+            craft.scale.setScalar(S);
+            craft.rotation.order = 'YXZ';
+            craft.position.set(e.x, 3.4 * S, e.y);
+            const roll = craft.userData.walk(dt, time, pace, (lx, lz) => ripple(e.x + (ca * lx - sa * lz) * S, e.y + (sa * lx + ca * lz) * S, 30 * S, 1.8, .7));
+            craft.rotation.set(roll, -(e.angle || 0), Math.sin(time * .5 + (e.phase || 0)) * .008);
+            continue;
           }
           craft.scale.setScalar(e.size / 77);
           craft.rotation.order = 'YXZ';

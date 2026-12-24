@@ -9151,67 +9151,133 @@ three/build/three.module.js:
       }
     }
 
-    // ---- birds: a skein of white cranes crossing over the water ----------------------------------------------------
+    // ---- birds: never the same sky twice. Eight kinds, each with its own build, beat, height and way of flying together.
     const white = new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#6f7772', side: T.DoubleSide });
     const ink = new T.MeshLambertMaterial({ color: '#15191c', side: T.DoubleSide });
+    const billPaint = new T.MeshLambertMaterial({ color: '#d9b04a' });
     const wingShape = new T.BufferGeometry();
     wingShape.setAttribute('position', new T.Float32BufferAttribute([2.6, 0, 0, -3.2, 0, 0, -1.6, 0, 11, 2.6, 0, 0, -1.6, 0, 11, 1.4, 0, 12], 3));
     wingShape.computeVertexNormals();
     const tipShape = new T.BufferGeometry();
     tipShape.setAttribute('position', new T.Float32BufferAttribute([-1.6, .05, 11, 1.4, .05, 12, -1.2, .05, 17.5, -1.6, .05, 11, -4.2, .05, 13.5, -1.2, .05, 17.5], 3));
     tipShape.computeVertexNormals();
+    const BIRDS = {
+      crane: { body: '#ffffff', glow: '#6f7772', tip: '#15191c', bill: '#d9b04a', long: 13, neck: 9, legs: 9, span: 1, beat: 4.1, swing: .62, speed: 96, high: 62, n: [5, 11], forms: ['vee', 'echelon'], glide: 0 },
+      goose: { body: '#9a8f7a', glow: '#3a352c', tip: '#3a342c', bill: '#e08a2a', long: 10, neck: 6.5, legs: 0, span: .8, beat: 6.2, swing: .7, speed: 118, high: 70, n: [7, 13], forms: ['vee', 'echelon', 'line'], glide: 0 },
+      gull: { body: '#f4f4f0', glow: '#70777a', tip: '#8a9399', bill: '#f0c030', long: 6.5, neck: 2, legs: 0, span: .62, beat: 5.2, swing: .5, speed: 84, high: 46, n: [3, 8], forms: ['loose'], glide: .5, curl: .22 },
+      cormorant: { body: '#22282c', glow: '#0c0f11', tip: '#0c0e10', bill: '#d8a020', long: 8.5, neck: 5.5, legs: 0, span: .66, beat: 7.5, swing: .75, speed: 126, high: 22, n: [2, 6], forms: ['line'], glide: 0 },
+      pelican: { body: '#f3ead6', glow: '#6a6455', tip: '#2a2622', bill: '#f09a3a', long: 12, neck: 4.5, legs: 0, span: 1.15, beat: 2.6, swing: .5, speed: 78, high: 40, n: [1, 5], forms: ['line', 'echelon'], glide: .6, pouch: 1 },
+      albatross: { body: '#fbfbf6', glow: '#72787c', tip: '#2b3036', bill: '#f0c8a0', long: 11, neck: 3, legs: 0, span: 1.6, beat: 1.1, swing: .16, speed: 110, high: 34, n: [1, 2], forms: ['loose'], glide: .95, curl: .16 },
+      petrel: { body: '#3f454e', glow: '#15181c', tip: '#f0f0ea', bill: '#222222', long: 4.2, neck: 1.2, legs: 0, span: .5, beat: 9, swing: .8, speed: 90, high: 14, n: [8, 14], forms: ['loose'], glide: .2, curl: .1 },
+      ibis: { body: '#ea4a34', glow: '#5a140c', tip: '#20120e', bill: '#3a2a22', long: 8.5, neck: 6, legs: 6, span: .72, beat: 5.4, swing: .66, speed: 100, high: 52, n: [5, 11], forms: ['vee', 'line'], glide: 0 },
+    };
+    const skyOf = { reef: ['gull', 'pelican', 'gull', 'ibis', 'crane'], mangrove: ['ibis', 'crane', 'cormorant', 'pelican'], marsh: ['crane', 'goose', 'ibis', 'cormorant'], ice: ['petrel', 'albatross', 'gull', 'goose'],
+      trench: ['albatross', 'petrel', 'gull'], current: ['albatross', 'gull', 'cormorant'], volcano: ['cormorant', 'petrel', 'gull'], canyon: ['gull', 'cormorant', 'pelican'] };
+    const anySky = ['crane', 'goose', 'gull', 'cormorant', 'pelican', 'gull', 'crane'];
     const flock = new T.Group();
     const cranes = [];
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < 14; k++) {
       const bird = new T.Group();
-      const body = new T.Mesh(unit.ball, white);
-      body.scale.set(13, 2.3, 2.7);
-      const neck = new T.Mesh(unit.ball, white);
-      neck.scale.set(9, 1.1, 1.1);
-      neck.position.set(9, .4, 0);
-      const legs = new T.Mesh(unit.ball, ink);
-      legs.scale.set(9, .6, .9);
-      legs.position.set(-9, -.3, 0);
+      const body = new T.Mesh(unit.ball, white), neck = new T.Mesh(unit.ball, white), legs = new T.Mesh(unit.ball, ink);
+      const bill = new T.Mesh(new T.ConeGeometry(1, 1, 5), billPaint); bill.rotation.z = -Math.PI / 2;
       const wings = [1, -1].map(side => {
         const wing = new T.Group();
         const feather = new T.Mesh(wingShape, white), tip = new T.Mesh(tipShape, ink);
         feather.castShadow = tip.castShadow = true;
         wing.add(feather, tip);
-        wing.scale.z = side;
+        wing.userData.side = side;
         bird.add(wing);
         return wing;
       });
       body.castShadow = true;
-      bird.add(body, neck, legs);
-      const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
-      bird.position.set(-row * 26 + (k * 7.3 % 5), (k * 3.7) % 6, side * row * 21);
-      bird.userData = { wings, beat: k * 1.7 };
+      bird.add(body, neck, legs, bill);
+      bird.userData = { wings, body, neck, legs, bill, beat: k * 1.7, lift: 0 };
       cranes.push(bird);
       flock.add(bird);
     }
+    // What a carrier holds in its feet: a parcel tied with red cord.
+    const parcel = new T.Group();
+    { const box = new T.Mesh(unit.box, new T.MeshLambertMaterial({ color: '#c9a35e' })); box.scale.set(5, 4, 5); box.castShadow = true;
+      const cord = new T.Mesh(unit.box, new T.MeshLambertMaterial({ color: '#d8342a' })); cord.scale.set(5.3, 4.3, 1.1);
+      const cord2 = new T.Mesh(unit.box, cord.material); cord2.scale.set(1.1, 4.3, 5.3); parcel.add(box, cord, cord2); }
+    parcel.visible = false; scene.add(parcel);
     flock.visible = false;
     scene.add(flock);
-    let flight = null, nextFlight = 9;
-    function keepBirds(time, dt, ax, az) {
-      if (!flight && time > nextFlight) {
-        const heading = (Math.sin(time * 12.9898) * 43758.5453 % 1 + 1) % 1 * TAU;
-        const aside = ((Math.sin(time * 78.233) * 12543.21 % 1 + 1) % 1 - .5) * 260;
-        flight = { heading, x: ax - Math.cos(heading) * 820 - Math.sin(heading) * aside, z: az - 60 - Math.sin(heading) * 820 + Math.cos(heading) * aside, gone: 0, high: 62 + Math.abs(aside) * .1 };
-        flock.visible = true;
+    let flight = null, nextFlight = 9, gift = null;
+    // ?verify&birds=pelican! sends that kind over again and again (the ! makes the lead bird a carrier).
+    const FORCE_BIRD = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('birds')) || '';
+    const hashAt = (v) => ((Math.sin(v * 12.9898) * 43758.5453) % 1 + 1) % 1;
+    function launch(time, ax, az, world) {
+      let water = ''; try { water = world?.biomeAt ? world.biomeAt(ax, az) : ''; } catch (error) { water = ''; }
+      const forced = FORCE_BIRD.replace('!', ''), list = skyOf[water] || anySky, kind = BIRDS[forced] ? forced : list[Math.floor(hashAt(time * 1.31) * list.length)], B = BIRDS[kind];
+      const n = B.n[0] + Math.floor(hashAt(time * 2.7) * (B.n[1] - B.n[0] + 1)), form = B.forms[Math.floor(hashAt(time * 3.9) * B.forms.length)];
+      const heading = hashAt(time) * TAU, aside = (hashAt(time * 6.01) - .5) * (FORCE_BIRD ? 60 : 300), gap = B.long * 2.15;
+      white.color.set(B.body); white.emissive.set(B.glow); ink.color.set(B.tip); billPaint.color.set(B.bill);
+      cranes.forEach((bird, k) => {
+        bird.visible = k < n;
+        if (k >= n) return;
+        const u = bird.userData, big = .86 + hashAt(k * 7.7 + time) * .3;
+        u.body.scale.set(B.long, B.long * .19, B.long * .22);
+        u.neck.scale.set(Math.max(.1, B.neck), 1.05, 1.05); u.neck.position.set(B.long * .5 + B.neck * .45, .4, 0);
+        u.legs.visible = B.legs > 0; u.legs.scale.set(Math.max(.1, B.legs), .6, .9); u.legs.position.set(-B.long * .7, -.3, 0);
+        u.bill.scale.set(B.pouch ? 2 : .9, B.pouch ? 6.5 : 3.6, B.pouch ? 1.5 : .9); u.bill.position.set(B.long * .5 + B.neck * .9 + (B.pouch ? 3 : 1.6), B.pouch ? -.5 : .4, 0);
+        u.wings.forEach(w => w.scale.set(B.span * (kind === 'albatross' ? .7 : 1), 1, w.userData.side * B.span));
+        bird.scale.setScalar(big);
+        const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
+        if (form === 'vee') bird.position.set(-row * gap + (k * 7.3 % 5), (k * 3.7) % 6, side * row * gap * .82);
+        else if (form === 'echelon') bird.position.set(-k * gap * .95, (k * 3.7) % 5, k * gap * .7 * (hashAt(time * 5.5) > .5 ? 1 : -1));
+        else if (form === 'line') bird.position.set(-k * gap * 1.35, Math.sin(k * 2.1) * 3, Math.sin(k * 1.3) * 5);
+        else bird.position.set((hashAt(k * 3.1 + time) - .5) * gap * n * .9, hashAt(k * 5.3 + time) * 16, (hashAt(k * 9.7 + time) - .5) * gap * n * .9);
+        u.beat = k * 1.7 + hashAt(k + time) * 3; u.home = bird.position.y;
+      });
+      const pass = B.curl ? 30 : 18;
+      flight = { kind, B, n, heading, x: ax - Math.cos(heading) * 820 - Math.sin(heading) * aside, z: az - 60 - Math.sin(heading) * 820 + Math.cos(heading) * aside, gone: 0, pass,
+        high: B.high + Math.abs(aside) * .06, curl: (B.curl || 0) * (hashAt(time * 8.8) > .5 ? 1 : -1) };
+      // Now and then the lead bird carries something, and lets it fall when it passes the boat.
+      const carrier = FORCE_BIRD.endsWith('!') || ((kind === 'pelican' || kind === 'crane' || kind === 'albatross') && hashAt(time * 4.4) < .38);
+      gift = carrier ? { held: true, x: 0, y: 0, z: 0, vy: 0, spin: 0 } : null;
+      parcel.visible = Boolean(gift);
+      flock.visible = true;
+    }
+    function keepBirds(time, dt, ax, az, state, world) {
+      if (!flight && time > nextFlight) launch(time, ax, az, world);
+      if (gift && !gift.held) {
+        // The parcel tumbles down and lands with a slap; the sea keeps it afloat for whoever comes.
+        gift.vy -= 120 * dt; gift.y += gift.vy * dt; gift.spin += dt * 5;
+        parcel.position.set(gift.x, gift.y, gift.z); parcel.rotation.set(gift.spin, gift.spin * .7, 0);
+        if (gift.y <= 1) {
+          ripple(gift.x, gift.z, 34, 1.4, .9); ripple(gift.x, gift.z, 16, .9, .9);
+          world?.interact?.('gift', Math.round(gift.x) + ',' + Math.round(gift.z));
+          parcel.visible = false; gift = null;
+        }
       }
       if (!flight) return;
-      flight.x += Math.cos(flight.heading) * 96 * dt;
-      flight.z += Math.sin(flight.heading) * 96 * dt;
+      const B = flight.B;
+      flight.heading += flight.curl * dt;
+      flight.x += Math.cos(flight.heading) * B.speed * dt;
+      flight.z += Math.sin(flight.heading) * B.speed * dt;
       flight.gone += dt;
       flock.position.set(flight.x, flight.high, flight.z);
-      flock.rotation.y = -flight.heading;
-      for (const bird of cranes) {
-        const beat = Math.sin(time * 4.1 + bird.userData.beat);
-        bird.userData.wings[0].rotation.x = -beat * .62 - .08;
-        bird.userData.wings[1].rotation.x = beat * .62 + .08;
-        bird.position.y += Math.cos(time * 4.1 + bird.userData.beat) * dt * 2.2;
+      flock.rotation.set(0, -flight.heading, -flight.curl * .9);
+      for (let k = 0; k < flight.n; k++) {
+        const bird = cranes[k], u = bird.userData;
+        // Flap, then hold the wings out and ride: how long each lasts is the kind's own habit.
+        const cycle = (time * .33 + u.beat * .21) % 1, gliding = cycle < B.glide ? 1 : 0;
+        u.lift += (gliding - u.lift) * Math.min(1, dt * 4);
+        const beat = Math.sin(time * B.beat + u.beat) * (1 - u.lift * .92);
+        u.wings[0].rotation.x = -beat * B.swing - .08 - u.lift * .1;
+        u.wings[1].rotation.x = beat * B.swing + .08 + u.lift * .1;
+        bird.position.y = u.home + Math.sin(time * B.beat * .5 + u.beat) * 1.4 + Math.sin(time * .7 + u.beat) * 2.2 * (B.glide || .2);
+        bird.rotation.z = Math.sin(time * .8 + u.beat) * .12 * (B.glide || .2) ;
       }
-      if (flight.gone > 18) { flight = null; flock.visible = false; nextFlight = time + 34 + (time * 7.1 % 38); }
+      if (gift?.held) {
+        const lead = cranes[0], ca = Math.cos(flight.heading), sa = Math.sin(flight.heading);
+        gift.x = flight.x + ca * lead.position.x - sa * lead.position.z; gift.z = flight.z + sa * lead.position.x + ca * lead.position.z; gift.y = flight.high + lead.position.y - 4.5;
+        parcel.position.set(gift.x, gift.y, gift.z); parcel.rotation.set(0, -flight.heading, Math.sin(time * 3) * .15);
+        const boat = state?.boat, d = boat ? Math.hypot(gift.x - boat.x, gift.z - boat.y) : 999;
+        if (d < 170 && flight.gone > 3) { gift.held = false; gift.vy = 0; }
+      }
+      if (flight.gone > flight.pass) { if (gift?.held) { parcel.visible = false; gift = null; } flight = null; flock.visible = false; nextFlight = time + (FORCE_BIRD ? 2 : 26 + hashAt(time * 7.1) * 44); }
     }
 
     // ---- shot, shell and the arms from below -------------------------------------------------------------------------
@@ -9227,6 +9293,11 @@ three/build/three.module.js:
     // The ship's own shot: a bright bolt low over the water with a streak of light behind it, and powder smoke at the hull.
     const glow = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending });
     const bolt = { warm: new T.MeshBasicMaterial({ color: '#fff3c8' }), cold: new T.MeshBasicMaterial({ color: '#d6f6ff' }), warmTail: glow('#ffb860', .6), coldTail: glow('#8fdcff', .6) };
+    // Eight guns, eight shots: iron, brass, hot shot, fire pot, lightning brass, jade, frost lance, star iron.
+    const GUNS = [['#3d4347', '#d5dbd6', 13, 2, 60, '#ffc070'], ['#e8c060', '#ffd98a', 15, 2.2, 76, '#ffd27a'], ['#ffb050', '#ff7a2a', 17, 2.6, 92, '#ff9a3a'], ['#ff6a3a', '#d8301a', 19, 3, 104, '#ff6a2a'],
+      ['#fff6c0', '#ffe14a', 22, 2.4, 124, '#fff0a0'], ['#d8ffe6', '#3ae0a0', 24, 3, 136, '#7affc8'], ['#e6fbff', '#6fc8ff', 30, 3.2, 160, '#bfeaff'], ['#ffffff', '#b47aff', 34, 3.8, 190, '#e0c0ff']]
+      .map(([head, tail, long, wide, reach, flash]) => ({ head: new T.MeshBasicMaterial({ color: head }), tail: glow(tail, .62), long, wide, reach, flash }));
+    let gunTier = 1;
     const tracers = Array.from({ length: 12 }, () => {
       const head = new T.Mesh(unit.ball, bolt.warm), tail = new T.Mesh(unit.box, bolt.warmTail);
       head.visible = tail.visible = false;
@@ -9325,8 +9396,8 @@ three/build/three.module.js:
       } else if (e.type === 'fire' && Number.isFinite(e.angle)) {
         // Muzzle flash, powder smoke blown forward, and the water pushed flat under the gun.
         const mesh = take(flashes, bursts);
-        if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true, size: 11 + Math.min(4, e.guns || 1) * 2 });
-        smoke(e.x, e.y, e.angle, Math.min(5, 2 + (e.guns || 1)));
+        if (mesh) { mesh.material.color.set(GUNS[gunTier - 1].flash); bursts.push({ mesh, x: e.x, z: e.y, age: 0, small: true, size: 11 + Math.min(4, e.guns || 1) * 2 + gunTier * 1.7 }); }
+        smoke(e.x, e.y, e.angle, Math.min(6, 2 + (e.guns || 1) + (gunTier > 3 ? 1 : 0)));
         ripple(e.x, e.y, 44, .7, .85);
       } else if (e.type === 'net') {
         landNet(e);
@@ -9349,24 +9420,27 @@ three/build/three.module.js:
     }
 
     function keepShots(state, time, dt) {
+      gunTier = clamp(state.gear?.cannon || 1, 1, GUNS.length);
       let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
       for (const shot of state.shots || []) {
         if (shot.flat) {
           // Straight and low. The streak behind it is as long as the ground it has covered, up to a point.
           const tracer = shot.age > 0 && tracers[nTracer++];
           if (!tracer) continue;
-          const turn = -Math.atan2(shot.dy, shot.dx), tail = Math.min(shot.gone, 92) + .01;
+          const mine = !shot.enemy && !shot.hostile, G = mine ? GUNS[gunTier - 1] : null;
+          const turn = -Math.atan2(shot.dy, shot.dx), tail = Math.min(shot.gone, G ? G.reach : 92) + .01;
           tracer.head.visible = tracer.tail.visible = true;
-          tracer.head.material = shot.pierce ? bolt.cold : bolt.warm;
-          tracer.tail.material = shot.pierce ? bolt.coldTail : bolt.warmTail;
+          tracer.head.material = G ? G.head : shot.pierce ? bolt.cold : bolt.warm;
+          tracer.tail.material = G ? G.tail : shot.pierce ? bolt.coldTail : bolt.warmTail;
           tracer.head.position.set(shot.x, 7.5, shot.y);
           tracer.head.rotation.y = turn;
-          tracer.head.scale.set(shot.pierce ? 22 : 15, 3.4, 3.4);
+          const throb = G && gunTier >= 5 ? 1 + Math.sin(time * 40 + shot.id) * .18 : 1;
+          tracer.head.scale.set(G ? G.long : shot.pierce ? 22 : 15, (G ? 2.6 + G.wide * .4 : 3.4) * throb, (G ? 2.6 + G.wide * .4 : 3.4) * throb);
           tracer.tail.position.set(shot.x - shot.dx * tail * .5, 6.2, shot.y - shot.dy * tail * .5);
           tracer.tail.rotation.y = turn;
-          tracer.tail.scale.set(tail, 2, 2.6);
-          // It skips a row of small rings along the water under its path.
-          if (time > skipAt && shot.gone > 40) { skipAt = time + .12; ripple(shot.x, shot.y, 12, .5, .6); }
+          tracer.tail.scale.set(tail, G ? G.wide * .8 : 2, G ? G.wide : 2.6);
+          // It skips a row of small rings along the water under its path; the heavier guns tear a wider furrow.
+          if (time > skipAt && shot.gone > 40) { skipAt = time + (G && gunTier >= 6 ? .07 : .12); ripple(shot.x, shot.y, G ? 10 + gunTier * 1.6 : 12, .5, .6); }
           continue;
         }
         const t = clamp(shot.age / shot.life, 0, 1);
@@ -10323,7 +10397,7 @@ three/build/three.module.js:
       keepMotes(time, ax, az);
       keepIslands(state, time, dt);
       keepLandmarks(state, ax, az);
-      keepBirds(time, dt, ax, az);
+      keepBirds(time, dt, ax, az, state, world);
       keepShots(state, time, dt);
       keepNet(state, time, dt);
       keepDigs(state, time, dt, ax, az);
@@ -18002,8 +18076,88 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
         m.position.set(x, y, z); m.castShadow = true; g.add(m);
       };
-      const beast = menagerie.make({ species: 'greendrifter', phase: 1.3 }, lifeOf('greendrifter'));
-      beast.group.scale.setScalar(104); beast.group.position.set(5, -3.2, 0); g.add(beast.group); g.userData.beast = beast;
+      // The beast itself: an old tortoise that wades the sea floor, slow as a tide, head high, a lantern hung before its nose.
+      {
+        const hide = (c) => aquatic(new T.MeshLambertMaterial({ color: c, flatShading: true }));
+        const skin = hide('#7f8c58'), fold = hide('#58653c'), horn = hide('#ece2c0'), ink = new T.MeshBasicMaterial({ color: '#14140f' }), amber = new T.MeshBasicMaterial({ color: '#f2b53a' });
+        const base = new T.IcosahedronGeometry(1, 4).toNonIndexed(), p = base.attributes.position, pos = [], col = [], cells = [];
+        for (let k = 0; k < 5; k++) cells.push([-.72 + k * .36, .95, 0]);
+        for (let k = 0; k < 4; k++) for (const side of [-1, 1]) cells.push([-.54 + k * .36, .6, side * .62]);
+        for (let k = 0; k < 14; k++) { const a = k / 14 * turn; cells.push([Math.cos(a) * .97, .1, Math.sin(a) * .97]); }
+        for (const q of cells) { const l = Math.hypot(q[0], q[1], q[2]); q[0] /= l; q[1] /= l; q[2] /= l; }
+        const pale = new T.Color('#c2b86a'), mid = new T.Color('#6f8140'), seam = new T.Color('#2f3d1d'), moss = new T.Color('#4f9a4a'), c = new T.Color();
+        for (let i = 0; i < p.count; i += 3) {
+          const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+          if (cy < -.34) continue;
+          let d1 = 9, d2 = 9;
+          for (const q of cells) { const d = Math.hypot(cx - q[0], cy - q[1], cz - q[2]); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+          const lip = d2 - d1 < .05, bump = lip ? .985 : 1 + clamp(.2 - d1, 0, .2) * .28;
+          if (lip) c.copy(seam); else { c.copy(mid).lerp(pale, clamp(1 - d1 * 4.2, 0, 1)); if (randomAt(i, 4.7) > .86 && cy < .5) c.lerp(moss, .7); }
+          for (let q = 0; q < 3; q++) { pos.push(p.getX(i + q) * bump, p.getY(i + q) * bump, p.getZ(i + q) * bump); col.push(c.r, c.g, c.b); }
+        }
+        const dome = new T.BufferGeometry();
+        dome.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); dome.setAttribute('color', new T.Float32BufferAttribute(col, 3)); dome.computeVertexNormals();
+        const shell = new T.Mesh(dome, aquatic(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+        shell.scale.set(39, 17, 32); shell.position.y = -8.4; shell.castShadow = true; g.add(shell);
+        const lip = new T.Mesh(new T.TorusGeometry(1, .09, 5, 22), fold);
+        lip.rotation.x = Math.PI / 2; lip.scale.set(38.5, 31.5, 26); lip.position.y = -11.5; g.add(lip);
+        const legs = [];
+        for (const [lx, lz] of [[24, 19], [24, -19], [-24, 19], [-24, -19]]) {
+          const leg = new T.Group(); leg.position.set(lx, -9, lz);
+          const shank = new T.Mesh(new T.CylinderGeometry(6.6, 7.8, 30, 7), skin); shank.position.y = -15;
+          const knee = new T.Mesh(new T.CylinderGeometry(7.4, 7, 5, 7), fold); knee.position.y = -6;
+          const foot = new T.Mesh(new T.CylinderGeometry(8.6, 9.6, 4.6, 7), fold); foot.position.y = -31;
+          leg.add(shank, knee, foot);
+          for (let k = -1; k <= 1; k++) { const claw = new T.Mesh(new T.ConeGeometry(1.6, 5, 4), horn); claw.rotation.z = -Math.PI / 2; claw.position.set(9.4, -32, k * 4.6); leg.add(claw); }
+          leg.children.forEach(m => { m.castShadow = true; });
+          leg.userData.home = -9; g.add(leg); legs.push(leg);
+        }
+        const neck = new T.Group(); neck.position.set(33, -4, 0);
+        for (let k = 0; k < 4; k++) { const ring = new T.Mesh(new T.CylinderGeometry(6.2 - k * .5, 7 - k * .5, 7.4, 8), k % 2 ? fold : skin); ring.position.set(k * 4.6, k * 4.4, 0); ring.rotation.z = -.82; ring.castShadow = true; neck.add(ring); }
+        const head = new T.Group(); head.position.set(19, 18.5, 0);
+        const skull = new T.Mesh(new T.IcosahedronGeometry(1, 1), skin); skull.scale.set(9.2, 6.2, 7.2); skull.castShadow = true;
+        const beak = new T.Mesh(new T.ConeGeometry(4.6, 8, 5), fold); beak.rotation.z = -Math.PI / 2 - .25; beak.position.set(9.4, -1.4, 0);
+        const jaw = new T.Mesh(new T.BoxGeometry(9, 1.6, 8), fold); jaw.position.set(4, -4.6, 0);
+        head.add(skull, beak, jaw);
+        const lids = [];
+        for (const side of [-1, 1]) {
+          const eye = new T.Mesh(new T.SphereGeometry(1.9, 8, 6), amber); eye.position.set(3.4, 1.9, side * 6.1);
+          const pupil = new T.Mesh(new T.SphereGeometry(1, 6, 5), ink); pupil.position.set(3.9, 1.9, side * 7.3);
+          const lid = new T.Mesh(new T.SphereGeometry(2.3, 8, 5, 0, turn, 0, Math.PI * .5), fold); lid.position.set(3.4, 2.1, side * 6.1); lid.rotation.x = side * .5;
+          const brow = new T.Mesh(new T.BoxGeometry(6, 1.3, 2.2), fold); brow.position.set(3.2, 4.2, side * 5.4); brow.rotation.y = side * .2;
+          head.add(eye, pupil, lid, brow); lids.push(lid);
+        }
+        // A rod lashed to its crown, and the lantern it has followed for a hundred years.
+        const rodPole = new T.Mesh(new T.CylinderGeometry(.5, .7, 26, 5), new T.MeshLambertMaterial({ color: '#5b3a25' })); rodPole.rotation.z = -1.25; rodPole.position.set(10, 9.4, 0);
+        const lamp = new T.Group(); lamp.position.set(22, 13, 0);
+        const cord = new T.Mesh(new T.CylinderGeometry(.18, .18, 6, 4), new T.MeshLambertMaterial({ color: '#3a2c20' })); cord.position.y = -3;
+        const lampBody = new T.Mesh(new T.BoxGeometry(3.4, 4.4, 3.4), new T.MeshBasicMaterial({ color: '#ffd98a' })); lampBody.position.y = -8;
+        const lampRoof = new T.Mesh(new T.ConeGeometry(3.3, 2.2, 4), new T.MeshLambertMaterial({ color: '#c8452f' })); lampRoof.position.y = -5; lampRoof.rotation.y = Math.PI / 4;
+        lamp.add(cord, lampBody, lampRoof);
+        const strap = new T.Mesh(new T.TorusGeometry(6.6, .7, 5, 14), new T.MeshLambertMaterial({ color: '#c8452f' })); strap.rotation.y = Math.PI / 2; strap.position.set(-1, 0, 0); strap.scale.set(1, .95, 1);
+        head.add(rodPole, lamp, strap); neck.add(head); g.add(neck);
+        const tail = new T.Mesh(new T.ConeGeometry(4.4, 15, 6), skin); tail.rotation.z = Math.PI / 2 + .2; tail.position.set(-42, -9, 0); g.add(tail);
+        let stride = 0, gait = 0, blinkAt = 3;
+        g.userData.walk = (dt, time, speed, step) => {
+          stride += (clamp(speed / 12, 0, 1) - stride) * Math.min(1, dt * 1.5);
+          const before = gait; gait += dt * (.55 + stride * .75) * (stride > .04 ? 1 : 0);
+          legs.forEach((leg, i) => {
+            const ph = gait + (i === 0 || i === 3 ? 0 : Math.PI);
+            leg.rotation.z = Math.sin(ph) * .2 * stride;
+            leg.position.y = leg.userData.home + Math.max(0, Math.cos(ph)) * 4.4 * stride;
+            if (step && stride > .2 && Math.floor((ph + Math.PI / 2) / turn) > Math.floor((ph - (gait - before) + Math.PI / 2) / turn)) step(leg.position.x, leg.position.z);
+          });
+          neck.rotation.z = Math.sin(time * .45) * .045 + Math.sin(gait * 2) * .035 * stride;
+          head.rotation.y = Math.sin(time * .23) * .22;
+          head.rotation.z = Math.sin(time * .6 + 1) * .05;
+          lamp.rotation.z = Math.sin(time * 1.3) * .22 + Math.sin(gait * 2 + 1) * .2 * stride; lamp.rotation.x = Math.sin(time * 1.7) * .12;
+          tail.rotation.y = Math.sin(time * .7) * .25;
+          if (time > blinkAt) blinkAt = time + 2.5 + randomAt(time, 3) * 5;
+          const shut = clamp(1 - Math.abs(blinkAt - time - .12) / .12, 0, 1);
+          lids.forEach((lid, i) => { lid.rotation.z = -.9 + shut * .9; });
+          return Math.sin(gait) * .016 * stride;
+        };
+      }
       const wood = lam('#b9793f'), dark = lam('#5b3a25'), cream = lam('#f1e2bd'), red = lam('#c8452f'), teal = lam('#2f8f8a'), gold = lam('#e8b23a'), glow = lit('#ffd98a'), ember = lit('#ff8a3a');
       // The deck, on posts driven into the shell.
       put(new T.CylinderGeometry(25, 23, 1.6, 20), wood, 0, 8, 0);
@@ -19169,6 +19323,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             }
             scene.add(craft);
             raiders.set(e.id, craft);
+          }
+          if (craft.userData.walk) {
+            // The tea house walks: it does not ride the swell, it sways with each slow step and leaves rings where its feet come down.
+            const S = e.size / 150, was = craft.userData.at || [e.x, e.y], ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
+            const pace = dt > 0 ? Math.min(60, Math.hypot(e.x - was[0], e.y - was[1]) / dt) : 0;
+            craft.userData.at = [e.x, e.y];
+            craft.scale.setScalar(S);
+            craft.rotation.order = 'YXZ';
+            craft.position.set(e.x, 3.4 * S, e.y);
+            const roll = craft.userData.walk(dt, time, pace, (lx, lz) => ripple(e.x + (ca * lx - sa * lz) * S, e.y + (sa * lx + ca * lz) * S, 30 * S, 1.8, .7));
+            craft.rotation.set(roll, -(e.angle || 0), Math.sin(time * .5 + (e.phase || 0)) * .008);
+            continue;
           }
           craft.scale.setScalar(e.size / 77);
           craft.rotation.order = 'YXZ';
