@@ -343,21 +343,32 @@ git push -u origin 3d-rebuild
   `HushShips.build` (the ships do not use it yet: a helper was painting flags into `ships3d.js`, `HushShips.flag(crew, w, h)`).
 - Galley tab in the yard (`yardViews.brew` in `hud.js`): brew the nine items, add one to the Q wheel.
 
+- Harpoon drag fight (done): `state.haul` (rules: id, name, level, hp, maxHp, pull, rope, speed, phase surge|tire|dive|stun|ram,
+  open, x, y), `world.strike()`, events `haul`, `strike { kind: 'iron' }`, `haulEnd`. The renderer draws the rope (`towStrand`),
+  irons, spray and a braced hero; `drawHaul` in `stage.js` is the bar (strength, rope strain, the way it drags, STRIKE call).
+- Crew flags (done): `HushShips.build(..., { crew })` paints colours, pattern and emblem on all four kinds; `HushShips.flag(crew, w, h)`.
+- Ships under half strength burn (`burn`, `drawPyre` in `render3d.js`): black smoke down the wind, fire at the foot.
+
 ## Next up (asked for by the owner on 24 Dec 2026, not done yet; continue here)
 
-1. Harpoon drag fight (asked of the rules helper as "HAUL DROP": `state.haul`, strike on click, pull against, rope strain).
-   When the rules exist: rope from the bow to the animal, the boat towed, blood/spray on strikes, a haul bar, camera pulled out.
-2. Crew flags on the ships: check `src/ships3d.js` takes `opts.crew` (colours, pattern, emblem on flags and sails) and
-   `HushShips.flag`; look at it in a pirate sea. Tall vertical banners in the crew colour (Ran) would suit forts and flagships.
-3. Wire the elephant trader when `src/trader3d.js` exists (replace `buildEatery`; add the file to `build.cjs` before `render3d.js`).
-4. More of Ran: black smoke and fire when a ship or fort burns, a storm sky (black cloud, lightning) over fights, bigger brushed
-   title cards with a red seal for bosses, seas and crews, interface icons redrawn as brush strokes.
+1. Wire the elephant trader. `src/trader3d.js` exists (`HushTrader.build(T, seed, { material(kind, m) })` -> group, length (about
+   320), dock, `update(dt, { time, speed, step(lx, lz), night, hail, faceYaw, wind })` returning the roll; y = 0 is the waterline,
+   head toward +x) but is NOT in `build.cjs` and NOT committed: check it with `node --check`, add it to the list in `build.cjs`
+   before `render3d.js`, build it for `e.species === 'merchant'` in place of `buildEatery()` (keep the step-ring callback; scale
+   about `e.size * 1.6 / length`, position y 0, no swell), look at it in the game, commit.
+2. `src/world.js` and `src/boats.js` in the working folder are ahead of the commit only by the rules helper's last edits (tests and
+   `docs/ecosystem.md` sections for items, crews and the haul were still being written): run `node --check`, then commit them
+   and the doc normally.
+3. More of Ran: a storm sky (black cloud, lightning) over fights, bigger brushed title cards with a red seal for bosses, seas
+   and crews, interface icons redrawn as brush strokes, tall vertical banners in the crew colour on forts and flagships.
+4. Open deep water still breaks into square blocks under the paint filter (`hard` in `FINE_FILTER` softened it only partly):
+   find whether the blocks come from the Kuwahara pick or from the surface shader's own patches, and fix it.
 5. Sun engine, second pass: study the two underwater films (youtube G52dUQLxPzg, YFmV_MRSD7M) further for each species' swimming;
-   shafts visible in the paint pass as screen-space rays in deep water; weather kinds changing the sun more (fog = silhouettes);
-   foam and bubbles (crest foam in wind, bubble trails from animals) as their own thing, separate from sun sparks.
+   shafts as screen-space rays in deep water; weather kinds changing the sun more (fog = silhouettes); foam and bubbles (crest
+   foam in wind, bubble trails from animals) as their own thing, separate from sun sparks.
 6. Show item finds in pickups and chests; wind on weed, trees, the scarf and birds; contact shadows.
-7. Not yet played through: a boss kill to the chests under the harder rules, a full trial road, even-level difficulty, the frame
-   rate of the supersampled look on a weaker GPU.
+7. Not yet played through: a whole haul to the kill, a boss kill to the chests under the harder rules, a full trial road,
+   even-level difficulty, the frame rate of the supersampled look on a weaker GPU.
 
 ## Direction the user has asked for
 
