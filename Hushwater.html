@@ -123,7 +123,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-help-card svg { width: 16px; height: 16px; color: var(--h-brass); }
 .hud-help-card em { font-style: normal; }
 
-/* Bottom centre: pills, the winch, one prompt (an icon and a key), and the reel. */
+/* Bottom centre: pills, the winch, one prompt (an icon and a key), and the fight meter. */
 .hud-status { position: absolute; left: 50%; bottom: var(--h-bottom); transform: translateX(-50%); width: min(480px,45vw); display: grid; justify-items: center; gap: 8px; }
 .hud-prompt {
   max-width: 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; text-align: center; padding: 4px 13px;
@@ -246,52 +246,74 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-kit.hud-kit-swap .hud-kit-item { animation: hud-appear .3s ease-out; }
 @keyframes hud-kit-bounce { 0% { transform: scale(.62) rotate(-18deg); } 55% { transform: scale(1.16) rotate(5deg); } 100% { transform: none; } }
 
-/* The reel: arrows to answer, low in the middle. The one to press is large; its ring runs down with the time left. */
+/* The fight: low in the middle and quiet. The animal's picture and level, its stamina running down, and the strain on
+   the line, which turns amber, then red, and shakes just before it parts. No arrows: the sea shows which way it runs. */
 .hud-reel {
-  --reel-left: 1; display: grid; grid-template-columns: auto auto; grid-template-areas: "who keys" "who slips"; align-items: center; justify-items: center; column-gap: 14px; row-gap: 4px;
-  padding: 9px 18px 8px 10px; border: 1px solid #e5c78a8c; border-radius: 40px; background: linear-gradient(180deg,#17393bf0,#0d2528f2); box-shadow: 0 10px 34px #05202999; margin-bottom: clamp(8px, 5vh, 54px);
+  display: grid; grid-template-columns: auto minmax(120px, 190px); align-items: center; column-gap: 12px;
+  padding: 7px 18px 7px 8px; border: 1px solid #e5c78a66; border-radius: 40px; background: linear-gradient(180deg,#17393be0,#0d2528e6); box-shadow: 0 8px 28px #05202980; margin-bottom: clamp(8px, 4vh, 44px);
+  transition: border-color .2s ease, box-shadow .2s ease;
 }
-.hud-reel-who { grid-area: who; display: grid; justify-items: center; gap: 2px; max-width: 86px; }
-.hud-reel-art { position: relative; width: 54px; height: 54px; display: grid; place-items: center; border: 1px solid #e5c78a70; border-radius: 50%; background: radial-gradient(#3d7f78,#173c3c); }
+.hud-reel-who { position: relative; display: grid; justify-items: center; }
+.hud-reel-art { position: relative; width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid #e5c78a70; border-radius: 50%; background: radial-gradient(#3d7f78,#173c3c); }
 .hud-reel-art img { max-width: 86%; max-height: 86%; object-fit: contain; filter: drop-shadow(0 2px 3px #0008); animation: hud-reel-tug .5s ease-in-out infinite alternate; }
-#hush-hud .hud-reel-art > svg { width: 26px; height: 26px; color: var(--h-sage); }
-.hud-reel-strain { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #b6ff6a; color: #14300c; }
-#hush-hud .hud-reel-strain svg { width: 13px; height: 13px; stroke-width: 2; }
-.hud-reel-lv { padding: 0 6px; border-radius: 99px; background: #0c2224; color: #c9ecd8; font: 600 9px/1.6 var(--h-mono); letter-spacing: .05em; margin-top: -9px; position: relative; }
-.hud-reel-name { max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--h-muted); font: 10px/1.2 var(--h-sans); }
-.hud-reel-keys { grid-area: keys; display: flex; align-items: center; gap: 7px; min-height: 64px; }
-.hud-reel-key { --key: #e5c78a; position: relative; width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 1px solid #d4dfa34d; border-radius: 9px; background: #10282b; color: var(--key); }
-.hud-reel-key[data-dir="left"] { --key: #f2a78c; }
-.hud-reel-key[data-dir="right"] { --key: #9be0b4; }
-.hud-reel-key[data-dir="down"] { --key: #9fd0f2; }
-#hush-hud .hud-reel-arrow { width: 20px; height: 20px; fill: currentColor; stroke-width: 1; }
-.hud-reel-key[data-dir="right"] .hud-reel-arrow { transform: rotate(90deg); }
-.hud-reel-key[data-dir="down"] .hud-reel-arrow { transform: rotate(180deg); }
-.hud-reel-key[data-dir="left"] .hud-reel-arrow { transform: rotate(-90deg); }
-.hud-reel-key[data-state="next"] { opacity: .78; }
-.hud-reel-key[data-state="done"] { width: 24px; height: 24px; border-color: transparent; background: #10282b80; opacity: .5; }
-#hush-hud .hud-reel-key[data-state="done"] .hud-reel-arrow { width: 13px; height: 13px; }
-#hush-hud .hud-reel-tick { position: absolute; right: -4px; bottom: -4px; width: 11px; height: 11px; color: #c8f5b4; stroke-width: 3; }
-.hud-reel-key[data-state="done"][data-last="true"] { animation: hud-reel-done .34s ease-out; }
-.hud-reel-key[data-state="now"] { width: 58px; height: 58px; margin: 0 6px; border: 0; border-radius: 50%; background: radial-gradient(#31524a,#143235 72%); color: #fff6dc; box-shadow: 0 0 22px color-mix(in srgb,var(--key) 55%,transparent), inset 0 0 0 2px var(--key); animation: hud-reel-now .2s cubic-bezier(.2,1.6,.4,1); }
-#hush-hud .hud-reel-key[data-state="now"] .hud-reel-arrow { width: 32px; height: 32px; filter: drop-shadow(0 0 5px var(--key)); }
-#hush-hud .hud-reel-ring { position: absolute; inset: -7px; width: auto; height: auto; transform: rotate(-90deg); stroke: none; }
-.hud-reel-ring circle { fill: none; stroke: #fff3c8; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 * (1 - var(--reel-left))); transition: stroke-dashoffset .06s linear, stroke .2s ease; }
-.hud-reel[data-urgent="true"] .hud-reel-ring circle { stroke: #ff8f70; }
-.hud-reel[data-urgent="true"] .hud-reel-key[data-state="now"] { animation: hud-pulse .28s ease-in-out infinite; }
-.hud-reel-more { width: 10px; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg,#d4dfa380 0 2px,transparent 2px 4px); }
-.hud-reel-slips { grid-area: slips; display: flex; }
-.hud-pips.hud-pips-slip i { width: 7px; height: 7px; border-radius: 50%; background: #e6937040; }
-.hud-pips.hud-pips-slip i.on { background: #c8f5b4; box-shadow: 0 0 6px #c8f5b480; }
+#hush-hud .hud-reel-art > svg { width: 24px; height: 24px; color: var(--h-sage); }
+.hud-reel-strain { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #b6ff6a; color: #14300c; }
+#hush-hud .hud-reel-strain svg { width: 12px; height: 12px; stroke-width: 2; }
+.hud-reel-lv { padding: 0 6px; border-radius: 99px; background: #0c2224; color: #c9ecd8; font: 600 9px/1.6 var(--h-mono); letter-spacing: .05em; margin-top: -8px; position: relative; white-space: nowrap; }
+.hud-reel[data-gap="over"] .hud-reel-lv { color: #ffe08a; }
+.hud-reel[data-gap="far"] .hud-reel-lv { background: #5a2620; color: #ffc9b3; }
+.hud-reel-bars { display: grid; gap: 7px; }
+.hud-reel-bar { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 7px; }
+#hush-hud .hud-reel-bar > svg { width: 15px; height: 15px; stroke-width: 1.6; color: var(--h-sage); }
+.hud-reel-bar .hud-meter { height: 6px; margin: 0; background: #d8e6cf24; }
+.hud-reel-bar .hud-meter i { transition: transform .1s linear, background .2s ease; }
+.hud-reel-bar-stamina .hud-meter i { background: linear-gradient(90deg,#7fd0b0,#c8f5b4); }
+#hush-hud .hud-reel-bar-tension > svg { color: #d9e2c4; }
+.hud-reel-bar-tension .hud-meter i { background: #d9e2c4; }
+.hud-reel[data-strain="amber"] { border-color: #f0c772b0; }
+.hud-reel[data-strain="amber"] .hud-reel-bar-tension .hud-meter i { background: #f0b84a; }
+#hush-hud .hud-reel[data-strain="amber"] .hud-reel-bar-tension > svg { color: #f0b84a; }
+.hud-reel[data-strain="red"] { border-color: #ff7a5c; box-shadow: 0 0 26px #ff6a4a66, 0 8px 28px #05202980; }
+.hud-reel[data-strain="red"] .hud-reel-bar-tension .hud-meter i { background: #ff6a4a; }
+#hush-hud .hud-reel[data-strain="red"] .hud-reel-bar-tension > svg { color: #ff8f70; }
+.hud-reel[data-strain="red"] .hud-reel-bar-tension { animation: hud-reel-shake .16s linear infinite; }
 .hud-reel.hud-reel-start { animation: hud-reel-in .32s cubic-bezier(.2,1.5,.4,1) both; }
-.hud-reel.hud-reel-hit { animation: hud-reel-hit .22s ease-out; }
-.hud-reel.hud-reel-miss { animation: hud-reel-miss .42s ease-out; }
+.hud-reel.hud-reel-turn .hud-reel-art { animation: hud-reel-turn .4s ease-out; }
 @keyframes hud-reel-in { from { opacity: 0; transform: translateY(18px) scale(.8); } to { opacity: 1; transform: none; } }
-@keyframes hud-reel-now { from { transform: scale(.55); } to { transform: none; } }
-@keyframes hud-reel-done { 0% { transform: scale(1.9); opacity: 1; background: #c8f5b4; } 100% { transform: none; opacity: .5; } }
-@keyframes hud-reel-hit { 0% { transform: scale(1.045); border-color: #c8f5b4; box-shadow: 0 0 30px #c8f5b470; } 100% { transform: none; } }
-@keyframes hud-reel-miss { 0% { transform: translateX(0); border-color: #ff7a5c; background: #5a2620; box-shadow: 0 0 38px #ff6a4a99; } 18% { transform: translateX(-12px) rotate(-1deg); } 38% { transform: translateX(10px) rotate(1deg); } 58% { transform: translateX(-7px); } 78% { transform: translateX(4px); background: #3d2320; } 100% { transform: none; } }
 @keyframes hud-reel-tug { from { transform: translateX(-3px) rotate(-5deg); } to { transform: translateX(3px) rotate(5deg); } }
+@keyframes hud-reel-turn { 0% { transform: scale(1.3) rotate(-14deg); border-color: #fff3c8; } 60% { transform: scale(.94) rotate(6deg); } 100% { transform: none; } }
+@keyframes hud-reel-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translate(-2px, 1px); } 75% { transform: translate(2px, -1px); } }
+
+/* The bubble over the boat: a clear round badge with one icon, and beside it a word or three in white on a dark pill,
+   readable over any water. One at a time; it pops in, holds, and lifts away. */
+.hud-react {
+  --react-tone: #f6e2b0; position: absolute; left: var(--react-x, 50%); top: var(--react-y, 50%); display: flex; align-items: center; gap: 7px;
+  transform: translate(-21px, calc(-100% - clamp(64px, 11vh, 120px))); pointer-events: none; white-space: nowrap; z-index: 2; animation: hud-react-in .3s cubic-bezier(.2,1.6,.4,1) both;
+}
+.hud-react-badge { position: relative; flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 2.5px solid var(--react-tone); border-radius: 50%; background: #0b2022f2; color: var(--react-tone); box-shadow: 0 4px 16px #02141a99, 0 0 0 1px #02141acc; }
+.hud-react-badge::after { content: ""; position: absolute; left: 50%; top: 100%; width: 9px; height: 9px; margin: -3px 0 0 -5px; border-right: 2.5px solid var(--react-tone); border-bottom: 2.5px solid var(--react-tone); background: #0b2022; transform: rotate(45deg); }
+#hush-hud .hud-react-badge svg { width: 25px; height: 25px; stroke-width: 2; }
+.hud-react-note { padding: 4px 11px 5px; border-radius: 99px; background: #06181cb8; color: #fff; font: 600 13px/1.2 var(--h-sans); letter-spacing: .01em; text-shadow: 0 1px 2px #000c; box-shadow: 0 2px 10px #02141a66; }
+.hud-react-note:empty { display: none; }
+.hud-react[data-tone="gold"] { --react-tone: #ffd95e; }
+.hud-react[data-tone="good"] { --react-tone: #b4f0c4; }
+.hud-react[data-tone="warn"] { --react-tone: #ffbe5c; }
+.hud-react[data-tone="danger"] { --react-tone: #ff8468; }
+.hud-react[data-tone="dread"] { --react-tone: #c4c8ff; }
+.hud-react[data-tone="calm"] { --react-tone: #e8ecef; }
+.hud-react[data-tone="danger"] .hud-react-badge { animation: hud-react-jolt .34s ease-out; }
+.hud-react[data-state="out"] { animation: hud-react-out .32s ease-in both; }
+@keyframes hud-react-in { from { opacity: 0; transform: translate(-21px, calc(-100% - clamp(64px, 11vh, 120px) + 16px)) scale(.5); } }
+@keyframes hud-react-out { to { opacity: 0; transform: translate(-21px, calc(-100% - clamp(64px, 11vh, 120px) - 14px)); } }
+@keyframes hud-react-jolt { 0%, 100% { transform: none; } 25% { transform: translateX(-4px) rotate(-8deg); } 60% { transform: translateX(3px) rotate(6deg); } }
+
+/* The companion, under the tool in hand: its picture and the icon of the skill it lends. */
+.hud-kit-pal { position: relative; width: 40px; height: 40px; border: 1px solid #e5c78a70; border-radius: 50%; background: radial-gradient(#2f6a64,#143235); box-shadow: 0 3px 12px #05202980; }
+.hud-kit-pal-art { position: absolute; inset: 2px; display: grid; place-items: center; }
+.hud-kit-pal-art img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0009); }
+#hush-hud .hud-kit-pal-art > svg { width: 20px; height: 20px; color: var(--h-sage); }
+.hud-kit-pal-skill { position: absolute; right: -8px; bottom: -4px; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid #e5c78a99; border-radius: 50%; background: #0c2224; color: #ffe7a8; }
+#hush-hud .hud-kit-pal-skill svg { width: 12px; height: 12px; stroke-width: 2; }
 
 /* The wheel: tools on the inner ring, what the tool is loaded with on the outer one. It opens under the cursor. */
 .hud-radial { position: absolute; left: var(--radial-x,50%); top: var(--radial-y,50%); transform: translate(-50%,-50%); width: 330px; height: 330px; display: grid; place-items: center; animation: hud-radial-in .14s ease-out both; }
@@ -384,6 +406,52 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-tile[data-state="current"] { border-color: var(--h-brass); background: radial-gradient(circle at 50% 38%,#4a5a3e,#1a3a35 78%); }
 .hud-tile[data-state="current"] .hud-mark { color: var(--h-brass); }
 .hud-tile[data-state="next"] { border-style: dashed; border-color: #e5c78a8c; }
+/* Companions: a friend's picture, the icon of its skill in the corner, the skill's name along the bottom. */
+.hud-pals { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+.hud-tile-pal { padding: 5px 5px 19px; }
+.hud-tile-pal[data-state="current"] { border-color: #ffe08a; box-shadow: 0 0 0 2px #ffe08a, 0 0 18px #ffd76a66; }
+.hud-pal-skill { position: absolute; top: 3px; right: 3px; width: 21px; height: 21px; display: grid; place-items: center; border: 1px solid #e5c78a80; border-radius: 50%; background: #0b2022e6; color: #ffe7a8; }
+:where(.hud-dialog) .hud-pal-skill svg { width: 13px; height: 13px; stroke-width: 1.9; }
+.hud-pal-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; background: #0b2022d9; color: #f3ecd2; font: 600 9.5px/1.4 var(--h-sans); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-tile-nopal { padding: 5px; }
+.hud-tile-nopal > svg { opacity: .5; }
+.hud-skill { display: grid; grid-template-columns: 34px 1fr; align-items: start; gap: 10px; padding: 8px 10px; border: 1px solid #e5c78a40; border-radius: 4px; background: #0f2928b3; }
+:where(.hud-dialog) .hud-skill > svg { width: 30px; height: 30px; color: #ffe7a8; stroke-width: 1.4; }
+.hud-skill strong { color: #f6e7bf; font: 600 13px/1.3 var(--h-sans); margin-right: 8px; }
+.hud-skill p { margin: 3px 0 0; color: var(--h-muted); font-size: 12px; line-height: 1.4; }
+.hud-chip-skill > svg { color: #ffe7a8; }
+/* Trophies: a chip carries the animal's own picture. */
+.hud-chip-trophy img { width: 22px; height: 22px; object-fit: contain; }
+.hud-chip-won { border-color: #ffe08a; background: #4a4420d9; color: #fff3c2; animation: hud-stamp .4s cubic-bezier(.2,1.6,.4,1) .2s both; }
+.hud-chip-won > svg:not(.hud-ico) { color: #ffe08a; }
+.hud-tile-trophy { border-color: #e5c78a59; }
+.hud-thumb[data-state="none"] > svg { opacity: .45; }
+/* The forge: four ladders side by side (rod, hat, mask, robe), the first rung at the bottom, two rails running up behind each. */
+.hud-rung-1 { --rung: #c98f5e; } .hud-rung-2 { --rung: #b9c4c4; } .hud-rung-3 { --rung: #8fd4c2; } .hud-rung-4 { --rung: #f0cf6a; } .hud-rung-5 { --rung: #f08a6a; } .hud-rung-6 { --rung: #c9a8ff; }
+:where(#hush-hud, .hud-dialog) svg.hud-forge-glyph { color: var(--rung, #c98f5e); stroke: none; }
+.hud-forge { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; max-width: 380px; margin: 0 auto; }
+.hud-ladder { display: grid; justify-items: center; gap: 8px; }
+.hud-ladder h3 { order: 2; margin: 0; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #e5c78a66; border-radius: 50%; background: #10282b; color: var(--h-brass); }
+:where(.hud-dialog) .hud-ladder h3 svg { width: 19px; height: 19px; }
+.hud-rungs { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 12px; width: 100%; }
+.hud-rungs::before, .hud-rungs::after { content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: linear-gradient(0deg,#e5c78a80,#e5c78a26); }
+.hud-rungs::before { left: calc(50% - 15px); } .hud-rungs::after { left: calc(50% + 12px); }
+.hud-tile-forge { position: relative; z-index: 1; width: min(100%, 62px); border-width: 2px; border-color: color-mix(in srgb, var(--rung) 45%, transparent); background: radial-gradient(circle at 50% 38%,#24463f,#122c2b 78%); }
+:where(.hud-dialog) .hud-tile-forge > svg.hud-forge-glyph { width: 70%; height: 70%; }
+.hud-tile-forge[data-state="owned"] { border-color: var(--rung); }
+.hud-tile-forge[data-state="current"] { border-color: var(--rung); box-shadow: 0 0 0 2px #ffe7a8, 0 0 16px color-mix(in srgb, var(--rung) 60%, transparent); }
+.hud-tile-forge[data-state="next"] { border-style: dashed; border-color: #ffe08a; animation: hud-forge-ready 1.4s ease-in-out infinite alternate; }
+.hud-tile-forge[data-state="next"] .hud-mark { color: #ffe08a; }
+.hud-tile-forge[data-state="locked"] > svg, .hud-tile-forge[data-state="later"] > svg { opacity: .32; filter: grayscale(.8); }
+@keyframes hud-forge-ready { from { box-shadow: 0 0 0 0 #ffe08a00; } to { box-shadow: 0 0 14px 1px #ffe08a80; } }
+.hud-thumb > svg.hud-forge-glyph { width: 70%; height: 70%; }
+.hud-result-find > svg.hud-forge-glyph { color: var(--rung, #ffe08a); }
+:where(.hud-dialog) .hud-card-art > svg.hud-forge-glyph { color: var(--rung, #c98f5e); }
+.hud-forge-stats .hud-chip { border-color: #a8d7be66; }
+.hud-forge-needs .hud-chip { padding-left: 3px; }
+.hud-chip-stat > svg { color: var(--h-sage) !important; }
+.hud-action.hud-big { min-height: 44px; font-size: 14px; letter-spacing: .04em; }
+.hud-yard[data-tab="forge"] .hud-main { flex: 1 1 55%; }
 .hud-tile[data-fresh="true"] { animation: hud-fresh 1.1s ease-out .15s 1 both; }
 @keyframes hud-fresh { 0% { box-shadow: 0 0 0 0 #ffe08a; transform: scale(.9); } 40% { box-shadow: 0 0 0 5px #ffe08a80, 0 0 22px #ffd76a; transform: scale(1.08); } 100% { box-shadow: 0 0 0 0 #ffe08a00; transform: none; } }
 
@@ -513,10 +581,10 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-yard-name .hud-eyebrow { color: var(--h-brass); }
 .hud-yard-head h1 { margin: 2px 0 0; color: #fff4d7; font: 400 clamp(26px, 2.6vw, 38px)/1 var(--h-serif); letter-spacing: -.02em; }
 .hud-yard-notice { grid-column: 2 / 3; grid-row: 2; align-self: start; justify-self: center; border: 1px solid #e1cb8260; border-radius: 4px; }
-.hud-rail { grid-column: 1; grid-row: 2; align-self: center; display: grid; gap: 7px; }
-.hud-rail .hud-tab { width: 54px; height: 54px; background: #10282bd9; animation: hud-slide-right .4s cubic-bezier(.2,.9,.3,1) both; }
+.hud-rail { grid-column: 1; grid-row: 2; align-self: center; display: grid; gap: 5px; }
+.hud-rail .hud-tab { width: clamp(38px, 6.2dvh, 50px); height: clamp(38px, 6.2dvh, 50px); background: #10282bd9; animation: hud-slide-right .4s cubic-bezier(.2,.9,.3,1) both; }
 .hud-rail .hud-tab:nth-child(2) { animation-delay: .03s; } .hud-rail .hud-tab:nth-child(3) { animation-delay: .06s; } .hud-rail .hud-tab:nth-child(4) { animation-delay: .09s; }
-.hud-rail .hud-tab:nth-child(5) { animation-delay: .12s; } .hud-rail .hud-tab:nth-child(6) { animation-delay: .15s; } .hud-rail .hud-tab:nth-child(7) { animation-delay: .18s; } .hud-rail .hud-tab:nth-child(8) { animation-delay: .21s; }
+.hud-rail .hud-tab:nth-child(5) { animation-delay: .12s; } .hud-rail .hud-tab:nth-child(6) { animation-delay: .15s; } .hud-rail .hud-tab:nth-child(7) { animation-delay: .18s; } .hud-rail .hud-tab:nth-child(8) { animation-delay: .21s; } .hud-rail .hud-tab:nth-child(n+9) { animation-delay: .24s; }
 :where(.hud-dialog) .hud-rail .hud-tab svg { width: 27px; height: 27px; }
 .hud-rail .hud-tab:hover { transform: translateX(3px); }
 .hud-rail .hud-tab[aria-pressed="true"] { background: #4b583d; transform: translateX(6px); }
@@ -566,10 +634,9 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   .hud-status { width: min(380px,calc(100vw - 40px)); }
   .hud-kit-main { width: 54px; height: 54px; }
   .hud-kit-side, .hud-kit-keys { display: none; }
-  .hud-reel { padding: 6px 12px 6px 8px; column-gap: 8px; }
-  .hud-reel-key { width: 26px; height: 26px; }
-  .hud-reel-key[data-state="now"] { width: 46px; height: 46px; }
-  .hud-reel-name { display: none; }
+  .hud-reel { grid-template-columns: auto minmax(90px, 130px); padding: 6px 12px 6px 7px; column-gap: 8px; }
+  .hud-react-note { font-size: 12px; }
+  .hud-kit-pal { width: 34px; height: 34px; }
   .hud-result { width: min(220px, 46vw); }
   .hud-yard[open] { grid-template-columns: auto minmax(0,1fr); }
   .hud-yard-panel { grid-column: 2; }
@@ -663,9 +730,19 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
   <symbol id="h-icon-ruin" viewBox="0 0 24 24"><path d="M2 21h20M5 21V10m4 11V10M4 10h6V7H4v3Zm11 11v-6m4 6v-9m-5 2.500 6-3"/></symbol>
   <symbol id="h-icon-sleep" viewBox="0 0 24 24"><path d="M2 10c2.600 3.700 6 5.500 10 5.500s7.400-1.800 10-5.500M5.500 14 4 16.500m8-1v3m6.500-4.500 1.500 2.500"/></symbol>
   <symbol id="h-icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3.500v.2"/></symbol>
-  <symbol id="h-icon-arrow" viewBox="0 0 24 24"><path d="M12 3.500 20 12h-5v8.500H9V12H4l8-8.500Z"/></symbol>
   <symbol id="h-icon-wheel" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 6.500v4" stroke-width="2.600"/></symbol>
   <symbol id="h-icon-mutant" viewBox="0 0 24 24"><path d="M8 2c0 5 8 5 8 10s-8 5-8 10M16 2c0 5-8 5-8 10s8 5 8 10M9.500 5h5m-5 4h5m-5 6h5m-5 4h5"/></symbol>
+  <symbol id="h-icon-shield" viewBox="0 0 24 24"><path d="M12 3c3 1.500 5.500 2 8 2v6c0 5-3.200 8.500-8 10-4.800-1.500-8-5-8-10V5c2.500 0 5-.5 8-2Zm0 0v18M4 11h16"/></symbol>
+  <symbol id="h-icon-up" viewBox="0 0 24 24"><path d="m5 12 7-8 7 8M5 19l7-8 7 8"/></symbol>
+  <symbol id="h-icon-pearl" viewBox="0 0 24 24"><circle cx="12" cy="13" r="5"/><path d="M9.500 12a2.500 2.500 0 0 1 2-2M3 9c1 7 4.500 11 9 11s8-4 9-11c-2 1-4 1-5-1-1 2-3 2-4 0-1 2-3 2-4 0-1 2-3 2-5 1Z"/></symbol>
+  <symbol id="h-icon-anvil" viewBox="0 0 24 24"><path d="M2 7h5v2H2Zm5-1h14v3c-3 0-5 1.500-6 4v3h3v3H7v-3h3v-3c0-2-1-3.500-3-4V6Zm0 14h11"/></symbol>
+  <symbol id="h-icon-trophy" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0V4Zm0 2H3c0 3 1.500 5 4.500 5.500M17 6h4c0 3-1.500 5-4.500 5.500M12 15v4m-4 2h8m-6-2h4"/></symbol>
+  <symbol id="h-icon-mask" viewBox="0 0 24 24"><path d="M5 5c4-2 10-2 14 0v6c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5Zm2.500 5.500c1.500-1 3-1 4 0m1 0c1-1 2.500-1 4 0M10 16h4"/></symbol>
+  <!-- Forge glyphs: one per ladder (rod, hat, mask, robe), filled in the item's colour or the rung's. -->
+  <symbol id="h-forge-rod" viewBox="0 0 24 24"><path d="M3.500 20.500 19 4c1-1 2-1.200 3-.8" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><circle cx="8" cy="15.500" r="2.800" fill="currentColor" stroke="#0d2224" stroke-width="1"/><path d="M19.500 5.500V14c0 2.500-3.500 2.500-3.500 0" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/></symbol>
+  <symbol id="h-forge-hat" viewBox="0 0 24 24"><path d="M1.500 16.500C5 19.500 19 19.500 22.500 16.500L13 5c-.5-.7-1.500-.7-2 0L1.500 16.500Z" fill="currentColor" stroke="#0d2224" stroke-width="1" stroke-linejoin="round"/><path d="M6.500 11.500c3.500 1.300 7.500 1.300 11 0M4 14.200c5 2 11 2 16 0M12 4.600v13.900" fill="none" stroke="#0d2224" stroke-width="1" opacity=".6"/><path d="M8 19c1 2 7 2 8 0" fill="none" stroke="var(--accent, currentColor)" stroke-width="1.500" stroke-linecap="round"/></symbol>
+  <symbol id="h-forge-mask" viewBox="0 0 24 24"><path d="M4.500 4c5-2 10-2 15 0v7c0 5-3 9-7.500 10.500C7.500 20 4.500 16 4.500 11V4Z" fill="currentColor" stroke="#0d2224" stroke-width="1" stroke-linejoin="round"/><path d="M7 9.500c1.600-1.300 3-1.300 4 .3-1.400 1-2.800 1-4-.3Zm10 0c-1.600-1.300-3-1.300-4 .3 1.400 1 2.800 1 4-.3Z" fill="#0d2224" stroke="none"/><path d="M9.500 16c1.600 1 3.400 1 5 0M12 11.500V14" fill="none" stroke="#0d2224" stroke-width="1.300" stroke-linecap="round"/><path d="M12 3v3.500M8 4.200l1 2m7-2-1 2" fill="none" stroke="var(--accent, #0d2224)" stroke-width="1.300" stroke-linecap="round"/></symbol>
+  <symbol id="h-forge-robe" viewBox="0 0 24 24"><path d="M9 3 3 7l2 4 2-1v11h10V10l2 1 2-4-6-4c-.8 2-5.200 2-6 0Z" fill="currentColor" stroke="#0d2224" stroke-width="1" stroke-linejoin="round"/><path d="M9 3c.5 4 2 6 3 7 1-1 2.500-3 3-7" fill="none" stroke="#0d2224" stroke-width="1.100"/><path d="M7 14.500h10M7 18c1.700-1.200 3.300-1.200 5 0s3.300 1.200 5 0" fill="none" stroke="var(--accent, #0d2224)" stroke-width="1.300"/></symbol>
   <symbol id="h-curio-bell" viewBox="0 0 24 24"><path d="M6 17c1-2 1.500-4 1.500-7a4.500 4.500 0 0 1 9 0c0 3 .5 5 1.500 7H6Zm4 2.500a2 2 0 0 0 4 0M12 3v2.500"/></symbol>
   <symbol id="h-curio-mask" viewBox="0 0 24 24"><path d="M5 5c4-2 10-2 14 0v6c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5Zm2.500 5.500c1.500-1 3-1 4 0m1 0c1-1 2.500-1 4 0M10 16h4"/></symbol>
   <symbol id="h-curio-astrolabe" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="3"/><path d="M12 2v3M4 13h16M6.500 7.500l11 11"/></symbol>
@@ -731,17 +808,18 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       <div id="hud-help-card" class="hud-help-card" role="tooltip">
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-sail"/></svg>Sail</span>
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
-        <span><kbd>Arrows</kbd><svg aria-hidden="true"><use href="#h-icon-arrow"/></svg>Reel: pull against the fish</span>
+        <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>A fighter: sail against its pull</span>
         <span><kbd>Scroll / 1-4</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">Rod / gun</em></span>
         <span><kbd>Hold Q / RMB</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Tool and bait wheel</span>
         <span><kbd>Hold E</kbd><svg aria-hidden="true"><use href="#h-icon-winch"/></svg>Raise a find</span>
         <span><kbd>E</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Dock at a port</span>
         <span><kbd>F</kbd><svg aria-hidden="true"><use href="#h-icon-burst"/></svg>Fire the gun</span>
         <span><kbd>Tab</kbd><svg aria-hidden="true"><use href="#h-icon-book"/></svg>Field book</span>
-        <span><kbd>Esc</kbd><svg aria-hidden="true"><use href="#h-icon-close"/></svg>Reel in / close</span>
+        <span><kbd>Esc</kbd><svg aria-hidden="true"><use href="#h-icon-close"/></svg>Give the line up / close</span>
       </div>
     </div>
   </div>
+  <div id="hud-react" class="hud-react" role="status" aria-live="polite" hidden><span class="hud-react-badge"><svg aria-hidden="true"><use id="hud-react-icon" href="#h-icon-eye"/></svg></span><span id="hud-react-note" class="hud-react-note"></span></div>
   <div id="hud-spot" class="hud-spot" aria-hidden="true"><svg aria-hidden="true"><use href="#h-icon-eye"/></svg></div>
   <div id="hud-result" class="hud-result" role="status" hidden></div>
   <div class="hud-status">
@@ -750,8 +828,10 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
     <div id="hud-prompt" class="hud-prompt" role="status" hidden><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-more" class="hud-prompt-more" hidden></span><span id="hud-prompt-text"></span><kbd id="hud-prompt-key" hidden></kbd></div>
     <div id="hud-reel" class="hud-reel" role="status" aria-live="off" hidden>
       <div id="hud-reel-who" class="hud-reel-who"></div>
-      <div id="hud-reel-keys" class="hud-reel-keys"></div>
-      <div id="hud-reel-slips" class="hud-reel-slips"></div>
+      <div class="hud-reel-bars">
+        <div class="hud-reel-bar hud-reel-bar-stamina" title="Its strength"><svg aria-hidden="true"><use href="#h-icon-fish"/></svg><div class="hud-meter"><i id="hud-reel-stamina"></i></div></div>
+        <div class="hud-reel-bar hud-reel-bar-tension" title="Strain on the line"><svg aria-hidden="true"><use href="#h-icon-snap"/></svg><div class="hud-meter"><i id="hud-reel-tension"></i></div></div>
+      </div>
     </div>
   </div>
   <div id="hud-kit" class="hud-kit" data-tool="rod" role="group" aria-label="Tool in hand">
@@ -761,6 +841,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
       <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-next-icon" href="#h-icon-cannon"/></svg></span>
     </div>
     <div id="hud-kit-item" class="hud-kit-item"></div>
+    <div id="hud-kit-pal" class="hud-kit-pal" hidden></div>
     <div class="hud-kit-keys" aria-hidden="true"><kbd>Q</kbd><kbd id="hud-kit-digits">1-2</kbd><svg><use href="#h-icon-wheel"/></svg></div>
     <div id="hud-hint" class="hud-hint" aria-hidden="true" hidden></div>
   </div>
@@ -5921,7 +6002,8 @@ three/build/three.module.js:
   const MAX_LEVEL = 50;
   const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
-  const FLEET_MAX = 3;
+  // One companion at a time.
+  const FLEET_MAX = 1;
   const HARPOON_LEVEL = 5, HARPOON_COOLDOWN = 1.6, HARPOON_REACH = 300;
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
@@ -5929,6 +6011,123 @@ three/build/three.module.js:
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
   const species = { ...legacySpecies, ...fauna, ...legends };
+
+  // ---- the companion's skill -----------------------------------------------------------------------------------
+  // One befriended animal swims with the boat, and what kind of animal it is decides what it is good for. `stat` is
+  // the number the rules read (see `perksOf`), `value` what an ordinary one gives; a rare one gives half as much
+  // again and a legend twice.
+  const skills = {
+    shellback: { name: "Shellback", icon: "hull", stat: "hullPct", value: 0.2, text: (v) => "+" + pct(v) + "% hull" },
+    digger: { name: "Digger", icon: "dig", stat: "dig", value: 0.4, text: (v) => "The winch raises finds " + pct(v) + "% faster" },
+    linebiter: { name: "Line biter", icon: "rod", stat: "reel", value: 0.25, text: (v) => "A fish on the line tires " + pct(v) + "% faster" },
+    luckyschool: { name: "Lucky school", icon: "luck", stat: "luck", value: 0.08, text: (v) => "+" + pct(v) + "% chance that a hook sets" },
+    slipstream: { name: "Slipstream", icon: "sail", stat: "speed", value: 0.1, text: (v) => "+" + pct(v) + "% boat speed" },
+    lantern: { name: "Lantern", icon: "eye", stat: "sight", value: 0.5, text: (v) => "Rare and shiny animals are spotted from " + pct(v) + "% further away" },
+    blood: { name: "Blood in the water", icon: "gun", stat: "damage", value: 0.2, text: (v) => "+" + pct(v) + "% shot damage" },
+    lee: { name: "Leviathan's lee", icon: "shield", stat: "guard", value: 0.3, text: (v) => "Storm seas and rams do " + pct(v) + "% less harm" },
+    quickstudy: { name: "Quick study", icon: "xp", stat: "xp", value: 0.15, text: (v) => "+" + pct(v) + "% experience" },
+    inkcloud: { name: "Ink cloud", icon: "eye", stat: "stealth", value: 0.3, text: (v) => "Raiders see the boat from " + pct(v) + "% less far and lose it sooner" },
+    pearlsense: { name: "Pearl sense", icon: "pearl", stat: "pearl", value: 0.25, text: (v) => "About one catch in " + Math.max(1, Math.round(1 / v)) + " comes with a pearl" },
+    warden: { name: "Warden", icon: "shield", stat: "ward", value: 3, text: (v) => "Every 12 seconds it rams one attacker for " + v + " damage" },
+    mender: { name: "Mender", icon: "hull", stat: "mend", value: 0.25, text: (v) => "The hull mends by 1 every " + Math.round(1 / v) + " seconds at sea" },
+  };
+  function pct(v) { return Math.round(v * 100); }
+  const SKILL_OF_KIND = {
+    turtle: "shellback", crab: "digger", shrimp: "digger", eel: "linebiter", coil: "linebiter", ray: "slipstream", jelly: "lantern",
+    shark: "blood", whale: "lee", frog: "quickstudy", newt: "quickstudy", squid: "inkcloud", clam: "pearlsense", nautilus: "pearlsense",
+    urchin: "pearlsense", shell: "pearlsense", croc: "warden", star: "mender", slug: "mender",
+  };
+  function companionSkill(id) {
+    const data = Object.hasOwn(species, id) ? species[id] : null;
+    if (!data) return null;
+    const kind = data.plan || data.motion || "fish";
+    // A fish with teeth is a small shark as far as the gun crew is concerned; the rest bring luck.
+    const key = SKILL_OF_KIND[kind] || (data.fierce ? "blood" : "luckyschool");
+    const skill = skills[key];
+    const strong = data.legend ? 2 : data.rare ? 1.5 : 1;
+    const value = skill.stat === "ward" ? Math.round(skill.value * strong) : Math.round(skill.value * strong * 1000) / 1000;
+    return { key, name: skill.name, text: skill.text(value), icon: skill.icon, stat: skill.stat, value };
+  }
+
+  // The same table as plain data, for the interface.
+  const skillTable = Object.fromEntries(Object.entries(skills).map(([key, skill]) => [key, { key, name: skill.name, icon: skill.icon, stat: skill.stat, value: skill.value, text: skill.text(skill.value) }]));
+
+  // ---- the trophy forge ----------------------------------------------------------------------------------------
+  // The Lamplighter's four big pieces of kit: rod, hat, mask and robe, a ladder of six each. A rung is made from the
+  // trophy of one particular animal (`state.trophies`), needs the rung below it, and replaces it when worn: the
+  // numbers are each rung's own, not added to the one before. `look` is for the renderer.
+  const FORGE_SLOTS = ["rod", "hat", "mask", "robe"];
+  const forge = (() => {
+    const out = [];
+    const rung = (slot, id, name, level, crowns, materials, trophies, stats, colors, text) => {
+      const n = out.filter((item) => item.slot === slot).length;
+      out.push({ id, slot, rung: n + 1, name, text, level, needs: { crowns, materials, trophies }, stats, from: n ? out[out.length - 1].id : null,
+        look: { style: n + 1, color: colors[0], accent: colors[1] } });
+    };
+    // Rod: how fast a fish on the line tires, and luck.
+    rung("rod", "rod-flintjaw", "Flintjaw Gaff-Rod", 5, 80, { fiber: 6 }, { flintjaw: 1 }, { reel: 0.1 }, ["#8a7a5a", "#d8d2c0"], "A reed rod with a Flintjaw's jawbone lashed on for a gaff.");
+    rung("rod", "rod-tassel", "Tassel-wound Rod", 11, 200, { fiber: 14 }, { stormtassel: 1 }, { reel: 0.2, luck: 0.03 }, ["#3f5f8a", "#e8d24a"], "Wound from butt to tip with the streamers of a Stormtassel.");
+    rung("rod", "rod-sailspear", "Sailspear Bill Rod", 14, 450, { fiber: 18, plate: 6 }, { sailspear: 2 }, { reel: 0.3, luck: 0.05 }, ["#2a4a6a", "#c8d8e8"], "Two Sailspear bills spliced end to end. It does not bend much.");
+    rung("rod", "rod-narwhal", "Narwhal Tusk Rod", 24, 900, { fiber: 24, pearl: 4 }, { narwhal: 1 }, { reel: 0.42, luck: 0.07 }, ["#f0ece0", "#8ab8d8"], "One spiral tusk, drilled for the line.");
+    rung("rod", "rod-drowncoil", "Drowncoil Sinew Rod", 30, 1600, { fiber: 30, pearl: 8 }, { drowncoil: 1 }, { reel: 0.55, luck: 0.1 }, ["#2a2a3a", "#7affd8"], "Strung with sinew from the Drowncoil. It pulls back by itself.");
+    rung("rod", "rod-keptone", "Kept One's Whisker", 42, 2600, { pearl: 16, glimmer: 2 }, { keptone: 1 }, { reel: 0.75, luck: 0.14 }, ["#f6f4ee", "#d8241a"], "A single white whisker from behind the Pale Gate, as long as the boat.");
+    // Hat: hull points and how much of every blow is turned.
+    rung("hat", "hat-ribbon", "Ribbonscale Hat", 5, 80, { scale: 10 }, { ribbonscale: 1 }, { hull: 25 }, ["#4a8a8a", "#e8d8a0"], "The old straw hat, covered in Ribbonscale hide.");
+    rung("hat", "hat-hawkbill", "Hawkbill Shell Hat", 12, 220, { plate: 12 }, { hawkbill: 2 }, { hull: 60, armor: 0.04 }, ["#7a5a3a", "#e8c070"], "Overlapping Hawkbill shell, brim to crown.");
+    rung("hat", "hat-leatherback", "Leatherback Helm", 16, 460, { plate: 20, fiber: 10 }, { leatherback: 1, tombshell: 1 }, { hull: 110, armor: 0.08 }, ["#2f3a44", "#a8b8b0"], "Leatherback hide over a Tombshell dome. It gives, and comes back.");
+    rung("hat", "hat-rootcroc", "Rootcroc Scute Hat", 24, 920, { plate: 30, fiber: 16 }, { rootcroc: 2 }, { hull: 170, armor: 0.12 }, ["#4a5a2a", "#c8b860"], "Two Rootcrocs' worth of back armour, laid like roof tiles.");
+    rung("hat", "hat-hundredth", "Hundredth Watcher's Bowl", 30, 1650, { plate: 40, pearl: 6 }, { hundredth: 1 }, { hull: 250, armor: 0.16 }, ["#6f7a5c", "#ffb648"], "The stone bowl the Hundredth Watcher held, worn upside down. It is heavier than it looks.");
+    rung("hat", "hat-choir", "Pale Choir Bell", 40, 2700, { plate: 50, pearl: 14 }, { palechoir: 1 }, { hull: 360, armor: 0.22 }, ["#f0eee8", "#c8241a"], "Whatever the Pale Choir was made of, cast into a bell. A blow on it makes no sound.");
+    // Mask: experience, how far off the rare ones are spotted, and how close wary animals let the boat come.
+    rung("mask", "mask-plume", "Plumethread Veil", 5, 70, { fiber: 5 }, { plumethread: 1 }, { xp: 0.05, sight: 0.1 }, ["#e8e0d0", "#c86a8a"], "A veil of Plumethread hung from the brim.");
+    rung("mask", "mask-bowrider", "Bowrider Mask", 10, 200, { fiber: 10, scale: 10 }, { bowrider: 2 }, { xp: 0.06, sight: 0.15, quiet: 0.1 }, ["#3a6a9a", "#f0f0e8"], "A smooth blue face cut from Bowrider hide. Fish take it for one of their own.");
+    rung("mask", "mask-skycloak", "Skycloak Visor", 15, 440, { fiber: 20, pearl: 2 }, { skycloak: 1 }, { xp: 0.08, sight: 0.2, quiet: 0.15 }, ["#1e2a44", "#e8e4d0"], "A strip of Skycloak wing with two slits. It sees through glare.");
+    rung("mask", "mask-snowwhale", "Snow-whale Bone Mask", 24, 900, { pearl: 6, fiber: 20 }, { snowwhale: 1 }, { xp: 0.12, sight: 0.3, quiet: 0.2 }, ["#f4f4f0", "#6aa8c8"], "Carved from one plate of Snow-whale jaw. It is cold to wear.");
+    rung("mask", "mask-deeparm", "Deep-arm Mask", 36, 1600, { pearl: 12, salvage: 20 }, { deeparm: 1 }, { xp: 0.16, sight: 0.4, quiet: 0.25 }, ["#5a2a4a", "#ff8a5a"], "One sucker ring from a Deep-arm, with a face painted round the hole.");
+    rung("mask", "mask-kun", "Kun's Face", 44, 2600, { pearl: 20, glimmer: 4 }, { kun: 1 }, { xp: 0.25, sight: 0.5, quiet: 0.3 }, ["#12283a", "#f0c03a"], "A mask with a fish's brow and a bird's beak, feathered with the one pinion the Kun dropped.");
+    // Robe: boat speed and shot damage.
+    rung("robe", "robe-caiman", "Caiman-hide Coat", 6, 90, { plate: 6 }, { reedcaiman: 1 }, { speed: 0.04, damage: 0.06 }, ["#5a6a3a", "#d8c890"], "A short coat of Reed Caiman belly hide. It sheds water.");
+    rung("robe", "robe-corsair", "Corsair's Coat", 12, 220, { salvage: 8, plate: 6 }, { corsair: 1 }, { speed: 0.06, damage: 0.12 }, ["#25201f", "#8f2a22"], "Taken off a Corsair Cutter with its powder horn still in the pocket.");
+    rung("robe", "robe-hammerhead", "Hammerhead Mantle", 20, 480, { salvage: 14, plate: 12 }, { hammerhead: 1, fort: 1 }, { speed: 0.09, damage: 0.2 }, ["#4a5560", "#d9a83a"], "Hammerhead skin, buttoned with fort iron.");
+    rung("robe", "robe-gallows", "Gallows Greatcoat", 28, 950, { salvage: 30, pearl: 3 }, { gallows: 1 }, { speed: 0.12, damage: 0.3 }, ["#1a1c20", "#d83a2a"], "The captain's coat from The Gallows Tide. The gun crews work faster for it.");
+    rung("robe", "robe-knotmother", "Knotmother Silk Robe", 34, 1700, { salvage: 36, plate: 20 }, { knotmother: 1 }, { speed: 0.16, damage: 0.42 }, ["#5a1e3a", "#f0a0b8"], "Woven from what the Knotmother was knotted out of.");
+    rung("robe", "robe-custodian", "Custodian's Mantle", 46, 2800, { salvage: 50, glimmer: 3 }, { custodian: 1 }, { speed: 0.2, damage: 0.6 }, ["#6f7f8a", "#ff5a3a"], "Plates from the Custodian's shoulders on a long grey cloak. Its one eye is the clasp.");
+    return out;
+  })();
+  const forgeById = Object.fromEntries(forge.map((item) => [item.id, item]));
+  // What an item still lacks, as short keys: `level`, `from` (the rung below), `port`, `crowns`, a material id, or
+  // `trophy:<id>`. Owned items lack nothing.
+  function forgeMissing(state, item) {
+    const missing = [];
+    if (state.forged.includes(item.id)) return missing;
+    if (state.level < item.level) missing.push("level");
+    if (item.from && !state.forged.includes(item.from)) missing.push("from");
+    if ((state.credits || 0) < item.needs.crowns) missing.push("crowns");
+    for (const [id, n] of Object.entries(item.needs.materials)) if ((state.materials[id] || 0) < n) missing.push(id);
+    for (const [id, n] of Object.entries(item.needs.trophies)) if ((state.trophies[id] || 0) < n) missing.push("trophy:" + id);
+    if (!state.dockAt && !state.nearPort) missing.push("port");
+    return missing;
+  }
+  function forgeState(state) {
+    return forge.map((item) => {
+      const owned = state.forged.includes(item.id), missing = forgeMissing(state, item);
+      return { id: item.id, owned, worn: state.worn[item.slot] === item.id, can: !owned && missing.length === 0, missing };
+    });
+  }
+  // Everything the companion and the four worn items add, as one set of numbers.
+  function perksOf(companion, worn) {
+    const sum = { hull: 0, hullPct: 0, reel: 0, damage: 0, speed: 0, luck: 0, xp: 0, armor: 0, quiet: 0, guard: 0, dig: 0, sight: 0, stealth: 0, pearl: 0, ward: 0, mend: 0 };
+    for (const slot of FORGE_SLOTS) {
+      const item = forgeById[worn?.[slot]];
+      if (item) for (const [stat, value] of Object.entries(item.stats)) sum[stat] += value;
+    }
+    const skill = companion ? companionSkill(companion) : null;
+    if (skill) sum[skill.stat] += skill.value;
+    return sum;
+  }
+  // What a trophy is called: an animal's name, or the ship it came off.
+  const trophyNames = { gallows: "The Gallows Tide's bow gun", corsair: "Corsair's swivel", fort: "Fort iron" };
+  const TROPHY_OF_WRECK = { flagship: "gallows", corsair: "corsair", fort: "fort" };
 
   // Animals that live on the bottom: when alarmed they settle and bury themselves instead of running.
   function bottomOf(data) {
@@ -6169,11 +6368,6 @@ three/build/three.module.js:
   // The world made last answers `HushWorld.ecology(x, y)`: which water lies at a point depends on its seed.
   let latestWorld = null;
 
-  // The reel: which way each pull drags the animal in the world (x right, y down the screen), and the key that answers it.
-  const PULLS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-  const AGAINST = { left: "right", right: "left", up: "down", down: "up" };
-  const DIRECTIONS = Object.keys(PULLS);
-
   function makeSeed(raw) {
     if (Number.isFinite(raw)) return raw >>> 0;
     if (typeof raw !== "string" || raw.length === 0) return (Math.random() * 4294967296) >>> 0;
@@ -6212,7 +6406,7 @@ three/build/three.module.js:
     const owned = { skiff: true };
     for (const id of Array.isArray(save?.boats) ? save.boats : []) if (boats.byId[id]) owned[id] = true;
     const boatId = owned[save?.boatId] ? save.boatId : "skiff";
-    const maxHull = 100 + keelHull[ranks.keel] + ranks.draft * 12 + boats.byId[boatId].hull;
+    let maxHull = 100 + keelHull[ranks.keel] + ranks.draft * 12 + boats.byId[boatId].hull;
     const flags = (catalog, list) => Object.fromEntries((Array.isArray(list) ? list : []).filter((id) => catalog[id]).map((id) => [id, true]));
     const startXp = Math.max(0, coordinate(save?.xp));
     const marks = new Set(Array.isArray(save?.marks) ? save.marks.filter((id) => typeof id === "string") : []);
@@ -6223,6 +6417,19 @@ three/build/three.module.js:
       if (Number.isFinite(had) && had > 0) stock[kept] += Math.floor(had / per);
     }
     const tamed = records(species, save?.tamed);
+    // Everyone ever befriended, and the one that swims with the boat. An old save's fleet of three becomes friends,
+    // and its first member the companion.
+    const oldFleet = Array.isArray(save?.fleet) ? save.fleet : [];
+    const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
+      .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
+    const companion = Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
+      : oldFleet.find((id) => friends.includes(id)) ?? (friends.includes(save?.companion) ? save.companion : null);
+    // The forge: what has been made, what is worn (one per slot), and the trophies still in the hold.
+    const forged = (Array.isArray(save?.forged) ? save.forged : []).filter((id, i, list) => forgeById[id] && list.indexOf(id) === i);
+    const worn = Object.fromEntries(FORGE_SLOTS.map((slot) => { const id = save?.worn?.[slot]; return [slot, forged.includes(id) && forgeById[id].slot === slot ? id : null]; }));
+    const trophies = Object.fromEntries(Object.entries(save?.trophies && typeof save.trophies === "object" ? save.trophies : {})
+      .filter(([id, n]) => (species[id] || trophyNames[id]) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.floor(n)]));
+    { const start = perksOf(companion, worn); maxHull = Math.round((maxHull + start.hull) * (1 + start.hullPct)); }
     const state = {
       seed, time: Math.max(0, coordinate(save?.time)),
       boat: {
@@ -6237,7 +6444,7 @@ three/build/three.module.js:
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      companion: null, tow: null,
+      friends, companion, forged, worn, trophies, tow: null,
       schools: [], creatures: [], islands: [], biome: "shelf", blocked: null, drift: { x: 0, y: 0 }, nearPort: false,
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
@@ -6248,11 +6455,10 @@ three/build/three.module.js:
       net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
       dread: 0, dockAt: null, flotsam: [], escort: [],
-      fleet: (Array.isArray(save?.fleet) ? save.fleet : tamed[save?.companion] ? [save.companion] : []).filter((id, i, list) => tamed[id] && list.indexOf(id) === i).slice(0, FLEET_MAX),
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
-      // The fight on the line once something is hooked (see `startReel`). Never saved.
+      // The tug of war once something strong is hooked (see `startReel`). Never saved.
       reel: null,
       // What the sea is doing just now (see `maintainEvents`), the sky over the boat, and how rough it is (0..1).
       event: null, storm: 0, weather: { kind: "clear", amount: 0, storm: 0, wind: [0.2, 0] },
@@ -6354,6 +6560,24 @@ three/build/three.module.js:
     state.seen.cairnback = true;
 
     const rig = () => boats.byId[state.boatId];
+    // What the companion and the worn kit add (see `perksOf`), worked out again only when one of them changes.
+    let perkKey = null, perkSum = null;
+    function perks() {
+      const key = (state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",");
+      if (key !== perkKey) { perkKey = key; perkSum = perksOf(state.companion, state.worn); }
+      return perkSum;
+    }
+    // The most hull the boat can have: keel, draft and the hull itself, the hat's points on top, then the companion's
+    // share. `how` says what happens to the hull it has: "fill" mends it, "add" gives it the increase, and otherwise it
+    // keeps the same fraction (so swapping companions back and forth mends nothing).
+    function syncHull(how) {
+      const p = perks(), boat = state.boat, before = boat.maxHull;
+      const most = Math.round((100 + keelHull[state.gear.keel] + state.gear.draft * 12 + rig().hull + p.hull) * (1 + p.hullPct));
+      boat.maxHull = most;
+      if (how === "fill") boat.hull = most;
+      else if (how === "add") boat.hull = clamp(boat.hull + Math.max(0, most - before), 0, most);
+      else if (most !== before) boat.hull = boat.hull <= 0 ? 0 : clamp(Math.round(boat.hull * most / before), 1, most);
+    }
     state.equippedRod = state.gear.rod;
 
     function syncRod(announce) {
@@ -6364,6 +6588,7 @@ three/build/three.module.js:
     }
     function gainXp(amount) {
       if (!Number.isFinite(amount)) return 0;
+      amount = Math.round(amount * (1 + perks().xp));
       state.xp += amount;
       const level = levelFor(state.xp);
       if (level > state.level) {
@@ -6383,10 +6608,8 @@ three/build/three.module.js:
     }
 
     function launch(id) {
-      const before = rig().hull;
       state.boatId = id;
-      state.boat.maxHull += rig().hull - before;
-      state.boat.hull = state.boat.maxHull;
+      syncHull("fill");
     }
 
     function signal(type, message = "", extra = {}) {
@@ -6740,6 +6963,7 @@ three/build/three.module.js:
       const center = cx + "," + cy;
       if (currentChunk === center) return;
       currentChunk = center;
+      const held = state.reel ? entities.get(state.reel.id) : null;
       state.schools = [...fixedSchools];
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
@@ -6785,6 +7009,8 @@ three/build/three.module.js:
         item.spent = marks.has(item.id);
         entities.set(item.id, item);
       }
+      // A fish on the line goes where the boat drags it, even out of the water it was dealt into.
+      if (held && !entities.has(held.id)) { state.creatures.push(held); entities.set(held.id, held); }
     }
 
     function chance(item) {
@@ -6857,7 +7083,7 @@ three/build/three.module.js:
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
       if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
-        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - rig().quiet * 0.7);
+        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
         if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
       }
       // An alpha whose young has been hooked comes for the hull, once.
@@ -6869,7 +7095,7 @@ three/build/three.module.js:
           item.ram = false;
           item.rammed = true;
           item.alarm = 2.5;
-          damage(clamp(Math.round(6 + item.level * 0.5), 8, 24), item, "The " + data.name + " rammed the hull for its young");
+          damage(clamp(Math.round(6 + item.level * 0.5), 8, 24), item, "The " + data.name + " rammed the hull for its young", "ram");
         } else if (state.time > item.ramUntil) item.ram = false;
         return;
       }
@@ -6895,11 +7121,9 @@ three/build/three.module.js:
         item.act = "flee";
         const reel = state.reel?.id === item.id ? state.reel : null;
         if (reel) {
-          // On the line it throws itself the way it is pulling, a body length from where it was hooked, and no further.
-          const [px, py] = PULLS[reel.pull];
-          const tx = reel.x + px * 34, ty = reel.y + py * 34;
-          const off = Math.hypot(tx - item.x, ty - item.y);
-          swim(item, off > 8 ? Math.atan2(ty - item.y, tx - item.x) : item.angle + Math.sin(state.time * 9 + item.phase) * 1.2, off > 8 ? 46 + cruise * 0.9 : 18, dt, 5, 8);
+          // On the line it runs the way it is pulling, slower as it tires. `maintainReel` holds it to the line's length.
+          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.45 + 0.55 * reel.stamina) * Math.min(1, 0.3 + reel.elapsed);
+          swim(item, Math.atan2(reel.pull[1], reel.pull[0]), run, dt, 6, 8);
         } else swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
       } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
         // Down on the bottom and still: under the sand until whatever it was has gone by, or simply resting there.
@@ -6963,8 +7187,9 @@ three/build/three.module.js:
       const boat = state.boat;
       const dx = boat.x - item.x, dy = boat.y - item.y, range = Math.hypot(dx, dy) || 1;
       const safe = atPort() || state.wrecked > 0;
-      if (!safe && range < data.sight) item.alert = true;
-      if (safe || range > data.sight * 1.7) item.alert = false;
+      const sight = data.sight * (1 - perks().stealth);
+      if (!safe && range < sight) item.alert = true;
+      if (safe || range > sight * 1.7) item.alert = false;
       if (!data.speed) {
         // A fort stays where it was built and simply shoots.
         if (item.alert && state.time > (item.attackAt ?? state.time + 1.2)) {
@@ -6987,7 +7212,7 @@ three/build/three.module.js:
         if (range < 62 && state.time > (item.attackAt ?? 0)) {
           item.attackAt = state.time + 3;
           item.veer = state.time + 1.7;
-          damage(RAM_HARM, item, "A raider rammed the hull");
+          damage(RAM_HARM, item, "A raider rammed the hull", "ram");
         }
         return;
       }
@@ -7100,6 +7325,10 @@ three/build/three.module.js:
       }
       signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck, blast: shot.radius });
     }
+    function giveTrophy(id) {
+      state.trophies[id] = (state.trophies[id] || 0) + 1;
+      return id;
+    }
     function wound(item, data, amount) {
       item.hp = Math.max(0, item.hp - amount);
       item.alert = true;
@@ -7124,7 +7353,8 @@ three/build/three.module.js:
         state.materials.pearl += 3;
         state.materials.plate += 4;
         state.shots = state.shots.filter((shot) => shot.kind !== "limb");
-        return signal("slain", "The " + data.name + " sinks, and the water goes quiet · +3 pearls · +4 plates", { x: item.x, y: item.y, species: item.species });
+        const trophy = giveTrophy(item.species);
+        return signal("slain", "The " + data.name + " sinks, and the water goes quiet · +3 pearls · +4 plates · a trophy", { x: item.x, y: item.y, species: item.species, trophy, size: item.size });
       }
       const loot = data.loot;
       const parts = [];
@@ -7132,7 +7362,9 @@ three/build/three.module.js:
         if (id === "credits") { state.credits += n; parts.push("+" + n + " crowns"); }
         else { state.materials[id] += n; parts.push("+" + n + " " + materials[id].name.toLowerCase()); }
       }
-      signal("sunk", data.name + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size });
+      const prize = TROPHY_OF_WRECK[item.species] ? giveTrophy(TROPHY_OF_WRECK[item.species]) : undefined;
+      if (prize) parts.push("a trophy");
+      signal("sunk", data.name + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size, trophy: prize });
     }
 
     // `auto` is the gun that loads itself: it goes on firing while both hands are on the rod.
@@ -7153,7 +7385,7 @@ three/build/three.module.js:
         const off = (k - (guns - 1) / 2) * 11;
         const sx = fromX - dy * off, sy = fromY + dx * off;
         lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
-          radius: stats.blast, damage: stats.damage + rig().power, pierce: Boolean(stats.pierce), life: stats.range / stats.speed, age: -k * 0.03 });
+          radius: stats.blast, damage: Math.round((stats.damage + rig().power) * (1 + perks().damage) * 100) / 100, pierce: Boolean(stats.pierce), life: stats.range / stats.speed, age: -k * 0.03 });
       }
       signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
       return true;
@@ -7342,8 +7574,11 @@ three/build/three.module.js:
       return true;
     }
 
-    function damage(amount, source, message) {
+    // `kind` is "ram" or "storm" for the blows a whale companion breaks; the hat turns a share of everything.
+    function damage(amount, source, message, kind) {
       if (state.wrecked > 0) return;
+      const p = perks(), kept = (1 - Math.min(0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
+      if (kept < 1) amount = Math.max(1, Math.round(amount * kept));
       state.boat.hull = Math.max(0, state.boat.hull - amount);
       signal("damage", message, { x: state.boat.x, y: state.boat.y, amount, species: source?.species });
       if (state.boat.hull > 0) return;
@@ -7392,14 +7627,17 @@ three/build/three.module.js:
       signal("adrift", state.level >= 4 ? "You wake adrift in water you do not know. The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
 
+    // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
+    let fightSpeed = 100;
     function updateSailing(dt, axes) {
       const boat = state.boat;
       const dx = clamp(Number(axes.x) || 0, -1, 1);
       const dy = clamp(Number(axes.y) || 0, -1, 1);
       const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed;
+      let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
-      if (state.line) speed *= state.reel ? 0.3 : state.line.phase === "towing" ? 0.17 : 0.43;
+      if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
+      fightSpeed = speed;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
       const norm = Math.max(1, Math.hypot(dx, dy));
       boat.vx += (speed * dx / norm - boat.vx) * blend;
@@ -7450,6 +7688,12 @@ three/build/three.module.js:
           pullX = (ox / off - oy / off * 0.45) * pull;
           pullY = (oy / off + ox / off * 0.45) * pull;
         }
+      }
+      // A fish on the line leans on the boat a little, the way it is running.
+      if (state.reel) {
+        const lean = Math.min(22, 8 + state.reel.gap * 1.5) * state.reel.stamina;
+        pullX += state.reel.pull[0] * lean;
+        pullY += state.reel.pull[1] * lean;
       }
       const stepX = (boat.vx + state.drift.x + pullX + (pushing ? 26 : 0)) * dt;
       const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
@@ -7550,15 +7794,17 @@ three/build/three.module.js:
         return true;
       }
       const rod = state.equippedRod, under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck) * Math.pow(0.3, under), 0.02, 0.97);
+      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck + perks().luck) * Math.pow(0.3, under), 0.02, 0.97);
       if (random() >= probability) {
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, best, "The " + data.name + " turned on the boat");
         scare(best, 3);
         signal("escape", under > 0 ? "It tore the harpoon out. This one needs a higher level." : "The harpoon glanced off", { x: best.x, y: best.y, species: best.species, reason: under > 0 ? "outmatched" : "slip" });
         return true;
       }
-      rouse(best);
-      return land(best, 0.8);
+      // A weak one comes straight in. A strong one is on the harpoon line now, and has to be fought like any other.
+      if (!reelPlan(best, rod).fight) { rouse(best); return land(best, 0.8); }
+      state.line = { x: best.x, y: best.y, phase: "towing", depth: 0.48, elapsed: 0, targetId: best.id, species: best.species, bait: "none", rod, harpoon: true, biteAt: 0, biteWindow: 0 };
+      return startReel(best, 0.8, rod);
     }
 
     function net(x, y) {
@@ -7654,7 +7900,7 @@ three/build/three.module.js:
         return;
       }
       if (!site.progress) signal("dig", "", { x: site.x, y: site.y, kind: site.kind, tier: site.tier });
-      site.progress = Math.min(1, site.progress + dt / (2.6 + site.tier * 0.9));
+      site.progress = Math.min(1, site.progress + dt * (1 + perks().dig) / (2.6 + site.tier * 0.9));
       site.working = true;
       state.digging = site;
       if (site.progress >= 1) raise(site);
@@ -7709,32 +7955,51 @@ three/build/three.module.js:
         endEvent(ambush ? "It was bait. Raiders!" : state.event.kind === "whirlpool" ? "The whirlpool gives up what it held" : "The derelict drifts on, lighter", { crowns, gained, curio, ambush });
       }
     }
-    // Befriended animals keep station around the boat: one off each quarter, one astern.
+    // The companion keeps station off the boat's quarter, and does what its kind does (see `skills`).
+    let wardAt = 0;
     function maintainCompanion(dt) {
       state.tow = null;
       const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
-      state.escort = state.escort.filter((mate) => state.fleet.includes(mate.species));
-      state.fleet.forEach((id, slot) => {
-        const data = species[id];
-        if (!data) return;
-        const back = slot === 2 ? 95 : 30, side = slot === 2 ? 0 : (slot ? -1 : 1) * (52 + Math.sin(state.time * 0.7 + slot * 2) * 9);
-        const x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
-        let mate = state.escort.find((item) => item.species === id);
-        if (!mate) {
-          const far = towFresh ? 0 : 480;
-          mate = { id: "fleet-" + id, species: id, size: Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
-            depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: slot * 2.1 + 1 };
-          state.escort.push(mate);
-        }
-        const follow = 1 - Math.exp(-dt * (2.2 - slot * 0.3));
-        let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
-        const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
-        if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
-        mate.x += stepX;
-        mate.y += stepY;
-        turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5 + slot) * 0.15, dt, 3, 4);
-      });
+      const id = state.companion, data = id ? species[id] : null;
+      state.escort = data ? state.escort.filter((mate) => mate.species === id).slice(0, 1) : [];
+      if (!data) { towFresh = false; return; }
+      const back = 30, side = 52 + Math.sin(state.time * 0.7) * 9;
+      const x = boat.x - cos * back - sin * side, y = boat.y - sin * back + cos * side;
+      let mate = state.escort[0];
+      if (!mate) {
+        const far = towFresh ? 0 : 480;
+        mate = { id: "fleet-" + id, species: id, size: Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+          depth: Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
+        state.escort.push(mate);
+      }
+      const follow = 1 - Math.exp(-dt * 2.2);
+      let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
+      const stride = Math.hypot(stepX, stepY), most = (200 + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+      if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
+      mate.x += stepX;
+      mate.y += stepY;
+      turn(mate, stride > most * 0.6 ? Math.atan2(stepY, stepX) : boat.angle + Math.sin(state.time * 0.5) * 0.15, dt, 3, 4);
       towFresh = false;
+      if (state.wrecked > 0) return;
+      const p = perks();
+      // A mender works on the hull while the boat is at sea and whole enough to float.
+      if (p.mend && boat.hull > 0 && boat.hull < boat.maxHull) boat.hull = Math.min(boat.maxHull, boat.hull + p.mend * dt);
+      // A warden goes for the nearest raider that has seen the boat, every twelve seconds.
+      if (p.ward && state.time >= wardAt) {
+        let foe = null, nearest = 300;
+        for (const item of state.creatures) {
+          if (!item.visible || !species[item.species].hostile || !item.alert) continue;
+          const range = distance(item, boat);
+          if (range < nearest) { foe = item; nearest = range; }
+        }
+        if (foe) {
+          wardAt = state.time + 12;
+          mate.x += (foe.x - mate.x) * 0.5;
+          mate.y += (foe.y - mate.y) * 0.5;
+          signal("ward", "", { x: foe.x, y: foe.y, species: id, target: foe.species, damage: p.ward });
+          wound(foe, species[foe.species], p.ward);
+        }
+      }
     }
 
     // Things adrift: a barrel, a crate, a corked bottle, now and then a sea chest. Sail over one to take it.
@@ -7781,7 +8046,7 @@ three/build/three.module.js:
       for (const item of state.creatures) {
         const data = species[item.species];
         if (!item.visible || item.spent || !(data.rare || data.legend || item.shiny) || data.boss) continue;
-        const up = item.shown > 0.4 && distance(item, boat) < 430;
+        const up = item.shown > 0.4 && distance(item, boat) < 430 * (1 + perks().sight);
         if (up && !item.spotted && state.time > (item.spotAgain || 0)) {
           item.spotAgain = state.time + 25;
           signal("spot", "", { x: item.x, y: item.y, species: item.species, legend: Boolean(data.legend), shiny: Boolean(item.shiny) });
@@ -7993,7 +8258,7 @@ three/build/three.module.js:
         stormTick += dt;
         if (stormTick > 4) {
           stormTick = 0;
-          if (state.storm > 0.6 && Math.hypot(boat.vx, boat.vy) > 110 && state.wrecked <= 0) damage(2, null, "A sea broke over the bow. Slow down.");
+          if (state.storm > 0.6 && Math.hypot(boat.vx, boat.vy) > 110 && state.wrecked <= 0) damage(2, null, "A sea broke over the bow. Slow down.", "storm");
         }
       } else if (ev.kind === "bloom") {
         // Inside the glow, four times as many are shiny or mutants.
@@ -8147,11 +8412,11 @@ three/build/three.module.js:
       if (!visible(target)) return endLine("The shadow disappeared", "gone");
       line.elapsed += dt;
       placeLine(target);
+      // Hooked: from here the line is in `maintainReel`'s hands.
+      if (line.phase === "towing") return;
       if (distance(target, state.boat) > 360 + (line.rod ?? state.equippedRod) * 37) {
         return endLine("You sailed beyond the line", "range");
       }
-      // Hooked: from here the line is in `maintainReel`'s hands.
-      if (line.phase === "towing") return;
       if (line.phase === "waiting" && line.elapsed >= line.biteAt) {
         line.phase = "bite";
         signal("bite", "", { x: line.x, y: line.y, species: line.species });
@@ -8186,43 +8451,36 @@ three/build/three.module.js:
       const quality = age < 0 ? 0.35 * (1 + age / 0.31) : clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
       const baitBonus = line.bait === data.bait ? 0.16 : 0;
       const rod = line.rod ?? state.equippedRod;
-      // You may try anything. Whether the hook sets is a small matter of luck and timing; whether the animal then
-      // comes in is the reel, and a rod too light for it makes that fight long and fast.
+      // You may try anything. Whether the hook sets is a small matter of luck and timing. What is no stronger than
+      // you comes straight in; anything stronger has to be fought (see `startReel`).
       const under = Math.max(0, data.requiredRod - rod);
-      const probability = clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + baitBonus + rig().luck - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
+      const probability = clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + baitBonus + rig().luck + perks().luck - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
       const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
       if (!firstCatch && random() >= probability) {
         if (under > 0 && data.fierce) damage(5 + data.fierce * 5, target, "The " + data.name + " turned on the boat");
         return endLine(under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
       }
+      if (!reelPlan(target, rod).fight) { rouse(target); return land(target, quality); }
       return startReel(target, quality, rod);
     }
 
-    // ---- the reel ------------------------------------------------------------------------------------------------
-    // A hooked animal pulls one way, then another. Each pull is answered with the arrow that points against it.
-    // `state.reel.keys` is the whole run of answers and `keys[index]` the one wanted now; `pull` is always its opposite.
+    // ---- the tug of war ------------------------------------------------------------------------------------------
+    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus or an alpha. It runs
+    // (`state.reel.pull`, a unit vector) and the boat has to be sailed the other way to tire it (`stamina` 1 to 0).
+    // Sitting still or going with it loads the line (`tension` 0 to 1), and so does hauling for too long without a
+    // moment's rest. Every second or two it turns.
+    const FIGHT_HOLD = 3;   // seconds of steady hauling before the line starts to load
     function reelPlan(target, rod = state.equippedRod) {
       const data = species[target.species];
+      const level = target.level || data.level || 1;
+      const gap = Math.max(0, level - state.level);
+      const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
+      const fight = gap > 0 || alpha || legend || giant;
       const under = Math.max(0, data.requiredRod - rod);
-      const above = Math.max(0, (target.level || data.level || 1) - state.level);
-      const legend = Boolean(data.legend), giant = data.rarity === "Colossal";
-      // Small plain fish that the first rod holds are three keys and all the time in the world, whatever else is true.
-      const easy = data.requiredRod === 1 && !data.rare && target.size < 60;
-      let total = 3 + 2 * under + Math.floor(Math.max(0, target.size - 60) / 60) + Math.min(3, Math.floor(above / 5)) +
-        (legend ? 2 : data.rare ? 1 : 0) + (target.shiny ? 1 : 0);
-      if (easy) total = 3 + (target.shiny ? 1 : 0);
-      // The young come in easily; the big one fights for longer and faster.
-      if (target.age === "baby") total -= 2;
-      if (target.age === "alpha") total += 2;
-      let limit = 1.6 - 0.25 * under - 0.04 * above - (data.rare ? 0.1 : 0) - (target.age === "alpha" ? 0.15 : 0);
-      limit = easy || target.age === "baby" ? Math.max(1.4, limit) : limit;
-      // In a feeding frenzy they take anything and fight less.
-      if (inFrenzy(target)) { total -= 1; limit += 0.2; }
-      return { total: clamp(total, 3, 10), limit: clamp(limit, 0.7, 1.6), maxSlips: legend || giant ? 1 : 2, under, above };
-    }
-    function freshKey(not) {
-      const pool = DIRECTIONS.filter((dir) => dir !== not);
-      return pool[Math.floor(random() * pool.length)];
+      // Seconds of sailing dead against it, with a plain rod and no help.
+      const seconds = clamp((4.5 + 2.6 * gap) * (alpha ? 1.5 : 1) * (legend ? 2 : data.rare ? 1.2 : 1) * (giant ? 1.3 : 1) * (target.shiny ? 1.15 : 1) *
+        (1 + 0.5 * under) * (target.age === "baby" ? 0.6 : 1) * (inFrenzy(target) ? 0.8 : 1), 3, 75);
+      return { fight, gap, seconds: fight ? Math.round(seconds * 10) / 10 : 0, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1) };
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -8232,24 +8490,33 @@ three/build/three.module.js:
       guard.ramUntil = state.time + 9;
       signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
     }
+    // How long until it next changes direction: 1.2 to 3 seconds, and nearer 1.2 the stronger it is.
+    function nextTurn(gap) {
+      return 1.2 + random() * Math.max(0.4, 1.8 - gap * 0.15);
+    }
     function startReel(target, quality, rod) {
-      const data = species[target.species], line = state.line;
+      const data = species[target.species], line = state.line, boat = state.boat;
       rouse(target);
       const plan = reelPlan(target, rod);
-      // A hook set right on the splash takes one key off a long fight.
-      if (quality >= 0.8 && plan.total > 3) plan.total--;
-      const keys = [];
-      for (let k = 0; k < plan.total; k++) keys.push(freshKey(keys[k - 1]));
       line.phase = "towing";
       line.quality = quality;
+      // It bolts away from the boat, more or less.
+      const away = Math.atan2(target.y - boat.y, target.x - boat.x) + (random() - 0.5) * 0.8;
+      const steep = Math.min(plan.gap, 12);
       state.reel = {
-        id: target.id, species: target.species, name: data.name, keys, index: 0, time: plan.limit, limit: plan.limit,
-        slips: 0, maxSlips: plan.maxSlips, pull: AGAINST[keys[0]],
-        // Where it was hooked (it thrashes about this point), how far the boat may fall off before the line parts,
-        // and what the catch card will need.
-        x: target.x, y: target.y, reach: Math.max(260, distance(target, state.boat) + 80), quality, level: target.level || 1, under: plan.under,
+        id: target.id, species: target.species, name: data.name, level: target.level || data.level || 1, x: target.x, y: target.y,
+        pull: [Math.cos(away), Math.sin(away)], stamina: 1, tension: 0, gap: plan.gap, age: target.age || "adult",
+        // Rough seconds to land it, seconds on the line so far, when it next turns, how long the boat has hauled
+        // without a rest (the line starts to load at `FIGHT_HOLD`), the line's length, and what the catch card will need.
+        seconds: plan.seconds, elapsed: 0, turnIn: nextTurn(plan.gap), hauled: 0,
+        reach: Math.max(220, distance(target, boat) + 60), quality, under: plan.under,
+        // How fast the hauling tires it (rod, the right bait, a clean strike), how fast the line loads when it is
+        // given its head, how fast it loads from hauling too long, and how fast the animal gets its wind back (a second off it costs
+        // half a second of hauling against an easy one, a second and a half against a hard one).
+        power: 1 + 0.05 * (rod - 1) + (line.bait !== "none" && line.bait === data.bait ? 0.15 : 0) + (quality >= 0.8 ? 0.1 : 0),
+        rise: (0.16 + 0.02 * steep) * plan.hard, strain: 0.07 + 0.008 * steep, regen: (0.5 + 0.1 * Math.min(plan.gap, 10)) / plan.seconds,
       };
-      signal("reel", "", { stage: "start", total: keys.length, limit: plan.limit, maxSlips: plan.maxSlips, pull: state.reel.pull, x: target.x, y: target.y, species: target.species, level: state.reel.level });
+      signal("reel", "", { stage: "start", species: target.species, name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, pull: [...state.reel.pull], x: target.x, y: target.y });
       return true;
     }
     // The line parts: the animal is gone, and one that bites takes a piece of the hull with it.
@@ -8258,45 +8525,69 @@ three/build/three.module.js:
       if (!reel) return false;
       const target = entities.get(reel.id), data = species[reel.species];
       state.reel = null;
+      // It stays where the fight left it instead of swimming all the way home.
+      if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
       endLine(message, "break");
       if (data.fierce && target) damage(reel.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3, target, "The " + data.name + " turned on the boat");
       return false;
     }
-    function slipReel(reel, timeout) {
-      reel.slips++;
-      signal("reel", "", { stage: "miss", slips: reel.slips, maxSlips: reel.maxSlips, timeout, index: reel.index, total: reel.keys.length, x: reel.x, y: reel.y });
-      if (reel.slips > reel.maxSlips) breakReel(reel.under > 0 ? "It broke the line. This one needs a higher level." : "The line snapped");
+    // The arrow keys no longer answer a pull: the boat does. Kept so an old input layer can go on calling it.
+    function reel() {
+      return false;
     }
-    // One arrow from the player. True when it was the right one.
-    function reel(dir) {
-      const now = state.reel;
-      if (!now || state.wrecked > 0) return false;
-      dir = String(dir).toLowerCase().replace("arrow", "");
-      if (!PULLS[dir]) return false;
-      if (dir !== now.keys[now.index]) { slipReel(now, false); return false; }
-      now.index++;
-      now.time = now.limit;
-      signal("reel", "", { stage: "hit", index: now.index, total: now.keys.length, x: now.x, y: now.y });
-      if (now.index < now.keys.length) { now.pull = AGAINST[now.keys[now.index]]; return true; }
-      const target = entities.get(now.id);
-      state.reel = null;
-      if (!visible(target)) { endLine("The shadow disappeared", "gone"); return true; }
-      land(target, now.quality);
-      return true;
+    // It turns: somewhere on the far side of it from the boat, and at least sixty degrees off the way it was going.
+    // The stronger it is, the sharper the turn can be.
+    function turnReel(now, target) {
+      const boat = state.boat;
+      const was = Math.atan2(now.pull[1], now.pull[0]), away = Math.atan2(target.y - boat.y, target.x - boat.x);
+      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.gap * 0.12))) * (random() < 0.5 ? -1 : 1);
+      let next = was + swing;
+      // Never back through the boat: if the turn points within about 80 degrees of the hull, it goes the other way.
+      if (Math.cos(next - away) < -0.15) next = was - swing;
+      if (Math.cos(next - away) < -0.15) next = away + (Math.sin(was - away) > 0 ? -1.2 : 1.2);
+      now.pull = [Math.cos(next), Math.sin(next)];
+      now.turnIn = nextTurn(now.gap);
+      signal("reel", "", { stage: "turn", pull: [...now.pull], x: target.x, y: target.y });
     }
     function maintainReel(dt) {
       const now = state.reel;
       if (!now) return;
-      const target = entities.get(now.id);
+      const target = entities.get(now.id), boat = state.boat;
       if (!state.line || !visible(target)) { state.reel = null; if (state.line) endLine("The shadow disappeared", "gone"); return; }
-      if (distance(target, state.boat) > now.reach) return void breakReel("You sailed beyond the line");
-      now.time -= dt;
-      if (now.time > 0) return;
-      // Too slow: that pull is lost, and it is already pulling another way.
-      now.keys[now.index] = freshKey(now.keys[now.index]);
-      now.pull = AGAINST[now.keys[now.index]];
-      now.time = now.limit;
-      slipReel(now, true);
+      now.elapsed += dt;
+      // The line has a length. At the end of it the animal is dragged with the boat; if even that cannot keep it in
+      // reach, the line has run out.
+      const dx = target.x - boat.x, dy = target.y - boat.y, range = Math.hypot(dx, dy) || 1;
+      const haul = range > now.reach ? Math.min(range - now.reach, 520 * dt) : 0;
+      if (haul) { target.x -= dx / range * haul; target.y -= dy / range * haul; }
+      if (range - haul > now.reach + 70) return void breakReel("You sailed beyond the line");
+      now.x = state.line.x = target.x;
+      now.y = state.line.y = target.y;
+      now.turnIn -= dt;
+      if (now.turnIn <= 0) turnReel(now, target);
+      // The tug of war: how squarely the boat is sailing against the pull.
+      const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
+      const along = moving ? (boat.vx * now.pull[0] + boat.vy * now.pull[1]) / speed : 0;
+      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
+      // Hauling is sailing against it at better than six tenths of what the boat can make with a fish on. Only
+      // letting the boat run down eases it: half a second of that and the count of seconds hauled is gone.
+      if (speed <= fightSpeed * 0.6) now.hauled = Math.max(0, now.hauled - dt * 8);
+      else if (grip > 0) now.hauled += dt;
+      if (grip > 0) {
+        now.stamina -= dt * grip * (now.power + perks().reel) / now.seconds;
+        // A fresh haul takes the load off the line; one kept up too long puts it back on.
+        now.tension += dt * (now.hauled < FIGHT_HOLD ? -0.12 : now.strain);
+      } else {
+        now.stamina = Math.min(1, now.stamina + dt * now.regen);
+        // Still, or going its way: the line loads. Across the pull it neither loads nor eases.
+        if (!moving || along > 0.3) now.tension += dt * now.rise * (along > 0.3 ? 1.5 : 1);
+      }
+      now.tension = clamp(now.tension, 0, 1);
+      if (now.stamina <= 0) {
+        now.stamina = 0;
+        state.reel = null;
+        land(target, now.quality);
+      } else if (now.tension >= 1) breakReel(now.under > 0 ? "It broke the line. This one needs a higher level." : now.gap > 0 ? "The line snapped. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "The line snapped");
     }
 
     function endLine(message, reason) {
@@ -8347,12 +8638,21 @@ three/build/three.module.js:
         gained.push(["glimmer", 1]);
         target.shiny = false;
       }
+      // A pearl now and then, for a companion with a nose for them.
+      if (perks().pearl && random() < perks().pearl) {
+        state.materials.pearl += 1;
+        const had = gained.find((pair) => pair[0] === "pearl");
+        if (had) had[1] += 1; else gained.push(["pearl", 1]);
+      }
+      // Something worth keeping a piece of: a legend, an alpha, anything big. (Sleepers are shot, not landed: `wound`.)
+      const big = target.age === "alpha" || target.size >= 140 || (target.age !== "baby" && data.size >= 140);
+      const trophy = !quiet && (big || data.legend || data.boss) ? giveTrophy(target.species) : undefined;
       if (data.legend) marks.add("legend:" + target.species);
       // With its leader taken, a group breaks up.
       for (const other of entities.values()) if (other.leader === target.id) { other.leader = null; other.alarm = Math.max(other.alarm, 3.2); other.dart = 0; }
       const worth = (4 + data.requiredRod * 3) * (target.age === "alpha" ? 2 : target.age === "baby" ? 0.5 : 1) * (inFrenzy(target) ? 1.5 : 1);
       const xp = gainXp(Math.round(worth) + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0) + (strain ? 8 : 0));
-      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult" };
+      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy };
       if (quiet) return result;
       signal("catch", data.name + " caught", result);
       return true;
@@ -8409,15 +8709,52 @@ three/build/three.module.js:
           if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
           state.inventory[id]--;
           state.tamed[id] = true;
-          if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
-          signal("befriend", "", { species: id, x: state.boat.x, y: state.boat.y });
+          if (!state.friends.includes(id)) state.friends.push(id);
+          if (!state.companion) { state.companion = id; syncHull(); }
+          signal("befriend", "", { species: id, x: state.boat.x, y: state.boat.y, companion: state.companion === id });
           return true;
-        case "fleet":
-          if (!data || !state.tamed[id]) return false;
-          if (state.fleet.includes(id)) state.fleet = state.fleet.filter((other) => other !== id);
-          else if (state.fleet.length < FLEET_MAX) state.fleet.push(id);
-          else return refuse("The fleet is full");
+        // `companion` sets who swims with the boat ("" for no one); `fleet` is the old name and toggles.
+        case "companion":
+        case "fleet": {
+          const next = id === null || id === undefined || id === "" || (action === "fleet" && id === state.companion) ? null : id;
+          if (next && !state.friends.includes(next)) return false;
+          if (next === state.companion) return true;
+          state.companion = next;
+          syncHull();
+          signal("companion", "", { species: next, x: state.boat.x, y: state.boat.y });
           return true;
+        }
+        case "wear": {
+          // An owned item's id puts it on; "slot=" takes that slot off.
+          const text = String(id ?? "");
+          if (text.endsWith("=")) {
+            const slot = text.slice(0, -1);
+            if (!FORGE_SLOTS.includes(slot)) return false;
+            state.worn[slot] = null;
+          } else {
+            const item = forgeById[text];
+            if (!item || !state.forged.includes(item.id)) return false;
+            state.worn[item.slot] = item.id;
+          }
+          syncHull();
+          return true;
+        }
+        case "forge": {
+          const item = forgeById[id];
+          if (!item || state.forged.includes(item.id)) return false;
+          if (!atPort()) return refuse("Sail to the mooring or a trader's landing to use the forge");
+          if (state.level < item.level) return refuse("Reach level " + item.level + " to make the " + item.name);
+          if (item.from && !state.forged.includes(item.from)) return refuse("Make the " + forgeById[item.from].name + " first");
+          const lacking = Object.entries(item.needs.trophies).find(([key, n]) => (state.trophies[key] || 0) < n);
+          if (lacking) return refuse("You need " + (lacking[1] > 1 ? lacking[1] + " trophies" : "a trophy") + " from " + (trophyNames[lacking[0]] || "the " + species[lacking[0]].name));
+          if (!pay({ credits: item.needs.crowns, ...item.needs.materials })) return refuse("You need more materials or crowns");
+          for (const [key, n] of Object.entries(item.needs.trophies)) state.trophies[key] -= n;
+          state.forged.push(item.id);
+          state.worn[item.slot] = item.id;
+          syncHull("add");
+          signal("forge", item.name + " made", { id: item.id, slot: item.slot, rung: item.rung });
+          return true;
+        }
       }
       switch (action) {
         case "setLook": {
@@ -8481,11 +8818,7 @@ three/build/three.module.js:
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
           if (id === "rod") state.equippedRod = state.gear.rod;
-          if (id === "keel" || id === "draft") {
-            const increased = id === "keel" ? keelHull[state.gear.keel] - keelHull[state.gear.keel - 1] : 12;
-            state.boat.hull += increased;
-            state.boat.maxHull += increased;
-          }
+          if (id === "keel" || id === "draft") syncHull("add");
           signal("purchase", level.name + " fitted");
           return true;
         }
@@ -8509,12 +8842,13 @@ three/build/three.module.js:
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
-        companion: state.companion, passiveIn: state.passiveIn, catches: state.catches,
+        companion: state.companion, friends: [...state.friends], forged: [...state.forged], worn: { ...state.worn }, trophies: { ...state.trophies },
+        passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
         sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised,
-        look: { ...state.look }, fleet: [...state.fleet], quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
+        look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
     }
 
@@ -8528,7 +8862,7 @@ three/build/three.module.js:
     // What lives at a point: the water there, its danger level, the pyramid of roles, the species with their share of
     // spawn groups, and how many are mutants. It reads the water from the world made last (`world.ecology` is the
     // same thing on a world of your own); `ecologyOf(biome, x, y)` needs no world at all.
-    ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+    ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, companionSkill, skills: skillTable, forge, forgeState, forgeSlots: FORGE_SLOTS, trophyNames, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());
 
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -12555,34 +12889,109 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const red = new T.MeshLambertMaterial({ color: '#e2452c', side: T.DoubleSide });
       const figure = new T.Group();
       figure.position.set(-23, 6, 0);
-      const robe = new T.Mesh(new T.CylinderGeometry(2.4, 4.8, 15, 12), coat);
+      // A wide-sleeved robe with a printed pattern, a carved mask under a deep woven hat hung with glass floats.
+      const paintOn = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+      const robeArt = (base, accent, style) => paintOn(256, 256, (g, w, h) => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        // Ripple roundels: rings inside rings, cut by the hem, like rain on still water.
+        let n = 7;
+        for (let k = 0; k < 9; k++) {
+          n = (n * 37 + 11) % 101;
+          const x = (k % 3) * 86 + 40 + (n % 20), y = Math.floor(k / 3) * 86 + 30 + (n % 30), r = 26 + (n % 16);
+          for (let q = 0; q < 3 + (style > 3 ? 1 : 0); q++) { g.strokeStyle = q % 2 ? base : accent; g.lineWidth = q ? 5 : 9; g.beginPath(); g.arc(x, y, r - q * 8, 0, TAU); g.stroke(); }
+          g.fillStyle = accent; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+        }
+        g.fillStyle = accent; g.fillRect(0, h - 22, w, 22);
+        g.fillStyle = base; for (let x = 0; x < w; x += 22) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 11, h - 16); g.lineTo(x + 22, h); g.fill(); }
+        g.globalAlpha = .12; g.strokeStyle = '#000'; g.lineWidth = 2; for (let k = 0; k < 60; k++) { n = (n * 53 + 7) % 257; g.beginPath(); g.moveTo(n, (k * 37) % h); g.lineTo(n + 18, (k * 37) % h + 5); g.stroke(); }
+      });
+      const maskArt = (base, accent, style) => paintOn(128, 160, (g, w, h) => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        const shade = g.createRadialGradient(64, 70, 20, 64, 80, 96); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
+        g.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          const x = 64 + side * 26;
+          // A slanted eye cut through the wood, with a bright ring behind it.
+          g.fillStyle = '#17110f'; g.beginPath(); g.ellipse(x, 66, 18, 10, side * -.32, 0, TAU); g.fill();
+          g.fillStyle = style > 2 ? '#ffd24a' : '#f4efe2'; g.beginPath(); g.arc(x + side * 1, 66, 4.6, 0, TAU); g.fill();
+          g.fillStyle = '#17110f'; g.beginPath(); g.arc(x + side * 1, 66, 2, 0, TAU); g.fill();
+          g.strokeStyle = accent; g.lineWidth = 12; g.beginPath(); g.moveTo(x - side * 16, 52); g.quadraticCurveTo(x, 38, x + side * 22, 40); g.stroke();
+          g.lineWidth = 5; for (let k = 0; k < (style > 1 ? 3 : 1); k++) { g.beginPath(); g.moveTo(x + side * 10, 86 + k * 11); g.lineTo(x + side * 26, 92 + k * 11); g.stroke(); }
+          if (style > 3) { g.lineWidth = 3; g.beginPath(); g.moveTo(64 + side * 12, 112); g.quadraticCurveTo(64 + side * 40, 104, 64 + side * 54, 124); g.stroke(); }
+          if (style > 2) { g.fillStyle = '#fbf6e8'; g.beginPath(); g.moveTo(64 + side * 12, 119); g.lineTo(64 + side * 17, 132); g.lineTo(64 + side * 22, 119); g.fill(); }
+        }
+        g.fillStyle = accent; g.beginPath(); g.arc(64, 26, style > 4 ? 10 : 7, 0, TAU); g.fill();
+        if (style > 1) for (const dx of [-16, 16]) { g.beginPath(); g.arc(64 + dx, 20, 3.5, 0, TAU); g.fill(); }
+        g.strokeStyle = '#17110f'; g.lineWidth = 4; g.beginPath(); g.moveTo(38, 120); g.quadraticCurveTo(64, 112, 90, 120); g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 72); g.lineTo(60, 100); g.lineTo(68, 100); g.stroke();
+      });
+      const weave = paintOn(128, 128, (g, w, h) => {
+        g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,45,10,.5)'; g.lineWidth = 2;
+        for (let y = 6; y < h; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+        for (let x = 0; x < w; x += 8) for (let y = (x / 8 % 2) * 6; y < h; y += 12) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5, y + 6); g.stroke(); }
+      });
+      weave.wrapS = weave.wrapT = T.RepeatWrapping; weave.repeat.set(6, 2);
+      coat.color.set('#ffffff'); coat.map = robeArt('#2a3470', '#e9dcae', 1);
+      reed.map = weave; reed.side = T.DoubleSide;
+      const robe = new T.Mesh(new T.CylinderGeometry(2.3, 5.6, 15, 14), coat);
       robe.position.y = 7.5;
-      const sash = new T.Mesh(new T.CylinderGeometry(3.5, 3.7, 1.6, 12), red);
+      const sash = new T.Mesh(new T.CylinderGeometry(3.4, 3.8, 1.6, 12), red);
       sash.position.y = 8.4;
-      const head = new T.Mesh(new T.SphereGeometry(2.9, 12, 10), skin);
-      head.position.y = 17.4;
-      const hat = new T.Mesh(new T.ConeGeometry(10.5, 4.6, 26), reed);
-      hat.position.y = 21.2;
-      const hatRing = new T.Mesh(new T.TorusGeometry(10.3, .45, 6, 30), coat);
-      hatRing.rotation.x = Math.PI / 2;
-      hatRing.position.y = 19.1;
-      const finial = new T.Mesh(new T.SphereGeometry(1, 8, 6), red);
-      finial.position.y = 23.8;
+      const top = new T.Group();
+      top.position.y = 17.4;
+      const head = new T.Mesh(new T.SphereGeometry(2.9, 12, 10), new T.MeshLambertMaterial({ color: '#1d1a1c' }));
+      const maskSkin = new T.MeshLambertMaterial({ map: maskArt('#f2ead8', '#d8342a', 2), emissive: '#ffffff', emissiveIntensity: .6 }); maskSkin.emissiveMap = maskSkin.map;
+      const mask = new T.Mesh(new T.SphereGeometry(3.12, 12, 10, Math.PI - .85, 1.7, .42, 1.8), maskSkin);
+      mask.scale.set(1.22, 1.3, 1.25); mask.position.y = -.5;
+      // A deep woven bowl of a hat; glass floats and paper tags hang from the brim and swing as he moves.
+      const hat = new T.Mesh(new T.SphereGeometry(12.6, 26, 8, 0, TAU, 0, .98), reed);
+      hat.scale.y = .52; hat.position.y = -1.4;
+      const hatRing = new T.Mesh(new T.TorusGeometry(10.5, .55, 6, 30), new T.MeshLambertMaterial({ color: '#8a6a2e' }));
+      hatRing.rotation.x = Math.PI / 2; hatRing.position.y = 2.2;
+      const finial = new T.Mesh(new T.BoxGeometry(3.4, .5, 3.4), red);
+      finial.position.y = 5.3; finial.rotation.y = Math.PI / 4;
+      const glass = new T.MeshLambertMaterial({ color: '#dff3ee', emissive: '#7fb8a8', emissiveIntensity: .6 }), cord = new T.MeshLambertMaterial({ color: '#3a2c20' });
+      crew.charms = [];
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * TAU + .2, hang = new T.Group();
+        hang.position.set(Math.cos(a) * 11.3, 2.2, Math.sin(a) * 11.3);
+        const line = new T.Mesh(new T.CylinderGeometry(.1, .1, 3.2, 4), cord); line.position.y = -1.6;
+        const float = new T.Mesh(new T.IcosahedronGeometry(1.25, 0), glass); float.position.y = -3.6;
+        const tag = new T.Mesh(new T.PlaneGeometry(.8, 2.4), red); tag.position.y = -5.6; tag.rotation.y = a;
+        hang.add(line, float, tag); top.add(hang); crew.charms.push(hang);
+      }
       for (const side of [-1, 1]) {
         const arm = new T.Mesh(new T.CapsuleGeometry(1.25, 8, 3, 8), coat);
         arm.rotation.set(side * .35, 0, 1.15);
         arm.position.set(-4.2, 12.6, side * 2.4);
         arm.castShadow = true;
+        const sleeve = new T.Mesh(new T.CylinderGeometry(1.5, 3.6, 7.5, 8, 1, true), coat);
+        sleeve.position.y = -1.2; sleeve.castShadow = true; arm.add(sleeve);
         figure.add(arm);
       }
-      for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
+      for (const part of [head, mask, hat, hatRing, finial]) { part.castShadow = true; top.add(part); }
+      for (const part of [robe, sash]) { part.castShadow = true; figure.add(part); }
+      figure.add(top);
+      crew.top = top; crew.mask = mask;
+      // Clothes follow what is worn: each forged piece brings its own colours and cut.
+      crew.dress = (state) => {
+        const worn = state.worn || {}, wear = state.look || {}, forge = globalThis.HushWorld?.forge || [];
+        const key = [worn.hat, worn.mask, worn.robe, wear.hat, wear.coat, wear.scarf].join('|');
+        if (key === crew.key) return;
+        crew.key = key;
+        const of = (slot) => (forge.find(item => item.id === worn[slot]) || {}).look || {};
+        const r = of('robe'), m = of('mask'), h = of('hat');
+        coat.map?.dispose(); coat.map = robeArt(r.color || wear.coat || '#2a3470', r.accent || '#e9dcae', r.style || 1); coat.needsUpdate = true;
+        maskSkin.map?.dispose(); maskSkin.map = maskArt(m.color || '#f2ead8', m.accent || wear.scarf || '#d8342a', m.style || 2); maskSkin.emissiveMap = maskSkin.map; maskSkin.needsUpdate = true;
+        reed.color.set(h.color || wear.hat || '#efe4c6'); hatRing.material.color.set(h.accent || '#8a6a2e');
+        hat.scale.set(1 + (h.style || 1) * .025, .52 + (h.style || 1) * .02, 1 + (h.style || 1) * .025);
+        red.color.set(wear.scarf || '#e2452c');
+      };
       {
         const leather = new T.MeshLambertMaterial({ color: '#7a4a2a' }), ink = new T.MeshLambertMaterial({ color: '#1d1a1c' });
         const brass = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#6a4a08' }), warm = new T.MeshBasicMaterial({ color: '#ffd778' });
         const add = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; figure.add(m); return m; };
-        // A face under the brim: two eyes and a tuft of dark hair tied behind.
-        for (const z of [-1.05, 1.05]) add(new T.SphereGeometry(.42, 6, 5), ink, 2.55, 17.7, z);
-        add(new T.SphereGeometry(2.7, 10, 8), ink, -.9, 17.9, 0).scale.set(1, .95, 1.04);
+        // Dark hair tied behind, and the wide sleeves of the robe.
         add(new T.CapsuleGeometry(.7, 4.4, 3, 6), ink, -3.2, 14.6, 0, 0, 0, .35);
         add(new T.SphereGeometry(.55, 6, 5), red, -3.9, 12.6, 0);
         // A high collar, cuffs and a pale hem on the coat.
@@ -12598,15 +13007,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         add(new T.BoxGeometry(1.5, 1.9, 1.5), warm, 2.4, 6.6, 3.3);
         add(new T.ConeGeometry(1.2, .9, 4), brass, 2.4, 8, 3.3, 0, Math.PI / 4);
         add(new T.BoxGeometry(2, 2.2, 1.2), leather, .4, 7, -3.9);
-        // A woven band and two tassels on the hat.
-        add(new T.TorusGeometry(6.2, .3, 5, 22), red, 0, 20.6, 0, Math.PI / 2);
-        for (const z of [-9.6, 9.6]) { add(new T.CylinderGeometry(.14, .14, 3.4, 4), red, 0, 17.6, z); add(new T.SphereGeometry(.6, 6, 5), red, 0, 15.8, z); }
+
       }
       group.add(figure);
       crew.figure = figure;
       crew.hat = hat;
       crew.coat = coat;
-      crew.arms = figure.children.filter(part => part.geometry.type === 'CapsuleGeometry');
+      crew.arms = figure.children.filter(part => part.geometry?.type === 'CapsuleGeometry');
       const scarf = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 9), red);
       scarf.frustumCulled = false;
       scarf.castShadow = true;
@@ -14140,6 +14547,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     scene.add(emote);
     let emoteAt = -9, emoteRank = 0;
     function react(kind, rank = 1) {
+      return; // the interface shows reactions now, outside the paint filter
       if (!EMOTES[kind] || (time - emoteAt < 1.1 && rank < emoteRank)) return;
       emote.material.map = emoteMap(kind);
       emote.material.needsUpdate = true;
@@ -14155,10 +14563,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (e.type === 'boss') shake = 7;
       if (e.type === 'catch' && e.species) {
         // He stands, lifts it over his head and shows it to the sky.
-        if (cheer?.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); }
-        const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny });
-        cheer = { at: time, model, size: speciesInfo()[e.species]?.size || 40 };
-        if (model) skiff.group.add(model.group);
+        if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
+        const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
+        const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
+        cheer = { at: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.
       if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
@@ -14174,7 +14583,36 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
     if (weather) scene.add(weather.group);
-    let pale = 0;
+    let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
+    const seenLairs = new Set(), handAt = new T.Vector3();
+    // Where a boss is about to strike is painted on the water: an outline at once, a fill that grows until it lands.
+    const dangers = new Map();
+    const dangerShapes = {
+      circle: [new T.RingGeometry(.93, 1, 40), new T.CircleGeometry(1, 40)],
+      ring: [new T.RingGeometry(.97, 1, 48), new T.RingGeometry(.8, 1, 48)],
+      line: [new T.PlaneGeometry(1, 1).translate(.5, 0, 0), new T.PlaneGeometry(1, 1).translate(.5, 0, 0)],
+    };
+    function danger(h) {
+      let d = dangers.get(h.id);
+      if (!d) {
+        const group = new T.Group(), kind = h.shape === 'cone' ? 'cone' : dangerShapes[h.shape] ? h.shape : 'circle';
+        const shapes = kind === 'cone' ? [new T.RingGeometry(.95, 1, 28, 1, -(h.spread || 1) / 2, h.spread || 1), new T.CircleGeometry(1, 28, -(h.spread || 1) / 2, h.spread || 1)] : dangerShapes[kind];
+        const make = (geometry, opacity) => { const m = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: '#ff4a22', transparent: true, opacity, depthWrite: false, depthTest: false, side: T.DoubleSide })); m.renderOrder = 20; group.add(m); return m; };
+        d = { group, kind, edge: make(shapes[0], .75), fill: make(shapes[1], .3), own: kind === 'cone' ? shapes : [] };
+        group.rotation.order = 'XYZ';
+        scene.add(group); dangers.set(h.id, d);
+      }
+      const k = clamp((h.t || 0) / Math.max(.05, h.warn || 1), 0, 1), live = (h.t || 0) >= (h.warn || 1), beat = .5 + .5 * Math.sin(time * (8 + k * 14));
+      d.group.position.set(h.x, 2.2, h.y);
+      d.group.rotation.set(-Math.PI / 2, 0, -(h.angle || 0));
+      if (d.kind === 'line') { d.edge.scale.set(h.length || 200, h.width || 40, 1); d.fill.scale.set((h.length || 200) * (live ? 1 : k), h.width || 40, 1); d.edge.material.opacity = .22 + beat * .12; }
+      else if (d.kind === 'ring') { const r = (h.radius || 100) + (h.width || 30) / 2; d.edge.scale.setScalar(r); d.fill.scale.setScalar(r); d.fill.material.opacity = live ? .8 : .12 + k * .4; }
+      else { d.edge.scale.setScalar(h.radius || 60); d.fill.scale.setScalar((h.radius || 60) * (live ? 1 : Math.max(.04, k))); }
+      if (d.kind !== 'ring') d.fill.material.opacity = live ? .85 : .26 + k * .22 + beat * .08;
+      d.fill.material.color.set(live ? '#fff1c8' : '#ff4a22'); d.edge.material.color.set(live ? '#fff1c8' : '#ff6a3a');
+      if (d.kind !== 'line') d.edge.material.opacity = .6 + beat * .3;
+      return d;
+    }
     const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const eyeMaps = new Map();
     function eyeMap(colour) {
@@ -14273,9 +14711,22 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const jx = Math.sin(time * 58) * shake, jz = Math.cos(time * 45) * shake * .8;
       yardView += ((yardOn ? 1 : 0) - yardView) * (1 - Math.exp(-2.6 * Math.max(dt, .016)));
       const yv = yardView * yardView * (3 - 2 * yardView), around = yv * (time * .09 + .6);
-      const reach = 520 - yv * 290, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
+      // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
+      {
+        let want = 1, tx2 = 0, tz2 = 0;
+        if (cheer) want = cheer.big ? clamp(.75 + cheer.long / 330, 1, 1.75) : .55;
+        if (reveal) {
+          const t = time - reveal.at;
+          if (t > 6.5) reveal = null;
+          else { const k = clamp(t / .6, 0, 1) * clamp((6.5 - t) / 1.2, 0, 1); want = Math.max(want, 1 + k * 1.05); tx2 = (reveal.x - b.x) * .5 * k; tz2 = (reveal.y - b.y) * .5 * k; }
+        }
+        if (yardOn) want = 1;
+        const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
+        zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
+      }
+      const reach = (520 - yv * 290) * zoom, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
       // In the yard the panel fills the right of the screen, so the boat is held left of centre.
-      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv;
+      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
       camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       view.x = anchorX; view.y = anchorZ;
@@ -14320,9 +14771,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       dressBoat(state);
       {
         const crew = skiff.crew, wear = state.look || {};
-        crew.hat.material.color.set(wornGold ? '#f0c040' : wear.hat || '#efe4c6');
-        crew.scarf.material.color.set(wear.scarf || '#e2452c');
-        crew.coat.color.set(wear.coat || '#2a3470');
+        crew.dress?.(state);
+        if (wornGold) crew.hat.material.color.set('#f0c040');
         // The rod shows its rank: reed, bound, banded, storm-dark, pale as bone.
         rod.material.color.set(['#7a5632', '#9a6a3a', '#c8923a', '#3a4a6a', '#e8e2d0'][clamp((state.gear.rod || 1) - 1, 0, 4)]);
         rod.scale.set(1 + (state.gear.rod || 1) * .12, 1 + (state.gear.rod || 1) * .06, 1 + (state.gear.rod || 1) * .12);
@@ -14330,22 +14780,35 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         let lift = 0;
         if (cheer) {
           const t = time - cheer.at;
-          if (t > 2.6) { if (cheer.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
+          if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
           else {
-            const up = clamp(t / .25, 0, 1) * clamp((2.6 - t) / .3, 0, 1);
+            const up = clamp(t / .3, 0, 1) * clamp((cheer.life - t) / .35, 0, 1), pop = up * (1 + Math.max(0, .3 - t) * .8);
             lift = up * (5 + Math.abs(Math.sin(t * 9)) * 2.2 * clamp(1.6 - t, 0, 1));
             if (cheer.model) {
-              const long = clamp(cheer.size * .4, 20, 44);
-              cheer.model.group.scale.setScalar(long * up);
-              cheer.model.group.position.set(crew.figure.position.x, home + lift + 40 + Math.sin(t * 5) * 1.2, 0);
-              cheer.model.group.rotation.set(Math.sin(t * 7) * .25, t * 1.4, .5);
-              cheer.model.update(dt, { pace: 90, turn: Math.sin(t * 12) * 3, size: 30, time, hooked: true });
+              // Held out to whoever is watching: side-on for a fish, back-up for a crab; a giant goes over his head and he staggers.
+              crew.figure.getWorldPosition(handAt);
+              const g = cheer.model.group, sway = cheer.big ? Math.sin(t * 2.6) * .12 : Math.sin(t * 5) * .06;
+              g.scale.setScalar(cheer.long * pop);
+              g.position.set(handAt.x + (cheer.big ? Math.sin(t * 2.6) * 5 : 0), handAt.y + lift + (cheer.big ? 34 + cheer.long * .16 : 36) + Math.sin(t * 5) * 1.2, handAt.z + (cheer.big ? 0 : 4));
+              g.rotation.order = 'YXZ';
+              g.rotation.set(cheer.flat ? .55 : -.7, (cheer.big ? .25 : 0) + Math.sin(t * 1.7) * .12, sway);
+              cheer.model.update(dt, { pace: 70, turn: Math.sin(t * 11) * 2.4, size: 30, time, hooked: true });
             }
           }
         }
+        // Showing a catch, he turns to whoever is watching and tips the hat back: for a moment the mask is seen.
+        {
+          const show = cheer ? clamp((time - cheer.at) / .35, 0, 1) * clamp((cheer.life - (time - cheer.at)) / .4, 0, 1) : 0;
+          let yaw = b.angle - Math.PI / 2; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+          crew.top.rotation.order = 'YZX'; crew.top.scale.setScalar(1 + show * .35);
+          crew.top.rotation.set(0, yaw * show, show * 1.02 + Math.sin(time * 1.3) * .03);
+          const swing = clamp(speed / 140, 0, 1);
+          crew.charms.forEach((hang, k) => { hang.rotation.set(Math.sin(time * 2.3 + k * 1.7) * (.1 + swing * .3), 0, Math.cos(time * 1.9 + k * 2.3) * (.1 + swing * .3)); });
+        }
         crew.figure.position.y = home + lift;
         crew.figure.scale.y = 1 + (lift > 0 ? .22 : 0);
-        crew.arms.forEach((arm, i) => { arm.rotation.z = lift > 0 ? -1.2 : 1.15; arm.position.y = lift > 0 ? 17 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
+        const high = lift > 0 && (!cheer || cheer.big);
+        crew.arms.forEach((arm, i) => { arm.rotation.z = high ? -1.2 : lift > 0 ? -.1 : 1.15; arm.position.y = high ? 17 : lift > 0 ? 15 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
@@ -14524,12 +14987,19 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         // Each water has its own light. The grade drifts toward the water under the keel.
         const want = TINTS[FORCED || state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
         tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
+        {
+          const now = new Set();
+          for (const h of state.hazards || []) { now.add(h.id); danger(h); }
+          for (const [id, d] of dangers) if (!now.has(id)) { scene.remove(d.group); d.edge.material.dispose(); d.fill.material.dispose(); d.own.forEach(g => g.dispose()); dangers.delete(id); }
+        }
         // Lairs stand where the world put them; the sea goes white round the gate.
         {
           const here = new Set(); let near = 0;
           for (const mark of state.landmarks || []) {
+            const d = Math.hypot(mark.x - b.x, mark.y - b.y), lairish = mark.kind === 'gate' || mark.kind === 'watchers' || mark.kind === 'metropolis';
+            // First sight of a lair: the camera pulls right back for a few seconds to show the place.
+            if (lairish) { if (d < (mark.kind === 'gate' ? 560 : 430) && !seenLairs.has(mark.id) && !state.boss) { seenLairs.add(mark.id); reveal = { at: time, x: mark.x, y: mark.y }; } else if (d > 1100) seenLairs.delete(mark.id); }
             if (mark.kind !== 'gate' && mark.kind !== 'watchers') continue;
-            const d = Math.hypot(mark.x - b.x, mark.y - b.y);
             if (mark.kind === 'gate') near = Math.max(near, clamp(1 - (d - 420) / 1700, 0, 1));
             if (d > 2700 || !globalThis.HushLairs) continue;
             here.add(mark.id);
@@ -14879,12 +15349,33 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     ice: { color: "#dceef4", fill: "#4c6a78" }
   };
   // [id, icon, name]
-  const bookTabs = [["bag", "bag", "Bag"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
-  const yardTabs = [["hull", "hull", "Shipwright"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
-    ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+  const bookTabs = [["bag", "bag", "Bag"], ["pals", "heart", "Companion"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
+  const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
+    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+  // A companion's skill names its icon (`HushWorld.companionSkill(id).icon`); anything unknown gets the heart.
+  const skillIcon = { hull: "hull", dig: "winch", rod: "rod", luck: "clover", sail: "sail", eye: "eye", gun: "cannon", shield: "shield", xp: "up", pearl: "pearl" };
+  // The trophy forge: four ladders of six rungs, one for each big piece the Lamplighter wears or carries. Each slot has
+  // its own glyph, tinted by the item's own colour (`look.color`) or else by the rung.
+  const forgeSlots = [["rod", "rod", "Rod"], ["hat", "hat", "Hat"], ["mask", "mask", "Mask"], ["robe", "coat", "Robe"]];
+  const forgeStat = { hull: "hull", health: "hull", armor: "shield", armour: "shield", shield: "shield", speed: "wind", sail: "sail", luck: "clover", power: "burst", damage: "burst", shot: "burst",
+    reload: "clock", range: "range", guns: "cannon", gun: "cannon", rod: "rod", pull: "rod", reel: "rod", catch: "hook", line: "snap", tension: "snap", stamina: "fish", quiet: "fish", xp: "up",
+    dig: "winch", winch: "winch", pearl: "pearl", eye: "eye", sight: "eye", repair: "hammer", regen: "hammer", net: "net", harpoon: "harpoon", bait: "hook", crowns: "coin" };
+  // Trophies that are not animals: what was sunk or stormed.
+  const trophyLook = { gallows: ["skull", "The Gallows Tide"], corsair: ["cannon", "Corsair Cutter"], fort: ["ruin", "Sea fort"] };
+  // What the Lamplighter makes of what just happened: [icon, a word or three, tone]. Shown over the boat, one at a time.
+  const REACTS = {
+    spot: ["eye", "Something rare", "gold"], legend: ["star", "A legend", "gold"], hunt: ["alert", "Hunter near", "warn"], omen: ["eye", "Being watched", "dread"],
+    discovery: ["book", "New find", "good"], boss: ["skull", "It wakes", "danger"], damage: ["hull", "Hull hit", "danger"], wreck: ["dive", "Sinking", "danger"],
+    catch: ["fish", "Caught", "good"], first: ["book", "New catch", "gold"], shiny: ["spark", "Shiny", "gold"], trophy: ["trophy", "Trophy", "gold"],
+    befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
+    heavy: ["harpoon", "Needs harpoon", "warn"], early: ["early", "Too early", "calm"], late: ["clock", "Too late", "calm"], far: ["out", "Too far", "calm"],
+    pickup: ["crate", "Found crate", "good"], barrel: ["barrel", "Found barrel", "good"], bottle: ["bottle", "Found bottle", "good"], chest: ["chest", "Found chest", "gold"],
+    treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Better rod", "gold"],
+    excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: ["fish", "It fights", "warn"]
+  };
   const statDefs = [["speed", "wind", "Speed"], ["hull", "hull", "Hull"], ["luck", "clover", "Luck"], ["guns", "cannon", "Guns"], ["power", "burst", "Shot"]];
-  const legacyPanels = { hold: "bag", bag: "bag", journal: "journal", quests: "quests", curios: "curios", settings: "options", options: "options" };
-  const yardPanels = { dock: "trade", tackle: "rod", boat: "hull" };
+  const legacyPanels = { hold: "bag", bag: "bag", journal: "journal", quests: "quests", curios: "curios", settings: "options", options: "options", pals: "pals", companion: "pals" };
+  const yardPanels = { dock: "trade", tackle: "rod", boat: "hull", forge: "forge" };
   const drawn = new Set(["scale", "fiber", "pearl", "plate", "salvage", "chitin", "hide", "ink", "frost", "glimmer", "crowns", "xp"]);
   const drawnBait = new Set(["none", "worm", "shrimp", "glow"]);
   const gearIcon = { rod: "rod", cannon: "cannon", sail: "sail", keel: "keel", draft: "hull", sounder: "lens" };
@@ -14961,8 +15452,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     let journalWater = "all";
     let confirmingNew = false;
     let radialStart = null;
-    let reelSig = "", slipSig = "", reelWho = "", reelKey = -1, reelUp = false, reelLast = 0;
-    let kitSig = "", kitItem = "", kitReady = "";
+    let reelOn = false, reelWho = "", reelStrain = "", turnEnds = -1;
+    let kitSig = "", kitItem = "", kitReady = "", kitPal = "\u0000";
+    const reacts = [];
+    let reactNow = null, reactEnds = -1, reactAt = "";
     let areaAt = -1;
     let radialChoices = [];
     let radialSelection = null;
@@ -15000,9 +15493,62 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       return '<div class="hud-chips">' + (crowns ? chip("crowns", crowns, { sign: "+" }) : '') +
         (pairs || []).filter(([, n]) => n > 0).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (xp ? chip("xp", xp, { sign: "+" }) : '') + '</div>';
     }
-    // Befriended creatures (`state.tamed`) can swim alongside: `state.fleet` holds up to FLEET_MAX of them.
-    const fleetMax = () => catalog().FLEET_MAX ?? 3;
-    const fleetOf = (s) => Array.isArray(s.fleet) ? s.fleet : [];
+    // Befriended creatures are `state.friends`; exactly one of them, `state.companion`, swims with the boat and lends
+    // its skill. (A world from before that keeps them in `state.tamed`, and the first of `state.fleet` is the one out.)
+    const friendsOf = (s) => (Array.isArray(s.friends) ? s.friends : Object.keys(s.tamed || {}).filter((id) => s.tamed[id])).filter((id, i, list) => catalog().species[id] && list.indexOf(id) === i);
+    const companionOf = (s) => {
+      const id = typeof s.companion === "string" && s.companion ? s.companion : Array.isArray(s.friends) ? null : Array.isArray(s.fleet) ? s.fleet[0] : null;
+      return id && catalog().species[id] ? id : null;
+    };
+    const isFriend = (s, id) => friendsOf(s).includes(id);
+    function skillOf(id) {
+      let skill = null;
+      try { skill = id && typeof catalog().companionSkill === "function" ? catalog().companionSkill(id) : null; } catch { skill = null; }
+      return skill && typeof skill === "object" ? skill : null;
+    }
+    const skillArt = (skill, cls = "") => icons(skillIcon[skill?.icon] || "heart", cls);
+    // A skill's number, when it has one: "+12%" for a share, "+3" for a count.
+    const amount = (value) => typeof value !== "number" || !Number.isFinite(value) ? String(value ?? "") :
+      (value > 0 ? "+" : "") + (Math.abs(value) < 1 && value % 1 ? Math.round(value * 100) + "%" : String(round(value)));
+    const skillChip = (skill) => skill ? '<span class="hud-chip hud-chip-skill" title="' + attr(skill.text || skill.name || "") + '">' + skillArt(skill) + '<b>' + attr(skill.name || "") + '</b></span>' : "";
+
+    // ---- the trophy forge: what the world keeps (`HushWorld.forge`, `state.trophies`, `state.forged`, `state.worn`)
+
+    const forgeList = () => Array.isArray(catalog().forge) ? catalog().forge.filter((item) => item && item.id) : [];
+    const trophiesOf = (s) => s.trophies && typeof s.trophies === "object" ? s.trophies : {};
+    const forgedHas = (s, id) => Array.isArray(s.forged) ? s.forged.includes(id) : Boolean(s.forged?.[id]);
+    const forgeNeeds = (item) => {
+      const needs = item?.needs || {};
+      return { crowns: Math.max(0, Number(needs.crowns) || 0), materials: needs.materials && typeof needs.materials === "object" ? needs.materials : {},
+        trophies: needs.trophies && typeof needs.trophies === "object" ? needs.trophies : {} };
+    };
+    // Per item: owned, worn, whether it can be built now. The world answers (`forgeState`); without it, worked out here.
+    function forgeStates(s) {
+      const out = {};
+      let told = null;
+      try { told = typeof catalog().forgeState === "function" ? catalog().forgeState(s) : null; } catch { told = null; }
+      for (const entry of Array.isArray(told) ? told : told && typeof told === "object" ? Object.entries(told).map(([id, value]) => ({ id, ...value })) : []) if (entry?.id) out[entry.id] = entry;
+      const have = trophiesOf(s);
+      for (const item of forgeList()) {
+        if (out[item.id]) continue;
+        const needs = forgeNeeds(item), owned = forgedHas(s, item.id);
+        out[item.id] = { id: item.id, owned, worn: s.worn?.[item.slot] === item.id, missing: [],
+          can: !owned && s.level >= (item.level || 1) && s.credits >= needs.crowns && Object.entries(needs.materials).every(([id, n]) => (s.materials[id] || 0) >= n) &&
+            Object.entries(needs.trophies).every(([id, n]) => (have[id] || 0) >= n) };
+      }
+      return out;
+    }
+    const tint = (value) => typeof value === "number" && Number.isFinite(value) ? "#" + (value & 0xffffff).toString(16).padStart(6, "0") :
+      typeof value === "string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%\/]+\))$/i.test(value.trim()) ? value.trim() : "";
+    function forgeGlyph(item, cls = "") {
+      const colour = tint(item?.look?.color), accent = tint(item?.look?.accent);
+      return '<svg class="hud-forge-glyph' + (cls ? ' ' + cls : '') + '" aria-hidden="true"' + (colour ? ' style="color:' + colour + (accent ? ';--accent:' + accent : '') + '"' : '') +
+        '><use href="#h-forge-' + (forgeSlots.some(([slot]) => slot === item?.slot) ? item.slot : "rod") + '"/></svg>';
+    }
+    const trophyName = (id) => catalog().species[id]?.name || trophyLook[id]?.[1] || id;
+    const trophyArt = (id, lazy = false) => artOf(id) ? picture(id, lazy) : icons(trophyLook[id]?.[0] || "trophy");
+    const trophyChip = (id, text, short = false) => '<span class="hud-chip hud-chip-trophy' + (short ? ' hud-chip-short' : '') + '" title="' + attr(trophyName(id)) + '">' + trophyArt(id, true) + '<b>' + attr(text) + '</b></span>';
+
     function canBefriend(id) {
       const ask = catalog().canBefriend;
       if (typeof ask === "function") return Boolean(ask(id));
@@ -15194,7 +15740,22 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       for (const [id] of pairs) fresh.add("mat:" + id);
       if (crowns) fresh.add("mat:crowns");
       if (pairs.length || crowns) el("hud-book-dot").hidden = false;
-      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') });
+      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') + trophyGain(e) });
+    }
+    // An event's `trophy`: true, a count, or the id it is kept under (a species, or 'gallows', 'corsair', 'fort').
+    function trophyOf(e) {
+      const t = e?.trophy;
+      if (!t) return null;
+      const id = typeof t === "string" ? t : typeof t === "object" && t.id ? t.id : e.species || e.kind || "";
+      const count = typeof t === "number" ? Math.max(1, Math.round(t)) : typeof t === "object" && t.count > 0 ? Math.round(t.count) : 1;
+      return { id: String(id), count };
+    }
+    function trophyGain(e) {
+      const won = trophyOf(e);
+      if (!won) return "";
+      fresh.add("trophy:" + won.id);
+      el("hud-book-dot").hidden = false;
+      return '<span class="hud-chip hud-chip-trophy hud-chip-won" title="Trophy: ' + attr(trophyName(won.id)) + '">' + icons("trophy") + '<b>+' + won.count + '</b></span>';
     }
 
     // A refusal, as [icon, label, tone, key cap]. The world says why in `reason`; older worlds only wrote a sentence.
@@ -15215,7 +15776,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (is("oldworld", /streets|rooftops/i)) return ["ruin"];
       if (is("sleep", /lets you go|sinks back/i)) return ["sleep"];
       if (is("lens", /field lens/i)) return ["lens"];
-      if (is("fleet", /fleet/i)) return ["heart", (Array.isArray(s.fleet) ? s.fleet.length : 0) + " / " + fleetMax(), "danger"];
+      if (is("chart", /chart in the bottle/i)) return ["bottle", "", "good"];
+      if (is("fleet", /fleet|companion/i)) return ["heart", "", "danger"];
+      if (is("trophy", /troph/i)) return ["trophy", "", "danger"];
       if (is("cost", /need more|not enough/i)) return ["coin", "", "danger"];
       if (is("level", /level \d+/i)) return ["lock", level ? "Lv " + level : "", "danger"];
       if (is("port", /sail to/i)) return ["anchor"];
@@ -15316,20 +15879,113 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const tags = (level ? '<span class="hud-result-tag hud-result-lv">Lv ' + level + '</span>' : '') + (e.first ? '<span class="hud-result-tag">New</span>' : '') +
         (e.shiny ? '<span class="hud-result-tag hud-result-shiny">Shiny</span>' : '') +
         (strain !== null ? '<span class="hud-result-tag hud-result-mutant" title="Mutant">' + icons("mutant") + attr(typeof strain === "string" ? strain : "") + '</span>' : '');
-      const special = e.first || e.shiny || strain !== null;
+      // A trophy kept for the forge rides on the same card, as a chip beside what it gave.
+      const trophy = trophyGain(e);
+      const special = e.first || e.shiny || strain !== null || Boolean(trophy);
       showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
-        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 })),
+        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 }).replace(/<\/div>$/, trophy + '</div>')),
         special ? "first" : "catch", special ? 4.6 : 2.8);
     }
 
-    // A creature has joined the befriended: its picture and a heart.
+    // A creature has joined the befriended: its picture, a heart, and the skill it brings.
     function befriended(e) {
       const fish = catalog().species[e.species];
       if (!fish) return pill("heart", "", { tone: "good", key: "heart" });
       fresh.add("pal:" + e.species);
       el("hud-book-dot").hidden = false;
+      const skill = skillOf(e.species);
       showResult('<div class="hud-result-art">' + picture(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
-        resultInfo(icons("heart"), fish.name), "first", 3.4);
+        resultInfo(icons("heart"), fish.name, skill ? '<div class="hud-chips">' + skillChip(skill) + '</div>' : ''), "first", 3.4);
+    }
+
+    // Something came off the forge: its glyph and its name.
+    function forged(e) {
+      const item = forgeList().find((entry) => entry.id === e.id);
+      if (!item) return pill("anvil", "", { tone: "good", key: "forge" });
+      showResult('<div class="hud-result-find hud-rung-' + clamp(item.rung | 0, 1, 6) + '">' + forgeGlyph(item) + '</div>' + resultInfo(icons("anvil"), item.name || "Forged",
+        '<div class="hud-chips">' + forgeStatChips(item) + '</div>'), "first", 4.2);
+    }
+    function forgeStatChips(item) {
+      return Object.entries(item?.stats || {}).filter(([, value]) => value !== 0 && value !== false && value !== null && value !== undefined).map(([key, value]) =>
+        '<span class="hud-chip hud-chip-stat" title="' + attr(key) + '">' + icons(forgeStat[key] || "spark") + '<b>' + attr(value === true ? "" : amount(value)) + '</b></span>').join("");
+    }
+
+    // ---- the bubble over the boat: what the Lamplighter makes of it, as a clear badge and a word or three
+
+    // Which reaction an event calls for, and how much it matters (a higher rank is shown before a lower one waiting).
+    function reactionFor(e) {
+      const fish = catalog().species[e.species];
+      switch (e.type) {
+        case "spot": return [e.legend ? "legend" : "spot", 3];
+        case "boss": return ["boss", 3];
+        case "wreck": return ["wreck", 3];
+        case "levelup": return ["levelup", 3];
+        case "damage": return ["damage", 2];
+        case "catch": return [e.trophy ? "trophy" : e.shiny ? "shiny" : e.first ? "first" : "catch", e.trophy || e.shiny || e.first ? 3 : 2];
+        case "befriend": return ["befriend", 2];
+        case "forge": return ["forge", 2];
+        case "escape":
+          if (e.reason === "wrecked") return null;
+          if (e.reason === "break") return ["snapped", 2];
+          if (e.reason === "outmatched") return [fish && (catalog().heavy?.(fish) ?? fish.harpoon) ? "heavy" : "strong", 2];
+          if (e.reason === "early") return ["early", 1];
+          if (e.reason === "missed") return ["late", 1];
+          if (e.reason === "range") return ["far", 1];
+          return ["escape", 1];
+        case "notice": return (e.reason || e.why) === "heavy" || /too heavy/i.test(e.message || "") ? ["heavy", 1] : null;
+        case "reel": return e.stage === "start" ? ["fight", 2] : null;
+        case "pickup": return [["barrel", "bottle", "chest"].includes(e.kind) ? e.kind : "pickup", 1];
+        case "excavate": return [e.curio ? "curio" : "excavate", 2];
+        case "sunk": case "slain": return e.trophy ? ["trophy", 3] : null;
+        case "hunt": case "omen": case "discovery": case "treasure": case "quest": case "rod": return [e.type, e.type === "hunt" || e.type === "omen" ? 1 : 2];
+        default: return null;
+      }
+    }
+    // One bubble at a time: the rest wait their turn, the same thing twice is said once, and a long line is hurried.
+    function bubble(e) {
+      const found = reactionFor(e);
+      if (!found || !REACTS[found[0]]) return;
+      const [kind, rank] = found;
+      if (reactNow?.kind === kind && uiTime < reactEnds - 0.6) { reactEnds = Math.max(reactEnds, uiTime + 1.4); return; }
+      if (reacts.some((entry) => entry.kind === kind)) return;
+      reacts.push({ kind, rank });
+      // The most pressing goes first; of the same weight, the oldest.
+      reacts.sort((a, b) => b.rank - a.rank);
+      if (reacts.length > 4) reacts.length = 4;
+      if (!reactNow) nextBubble();
+    }
+    function nextBubble() {
+      const node = el("hud-react");
+      reactNow = reacts.shift() || null;
+      if (!reactNow) { node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
+      const [icon, note, tone] = REACTS[reactNow.kind];
+      el("hud-react-icon").setAttribute("href", "#h-icon-" + icon);
+      el("hud-react-note").textContent = note;
+      node.dataset.tone = tone;
+      node.dataset.kind = reactNow.kind;
+      node.dataset.state = "in";
+      node.hidden = false;
+      node.style.animation = "none";
+      void node.offsetWidth;
+      node.style.animation = "";
+      reactEnds = uiTime + (reacts.length > 1 ? 1.2 : 2.1);
+    }
+    function updateBubble() {
+      if (!reactNow) return;
+      const node = el("hud-react");
+      // Nothing is said over the book or the yard; what was waiting is dropped.
+      if (dialog.open || docked) { reacts.length = 0; reactNow = null; node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
+      if (uiTime >= reactEnds) nextBubble();
+      else if (uiTime >= reactEnds - 0.32 && node.dataset.state !== "out") node.dataset.state = "out";
+    }
+    // Where the boat is on the screen, in pixels: the bubble sits over it. Without it the bubble keeps to the middle.
+    function anchor(x, y) {
+      const at = Number.isFinite(x) && Number.isFinite(y) ? Math.round(x) + "," + Math.round(y) : "";
+      if (at === reactAt) return;
+      reactAt = at;
+      const node = el("hud-react");
+      node.style.setProperty("--react-x", at ? Math.round(x) + "px" : "50%");
+      node.style.setProperty("--react-y", at ? Math.round(y) + "px" : "50%");
     }
 
     // One card for the whole haul: the first kind pictured large, the others as small pictures with their counts.
@@ -15391,12 +16047,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       el("hud-book-dot").hidden = fresh.size === 0;
     }
 
-    // Seen by the renderer or heard only, not shown here: the Lamplighter's own reaction is drawn over his head.
+    // Seen by the renderer or heard only: no pill and no card. (A hunt still gets its bubble over the boat.)
     const silent = new Set(["cast", "bite", "tug", "passive", "dig", "harpoon", "hunt", "dock", "fire", "volley", "splash", "hit", "tool"]);
 
     function event(e) {
-      if (!e || silent.has(e.type)) return;
+      if (!e) return;
+      bubble(e);
+      if (silent.has(e.type)) return;
       gained(e);
+      if (e.type === "forge") return forged(e);
       if (e.type === "damage") {
         // The hull bar jolts when the hull is hit.
         const gauge = el("hud-vitals");
@@ -15508,65 +16167,54 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         item.innerHTML = html;
         item.dataset.low = String(low);
       }
+      // The companion swimming with the boat: its picture, and the icon of the skill it lends.
+      const pal = companionOf(s) || "";
+      if (pal !== kitPal) {
+        kitPal = pal;
+        const slot = el("hud-kit-pal"), skill = skillOf(pal);
+        slot.hidden = !pal;
+        slot.innerHTML = pal ? '<span class="hud-kit-pal-art">' + picture(pal) + '</span>' + '<i class="hud-kit-pal-skill">' + skillArt(skill) + '</i>' : "";
+        slot.title = pal ? (catalog().species[pal]?.name || "") + (skill?.name ? " · " + skill.name : "") : "";
+      }
     }
 
-    // The reel: the fish pulls one way and the arrow says to pull the other. The strip shows the keys still to come,
-    // the one to press now large with a ring that runs down, and a pip for every slip the line will still forgive.
+    // The fight: a hooked animal that is a match for the boat runs, and the boat is sailed against it. Nothing here says
+    // which way: that is read from the sea itself. The meter is the animal's picture and level, its stamina running
+    // down, and the strain on the line, which turns amber, then red, and shakes just before it parts.
     function updateReel(s) {
       const reel = s.reel, box = el("hud-reel");
-      if (!reel || !Array.isArray(reel.keys) || !reel.keys.length) {
-        if (reelSig) { reelSig = ""; slipSig = ""; reelWho = ""; reelKey = -1; box.hidden = true; }
+      if (!reel || typeof reel !== "object") {
+        if (reelOn) { reelOn = false; reelWho = ""; reelStrain = ""; box.hidden = true; }
         return;
       }
       if (!radial.hidden) setRadial(false);
-      const keys = reel.keys, index = clamp(reel.index | 0, 0, keys.length);
+      if (!reelOn) { reelOn = true; box.hidden = false; }
       const who = [reel.id, reel.species, reel.name, reel.level, Boolean(reel.strain)].join("|");
       if (who !== reelWho) {
         reelWho = who;
         const name = reel.name || catalog().species[reel.species]?.name || "";
         el("hud-reel-who").innerHTML = '<span class="hud-reel-art">' + picture(reel.species) + (reel.strain ? '<i class="hud-reel-strain">' + icons("mutant") + '</i>' : '') + '</span>' +
-          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '') + (name ? '<span class="hud-reel-name">' + attr(name) + '</span>' : '');
+          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '');
+        box.title = name;
+        const gap = Number(reel.gap) || 0;
+        box.dataset.gap = gap >= 6 ? "far" : gap >= 2 ? "over" : "even";
       }
-      const signature = who + "|" + keys.join(",") + "|" + index;
-      if (signature !== reelSig) {
-        reelSig = signature;
-        box.hidden = false;
-        // A long fight shows nine keys at a time, the current one fourth from the left.
-        const span = 9, from = keys.length <= span ? 0 : clamp(index - 3, 0, keys.length - span);
-        el("hud-reel-keys").innerHTML = (from > 0 ? '<i class="hud-reel-more"></i>' : '') + keys.slice(from, from + span).map((raw, k) => {
-          const i = from + k, dir = ["left", "right", "up", "down"].includes(raw) ? raw : "up";
-          const state = i < index ? "done" : i === index ? "now" : "next";
-          return '<span class="hud-reel-key" data-state="' + state + '" data-dir="' + dir + '"' + (i === index - 1 ? ' data-last="true"' : '') + '>' +
-            (state === "now" ? '<svg class="hud-reel-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" pathLength="100"/></svg>' : '') +
-            icons("arrow", "hud-reel-arrow") + (state === "done" ? icons("tick", "hud-reel-tick") : '') + '</span>';
-        }).join("") + (from + span < keys.length ? '<i class="hud-reel-more"></i>' : '');
-        box.dataset.pull = ["left", "right", "up", "down"].includes(reel.pull) ? reel.pull : "";
-      }
-      const most = Math.max(0, reel.maxSlips | 0), slips = clamp(reel.slips | 0, 0, most);
-      if (most + "|" + slips !== slipSig) {
-        slipSig = most + "|" + slips;
-        el("hud-reel-slips").innerHTML = most ? pips(most, most - slips, { tone: "slip" }) : "";
-      }
-      // `time` over `limit` is what is left of this key's moment. A world that counts the other way (up from nothing)
-      // is told apart by where the number starts and which way it moves.
-      const limit = Math.max(1e-3, Number(reel.limit) || 1), time = Number(reel.time) || 0;
-      if (reelKey !== index) { reelKey = index; reelUp = time < limit * 0.5; }
-      else if (time > reelLast + 1e-6) reelUp = true;
-      else if (time < reelLast - 1e-6) reelUp = false;
-      reelLast = time;
-      const left = clamp(reelUp ? 1 - time / limit : time / limit, 0, 1);
-      box.style.setProperty("--reel-left", left.toFixed(3));
-      const urgent = String(left < 0.3);
-      if (box.dataset.urgent !== urgent) box.dataset.urgent = urgent;
+      const stamina = clamp(Number.isFinite(Number(reel.stamina)) ? Number(reel.stamina) : 1, 0, 1), tension = clamp(Number(reel.tension) || 0, 0, 1);
+      el("hud-reel-stamina").style.transform = "scaleX(" + stamina.toFixed(3) + ")";
+      el("hud-reel-tension").style.transform = "scaleX(" + tension.toFixed(3) + ")";
+      const strain = tension >= 0.82 ? "red" : tension >= 0.55 ? "amber" : "calm";
+      if (strain !== reelStrain) { reelStrain = strain; box.dataset.strain = strain; }
+      if (turnEnds >= 0 && uiTime > turnEnds) { turnEnds = -1; box.classList.remove("hud-reel-turn"); }
     }
-    // A key answered: the strip pulses. A wrong one, or none in time: it shakes and goes red.
+    // The fight begins: the meter comes up. The animal turns: the meter is tugged once.
     function reelEvent(e) {
       const box = el("hud-reel");
-      const cls = { start: "hud-reel-start", hit: "hud-reel-hit", miss: "hud-reel-miss" }[e.stage];
+      const cls = { start: "hud-reel-start", turn: "hud-reel-turn" }[e.stage];
       if (!cls) return;
-      for (const old of ["hud-reel-start", "hud-reel-hit", "hud-reel-miss"]) box.classList.remove(old);
+      for (const old of ["hud-reel-start", "hud-reel-turn"]) box.classList.remove(old);
       void box.offsetWidth;
       box.classList.add(cls);
+      if (e.stage === "turn") turnEnds = uiTime + 0.4;
       const s = getWorld()?.state;
       if (s) updateReel(s);
     }
@@ -15699,16 +16347,47 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const keys = [];
       const add = (key, picture, o) => { keys.push(key); return tile(key, picture, { ...o, fresh: fresh.has(key) }); };
       const held = Object.entries(s.inventory).filter(([id, amount]) => amount > 0 && species[id]);
-      const pals = Object.entries(s.tamed || {}).filter(([id, tamed]) => tamed && species[id]);
-      const fleet = fleetOf(s);
       let html = section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
       html += section("bag", "Materials", add("mat:crowns", ico("crowns"), { badge: s.credits, title: "Crowns" }) +
         Object.keys(materials).map((id) => add("mat:" + id, ico(id), { badge: s.materials[id] || "", title: matName(id), state: s.materials[id] ? "" : "none" })).join(""));
       html += section("hook", "Bait", baitTiles(s, add)) + rodBlock(s);
-      // The befriended: a click sends one out to swim alongside, or calls it back. The tick marks those in the fleet.
-      if (pals.length) html += section("heart", "Fleet · " + fleet.length + " / " + fleetMax(), pals.map(([id]) => add("pal:" + id, picture(id, true),
-        { title: species[id].name, action: "fleet", state: fleet.includes(id) ? "current" : "owned", mark: fleet.includes(id) ? icons("tick") : "" })).join(""));
+      // Trophies: kept from the catches and wrecks that give them, and spent at the forge.
+      const won = Object.entries(trophiesOf(s)).filter(([, count]) => count > 0);
+      if (won.length) html += section("trophy", "Trophies", won.map(([id, count]) => add("trophy:" + id, trophyArt(id, true), { badge: count, title: trophyName(id), cls: "hud-tile-trophy" })).join(""));
       return { html, keys };
+    }
+
+    // The companion page, in the book and in the yard: every friend as a picture with its skill's icon and name under
+    // it. A click sends that one out to swim with the boat (the ringed one); the bare tile calls it back.
+    function palTiles(s, add) {
+      const { species } = catalog();
+      const friends = friendsOf(s), active = companionOf(s);
+      return '<div class="hud-grid hud-pals">' + add("pal:", icons("close"), { title: "No companion", action: "companion", state: active ? "" : "current", cls: "hud-tile-pal hud-tile-nopal", mark: active ? "" : icons("tick") }) +
+        friends.map((id) => {
+          const skill = skillOf(id);
+          return add("pal:" + id, picture(id, true) + '<i class="hud-pal-skill">' + skillArt(skill) + '</i>' + (skill?.name ? '<span class="hud-pal-name">' + attr(skill.name) + '</span>' : ''),
+            { title: species[id].name + (skill?.name ? " · " + skill.name : ""), action: "companion", state: id === active ? "current" : "owned", cls: "hud-tile-pal", mark: id === active ? icons("heart") : "", fresh: fresh.has("pal:" + id) });
+        }).join("") + '</div>' + (friends.length ? '' : '<p class="hud-note">Befriend a catch from the bag and it swims with you.</p>');
+    }
+    function palsView(w) {
+      const s = w.state, keys = [];
+      const html = palTiles(s, (key, picture, o) => { keys.push(key); return tile(key, picture, o); });
+      return { html, keys, first: "pal:" + (companionOf(s) || "") };
+    }
+
+    // The forge: four ladders side by side, the first rung at the bottom. A rung is worn, owned, ready to build, or not yet.
+    function forgeView(w, add) {
+      const s = w.state, list = forgeList(), states = forgeStates(s);
+      if (!list.length) return empty("anvil");
+      return '<div class="hud-forge">' + forgeSlots.map(([slot, icon, name]) => {
+        const rungs = list.filter((item) => item.slot === slot).sort((a, b) => (a.rung || 0) - (b.rung || 0));
+        return '<div class="hud-ladder" data-slot="' + slot + '" role="group" aria-label="' + name + '"><h3 title="' + name + '">' + icons(icon) + '</h3><div class="hud-rungs">' + rungs.map((item) => {
+          const st = states[item.id] || {}, locked = s.level < (item.level || 1);
+          const state = st.worn ? "current" : st.owned ? "owned" : st.can ? "next" : locked ? "locked" : "later";
+          return add("forge:" + item.id, forgeGlyph(item) + '<span class="hud-tile-rank">' + (item.rung || "") + '</span>', { state, title: item.name, cls: "hud-tile-forge hud-rung-" + clamp(item.rung | 0, 1, 6),
+            mark: st.worn ? icons("tick") : st.owned ? "" : st.can ? icons("hammer") : icons("lock"), badge: st.owned || !locked ? "" : "Lv " + item.level });
+        }).join("") + '</div></div>';
+      }).join("") + '</div>';
     }
 
     function journalView(w) {
@@ -15762,13 +16441,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     function optionsView() {
       let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
-      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail. With a strong fish on the line: sail against its pull until it tires") +
         definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
         definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
         definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
-        definition("Esc", "Close, cast off, or reel in") + '</dl>';
+        definition("Esc", "Close, cast off, or give the line up") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
         html += confirmingNew ? '<p>Start over in a newly generated sea? This replaces your local voyage.</p>' +
@@ -15812,7 +16491,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           (item.fierce ? icons("skull", "hud-fierce") : '')) +
         (item.material ? fact("bag", "Gives " + item.amount + " " + matName(item.material) + (item.value ? " · sells for " + item.value : ""),
           '<div class="hud-chips">' + chip(item.material, item.amount, { sign: "×" }) + (item.value ? chip("crowns", item.value) : '') + '</div>') : '') +
-        (canBefriend(id) ? fact("heart", s.tamed?.[id] ? "Befriended" : "Can be befriended", icons("heart", s.tamed?.[id] ? "hud-needs" : "")) : '') +
+        (canBefriend(id) ? fact("heart", isFriend(s, id) ? "Befriended" : "Can be befriended", icons("heart", isFriend(s, id) ? "hud-needs" : "") + (skillOf(id) ? skillChip(skillOf(id)) : '')) : '') +
+        (trophiesOf(s)[id] ? fact("trophy", "Trophies kept", '<b class="hud-count">×' + trophiesOf(s)[id] + '</b>') : '') +
         fact("tick", "Times caught", '<b class="hud-count">×' + (s.caught?.[id] || 0) + '</b>');
       return card(picture(id), tone, attr(item.rarity), item.name, body, "", item.description, "hud-bob");
     }
@@ -15833,8 +16513,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         return card(picture(id), tone, attr(item.rarity) + ' · ×' + count, item.name,
           fact("hammer", "Scrap for crowns", '<div class="hud-chips">' + chip("crowns", item.salvage, { sign: "+" }) + '</div>') +
           fact("anchor", "Sells for more at a port", '<div class="hud-chips">' + chip("crowns", item.value, { sign: "+" }) + '</div>'),
-          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !s.tamed?.[id] ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
-          canBefriend(id) && !s.tamed?.[id] ? "Befriend it and it can swim alongside in your fleet." : "", "hud-bob");
+          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !isFriend(s, id) ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
+          canBefriend(id) && !isFriend(s, id) ? "Befriend it and it can swim with the boat and lend its skill." : "", "hud-bob");
       }
       if (kind === "mat") {
         const crowns = id === "crowns";
@@ -15848,13 +16528,45 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           button(selected ? "On the hook" : "Use", "selectBait", id, { disabled: selected || (!bare && !s.bait[id]) }) +
           (docked && !bare ? button("Buy", "buyBait", id, { primary: true, disabled: s.credits < item.price }) : ''), item.description, "hud-art-icon");
       }
-      if (kind === "pal") {
+      if (kind === "pal" && id) {
         const item = species[id];
         if (!item) return "";
-        const fleet = fleetOf(s), along = fleet.includes(id), full = fleet.length >= fleetMax();
-        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, icons("heart") + fleet.length + " / " + fleetMax(), item.name, "",
-          along ? button("Call back", "fleet", "pal:" + id, { icon: "heart" }) : button("Swim alongside", "fleet", "pal:" + id, { primary: !full, disabled: full, icon: "heart" }),
-          along ? "Swimming alongside the boat." : full ? "The fleet is full. Call one back first." : "", "hud-bob");
+        const along = companionOf(s) === id, skill = skillOf(id);
+        const body = skill ? '<div class="hud-skill">' + skillArt(skill) + '<div><strong>' + attr(skill.name || "") + '</strong>' +
+          (skill.value !== undefined && skill.value !== null && skill.value !== "" ? '<b class="hud-count">' + attr(amount(skill.value)) + '</b>' : '') +
+          (skill.text ? '<p>' + attr(skill.text) + '</p>' : '') + '</div></div>' : '';
+        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, along ? icons("heart") + "With you" : "", item.name, body,
+          along ? button("Call back", "companion", "pal:", { icon: "close" }) : button("Swim with me", "companion", "pal:" + id, { primary: true, icon: "heart" }), "", "hud-bob");
+      }
+      if (kind === "pal") {
+        return card(icons("heart"), "", "", "No companion", "", "", friendsOf(s).length ? "The boat sails alone. Pick a friend and it lends its skill." : "Befriend a catch from the bag and it swims with you.", "hud-art-icon");
+      }
+      if (kind === "trophy") {
+        const count = trophiesOf(s)[id] || 0;
+        // The rungs that ask for it, as their glyphs: what it is kept for.
+        const wanted = forgeList().filter((item) => forgeNeeds(item).trophies[id] > 0);
+        const body = wanted.length ? fact("anvil", "Asked for at the forge", wanted.slice(0, 8).map((item) =>
+          '<span class="hud-thumb hud-rung-' + clamp(item.rung | 0, 1, 6) + '" data-state="' + (forgedHas(s, item.id) ? "owned" : "") + '" title="' + attr(item.name) + '">' + forgeGlyph(item) + '<b class="hud-badge">' + forgeNeeds(item).trophies[id] + '</b></span>').join("")) : "";
+        return card(trophyArt(id), "", "×" + count, trophyName(id), body, "", "A trophy. The forge at a mooring turns these into gear.", artOf(id) ? "hud-bob" : "hud-art-icon");
+      }
+      if (kind === "forge") {
+        const item = forgeList().find((entry) => entry.id === id);
+        if (!item) return "";
+        const st = forgeStates(s)[id] || {}, needs = forgeNeeds(item), have = trophiesOf(s), locked = s.level < (item.level || 1);
+        const stats = forgeStatChips(item);
+        // What it is built on: the rung below (its glyph), or the animal it comes from.
+        const base = item.from ? forgeList().find((entry) => entry.id === item.from) : null;
+        const source = base ? '<span class="hud-thumb hud-rung-' + clamp(base.rung | 0, 1, 6) + '" data-state="' + (forgedHas(s, base.id) ? "owned" : "none") + '" title="' + attr(base.name || "") + '">' + forgeGlyph(base) +
+            (forgedHas(s, base.id) ? '<i class="hud-mark">' + icons("tick") + '</i>' : '') + '</span>'
+          : item.from && (catalog().species[item.from] || trophyLook[item.from]) ? '<span class="hud-thumb" title="' + attr(trophyName(item.from)) + '">' + trophyArt(item.from, true) + '</span>' : "";
+        const body = (stats ? '<div class="hud-chips hud-forge-stats">' + stats + '</div>' : '') + (source ? fact(base ? "up" : "skull", base ? "Built on " + (base.name || "the rung below") : "Made from " + trophyName(item.from), source) : '') +
+          (st.owned ? '' : costs({ credits: needs.crowns, ...needs.materials }, s, item.level) +
+            (Object.keys(needs.trophies).length ? '<div class="hud-chips hud-forge-needs">' + Object.entries(needs.trophies).filter(([, n]) => n > 0).map(([trophy, n]) =>
+              trophyChip(trophy, (have[trophy] || 0) + " / " + n, (have[trophy] || 0) < n)).join("") + '</div>' : ''));
+        const control = st.owned ? (st.worn ? button("Take off", "wear", item.slot + "=", { icon: "close" }) : button("Wear", "wear", id, { primary: true, icon: "tick" }))
+          : button("Build", "forge", id, { primary: Boolean(st.can), disabled: !st.can, icon: locked ? "lock" : "hammer" });
+        return card(forgeGlyph(item), "", (st.worn ? icons("tick") + "Worn · " : st.owned ? "Owned · " : "") + (item.rung || 1) + " / 6", item.name || id, body,
+          control.replace('class="hud-action', 'class="hud-action hud-big'), item.text || "", "hud-art-icon hud-rung-" + clamp(item.rung | 0, 1, 6));
       }
       if (kind === "curio") {
         const item = curios?.[id], owned = Boolean(s.curios?.[id]);
@@ -15910,21 +16622,22 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function bookSignature(w) {
       const s = w.state;
-      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.fleet, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.friends, s.trophies, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "pals") return JSON.stringify([s.friends, s.tamed, s.companion, s.fleet]);
       if (book.tab === "journal") return JSON.stringify([s.known, s.seen, s.caught, journalWater, s.gear?.rod]);
       if (book.tab === "quests") return JSON.stringify(s.quests || null);
       if (book.tab === "curios") return JSON.stringify(s.curios || null);
       return "";
     }
 
-    const bookViews = { bag: bagView, journal: journalView, quests: questsView, curios: curiosView, options: optionsView };
+    const bookViews = { bag: bagView, pals: palsView, journal: journalView, quests: questsView, curios: curiosView, options: optionsView };
 
     function renderBook(keepScroll = true) {
       const w = getWorld();
       const main = el("hud-book-main"), detail = el("hud-book-detail");
       const scroll = keepScroll ? main.scrollTop : 0;
       const view = bookViews[book.tab](w);
-      if (!view.keys.includes(book.pick[book.tab])) book.pick[book.tab] = view.keys[0] ?? null;
+      if (!view.keys.includes(book.pick[book.tab])) book.pick[book.tab] = (view.keys.includes(view.first) ? view.first : view.keys[0]) ?? null;
       el("hud-book-tabs").innerHTML = bookTabs.map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="bookTab" data-hud-id="' + id + '" aria-pressed="' + (id === book.tab) +
         '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '</button>').join("");
       el("hud-dialog-title").textContent = bookTabs.find(([id]) => id === book.tab)[2];
@@ -15966,6 +16679,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             badge: owned ? "" : "Lv " + boat.level, mark: current ? icons("anchor") : owned ? icons("tick") : locked ? icons("lock") : "", cls: "hud-tile-boat" });
         }).join("") + '</div>';
       },
+      forge: forgeView,
+      pals: (w, add) => palTiles(w.state, add),
       gun: (w, add) => gearTrack("cannon", w.state, add),
       rod(w, add) {
         const s = w.state;
@@ -16002,7 +16717,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn]);
     }
 
     function renderYard(keepScroll = true) {
@@ -16013,7 +16728,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const html = yardViews[dockside.tab](w, (key, picture, o) => { keys.push(key); return tile(key, picture, o); });
       if (!keys.includes(dockside.pick[dockside.tab])) {
         // Start on what matters: the hull being sailed, or the next level of a piece of gear.
-        dockside.pick[dockside.tab] = keys.find((key) => key === "boat:" + s.boatId) ?? keys.find((key) => { const [kind, id, n] = key.split(":"); return kind === "gear" && Number(n) === (s.gear[id] || 0); }) ?? keys[0] ?? null;
+        const states = dockside.tab === "forge" ? forgeStates(s) : null;
+        dockside.pick[dockside.tab] = keys.find((key) => key === "boat:" + s.boatId) ?? (dockside.tab === "pals" ? keys.find((key) => key === "pal:" + (companionOf(s) || "")) : undefined) ??
+          (states ? keys.find((key) => states[key.slice(6)]?.can) ?? keys.find((key) => !states[key.slice(6)]?.owned) : undefined) ?? keys.find((key) => { const [kind, id, n] = key.split(":"); return kind === "gear" && Number(n) === (s.gear[id] || 0); }) ?? keys[0] ?? null;
       }
       const pick = dockside.pick[dockside.tab];
       el("hud-yard-kicker").textContent = { home: "Home mooring", island: "Trader's landing", ship: "Trading ship" }[s.dockAt?.kind] || "Docked";
@@ -16174,11 +16891,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           for (let guard = 0; guard < 999 && w.state.inventory[id] > 0; guard++) if (!w.interact("sell", id)) break;
           refresh(scope, trigger);
           return;
-        case "fleet": {
-          // A fleet tile, or the button on its card: in or out of the fleet, and the card stays on it.
+        case "companion": {
+          // A friend's tile, or the button on its card: that one swims with the boat now ('' calls it back), and the card stays on it.
           const pal = String(id || "").replace(/^pal:/, "");
-          book.pick.bag = "pal:" + pal;
-          w.interact("fleet", pal);
+          book.pick.pals = dockside.pick.pals = "pal:" + pal;
+          try { w.interact("companion", pal); } catch { /* a world from before companions */ }
+          refresh(scope, trigger);
+          return;
+        }
+        case "forge":
+        case "wear": {
+          // Build a rung, put it on, or (slot + "=") take it off. The card stays on the rung.
+          try { w.interact(name, id); } catch { /* a world from before the forge */ }
           refresh(scope, trigger);
           return;
         }
@@ -16195,7 +16919,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           break;
       }
       const done = w.interact(name, id);
-      if (done && name === "befriend" && w.state.tamed?.[id]) book.pick.bag = "pal:" + id;
+      if (done && name === "befriend" && isFriend(w.state, id)) book.pick.pals = dockside.pick.pals = "pal:" + id;
       refresh(scope, trigger);
     }
 
@@ -16338,8 +17062,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const w = getWorld();
       if (!w?.state) return;
       uiTime += Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0.016;
-      // The reel is read every frame: its ring is the one thing here that has to move smoothly.
+      // The fight and the bubble are read every frame: the bars have to move smoothly.
       updateReel(w.state);
+      updateBubble();
       if (uiTime >= lastClocks + 0.055) {
         lastClocks = uiTime;
         if (docked && !w.atPort()) undock();
@@ -16393,7 +17118,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     root.hidden = false;
     update(0);
     return { update, event, isBlocking: () => dialog.open || docked || !radial.hidden, isPaused: () => dialog.open || docked, isDocked: () => docked, canDock, dock, undock,
-      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill, tools: () => toolsOpen(getWorld().state) };
+      open, close, anchor, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill, tools: () => toolsOpen(getWorld().state) };
   }
 
   globalThis.HushHUD = { create };
@@ -16578,8 +17303,6 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
-  // The same eight keys answer the reel: while a fish is on the line they pull against it and do not steer.
-  const pull = {KeyW:'up', ArrowUp:'up', KeyA:'left', ArrowLeft:'left', KeyS:'down', ArrowDown:'down', KeyD:'right', ArrowRight:'right'};
   const toolKeys = {Digit1:'rod', Digit2:'net', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'net', Numpad3:'harpoon', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
@@ -16658,7 +17381,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       tame:[[392,370,.31,.11],[523,496,.42,.09]], befriend:[[392,392,.22,.1],[523,523,.26,.1],[659,659,.5,.09]],
       // Something rare has come up: two soft notes, a fourth apart. A legend rings a little higher and adds a third.
       spot:[[784,784,.5,.05],[1047,1047,.9,.045]], spotLegend:[[880,880,.5,.055],[1175,1175,.6,.05],[1760,1760,1.1,.035]],
-      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], fleet:[[523,587,.12,.07]],
+      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], companion:[[523,587,.12,.07]],
+      forge:[[196,196,.09,.2],[392,392,.12,.14],[587,587,.16,.12],[784,784,.6,.13]],
       wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
@@ -16670,8 +17394,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
-      // The reel: a rising pair as the fight starts, a bright tick for a key answered, a dull drop for a slip.
-      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelHit:[[880,1320,.07,.11]], reelMiss:[[196,110,.2,.16],[147,82,.26,.12]],
+      // The fight: a rising pair as it starts, and a splash each time the animal turns.
+      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelTurn:[[150,82,.2,.1],[110,64,.24,.06]],
       throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
       harpoon:[[520,880,.14,.07],[340,560,.2,.05]], rod:[[392,392,.12,.12],[494,494,.12,.12],[587,587,.12,.12],[784,784,.6,.14]],
       quest:[[523,523,.12,.12],[659,659,.12,.12],[784,784,.12,.12],[1047,1047,.5,.13]],
@@ -16682,12 +17406,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
-    // Each key answered rings a little higher than the last, so a clean run climbs.
-    if (event.type === 'reel' && event.stage === 'hit') {
-      const tone = 660 * 2 ** (Math.min(12, Math.max(0, event.index | 0)) / 12);
-      palettes.reelHit = [[tone, tone * 1.5, .07, .11]];
-    }
-    const notes = palettes[event.type === 'reel' ? {start:'reelStart', hit:'reelHit', miss:'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    if (event.type === 'reel' && event.stage === 'turn') splash(.5);
+    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);
@@ -16737,6 +17457,54 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
   }
 
+  // The animal turns: a short wash of noise swept down, over the two low notes.
+  function splash(strength) {
+    if (!crack) thump(0, 0);
+    if (!crack) return;
+    const at = audioContext.currentTime, noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), fader = audioContext.createGain();
+    noise.buffer = crack;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1900, at);
+    filter.frequency.exponentialRampToValueAtTime(520, at + .26);
+    fader.gain.setValueAtTime(strength * .3, at);
+    fader.gain.exponentialRampToValueAtTime(.0001, at + .3);
+    noise.connect(filter).connect(fader).connect(audioGain);
+    noise.start(at);
+  }
+
+  // The line under strain: a low creak that is silent on a slack line, and rises in pitch and loudness, with a faster
+  // shudder, as the tension climbs. One voice, made the first time it is needed and then only turned up and down.
+  let creak;
+  function strain(tension) {
+    const t = Math.max(0, Math.min(1, Number(tension) || 0));
+    if (!audio || !audioContext || audioContext.state !== 'running') return;
+    if (!creak) {
+      if (t <= 0) return;
+      const voice = audioContext.createOscillator(), filter = audioContext.createBiquadFilter(), level = audioContext.createGain();
+      const wobble = audioContext.createOscillator(), depth = audioContext.createGain();
+      voice.type = 'sawtooth';
+      filter.type = 'bandpass';
+      filter.Q.value = 7;
+      level.gain.value = 0;
+      wobble.type = 'triangle';
+      depth.gain.value = 0;
+      voice.connect(filter).connect(level).connect(audioGain);
+      // The shudder: a slow oscillator added to the level, so the creak comes in grips and slips.
+      wobble.connect(depth);
+      if (level.gain.setTargetAtTime) depth.connect(level.gain);
+      voice.start();
+      wobble.start();
+      creak = {voice, filter, level, wobble, depth};
+    }
+    const now = audioContext.currentTime, loud = t < .12 ? 0 : (t - .12) ** 1.6 * .085;
+    const to = (param, value) => param?.setTargetAtTime?.(value, now, .08);
+    to(creak.voice.frequency, 58 + t * t * 150);
+    to(creak.filter.frequency, 240 + t * 900);
+    to(creak.level.gain, loud);
+    to(creak.depth.gain, loud * .7);
+    to(creak.wobble.frequency, 5 + t * 16);
+  }
+
   function onEvent(event) {
     renderer.event(event);
     hud?.event(event);
@@ -16768,7 +17536,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
-    // With a fish on the reel the hands are full: only the arrows answer it.
+    // With a fish fighting on the line the hands are full: the boat is sailed against it, and nothing is cast or fired.
     if (world.state.reel) return;
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
@@ -16886,18 +17654,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
     if (hud.keyboard(event) || hud.isPaused()) return;
-    // A fish on the reel: the arrows (and WASD) pull against it, one press a pull, and nothing else is in hand.
-    if (world.state.reel) {
-      if (Object.hasOwn(pull, event.code)) {
-        event.preventDefault();
-        if (!event.repeat) world.reel?.(pull[event.code]);
-      }
-      return;
-    }
+    // The arrows and WASD always steer, a fight included: a fish that runs is tired by sailing against it.
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
     }
+    // Mid-fight nothing else is in hand: no wheel, no tool, no winch, no gun. (Esc, read by the HUD above, gives the line up.)
+    if (world.state.reel) return;
     // Q held is the wheel, the same one the right button opens; letting go picks what the cursor was moved toward.
     if (event.code === 'KeyQ') {
       event.preventDefault();
@@ -16948,6 +17711,32 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
   });
 
+  // Where the boat is on the screen, for the bubble over it. The renderer only answers the other way round (a screen
+  // point to a place on the sea), so the answer is found by stepping toward the boat a few times a second.
+  let boatAt = null;
+  let boatAtIn = 0;
+  function placeBubble(dt) {
+    boatAtIn -= dt;
+    if (boatAtIn > 0 || !hud.anchor) return;
+    boatAtIn = .2;
+    try {
+      const wide = window.innerWidth || 1280, tall = window.innerHeight || 720, boat = world.state.boat;
+      let x = boatAt?.x ?? wide / 2, y = boatAt?.y ?? tall / 2;
+      for (let pass = 0; pass < 3; pass++) {
+        const here = renderer.point(x, y), right = renderer.point(x + 24, y), down = renderer.point(x, y + 24);
+        const ax = (right.x - here.x) / 24, ay = (right.y - here.y) / 24, bx = (down.x - here.x) / 24, by = (down.y - here.y) / 24;
+        const det = ax * by - bx * ay, dx = boat.x - here.x, dy = boat.y - here.y;
+        if (!Number.isFinite(det) || Math.abs(det) < 1e-9) break;
+        x += (dx * by - bx * dy) / det;
+        y += (ax * dy - dx * ay) / det;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) { x = wide / 2; y = tall / 2; break; }
+      }
+      const found = renderer.point(x, y);
+      boatAt = Math.hypot(found.x - boat.x, found.y - boat.y) < 40 && x > 0 && x < wide && y > 0 && y < tall ? {x, y} : null;
+    } catch { boatAt = null; }
+    hud.anchor(boatAt?.x, boatAt?.y);
+  }
+
   let previousTime;
   let autosave = 0;
   function frame(at) {
@@ -16956,9 +17745,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     if (!hud.isPaused()) {
       let x = 0;
       let y = 0;
-      // Keys still down from before the bite do not steer while the reel is on.
-      if (!world.state.reel) for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
-      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching};
+      for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
+      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching && !world.state.reel};
       const steps = Math.max(1, Math.ceil(dt / .054));
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }
@@ -16969,7 +17757,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     } else {
       music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
     }
+    strain(hud.isPaused() ? 0 : world.state.reel?.tension);
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
+    placeBubble(dt);
     hud.update(dt);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }

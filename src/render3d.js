@@ -443,34 +443,109 @@
       const red = new T.MeshLambertMaterial({ color: '#e2452c', side: T.DoubleSide });
       const figure = new T.Group();
       figure.position.set(-23, 6, 0);
-      const robe = new T.Mesh(new T.CylinderGeometry(2.4, 4.8, 15, 12), coat);
+      // A wide-sleeved robe with a printed pattern, a carved mask under a deep woven hat hung with glass floats.
+      const paintOn = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+      const robeArt = (base, accent, style) => paintOn(256, 256, (g, w, h) => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        // Ripple roundels: rings inside rings, cut by the hem, like rain on still water.
+        let n = 7;
+        for (let k = 0; k < 9; k++) {
+          n = (n * 37 + 11) % 101;
+          const x = (k % 3) * 86 + 40 + (n % 20), y = Math.floor(k / 3) * 86 + 30 + (n % 30), r = 26 + (n % 16);
+          for (let q = 0; q < 3 + (style > 3 ? 1 : 0); q++) { g.strokeStyle = q % 2 ? base : accent; g.lineWidth = q ? 5 : 9; g.beginPath(); g.arc(x, y, r - q * 8, 0, TAU); g.stroke(); }
+          g.fillStyle = accent; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+        }
+        g.fillStyle = accent; g.fillRect(0, h - 22, w, 22);
+        g.fillStyle = base; for (let x = 0; x < w; x += 22) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 11, h - 16); g.lineTo(x + 22, h); g.fill(); }
+        g.globalAlpha = .12; g.strokeStyle = '#000'; g.lineWidth = 2; for (let k = 0; k < 60; k++) { n = (n * 53 + 7) % 257; g.beginPath(); g.moveTo(n, (k * 37) % h); g.lineTo(n + 18, (k * 37) % h + 5); g.stroke(); }
+      });
+      const maskArt = (base, accent, style) => paintOn(128, 160, (g, w, h) => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        const shade = g.createRadialGradient(64, 70, 20, 64, 80, 96); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
+        g.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          const x = 64 + side * 26;
+          // A slanted eye cut through the wood, with a bright ring behind it.
+          g.fillStyle = '#17110f'; g.beginPath(); g.ellipse(x, 66, 18, 10, side * -.32, 0, TAU); g.fill();
+          g.fillStyle = style > 2 ? '#ffd24a' : '#f4efe2'; g.beginPath(); g.arc(x + side * 1, 66, 4.6, 0, TAU); g.fill();
+          g.fillStyle = '#17110f'; g.beginPath(); g.arc(x + side * 1, 66, 2, 0, TAU); g.fill();
+          g.strokeStyle = accent; g.lineWidth = 12; g.beginPath(); g.moveTo(x - side * 16, 52); g.quadraticCurveTo(x, 38, x + side * 22, 40); g.stroke();
+          g.lineWidth = 5; for (let k = 0; k < (style > 1 ? 3 : 1); k++) { g.beginPath(); g.moveTo(x + side * 10, 86 + k * 11); g.lineTo(x + side * 26, 92 + k * 11); g.stroke(); }
+          if (style > 3) { g.lineWidth = 3; g.beginPath(); g.moveTo(64 + side * 12, 112); g.quadraticCurveTo(64 + side * 40, 104, 64 + side * 54, 124); g.stroke(); }
+          if (style > 2) { g.fillStyle = '#fbf6e8'; g.beginPath(); g.moveTo(64 + side * 12, 119); g.lineTo(64 + side * 17, 132); g.lineTo(64 + side * 22, 119); g.fill(); }
+        }
+        g.fillStyle = accent; g.beginPath(); g.arc(64, 26, style > 4 ? 10 : 7, 0, TAU); g.fill();
+        if (style > 1) for (const dx of [-16, 16]) { g.beginPath(); g.arc(64 + dx, 20, 3.5, 0, TAU); g.fill(); }
+        g.strokeStyle = '#17110f'; g.lineWidth = 4; g.beginPath(); g.moveTo(38, 120); g.quadraticCurveTo(64, 112, 90, 120); g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 72); g.lineTo(60, 100); g.lineTo(68, 100); g.stroke();
+      });
+      const weave = paintOn(128, 128, (g, w, h) => {
+        g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,45,10,.5)'; g.lineWidth = 2;
+        for (let y = 6; y < h; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+        for (let x = 0; x < w; x += 8) for (let y = (x / 8 % 2) * 6; y < h; y += 12) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5, y + 6); g.stroke(); }
+      });
+      weave.wrapS = weave.wrapT = T.RepeatWrapping; weave.repeat.set(6, 2);
+      coat.color.set('#ffffff'); coat.map = robeArt('#2a3470', '#e9dcae', 1);
+      reed.map = weave; reed.side = T.DoubleSide;
+      const robe = new T.Mesh(new T.CylinderGeometry(2.3, 5.6, 15, 14), coat);
       robe.position.y = 7.5;
-      const sash = new T.Mesh(new T.CylinderGeometry(3.5, 3.7, 1.6, 12), red);
+      const sash = new T.Mesh(new T.CylinderGeometry(3.4, 3.8, 1.6, 12), red);
       sash.position.y = 8.4;
-      const head = new T.Mesh(new T.SphereGeometry(2.9, 12, 10), skin);
-      head.position.y = 17.4;
-      const hat = new T.Mesh(new T.ConeGeometry(10.5, 4.6, 26), reed);
-      hat.position.y = 21.2;
-      const hatRing = new T.Mesh(new T.TorusGeometry(10.3, .45, 6, 30), coat);
-      hatRing.rotation.x = Math.PI / 2;
-      hatRing.position.y = 19.1;
-      const finial = new T.Mesh(new T.SphereGeometry(1, 8, 6), red);
-      finial.position.y = 23.8;
+      const top = new T.Group();
+      top.position.y = 17.4;
+      const head = new T.Mesh(new T.SphereGeometry(2.9, 12, 10), new T.MeshLambertMaterial({ color: '#1d1a1c' }));
+      const maskSkin = new T.MeshLambertMaterial({ map: maskArt('#f2ead8', '#d8342a', 2), emissive: '#ffffff', emissiveIntensity: .6 }); maskSkin.emissiveMap = maskSkin.map;
+      const mask = new T.Mesh(new T.SphereGeometry(3.12, 12, 10, Math.PI - .85, 1.7, .42, 1.8), maskSkin);
+      mask.scale.set(1.22, 1.3, 1.25); mask.position.y = -.5;
+      // A deep woven bowl of a hat; glass floats and paper tags hang from the brim and swing as he moves.
+      const hat = new T.Mesh(new T.SphereGeometry(12.6, 26, 8, 0, TAU, 0, .98), reed);
+      hat.scale.y = .52; hat.position.y = -1.4;
+      const hatRing = new T.Mesh(new T.TorusGeometry(10.5, .55, 6, 30), new T.MeshLambertMaterial({ color: '#8a6a2e' }));
+      hatRing.rotation.x = Math.PI / 2; hatRing.position.y = 2.2;
+      const finial = new T.Mesh(new T.BoxGeometry(3.4, .5, 3.4), red);
+      finial.position.y = 5.3; finial.rotation.y = Math.PI / 4;
+      const glass = new T.MeshLambertMaterial({ color: '#dff3ee', emissive: '#7fb8a8', emissiveIntensity: .6 }), cord = new T.MeshLambertMaterial({ color: '#3a2c20' });
+      crew.charms = [];
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * TAU + .2, hang = new T.Group();
+        hang.position.set(Math.cos(a) * 11.3, 2.2, Math.sin(a) * 11.3);
+        const line = new T.Mesh(new T.CylinderGeometry(.1, .1, 3.2, 4), cord); line.position.y = -1.6;
+        const float = new T.Mesh(new T.IcosahedronGeometry(1.25, 0), glass); float.position.y = -3.6;
+        const tag = new T.Mesh(new T.PlaneGeometry(.8, 2.4), red); tag.position.y = -5.6; tag.rotation.y = a;
+        hang.add(line, float, tag); top.add(hang); crew.charms.push(hang);
+      }
       for (const side of [-1, 1]) {
         const arm = new T.Mesh(new T.CapsuleGeometry(1.25, 8, 3, 8), coat);
         arm.rotation.set(side * .35, 0, 1.15);
         arm.position.set(-4.2, 12.6, side * 2.4);
         arm.castShadow = true;
+        const sleeve = new T.Mesh(new T.CylinderGeometry(1.5, 3.6, 7.5, 8, 1, true), coat);
+        sleeve.position.y = -1.2; sleeve.castShadow = true; arm.add(sleeve);
         figure.add(arm);
       }
-      for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
+      for (const part of [head, mask, hat, hatRing, finial]) { part.castShadow = true; top.add(part); }
+      for (const part of [robe, sash]) { part.castShadow = true; figure.add(part); }
+      figure.add(top);
+      crew.top = top; crew.mask = mask;
+      // Clothes follow what is worn: each forged piece brings its own colours and cut.
+      crew.dress = (state) => {
+        const worn = state.worn || {}, wear = state.look || {}, forge = globalThis.HushWorld?.forge || [];
+        const key = [worn.hat, worn.mask, worn.robe, wear.hat, wear.coat, wear.scarf].join('|');
+        if (key === crew.key) return;
+        crew.key = key;
+        const of = (slot) => (forge.find(item => item.id === worn[slot]) || {}).look || {};
+        const r = of('robe'), m = of('mask'), h = of('hat');
+        coat.map?.dispose(); coat.map = robeArt(r.color || wear.coat || '#2a3470', r.accent || '#e9dcae', r.style || 1); coat.needsUpdate = true;
+        maskSkin.map?.dispose(); maskSkin.map = maskArt(m.color || '#f2ead8', m.accent || wear.scarf || '#d8342a', m.style || 2); maskSkin.emissiveMap = maskSkin.map; maskSkin.needsUpdate = true;
+        reed.color.set(h.color || wear.hat || '#efe4c6'); hatRing.material.color.set(h.accent || '#8a6a2e');
+        hat.scale.set(1 + (h.style || 1) * .025, .52 + (h.style || 1) * .02, 1 + (h.style || 1) * .025);
+        red.color.set(wear.scarf || '#e2452c');
+      };
       {
         const leather = new T.MeshLambertMaterial({ color: '#7a4a2a' }), ink = new T.MeshLambertMaterial({ color: '#1d1a1c' });
         const brass = new T.MeshLambertMaterial({ color: '#f0c040', emissive: '#6a4a08' }), warm = new T.MeshBasicMaterial({ color: '#ffd778' });
         const add = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; figure.add(m); return m; };
-        // A face under the brim: two eyes and a tuft of dark hair tied behind.
-        for (const z of [-1.05, 1.05]) add(new T.SphereGeometry(.42, 6, 5), ink, 2.55, 17.7, z);
-        add(new T.SphereGeometry(2.7, 10, 8), ink, -.9, 17.9, 0).scale.set(1, .95, 1.04);
+        // Dark hair tied behind, and the wide sleeves of the robe.
         add(new T.CapsuleGeometry(.7, 4.4, 3, 6), ink, -3.2, 14.6, 0, 0, 0, .35);
         add(new T.SphereGeometry(.55, 6, 5), red, -3.9, 12.6, 0);
         // A high collar, cuffs and a pale hem on the coat.
@@ -486,15 +561,13 @@
         add(new T.BoxGeometry(1.5, 1.9, 1.5), warm, 2.4, 6.6, 3.3);
         add(new T.ConeGeometry(1.2, .9, 4), brass, 2.4, 8, 3.3, 0, Math.PI / 4);
         add(new T.BoxGeometry(2, 2.2, 1.2), leather, .4, 7, -3.9);
-        // A woven band and two tassels on the hat.
-        add(new T.TorusGeometry(6.2, .3, 5, 22), red, 0, 20.6, 0, Math.PI / 2);
-        for (const z of [-9.6, 9.6]) { add(new T.CylinderGeometry(.14, .14, 3.4, 4), red, 0, 17.6, z); add(new T.SphereGeometry(.6, 6, 5), red, 0, 15.8, z); }
+
       }
       group.add(figure);
       crew.figure = figure;
       crew.hat = hat;
       crew.coat = coat;
-      crew.arms = figure.children.filter(part => part.geometry.type === 'CapsuleGeometry');
+      crew.arms = figure.children.filter(part => part.geometry?.type === 'CapsuleGeometry');
       const scarf = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 9), red);
       scarf.frustumCulled = false;
       scarf.castShadow = true;
@@ -2028,6 +2101,7 @@
     scene.add(emote);
     let emoteAt = -9, emoteRank = 0;
     function react(kind, rank = 1) {
+      return; // the interface shows reactions now, outside the paint filter
       if (!EMOTES[kind] || (time - emoteAt < 1.1 && rank < emoteRank)) return;
       emote.material.map = emoteMap(kind);
       emote.material.needsUpdate = true;
@@ -2043,10 +2117,11 @@
       if (e.type === 'boss') shake = 7;
       if (e.type === 'catch' && e.species) {
         // He stands, lifts it over his head and shows it to the sky.
-        if (cheer?.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); }
-        const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny });
-        cheer = { at: time, model, size: speciesInfo()[e.species]?.size || 40 };
-        if (model) skiff.group.add(model.group);
+        if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
+        const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
+        const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
+        cheer = { at: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.
       if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
@@ -2062,7 +2137,36 @@
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
     if (weather) scene.add(weather.group);
-    let pale = 0;
+    let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
+    const seenLairs = new Set(), handAt = new T.Vector3();
+    // Where a boss is about to strike is painted on the water: an outline at once, a fill that grows until it lands.
+    const dangers = new Map();
+    const dangerShapes = {
+      circle: [new T.RingGeometry(.93, 1, 40), new T.CircleGeometry(1, 40)],
+      ring: [new T.RingGeometry(.97, 1, 48), new T.RingGeometry(.8, 1, 48)],
+      line: [new T.PlaneGeometry(1, 1).translate(.5, 0, 0), new T.PlaneGeometry(1, 1).translate(.5, 0, 0)],
+    };
+    function danger(h) {
+      let d = dangers.get(h.id);
+      if (!d) {
+        const group = new T.Group(), kind = h.shape === 'cone' ? 'cone' : dangerShapes[h.shape] ? h.shape : 'circle';
+        const shapes = kind === 'cone' ? [new T.RingGeometry(.95, 1, 28, 1, -(h.spread || 1) / 2, h.spread || 1), new T.CircleGeometry(1, 28, -(h.spread || 1) / 2, h.spread || 1)] : dangerShapes[kind];
+        const make = (geometry, opacity) => { const m = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: '#ff4a22', transparent: true, opacity, depthWrite: false, depthTest: false, side: T.DoubleSide })); m.renderOrder = 20; group.add(m); return m; };
+        d = { group, kind, edge: make(shapes[0], .75), fill: make(shapes[1], .3), own: kind === 'cone' ? shapes : [] };
+        group.rotation.order = 'XYZ';
+        scene.add(group); dangers.set(h.id, d);
+      }
+      const k = clamp((h.t || 0) / Math.max(.05, h.warn || 1), 0, 1), live = (h.t || 0) >= (h.warn || 1), beat = .5 + .5 * Math.sin(time * (8 + k * 14));
+      d.group.position.set(h.x, 2.2, h.y);
+      d.group.rotation.set(-Math.PI / 2, 0, -(h.angle || 0));
+      if (d.kind === 'line') { d.edge.scale.set(h.length || 200, h.width || 40, 1); d.fill.scale.set((h.length || 200) * (live ? 1 : k), h.width || 40, 1); d.edge.material.opacity = .22 + beat * .12; }
+      else if (d.kind === 'ring') { const r = (h.radius || 100) + (h.width || 30) / 2; d.edge.scale.setScalar(r); d.fill.scale.setScalar(r); d.fill.material.opacity = live ? .8 : .12 + k * .4; }
+      else { d.edge.scale.setScalar(h.radius || 60); d.fill.scale.setScalar((h.radius || 60) * (live ? 1 : Math.max(.04, k))); }
+      if (d.kind !== 'ring') d.fill.material.opacity = live ? .85 : .26 + k * .22 + beat * .08;
+      d.fill.material.color.set(live ? '#fff1c8' : '#ff4a22'); d.edge.material.color.set(live ? '#fff1c8' : '#ff6a3a');
+      if (d.kind !== 'line') d.edge.material.opacity = .6 + beat * .3;
+      return d;
+    }
     const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const eyeMaps = new Map();
     function eyeMap(colour) {
@@ -2161,9 +2265,22 @@
       const jx = Math.sin(time * 58) * shake, jz = Math.cos(time * 45) * shake * .8;
       yardView += ((yardOn ? 1 : 0) - yardView) * (1 - Math.exp(-2.6 * Math.max(dt, .016)));
       const yv = yardView * yardView * (3 - 2 * yardView), around = yv * (time * .09 + .6);
-      const reach = 520 - yv * 290, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
+      // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
+      {
+        let want = 1, tx2 = 0, tz2 = 0;
+        if (cheer) want = cheer.big ? clamp(.75 + cheer.long / 330, 1, 1.75) : .55;
+        if (reveal) {
+          const t = time - reveal.at;
+          if (t > 6.5) reveal = null;
+          else { const k = clamp(t / .6, 0, 1) * clamp((6.5 - t) / 1.2, 0, 1); want = Math.max(want, 1 + k * 1.05); tx2 = (reveal.x - b.x) * .5 * k; tz2 = (reveal.y - b.y) * .5 * k; }
+        }
+        if (yardOn) want = 1;
+        const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
+        zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
+      }
+      const reach = (520 - yv * 290) * zoom, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
       // In the yard the panel fills the right of the screen, so the boat is held left of centre.
-      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv;
+      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
       camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       view.x = anchorX; view.y = anchorZ;
@@ -2208,9 +2325,8 @@
       dressBoat(state);
       {
         const crew = skiff.crew, wear = state.look || {};
-        crew.hat.material.color.set(wornGold ? '#f0c040' : wear.hat || '#efe4c6');
-        crew.scarf.material.color.set(wear.scarf || '#e2452c');
-        crew.coat.color.set(wear.coat || '#2a3470');
+        crew.dress?.(state);
+        if (wornGold) crew.hat.material.color.set('#f0c040');
         // The rod shows its rank: reed, bound, banded, storm-dark, pale as bone.
         rod.material.color.set(['#7a5632', '#9a6a3a', '#c8923a', '#3a4a6a', '#e8e2d0'][clamp((state.gear.rod || 1) - 1, 0, 4)]);
         rod.scale.set(1 + (state.gear.rod || 1) * .12, 1 + (state.gear.rod || 1) * .06, 1 + (state.gear.rod || 1) * .12);
@@ -2218,22 +2334,35 @@
         let lift = 0;
         if (cheer) {
           const t = time - cheer.at;
-          if (t > 2.6) { if (cheer.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
+          if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
           else {
-            const up = clamp(t / .25, 0, 1) * clamp((2.6 - t) / .3, 0, 1);
+            const up = clamp(t / .3, 0, 1) * clamp((cheer.life - t) / .35, 0, 1), pop = up * (1 + Math.max(0, .3 - t) * .8);
             lift = up * (5 + Math.abs(Math.sin(t * 9)) * 2.2 * clamp(1.6 - t, 0, 1));
             if (cheer.model) {
-              const long = clamp(cheer.size * .4, 20, 44);
-              cheer.model.group.scale.setScalar(long * up);
-              cheer.model.group.position.set(crew.figure.position.x, home + lift + 40 + Math.sin(t * 5) * 1.2, 0);
-              cheer.model.group.rotation.set(Math.sin(t * 7) * .25, t * 1.4, .5);
-              cheer.model.update(dt, { pace: 90, turn: Math.sin(t * 12) * 3, size: 30, time, hooked: true });
+              // Held out to whoever is watching: side-on for a fish, back-up for a crab; a giant goes over his head and he staggers.
+              crew.figure.getWorldPosition(handAt);
+              const g = cheer.model.group, sway = cheer.big ? Math.sin(t * 2.6) * .12 : Math.sin(t * 5) * .06;
+              g.scale.setScalar(cheer.long * pop);
+              g.position.set(handAt.x + (cheer.big ? Math.sin(t * 2.6) * 5 : 0), handAt.y + lift + (cheer.big ? 34 + cheer.long * .16 : 36) + Math.sin(t * 5) * 1.2, handAt.z + (cheer.big ? 0 : 4));
+              g.rotation.order = 'YXZ';
+              g.rotation.set(cheer.flat ? .55 : -.7, (cheer.big ? .25 : 0) + Math.sin(t * 1.7) * .12, sway);
+              cheer.model.update(dt, { pace: 70, turn: Math.sin(t * 11) * 2.4, size: 30, time, hooked: true });
             }
           }
         }
+        // Showing a catch, he turns to whoever is watching and tips the hat back: for a moment the mask is seen.
+        {
+          const show = cheer ? clamp((time - cheer.at) / .35, 0, 1) * clamp((cheer.life - (time - cheer.at)) / .4, 0, 1) : 0;
+          let yaw = b.angle - Math.PI / 2; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+          crew.top.rotation.order = 'YZX'; crew.top.scale.setScalar(1 + show * .35);
+          crew.top.rotation.set(0, yaw * show, show * 1.02 + Math.sin(time * 1.3) * .03);
+          const swing = clamp(speed / 140, 0, 1);
+          crew.charms.forEach((hang, k) => { hang.rotation.set(Math.sin(time * 2.3 + k * 1.7) * (.1 + swing * .3), 0, Math.cos(time * 1.9 + k * 2.3) * (.1 + swing * .3)); });
+        }
         crew.figure.position.y = home + lift;
         crew.figure.scale.y = 1 + (lift > 0 ? .22 : 0);
-        crew.arms.forEach((arm, i) => { arm.rotation.z = lift > 0 ? -1.2 : 1.15; arm.position.y = lift > 0 ? 17 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
+        const high = lift > 0 && (!cheer || cheer.big);
+        crew.arms.forEach((arm, i) => { arm.rotation.z = high ? -1.2 : lift > 0 ? -.1 : 1.15; arm.position.y = high ? 17 : lift > 0 ? 15 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
@@ -2412,12 +2541,19 @@
         // Each water has its own light. The grade drifts toward the water under the keel.
         const want = TINTS[FORCED || state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
         tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
+        {
+          const now = new Set();
+          for (const h of state.hazards || []) { now.add(h.id); danger(h); }
+          for (const [id, d] of dangers) if (!now.has(id)) { scene.remove(d.group); d.edge.material.dispose(); d.fill.material.dispose(); d.own.forEach(g => g.dispose()); dangers.delete(id); }
+        }
         // Lairs stand where the world put them; the sea goes white round the gate.
         {
           const here = new Set(); let near = 0;
           for (const mark of state.landmarks || []) {
+            const d = Math.hypot(mark.x - b.x, mark.y - b.y), lairish = mark.kind === 'gate' || mark.kind === 'watchers' || mark.kind === 'metropolis';
+            // First sight of a lair: the camera pulls right back for a few seconds to show the place.
+            if (lairish) { if (d < (mark.kind === 'gate' ? 560 : 430) && !seenLairs.has(mark.id) && !state.boss) { seenLairs.add(mark.id); reveal = { at: time, x: mark.x, y: mark.y }; } else if (d > 1100) seenLairs.delete(mark.id); }
             if (mark.kind !== 'gate' && mark.kind !== 'watchers') continue;
-            const d = Math.hypot(mark.x - b.x, mark.y - b.y);
             if (mark.kind === 'gate') near = Math.max(near, clamp(1 - (d - 420) / 1700, 0, 1));
             if (d > 2700 || !globalThis.HushLairs) continue;
             here.add(mark.id);

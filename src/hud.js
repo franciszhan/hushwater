@@ -21,12 +21,33 @@
     ice: { color: "#dceef4", fill: "#4c6a78" }
   };
   // [id, icon, name]
-  const bookTabs = [["bag", "bag", "Bag"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
-  const yardTabs = [["hull", "hull", "Shipwright"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
-    ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+  const bookTabs = [["bag", "bag", "Bag"], ["pals", "heart", "Companion"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
+  const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
+    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+  // A companion's skill names its icon (`HushWorld.companionSkill(id).icon`); anything unknown gets the heart.
+  const skillIcon = { hull: "hull", dig: "winch", rod: "rod", luck: "clover", sail: "sail", eye: "eye", gun: "cannon", shield: "shield", xp: "up", pearl: "pearl" };
+  // The trophy forge: four ladders of six rungs, one for each big piece the Lamplighter wears or carries. Each slot has
+  // its own glyph, tinted by the item's own colour (`look.color`) or else by the rung.
+  const forgeSlots = [["rod", "rod", "Rod"], ["hat", "hat", "Hat"], ["mask", "mask", "Mask"], ["robe", "coat", "Robe"]];
+  const forgeStat = { hull: "hull", health: "hull", armor: "shield", armour: "shield", shield: "shield", speed: "wind", sail: "sail", luck: "clover", power: "burst", damage: "burst", shot: "burst",
+    reload: "clock", range: "range", guns: "cannon", gun: "cannon", rod: "rod", pull: "rod", reel: "rod", catch: "hook", line: "snap", tension: "snap", stamina: "fish", quiet: "fish", xp: "up",
+    dig: "winch", winch: "winch", pearl: "pearl", eye: "eye", sight: "eye", repair: "hammer", regen: "hammer", net: "net", harpoon: "harpoon", bait: "hook", crowns: "coin" };
+  // Trophies that are not animals: what was sunk or stormed.
+  const trophyLook = { gallows: ["skull", "The Gallows Tide"], corsair: ["cannon", "Corsair Cutter"], fort: ["ruin", "Sea fort"] };
+  // What the Lamplighter makes of what just happened: [icon, a word or three, tone]. Shown over the boat, one at a time.
+  const REACTS = {
+    spot: ["eye", "Something rare", "gold"], legend: ["star", "A legend", "gold"], hunt: ["alert", "Hunter near", "warn"], omen: ["eye", "Being watched", "dread"],
+    discovery: ["book", "New find", "good"], boss: ["skull", "It wakes", "danger"], damage: ["hull", "Hull hit", "danger"], wreck: ["dive", "Sinking", "danger"],
+    catch: ["fish", "Caught", "good"], first: ["book", "New catch", "gold"], shiny: ["spark", "Shiny", "gold"], trophy: ["trophy", "Trophy", "gold"],
+    befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
+    heavy: ["harpoon", "Needs harpoon", "warn"], early: ["early", "Too early", "calm"], late: ["clock", "Too late", "calm"], far: ["out", "Too far", "calm"],
+    pickup: ["crate", "Found crate", "good"], barrel: ["barrel", "Found barrel", "good"], bottle: ["bottle", "Found bottle", "good"], chest: ["chest", "Found chest", "gold"],
+    treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Better rod", "gold"],
+    excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: ["fish", "It fights", "warn"]
+  };
   const statDefs = [["speed", "wind", "Speed"], ["hull", "hull", "Hull"], ["luck", "clover", "Luck"], ["guns", "cannon", "Guns"], ["power", "burst", "Shot"]];
-  const legacyPanels = { hold: "bag", bag: "bag", journal: "journal", quests: "quests", curios: "curios", settings: "options", options: "options" };
-  const yardPanels = { dock: "trade", tackle: "rod", boat: "hull" };
+  const legacyPanels = { hold: "bag", bag: "bag", journal: "journal", quests: "quests", curios: "curios", settings: "options", options: "options", pals: "pals", companion: "pals" };
+  const yardPanels = { dock: "trade", tackle: "rod", boat: "hull", forge: "forge" };
   const drawn = new Set(["scale", "fiber", "pearl", "plate", "salvage", "chitin", "hide", "ink", "frost", "glimmer", "crowns", "xp"]);
   const drawnBait = new Set(["none", "worm", "shrimp", "glow"]);
   const gearIcon = { rod: "rod", cannon: "cannon", sail: "sail", keel: "keel", draft: "hull", sounder: "lens" };
@@ -103,8 +124,10 @@
     let journalWater = "all";
     let confirmingNew = false;
     let radialStart = null;
-    let reelSig = "", slipSig = "", reelWho = "", reelKey = -1, reelUp = false, reelLast = 0;
-    let kitSig = "", kitItem = "", kitReady = "";
+    let reelOn = false, reelWho = "", reelStrain = "", turnEnds = -1;
+    let kitSig = "", kitItem = "", kitReady = "", kitPal = "\u0000";
+    const reacts = [];
+    let reactNow = null, reactEnds = -1, reactAt = "";
     let areaAt = -1;
     let radialChoices = [];
     let radialSelection = null;
@@ -142,9 +165,62 @@
       return '<div class="hud-chips">' + (crowns ? chip("crowns", crowns, { sign: "+" }) : '') +
         (pairs || []).filter(([, n]) => n > 0).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (xp ? chip("xp", xp, { sign: "+" }) : '') + '</div>';
     }
-    // Befriended creatures (`state.tamed`) can swim alongside: `state.fleet` holds up to FLEET_MAX of them.
-    const fleetMax = () => catalog().FLEET_MAX ?? 3;
-    const fleetOf = (s) => Array.isArray(s.fleet) ? s.fleet : [];
+    // Befriended creatures are `state.friends`; exactly one of them, `state.companion`, swims with the boat and lends
+    // its skill. (A world from before that keeps them in `state.tamed`, and the first of `state.fleet` is the one out.)
+    const friendsOf = (s) => (Array.isArray(s.friends) ? s.friends : Object.keys(s.tamed || {}).filter((id) => s.tamed[id])).filter((id, i, list) => catalog().species[id] && list.indexOf(id) === i);
+    const companionOf = (s) => {
+      const id = typeof s.companion === "string" && s.companion ? s.companion : Array.isArray(s.friends) ? null : Array.isArray(s.fleet) ? s.fleet[0] : null;
+      return id && catalog().species[id] ? id : null;
+    };
+    const isFriend = (s, id) => friendsOf(s).includes(id);
+    function skillOf(id) {
+      let skill = null;
+      try { skill = id && typeof catalog().companionSkill === "function" ? catalog().companionSkill(id) : null; } catch { skill = null; }
+      return skill && typeof skill === "object" ? skill : null;
+    }
+    const skillArt = (skill, cls = "") => icons(skillIcon[skill?.icon] || "heart", cls);
+    // A skill's number, when it has one: "+12%" for a share, "+3" for a count.
+    const amount = (value) => typeof value !== "number" || !Number.isFinite(value) ? String(value ?? "") :
+      (value > 0 ? "+" : "") + (Math.abs(value) < 1 && value % 1 ? Math.round(value * 100) + "%" : String(round(value)));
+    const skillChip = (skill) => skill ? '<span class="hud-chip hud-chip-skill" title="' + attr(skill.text || skill.name || "") + '">' + skillArt(skill) + '<b>' + attr(skill.name || "") + '</b></span>' : "";
+
+    // ---- the trophy forge: what the world keeps (`HushWorld.forge`, `state.trophies`, `state.forged`, `state.worn`)
+
+    const forgeList = () => Array.isArray(catalog().forge) ? catalog().forge.filter((item) => item && item.id) : [];
+    const trophiesOf = (s) => s.trophies && typeof s.trophies === "object" ? s.trophies : {};
+    const forgedHas = (s, id) => Array.isArray(s.forged) ? s.forged.includes(id) : Boolean(s.forged?.[id]);
+    const forgeNeeds = (item) => {
+      const needs = item?.needs || {};
+      return { crowns: Math.max(0, Number(needs.crowns) || 0), materials: needs.materials && typeof needs.materials === "object" ? needs.materials : {},
+        trophies: needs.trophies && typeof needs.trophies === "object" ? needs.trophies : {} };
+    };
+    // Per item: owned, worn, whether it can be built now. The world answers (`forgeState`); without it, worked out here.
+    function forgeStates(s) {
+      const out = {};
+      let told = null;
+      try { told = typeof catalog().forgeState === "function" ? catalog().forgeState(s) : null; } catch { told = null; }
+      for (const entry of Array.isArray(told) ? told : told && typeof told === "object" ? Object.entries(told).map(([id, value]) => ({ id, ...value })) : []) if (entry?.id) out[entry.id] = entry;
+      const have = trophiesOf(s);
+      for (const item of forgeList()) {
+        if (out[item.id]) continue;
+        const needs = forgeNeeds(item), owned = forgedHas(s, item.id);
+        out[item.id] = { id: item.id, owned, worn: s.worn?.[item.slot] === item.id, missing: [],
+          can: !owned && s.level >= (item.level || 1) && s.credits >= needs.crowns && Object.entries(needs.materials).every(([id, n]) => (s.materials[id] || 0) >= n) &&
+            Object.entries(needs.trophies).every(([id, n]) => (have[id] || 0) >= n) };
+      }
+      return out;
+    }
+    const tint = (value) => typeof value === "number" && Number.isFinite(value) ? "#" + (value & 0xffffff).toString(16).padStart(6, "0") :
+      typeof value === "string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%\/]+\))$/i.test(value.trim()) ? value.trim() : "";
+    function forgeGlyph(item, cls = "") {
+      const colour = tint(item?.look?.color), accent = tint(item?.look?.accent);
+      return '<svg class="hud-forge-glyph' + (cls ? ' ' + cls : '') + '" aria-hidden="true"' + (colour ? ' style="color:' + colour + (accent ? ';--accent:' + accent : '') + '"' : '') +
+        '><use href="#h-forge-' + (forgeSlots.some(([slot]) => slot === item?.slot) ? item.slot : "rod") + '"/></svg>';
+    }
+    const trophyName = (id) => catalog().species[id]?.name || trophyLook[id]?.[1] || id;
+    const trophyArt = (id, lazy = false) => artOf(id) ? picture(id, lazy) : icons(trophyLook[id]?.[0] || "trophy");
+    const trophyChip = (id, text, short = false) => '<span class="hud-chip hud-chip-trophy' + (short ? ' hud-chip-short' : '') + '" title="' + attr(trophyName(id)) + '">' + trophyArt(id, true) + '<b>' + attr(text) + '</b></span>';
+
     function canBefriend(id) {
       const ask = catalog().canBefriend;
       if (typeof ask === "function") return Boolean(ask(id));
@@ -336,7 +412,22 @@
       for (const [id] of pairs) fresh.add("mat:" + id);
       if (crowns) fresh.add("mat:crowns");
       if (pairs.length || crowns) el("hud-book-dot").hidden = false;
-      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') });
+      pill(icon, "", { tone: "good", key, html: (crowns ? chip("crowns", crowns, { sign: "+" }) : '') + pairs.slice(0, 3).map(([id, n]) => chip(id, n, { sign: "+" })).join("") + (e.xp > 0 ? chip("xp", Math.round(e.xp), { sign: "+" }) : '') + trophyGain(e) });
+    }
+    // An event's `trophy`: true, a count, or the id it is kept under (a species, or 'gallows', 'corsair', 'fort').
+    function trophyOf(e) {
+      const t = e?.trophy;
+      if (!t) return null;
+      const id = typeof t === "string" ? t : typeof t === "object" && t.id ? t.id : e.species || e.kind || "";
+      const count = typeof t === "number" ? Math.max(1, Math.round(t)) : typeof t === "object" && t.count > 0 ? Math.round(t.count) : 1;
+      return { id: String(id), count };
+    }
+    function trophyGain(e) {
+      const won = trophyOf(e);
+      if (!won) return "";
+      fresh.add("trophy:" + won.id);
+      el("hud-book-dot").hidden = false;
+      return '<span class="hud-chip hud-chip-trophy hud-chip-won" title="Trophy: ' + attr(trophyName(won.id)) + '">' + icons("trophy") + '<b>+' + won.count + '</b></span>';
     }
 
     // A refusal, as [icon, label, tone, key cap]. The world says why in `reason`; older worlds only wrote a sentence.
@@ -357,7 +448,9 @@
       if (is("oldworld", /streets|rooftops/i)) return ["ruin"];
       if (is("sleep", /lets you go|sinks back/i)) return ["sleep"];
       if (is("lens", /field lens/i)) return ["lens"];
-      if (is("fleet", /fleet/i)) return ["heart", (Array.isArray(s.fleet) ? s.fleet.length : 0) + " / " + fleetMax(), "danger"];
+      if (is("chart", /chart in the bottle/i)) return ["bottle", "", "good"];
+      if (is("fleet", /fleet|companion/i)) return ["heart", "", "danger"];
+      if (is("trophy", /troph/i)) return ["trophy", "", "danger"];
       if (is("cost", /need more|not enough/i)) return ["coin", "", "danger"];
       if (is("level", /level \d+/i)) return ["lock", level ? "Lv " + level : "", "danger"];
       if (is("port", /sail to/i)) return ["anchor"];
@@ -458,20 +551,113 @@
       const tags = (level ? '<span class="hud-result-tag hud-result-lv">Lv ' + level + '</span>' : '') + (e.first ? '<span class="hud-result-tag">New</span>' : '') +
         (e.shiny ? '<span class="hud-result-tag hud-result-shiny">Shiny</span>' : '') +
         (strain !== null ? '<span class="hud-result-tag hud-result-mutant" title="Mutant">' + icons("mutant") + attr(typeof strain === "string" ? strain : "") + '</span>' : '');
-      const special = e.first || e.shiny || strain !== null;
+      // A trophy kept for the forge rides on the same card, as a chip beside what it gave.
+      const trophy = trophyGain(e);
+      const special = e.first || e.shiny || strain !== null || Boolean(trophy);
       showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
-        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 })),
+        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 }).replace(/<\/div>$/, trophy + '</div>')),
         special ? "first" : "catch", special ? 4.6 : 2.8);
     }
 
-    // A creature has joined the befriended: its picture and a heart.
+    // A creature has joined the befriended: its picture, a heart, and the skill it brings.
     function befriended(e) {
       const fish = catalog().species[e.species];
       if (!fish) return pill("heart", "", { tone: "good", key: "heart" });
       fresh.add("pal:" + e.species);
       el("hud-book-dot").hidden = false;
+      const skill = skillOf(e.species);
       showResult('<div class="hud-result-art">' + picture(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
-        resultInfo(icons("heart"), fish.name), "first", 3.4);
+        resultInfo(icons("heart"), fish.name, skill ? '<div class="hud-chips">' + skillChip(skill) + '</div>' : ''), "first", 3.4);
+    }
+
+    // Something came off the forge: its glyph and its name.
+    function forged(e) {
+      const item = forgeList().find((entry) => entry.id === e.id);
+      if (!item) return pill("anvil", "", { tone: "good", key: "forge" });
+      showResult('<div class="hud-result-find hud-rung-' + clamp(item.rung | 0, 1, 6) + '">' + forgeGlyph(item) + '</div>' + resultInfo(icons("anvil"), item.name || "Forged",
+        '<div class="hud-chips">' + forgeStatChips(item) + '</div>'), "first", 4.2);
+    }
+    function forgeStatChips(item) {
+      return Object.entries(item?.stats || {}).filter(([, value]) => value !== 0 && value !== false && value !== null && value !== undefined).map(([key, value]) =>
+        '<span class="hud-chip hud-chip-stat" title="' + attr(key) + '">' + icons(forgeStat[key] || "spark") + '<b>' + attr(value === true ? "" : amount(value)) + '</b></span>').join("");
+    }
+
+    // ---- the bubble over the boat: what the Lamplighter makes of it, as a clear badge and a word or three
+
+    // Which reaction an event calls for, and how much it matters (a higher rank is shown before a lower one waiting).
+    function reactionFor(e) {
+      const fish = catalog().species[e.species];
+      switch (e.type) {
+        case "spot": return [e.legend ? "legend" : "spot", 3];
+        case "boss": return ["boss", 3];
+        case "wreck": return ["wreck", 3];
+        case "levelup": return ["levelup", 3];
+        case "damage": return ["damage", 2];
+        case "catch": return [e.trophy ? "trophy" : e.shiny ? "shiny" : e.first ? "first" : "catch", e.trophy || e.shiny || e.first ? 3 : 2];
+        case "befriend": return ["befriend", 2];
+        case "forge": return ["forge", 2];
+        case "escape":
+          if (e.reason === "wrecked") return null;
+          if (e.reason === "break") return ["snapped", 2];
+          if (e.reason === "outmatched") return [fish && (catalog().heavy?.(fish) ?? fish.harpoon) ? "heavy" : "strong", 2];
+          if (e.reason === "early") return ["early", 1];
+          if (e.reason === "missed") return ["late", 1];
+          if (e.reason === "range") return ["far", 1];
+          return ["escape", 1];
+        case "notice": return (e.reason || e.why) === "heavy" || /too heavy/i.test(e.message || "") ? ["heavy", 1] : null;
+        case "reel": return e.stage === "start" ? ["fight", 2] : null;
+        case "pickup": return [["barrel", "bottle", "chest"].includes(e.kind) ? e.kind : "pickup", 1];
+        case "excavate": return [e.curio ? "curio" : "excavate", 2];
+        case "sunk": case "slain": return e.trophy ? ["trophy", 3] : null;
+        case "hunt": case "omen": case "discovery": case "treasure": case "quest": case "rod": return [e.type, e.type === "hunt" || e.type === "omen" ? 1 : 2];
+        default: return null;
+      }
+    }
+    // One bubble at a time: the rest wait their turn, the same thing twice is said once, and a long line is hurried.
+    function bubble(e) {
+      const found = reactionFor(e);
+      if (!found || !REACTS[found[0]]) return;
+      const [kind, rank] = found;
+      if (reactNow?.kind === kind && uiTime < reactEnds - 0.6) { reactEnds = Math.max(reactEnds, uiTime + 1.4); return; }
+      if (reacts.some((entry) => entry.kind === kind)) return;
+      reacts.push({ kind, rank });
+      // The most pressing goes first; of the same weight, the oldest.
+      reacts.sort((a, b) => b.rank - a.rank);
+      if (reacts.length > 4) reacts.length = 4;
+      if (!reactNow) nextBubble();
+    }
+    function nextBubble() {
+      const node = el("hud-react");
+      reactNow = reacts.shift() || null;
+      if (!reactNow) { node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
+      const [icon, note, tone] = REACTS[reactNow.kind];
+      el("hud-react-icon").setAttribute("href", "#h-icon-" + icon);
+      el("hud-react-note").textContent = note;
+      node.dataset.tone = tone;
+      node.dataset.kind = reactNow.kind;
+      node.dataset.state = "in";
+      node.hidden = false;
+      node.style.animation = "none";
+      void node.offsetWidth;
+      node.style.animation = "";
+      reactEnds = uiTime + (reacts.length > 1 ? 1.2 : 2.1);
+    }
+    function updateBubble() {
+      if (!reactNow) return;
+      const node = el("hud-react");
+      // Nothing is said over the book or the yard; what was waiting is dropped.
+      if (dialog.open || docked) { reacts.length = 0; reactNow = null; node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
+      if (uiTime >= reactEnds) nextBubble();
+      else if (uiTime >= reactEnds - 0.32 && node.dataset.state !== "out") node.dataset.state = "out";
+    }
+    // Where the boat is on the screen, in pixels: the bubble sits over it. Without it the bubble keeps to the middle.
+    function anchor(x, y) {
+      const at = Number.isFinite(x) && Number.isFinite(y) ? Math.round(x) + "," + Math.round(y) : "";
+      if (at === reactAt) return;
+      reactAt = at;
+      const node = el("hud-react");
+      node.style.setProperty("--react-x", at ? Math.round(x) + "px" : "50%");
+      node.style.setProperty("--react-y", at ? Math.round(y) + "px" : "50%");
     }
 
     // One card for the whole haul: the first kind pictured large, the others as small pictures with their counts.
@@ -533,12 +719,15 @@
       el("hud-book-dot").hidden = fresh.size === 0;
     }
 
-    // Seen by the renderer or heard only, not shown here: the Lamplighter's own reaction is drawn over his head.
+    // Seen by the renderer or heard only: no pill and no card. (A hunt still gets its bubble over the boat.)
     const silent = new Set(["cast", "bite", "tug", "passive", "dig", "harpoon", "hunt", "dock", "fire", "volley", "splash", "hit", "tool"]);
 
     function event(e) {
-      if (!e || silent.has(e.type)) return;
+      if (!e) return;
+      bubble(e);
+      if (silent.has(e.type)) return;
       gained(e);
+      if (e.type === "forge") return forged(e);
       if (e.type === "damage") {
         // The hull bar jolts when the hull is hit.
         const gauge = el("hud-vitals");
@@ -650,65 +839,54 @@
         item.innerHTML = html;
         item.dataset.low = String(low);
       }
+      // The companion swimming with the boat: its picture, and the icon of the skill it lends.
+      const pal = companionOf(s) || "";
+      if (pal !== kitPal) {
+        kitPal = pal;
+        const slot = el("hud-kit-pal"), skill = skillOf(pal);
+        slot.hidden = !pal;
+        slot.innerHTML = pal ? '<span class="hud-kit-pal-art">' + picture(pal) + '</span>' + '<i class="hud-kit-pal-skill">' + skillArt(skill) + '</i>' : "";
+        slot.title = pal ? (catalog().species[pal]?.name || "") + (skill?.name ? " · " + skill.name : "") : "";
+      }
     }
 
-    // The reel: the fish pulls one way and the arrow says to pull the other. The strip shows the keys still to come,
-    // the one to press now large with a ring that runs down, and a pip for every slip the line will still forgive.
+    // The fight: a hooked animal that is a match for the boat runs, and the boat is sailed against it. Nothing here says
+    // which way: that is read from the sea itself. The meter is the animal's picture and level, its stamina running
+    // down, and the strain on the line, which turns amber, then red, and shakes just before it parts.
     function updateReel(s) {
       const reel = s.reel, box = el("hud-reel");
-      if (!reel || !Array.isArray(reel.keys) || !reel.keys.length) {
-        if (reelSig) { reelSig = ""; slipSig = ""; reelWho = ""; reelKey = -1; box.hidden = true; }
+      if (!reel || typeof reel !== "object") {
+        if (reelOn) { reelOn = false; reelWho = ""; reelStrain = ""; box.hidden = true; }
         return;
       }
       if (!radial.hidden) setRadial(false);
-      const keys = reel.keys, index = clamp(reel.index | 0, 0, keys.length);
+      if (!reelOn) { reelOn = true; box.hidden = false; }
       const who = [reel.id, reel.species, reel.name, reel.level, Boolean(reel.strain)].join("|");
       if (who !== reelWho) {
         reelWho = who;
         const name = reel.name || catalog().species[reel.species]?.name || "";
         el("hud-reel-who").innerHTML = '<span class="hud-reel-art">' + picture(reel.species) + (reel.strain ? '<i class="hud-reel-strain">' + icons("mutant") + '</i>' : '') + '</span>' +
-          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '') + (name ? '<span class="hud-reel-name">' + attr(name) + '</span>' : '');
+          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '');
+        box.title = name;
+        const gap = Number(reel.gap) || 0;
+        box.dataset.gap = gap >= 6 ? "far" : gap >= 2 ? "over" : "even";
       }
-      const signature = who + "|" + keys.join(",") + "|" + index;
-      if (signature !== reelSig) {
-        reelSig = signature;
-        box.hidden = false;
-        // A long fight shows nine keys at a time, the current one fourth from the left.
-        const span = 9, from = keys.length <= span ? 0 : clamp(index - 3, 0, keys.length - span);
-        el("hud-reel-keys").innerHTML = (from > 0 ? '<i class="hud-reel-more"></i>' : '') + keys.slice(from, from + span).map((raw, k) => {
-          const i = from + k, dir = ["left", "right", "up", "down"].includes(raw) ? raw : "up";
-          const state = i < index ? "done" : i === index ? "now" : "next";
-          return '<span class="hud-reel-key" data-state="' + state + '" data-dir="' + dir + '"' + (i === index - 1 ? ' data-last="true"' : '') + '>' +
-            (state === "now" ? '<svg class="hud-reel-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" pathLength="100"/></svg>' : '') +
-            icons("arrow", "hud-reel-arrow") + (state === "done" ? icons("tick", "hud-reel-tick") : '') + '</span>';
-        }).join("") + (from + span < keys.length ? '<i class="hud-reel-more"></i>' : '');
-        box.dataset.pull = ["left", "right", "up", "down"].includes(reel.pull) ? reel.pull : "";
-      }
-      const most = Math.max(0, reel.maxSlips | 0), slips = clamp(reel.slips | 0, 0, most);
-      if (most + "|" + slips !== slipSig) {
-        slipSig = most + "|" + slips;
-        el("hud-reel-slips").innerHTML = most ? pips(most, most - slips, { tone: "slip" }) : "";
-      }
-      // `time` over `limit` is what is left of this key's moment. A world that counts the other way (up from nothing)
-      // is told apart by where the number starts and which way it moves.
-      const limit = Math.max(1e-3, Number(reel.limit) || 1), time = Number(reel.time) || 0;
-      if (reelKey !== index) { reelKey = index; reelUp = time < limit * 0.5; }
-      else if (time > reelLast + 1e-6) reelUp = true;
-      else if (time < reelLast - 1e-6) reelUp = false;
-      reelLast = time;
-      const left = clamp(reelUp ? 1 - time / limit : time / limit, 0, 1);
-      box.style.setProperty("--reel-left", left.toFixed(3));
-      const urgent = String(left < 0.3);
-      if (box.dataset.urgent !== urgent) box.dataset.urgent = urgent;
+      const stamina = clamp(Number.isFinite(Number(reel.stamina)) ? Number(reel.stamina) : 1, 0, 1), tension = clamp(Number(reel.tension) || 0, 0, 1);
+      el("hud-reel-stamina").style.transform = "scaleX(" + stamina.toFixed(3) + ")";
+      el("hud-reel-tension").style.transform = "scaleX(" + tension.toFixed(3) + ")";
+      const strain = tension >= 0.82 ? "red" : tension >= 0.55 ? "amber" : "calm";
+      if (strain !== reelStrain) { reelStrain = strain; box.dataset.strain = strain; }
+      if (turnEnds >= 0 && uiTime > turnEnds) { turnEnds = -1; box.classList.remove("hud-reel-turn"); }
     }
-    // A key answered: the strip pulses. A wrong one, or none in time: it shakes and goes red.
+    // The fight begins: the meter comes up. The animal turns: the meter is tugged once.
     function reelEvent(e) {
       const box = el("hud-reel");
-      const cls = { start: "hud-reel-start", hit: "hud-reel-hit", miss: "hud-reel-miss" }[e.stage];
+      const cls = { start: "hud-reel-start", turn: "hud-reel-turn" }[e.stage];
       if (!cls) return;
-      for (const old of ["hud-reel-start", "hud-reel-hit", "hud-reel-miss"]) box.classList.remove(old);
+      for (const old of ["hud-reel-start", "hud-reel-turn"]) box.classList.remove(old);
       void box.offsetWidth;
       box.classList.add(cls);
+      if (e.stage === "turn") turnEnds = uiTime + 0.4;
       const s = getWorld()?.state;
       if (s) updateReel(s);
     }
@@ -841,16 +1019,47 @@
       const keys = [];
       const add = (key, picture, o) => { keys.push(key); return tile(key, picture, { ...o, fresh: fresh.has(key) }); };
       const held = Object.entries(s.inventory).filter(([id, amount]) => amount > 0 && species[id]);
-      const pals = Object.entries(s.tamed || {}).filter(([id, tamed]) => tamed && species[id]);
-      const fleet = fleetOf(s);
       let html = section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
       html += section("bag", "Materials", add("mat:crowns", ico("crowns"), { badge: s.credits, title: "Crowns" }) +
         Object.keys(materials).map((id) => add("mat:" + id, ico(id), { badge: s.materials[id] || "", title: matName(id), state: s.materials[id] ? "" : "none" })).join(""));
       html += section("hook", "Bait", baitTiles(s, add)) + rodBlock(s);
-      // The befriended: a click sends one out to swim alongside, or calls it back. The tick marks those in the fleet.
-      if (pals.length) html += section("heart", "Fleet · " + fleet.length + " / " + fleetMax(), pals.map(([id]) => add("pal:" + id, picture(id, true),
-        { title: species[id].name, action: "fleet", state: fleet.includes(id) ? "current" : "owned", mark: fleet.includes(id) ? icons("tick") : "" })).join(""));
+      // Trophies: kept from the catches and wrecks that give them, and spent at the forge.
+      const won = Object.entries(trophiesOf(s)).filter(([, count]) => count > 0);
+      if (won.length) html += section("trophy", "Trophies", won.map(([id, count]) => add("trophy:" + id, trophyArt(id, true), { badge: count, title: trophyName(id), cls: "hud-tile-trophy" })).join(""));
       return { html, keys };
+    }
+
+    // The companion page, in the book and in the yard: every friend as a picture with its skill's icon and name under
+    // it. A click sends that one out to swim with the boat (the ringed one); the bare tile calls it back.
+    function palTiles(s, add) {
+      const { species } = catalog();
+      const friends = friendsOf(s), active = companionOf(s);
+      return '<div class="hud-grid hud-pals">' + add("pal:", icons("close"), { title: "No companion", action: "companion", state: active ? "" : "current", cls: "hud-tile-pal hud-tile-nopal", mark: active ? "" : icons("tick") }) +
+        friends.map((id) => {
+          const skill = skillOf(id);
+          return add("pal:" + id, picture(id, true) + '<i class="hud-pal-skill">' + skillArt(skill) + '</i>' + (skill?.name ? '<span class="hud-pal-name">' + attr(skill.name) + '</span>' : ''),
+            { title: species[id].name + (skill?.name ? " · " + skill.name : ""), action: "companion", state: id === active ? "current" : "owned", cls: "hud-tile-pal", mark: id === active ? icons("heart") : "", fresh: fresh.has("pal:" + id) });
+        }).join("") + '</div>' + (friends.length ? '' : '<p class="hud-note">Befriend a catch from the bag and it swims with you.</p>');
+    }
+    function palsView(w) {
+      const s = w.state, keys = [];
+      const html = palTiles(s, (key, picture, o) => { keys.push(key); return tile(key, picture, o); });
+      return { html, keys, first: "pal:" + (companionOf(s) || "") };
+    }
+
+    // The forge: four ladders side by side, the first rung at the bottom. A rung is worn, owned, ready to build, or not yet.
+    function forgeView(w, add) {
+      const s = w.state, list = forgeList(), states = forgeStates(s);
+      if (!list.length) return empty("anvil");
+      return '<div class="hud-forge">' + forgeSlots.map(([slot, icon, name]) => {
+        const rungs = list.filter((item) => item.slot === slot).sort((a, b) => (a.rung || 0) - (b.rung || 0));
+        return '<div class="hud-ladder" data-slot="' + slot + '" role="group" aria-label="' + name + '"><h3 title="' + name + '">' + icons(icon) + '</h3><div class="hud-rungs">' + rungs.map((item) => {
+          const st = states[item.id] || {}, locked = s.level < (item.level || 1);
+          const state = st.worn ? "current" : st.owned ? "owned" : st.can ? "next" : locked ? "locked" : "later";
+          return add("forge:" + item.id, forgeGlyph(item) + '<span class="hud-tile-rank">' + (item.rung || "") + '</span>', { state, title: item.name, cls: "hud-tile-forge hud-rung-" + clamp(item.rung | 0, 1, 6),
+            mark: st.worn ? icons("tick") : st.owned ? "" : st.can ? icons("hammer") : icons("lock"), badge: st.owned || !locked ? "" : "Lv " + item.level });
+        }).join("") + '</div></div>';
+      }).join("") + '</div>';
     }
 
     function journalView(w) {
@@ -904,13 +1113,13 @@
     function optionsView() {
       let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
-      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail") +
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail. With a strong fish on the line: sail against its pull until it tires") +
         definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
         definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
         definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
-        definition("Esc", "Close, cast off, or reel in") + '</dl>';
+        definition("Esc", "Close, cast off, or give the line up") + '</dl>';
       if (typeof onNewVoyage === "function") {
         html += '<h2>Voyage</h2>';
         html += confirmingNew ? '<p>Start over in a newly generated sea? This replaces your local voyage.</p>' +
@@ -954,7 +1163,8 @@
           (item.fierce ? icons("skull", "hud-fierce") : '')) +
         (item.material ? fact("bag", "Gives " + item.amount + " " + matName(item.material) + (item.value ? " · sells for " + item.value : ""),
           '<div class="hud-chips">' + chip(item.material, item.amount, { sign: "×" }) + (item.value ? chip("crowns", item.value) : '') + '</div>') : '') +
-        (canBefriend(id) ? fact("heart", s.tamed?.[id] ? "Befriended" : "Can be befriended", icons("heart", s.tamed?.[id] ? "hud-needs" : "")) : '') +
+        (canBefriend(id) ? fact("heart", isFriend(s, id) ? "Befriended" : "Can be befriended", icons("heart", isFriend(s, id) ? "hud-needs" : "") + (skillOf(id) ? skillChip(skillOf(id)) : '')) : '') +
+        (trophiesOf(s)[id] ? fact("trophy", "Trophies kept", '<b class="hud-count">×' + trophiesOf(s)[id] + '</b>') : '') +
         fact("tick", "Times caught", '<b class="hud-count">×' + (s.caught?.[id] || 0) + '</b>');
       return card(picture(id), tone, attr(item.rarity), item.name, body, "", item.description, "hud-bob");
     }
@@ -975,8 +1185,8 @@
         return card(picture(id), tone, attr(item.rarity) + ' · ×' + count, item.name,
           fact("hammer", "Scrap for crowns", '<div class="hud-chips">' + chip("crowns", item.salvage, { sign: "+" }) + '</div>') +
           fact("anchor", "Sells for more at a port", '<div class="hud-chips">' + chip("crowns", item.value, { sign: "+" }) + '</div>'),
-          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !s.tamed?.[id] ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
-          canBefriend(id) && !s.tamed?.[id] ? "Befriend it and it can swim alongside in your fleet." : "", "hud-bob");
+          button("Scrap", "harvest", id, { disabled: !count || !item.material }) + (canBefriend(id) && !isFriend(s, id) ? button("Befriend", "befriend", id, { primary: true, disabled: !count, icon: "heart" }) : ''),
+          canBefriend(id) && !isFriend(s, id) ? "Befriend it and it can swim with the boat and lend its skill." : "", "hud-bob");
       }
       if (kind === "mat") {
         const crowns = id === "crowns";
@@ -990,13 +1200,45 @@
           button(selected ? "On the hook" : "Use", "selectBait", id, { disabled: selected || (!bare && !s.bait[id]) }) +
           (docked && !bare ? button("Buy", "buyBait", id, { primary: true, disabled: s.credits < item.price }) : ''), item.description, "hud-art-icon");
       }
-      if (kind === "pal") {
+      if (kind === "pal" && id) {
         const item = species[id];
         if (!item) return "";
-        const fleet = fleetOf(s), along = fleet.includes(id), full = fleet.length >= fleetMax();
-        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, icons("heart") + fleet.length + " / " + fleetMax(), item.name, "",
-          along ? button("Call back", "fleet", "pal:" + id, { icon: "heart" }) : button("Swim alongside", "fleet", "pal:" + id, { primary: !full, disabled: full, icon: "heart" }),
-          along ? "Swimming alongside the boat." : full ? "The fleet is full. Call one back first." : "", "hud-bob");
+        const along = companionOf(s) === id, skill = skillOf(id);
+        const body = skill ? '<div class="hud-skill">' + skillArt(skill) + '<div><strong>' + attr(skill.name || "") + '</strong>' +
+          (skill.value !== undefined && skill.value !== null && skill.value !== "" ? '<b class="hud-count">' + attr(amount(skill.value)) + '</b>' : '') +
+          (skill.text ? '<p>' + attr(skill.text) + '</p>' : '') + '</div></div>' : '';
+        return card(picture(id), (chart[item.water?.[0]] || chart.shelf).fill, along ? icons("heart") + "With you" : "", item.name, body,
+          along ? button("Call back", "companion", "pal:", { icon: "close" }) : button("Swim with me", "companion", "pal:" + id, { primary: true, icon: "heart" }), "", "hud-bob");
+      }
+      if (kind === "pal") {
+        return card(icons("heart"), "", "", "No companion", "", "", friendsOf(s).length ? "The boat sails alone. Pick a friend and it lends its skill." : "Befriend a catch from the bag and it swims with you.", "hud-art-icon");
+      }
+      if (kind === "trophy") {
+        const count = trophiesOf(s)[id] || 0;
+        // The rungs that ask for it, as their glyphs: what it is kept for.
+        const wanted = forgeList().filter((item) => forgeNeeds(item).trophies[id] > 0);
+        const body = wanted.length ? fact("anvil", "Asked for at the forge", wanted.slice(0, 8).map((item) =>
+          '<span class="hud-thumb hud-rung-' + clamp(item.rung | 0, 1, 6) + '" data-state="' + (forgedHas(s, item.id) ? "owned" : "") + '" title="' + attr(item.name) + '">' + forgeGlyph(item) + '<b class="hud-badge">' + forgeNeeds(item).trophies[id] + '</b></span>').join("")) : "";
+        return card(trophyArt(id), "", "×" + count, trophyName(id), body, "", "A trophy. The forge at a mooring turns these into gear.", artOf(id) ? "hud-bob" : "hud-art-icon");
+      }
+      if (kind === "forge") {
+        const item = forgeList().find((entry) => entry.id === id);
+        if (!item) return "";
+        const st = forgeStates(s)[id] || {}, needs = forgeNeeds(item), have = trophiesOf(s), locked = s.level < (item.level || 1);
+        const stats = forgeStatChips(item);
+        // What it is built on: the rung below (its glyph), or the animal it comes from.
+        const base = item.from ? forgeList().find((entry) => entry.id === item.from) : null;
+        const source = base ? '<span class="hud-thumb hud-rung-' + clamp(base.rung | 0, 1, 6) + '" data-state="' + (forgedHas(s, base.id) ? "owned" : "none") + '" title="' + attr(base.name || "") + '">' + forgeGlyph(base) +
+            (forgedHas(s, base.id) ? '<i class="hud-mark">' + icons("tick") + '</i>' : '') + '</span>'
+          : item.from && (catalog().species[item.from] || trophyLook[item.from]) ? '<span class="hud-thumb" title="' + attr(trophyName(item.from)) + '">' + trophyArt(item.from, true) + '</span>' : "";
+        const body = (stats ? '<div class="hud-chips hud-forge-stats">' + stats + '</div>' : '') + (source ? fact(base ? "up" : "skull", base ? "Built on " + (base.name || "the rung below") : "Made from " + trophyName(item.from), source) : '') +
+          (st.owned ? '' : costs({ credits: needs.crowns, ...needs.materials }, s, item.level) +
+            (Object.keys(needs.trophies).length ? '<div class="hud-chips hud-forge-needs">' + Object.entries(needs.trophies).filter(([, n]) => n > 0).map(([trophy, n]) =>
+              trophyChip(trophy, (have[trophy] || 0) + " / " + n, (have[trophy] || 0) < n)).join("") + '</div>' : ''));
+        const control = st.owned ? (st.worn ? button("Take off", "wear", item.slot + "=", { icon: "close" }) : button("Wear", "wear", id, { primary: true, icon: "tick" }))
+          : button("Build", "forge", id, { primary: Boolean(st.can), disabled: !st.can, icon: locked ? "lock" : "hammer" });
+        return card(forgeGlyph(item), "", (st.worn ? icons("tick") + "Worn · " : st.owned ? "Owned · " : "") + (item.rung || 1) + " / 6", item.name || id, body,
+          control.replace('class="hud-action', 'class="hud-action hud-big'), item.text || "", "hud-art-icon hud-rung-" + clamp(item.rung | 0, 1, 6));
       }
       if (kind === "curio") {
         const item = curios?.[id], owned = Boolean(s.curios?.[id]);
@@ -1052,21 +1294,22 @@
 
     function bookSignature(w) {
       const s = w.state;
-      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.fleet, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.friends, s.trophies, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
+      if (book.tab === "pals") return JSON.stringify([s.friends, s.tamed, s.companion, s.fleet]);
       if (book.tab === "journal") return JSON.stringify([s.known, s.seen, s.caught, journalWater, s.gear?.rod]);
       if (book.tab === "quests") return JSON.stringify(s.quests || null);
       if (book.tab === "curios") return JSON.stringify(s.curios || null);
       return "";
     }
 
-    const bookViews = { bag: bagView, journal: journalView, quests: questsView, curios: curiosView, options: optionsView };
+    const bookViews = { bag: bagView, pals: palsView, journal: journalView, quests: questsView, curios: curiosView, options: optionsView };
 
     function renderBook(keepScroll = true) {
       const w = getWorld();
       const main = el("hud-book-main"), detail = el("hud-book-detail");
       const scroll = keepScroll ? main.scrollTop : 0;
       const view = bookViews[book.tab](w);
-      if (!view.keys.includes(book.pick[book.tab])) book.pick[book.tab] = view.keys[0] ?? null;
+      if (!view.keys.includes(book.pick[book.tab])) book.pick[book.tab] = (view.keys.includes(view.first) ? view.first : view.keys[0]) ?? null;
       el("hud-book-tabs").innerHTML = bookTabs.map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="bookTab" data-hud-id="' + id + '" aria-pressed="' + (id === book.tab) +
         '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '</button>').join("");
       el("hud-dialog-title").textContent = bookTabs.find(([id]) => id === book.tab)[2];
@@ -1108,6 +1351,8 @@
             badge: owned ? "" : "Lv " + boat.level, mark: current ? icons("anchor") : owned ? icons("tick") : locked ? icons("lock") : "", cls: "hud-tile-boat" });
         }).join("") + '</div>';
       },
+      forge: forgeView,
+      pals: (w, add) => palTiles(w.state, add),
       gun: (w, add) => gearTrack("cannon", w.state, add),
       rod(w, add) {
         const s = w.state;
@@ -1144,7 +1389,7 @@
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn]);
     }
 
     function renderYard(keepScroll = true) {
@@ -1155,7 +1400,9 @@
       const html = yardViews[dockside.tab](w, (key, picture, o) => { keys.push(key); return tile(key, picture, o); });
       if (!keys.includes(dockside.pick[dockside.tab])) {
         // Start on what matters: the hull being sailed, or the next level of a piece of gear.
-        dockside.pick[dockside.tab] = keys.find((key) => key === "boat:" + s.boatId) ?? keys.find((key) => { const [kind, id, n] = key.split(":"); return kind === "gear" && Number(n) === (s.gear[id] || 0); }) ?? keys[0] ?? null;
+        const states = dockside.tab === "forge" ? forgeStates(s) : null;
+        dockside.pick[dockside.tab] = keys.find((key) => key === "boat:" + s.boatId) ?? (dockside.tab === "pals" ? keys.find((key) => key === "pal:" + (companionOf(s) || "")) : undefined) ??
+          (states ? keys.find((key) => states[key.slice(6)]?.can) ?? keys.find((key) => !states[key.slice(6)]?.owned) : undefined) ?? keys.find((key) => { const [kind, id, n] = key.split(":"); return kind === "gear" && Number(n) === (s.gear[id] || 0); }) ?? keys[0] ?? null;
       }
       const pick = dockside.pick[dockside.tab];
       el("hud-yard-kicker").textContent = { home: "Home mooring", island: "Trader's landing", ship: "Trading ship" }[s.dockAt?.kind] || "Docked";
@@ -1316,11 +1563,18 @@
           for (let guard = 0; guard < 999 && w.state.inventory[id] > 0; guard++) if (!w.interact("sell", id)) break;
           refresh(scope, trigger);
           return;
-        case "fleet": {
-          // A fleet tile, or the button on its card: in or out of the fleet, and the card stays on it.
+        case "companion": {
+          // A friend's tile, or the button on its card: that one swims with the boat now ('' calls it back), and the card stays on it.
           const pal = String(id || "").replace(/^pal:/, "");
-          book.pick.bag = "pal:" + pal;
-          w.interact("fleet", pal);
+          book.pick.pals = dockside.pick.pals = "pal:" + pal;
+          try { w.interact("companion", pal); } catch { /* a world from before companions */ }
+          refresh(scope, trigger);
+          return;
+        }
+        case "forge":
+        case "wear": {
+          // Build a rung, put it on, or (slot + "=") take it off. The card stays on the rung.
+          try { w.interact(name, id); } catch { /* a world from before the forge */ }
           refresh(scope, trigger);
           return;
         }
@@ -1337,7 +1591,7 @@
           break;
       }
       const done = w.interact(name, id);
-      if (done && name === "befriend" && w.state.tamed?.[id]) book.pick.bag = "pal:" + id;
+      if (done && name === "befriend" && isFriend(w.state, id)) book.pick.pals = dockside.pick.pals = "pal:" + id;
       refresh(scope, trigger);
     }
 
@@ -1480,8 +1734,9 @@
       const w = getWorld();
       if (!w?.state) return;
       uiTime += Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0.016;
-      // The reel is read every frame: its ring is the one thing here that has to move smoothly.
+      // The fight and the bubble are read every frame: the bars have to move smoothly.
       updateReel(w.state);
+      updateBubble();
       if (uiTime >= lastClocks + 0.055) {
         lastClocks = uiTime;
         if (docked && !w.atPort()) undock();
@@ -1535,7 +1790,7 @@
     root.hidden = false;
     update(0);
     return { update, event, isBlocking: () => dialog.open || docked || !radial.hidden, isPaused: () => dialog.open || docked, isDocked: () => docked, canDock, dock, undock,
-      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill, tools: () => toolsOpen(getWorld().state) };
+      open, close, anchor, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill, tools: () => toolsOpen(getWorld().state) };
   }
 
   globalThis.HushHUD = { create };

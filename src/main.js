@@ -13,8 +13,6 @@
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
-  // The same eight keys answer the reel: while a fish is on the line they pull against it and do not steer.
-  const pull = {KeyW:'up', ArrowUp:'up', KeyA:'left', ArrowLeft:'left', KeyS:'down', ArrowDown:'down', KeyD:'right', ArrowRight:'right'};
   const toolKeys = {Digit1:'rod', Digit2:'net', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'net', Numpad3:'harpoon', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
@@ -93,7 +91,8 @@
       tame:[[392,370,.31,.11],[523,496,.42,.09]], befriend:[[392,392,.22,.1],[523,523,.26,.1],[659,659,.5,.09]],
       // Something rare has come up: two soft notes, a fourth apart. A legend rings a little higher and adds a third.
       spot:[[784,784,.5,.05],[1047,1047,.9,.045]], spotLegend:[[880,880,.5,.055],[1175,1175,.6,.05],[1760,1760,1.1,.035]],
-      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], fleet:[[523,587,.12,.07]],
+      pickup:[[620,930,.07,.09],[930,1240,.1,.06]], companion:[[523,587,.12,.07]],
+      forge:[[196,196,.09,.2],[392,392,.12,.14],[587,587,.16,.12],[784,784,.6,.13]],
       wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
@@ -105,8 +104,8 @@
       treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
-      // The reel: a rising pair as the fight starts, a bright tick for a key answered, a dull drop for a slip.
-      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelHit:[[880,1320,.07,.11]], reelMiss:[[196,110,.2,.16],[147,82,.26,.12]],
+      // The fight: a rising pair as it starts, and a splash each time the animal turns.
+      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelTurn:[[150,82,.2,.1],[110,64,.24,.06]],
       throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
       harpoon:[[520,880,.14,.07],[340,560,.2,.05]], rod:[[392,392,.12,.12],[494,494,.12,.12],[587,587,.12,.12],[784,784,.6,.14]],
       quest:[[523,523,.12,.12],[659,659,.12,.12],[784,784,.12,.12],[1047,1047,.5,.13]],
@@ -117,12 +116,8 @@
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
-    // Each key answered rings a little higher than the last, so a clean run climbs.
-    if (event.type === 'reel' && event.stage === 'hit') {
-      const tone = 660 * 2 ** (Math.min(12, Math.max(0, event.index | 0)) / 12);
-      palettes.reelHit = [[tone, tone * 1.5, .07, .11]];
-    }
-    const notes = palettes[event.type === 'reel' ? {start:'reelStart', hit:'reelHit', miss:'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    if (event.type === 'reel' && event.stage === 'turn') splash(.5);
+    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);
@@ -172,6 +167,54 @@
     }
   }
 
+  // The animal turns: a short wash of noise swept down, over the two low notes.
+  function splash(strength) {
+    if (!crack) thump(0, 0);
+    if (!crack) return;
+    const at = audioContext.currentTime, noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), fader = audioContext.createGain();
+    noise.buffer = crack;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1900, at);
+    filter.frequency.exponentialRampToValueAtTime(520, at + .26);
+    fader.gain.setValueAtTime(strength * .3, at);
+    fader.gain.exponentialRampToValueAtTime(.0001, at + .3);
+    noise.connect(filter).connect(fader).connect(audioGain);
+    noise.start(at);
+  }
+
+  // The line under strain: a low creak that is silent on a slack line, and rises in pitch and loudness, with a faster
+  // shudder, as the tension climbs. One voice, made the first time it is needed and then only turned up and down.
+  let creak;
+  function strain(tension) {
+    const t = Math.max(0, Math.min(1, Number(tension) || 0));
+    if (!audio || !audioContext || audioContext.state !== 'running') return;
+    if (!creak) {
+      if (t <= 0) return;
+      const voice = audioContext.createOscillator(), filter = audioContext.createBiquadFilter(), level = audioContext.createGain();
+      const wobble = audioContext.createOscillator(), depth = audioContext.createGain();
+      voice.type = 'sawtooth';
+      filter.type = 'bandpass';
+      filter.Q.value = 7;
+      level.gain.value = 0;
+      wobble.type = 'triangle';
+      depth.gain.value = 0;
+      voice.connect(filter).connect(level).connect(audioGain);
+      // The shudder: a slow oscillator added to the level, so the creak comes in grips and slips.
+      wobble.connect(depth);
+      if (level.gain.setTargetAtTime) depth.connect(level.gain);
+      voice.start();
+      wobble.start();
+      creak = {voice, filter, level, wobble, depth};
+    }
+    const now = audioContext.currentTime, loud = t < .12 ? 0 : (t - .12) ** 1.6 * .085;
+    const to = (param, value) => param?.setTargetAtTime?.(value, now, .08);
+    to(creak.voice.frequency, 58 + t * t * 150);
+    to(creak.filter.frequency, 240 + t * 900);
+    to(creak.level.gain, loud);
+    to(creak.depth.gain, loud * .7);
+    to(creak.wobble.frequency, 5 + t * 16);
+  }
+
   function onEvent(event) {
     renderer.event(event);
     hud?.event(event);
@@ -203,7 +246,7 @@
 
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
-    // With a fish on the reel the hands are full: only the arrows answer it.
+    // With a fish fighting on the line the hands are full: the boat is sailed against it, and nothing is cast or fired.
     if (world.state.reel) return;
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
@@ -321,18 +364,13 @@
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
     if (hud.keyboard(event) || hud.isPaused()) return;
-    // A fish on the reel: the arrows (and WASD) pull against it, one press a pull, and nothing else is in hand.
-    if (world.state.reel) {
-      if (Object.hasOwn(pull, event.code)) {
-        event.preventDefault();
-        if (!event.repeat) world.reel?.(pull[event.code]);
-      }
-      return;
-    }
+    // The arrows and WASD always steer, a fight included: a fish that runs is tired by sailing against it.
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
     }
+    // Mid-fight nothing else is in hand: no wheel, no tool, no winch, no gun. (Esc, read by the HUD above, gives the line up.)
+    if (world.state.reel) return;
     // Q held is the wheel, the same one the right button opens; letting go picks what the cursor was moved toward.
     if (event.code === 'KeyQ') {
       event.preventDefault();
@@ -383,6 +421,32 @@
     }
   });
 
+  // Where the boat is on the screen, for the bubble over it. The renderer only answers the other way round (a screen
+  // point to a place on the sea), so the answer is found by stepping toward the boat a few times a second.
+  let boatAt = null;
+  let boatAtIn = 0;
+  function placeBubble(dt) {
+    boatAtIn -= dt;
+    if (boatAtIn > 0 || !hud.anchor) return;
+    boatAtIn = .2;
+    try {
+      const wide = window.innerWidth || 1280, tall = window.innerHeight || 720, boat = world.state.boat;
+      let x = boatAt?.x ?? wide / 2, y = boatAt?.y ?? tall / 2;
+      for (let pass = 0; pass < 3; pass++) {
+        const here = renderer.point(x, y), right = renderer.point(x + 24, y), down = renderer.point(x, y + 24);
+        const ax = (right.x - here.x) / 24, ay = (right.y - here.y) / 24, bx = (down.x - here.x) / 24, by = (down.y - here.y) / 24;
+        const det = ax * by - bx * ay, dx = boat.x - here.x, dy = boat.y - here.y;
+        if (!Number.isFinite(det) || Math.abs(det) < 1e-9) break;
+        x += (dx * by - bx * dy) / det;
+        y += (ax * dy - dx * ay) / det;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) { x = wide / 2; y = tall / 2; break; }
+      }
+      const found = renderer.point(x, y);
+      boatAt = Math.hypot(found.x - boat.x, found.y - boat.y) < 40 && x > 0 && x < wide && y > 0 && y < tall ? {x, y} : null;
+    } catch { boatAt = null; }
+    hud.anchor(boatAt?.x, boatAt?.y);
+  }
+
   let previousTime;
   let autosave = 0;
   function frame(at) {
@@ -391,9 +455,8 @@
     if (!hud.isPaused()) {
       let x = 0;
       let y = 0;
-      // Keys still down from before the bite do not steer while the reel is on.
-      if (!world.state.reel) for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
-      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching};
+      for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
+      const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching && !world.state.reel};
       const steps = Math.max(1, Math.ceil(dt / .054));
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }
@@ -404,7 +467,9 @@
     } else {
       music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
     }
+    strain(hud.isPaused() ? 0 : world.state.reel?.tension);
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
+    placeBubble(dt);
     hud.update(dt);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }
