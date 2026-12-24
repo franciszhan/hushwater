@@ -290,6 +290,22 @@ git push -u origin 3d-rebuild
 - Sea turtles are the lab `turtle` kind rebuilt (one mesh: scuted teardrop shell, flight-stroke flippers, forms green, hawksbill,
   loggerhead, leatherback, snapper, softshell); the `SMALL` table in `creatures3d.js` says which each species is.
 
+- Encounters, stage two (rules in `world.js`, numbers in `docs/ecosystem.md`): pirates only in the atlas's pirate seas (never near home);
+  every sea outside home has a chief (a named alpha: `entity.chief`, `name`, `level`, `hp`, `style`, `threat`; while it fights
+  `state.foe = { id, name, species, level, hp, maxHp, threat, attack }`, event `chief`); wanderers are friendly craft (`entity.npc` =
+  angler | mapmaker | ferryman | tinker | castaway; alongside one `state.hail = { id, npc, name, text, cost, gives, can }`,
+  `interact('hail')` or `interact('hail', 'no')`, event `npc`); a trial road is a landmark of kind `gauntlet` (`stages[]` with `x, y,
+  radius, name, level, cleared`, `lair`, `final`) whose boss is `sealed` until its three chiefs are down (`state.trial`, event `trial`).
+  `world.atlasNear(x, y, r)` lists `chiefs`, `trials`, and each sea's `npc`. Bosses and chiefs hit much harder the further they are above
+  the player's level (`HushWorld.levelEdge`, `threatOf`, `rankOf`).
+- What shows them: `drawEncounters` in `stage.js` (chief bar `#hud-foe`, hail card `#hud-hail` with E / N, trial pips `#hud-trial`);
+  `dressChief` in `render3d.js` (broken harpoons with rags in the threat colour on a chief's back); `keepTrials` in `scenery3d.js`
+  (a red lock gate before each stage, a ring on its water, a road of buoys to the lair; lamps turn gold when a stage is cleared);
+  wanderers are drawn by `HushFolk` (`src/folk3d.js`, kinds rival, mapmaker, ferryman, tinker, castaway) when that file is present,
+  else by the plain boat fallback. Gulls rest on the water and lift off from the hull (`keepGulls`).
+- Lab kinds now also `cephalopod`, `croc`, `frog` (frogs, toads, newts, axolotls), `shrimp`, `nautilus` (block `// >>> small kinds` in
+  `creaturelab.js`; `LABKIND` and the `SMALL` gene table in `creatures3d.js`). One mesh and one material each.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).
