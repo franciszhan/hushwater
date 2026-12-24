@@ -10146,7 +10146,7 @@ three/build/three.module.js:
   const TAU = Math.PI * 2;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  function create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple, climesAt = null, biomeOf = null, seabed = null, coneAt = null, coneCell = 480 }) {
+  function create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple, climesAt = null, biomeOf = null, seabed = null, coneAt = null, coneCell = 480, padSpots = [] }) {
     const lambert = color => new T.MeshLambertMaterial({ color });
     const stone = aquatic(lambert('#f0ead8'), { rock: true });
     const slate = aquatic(lambert('#c3cfd9'), { rock: true });
@@ -11657,8 +11657,184 @@ three/build/three.module.js:
       if (any) at.needsUpdate = tone.needsUpdate = size.needsUpdate = true;
     }
 
+    // ---- small life: frogs on the pads, dragonflies over them, a duck and her brood, a fish that jumps ------------------
+    // None of it is in the rules; it is there to be noticed. Everything is instanced: five draw calls in all.
+    const paintGeo = (parts) => {
+      const pos = [], col = [], c = new T.Color();
+      for (const [made, hex] of parts) {
+        const g = made.index ? made.toNonIndexed() : made, p = g.attributes.position;
+        c.set(hex);
+        for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); col.push(c.r, c.g, c.b); }
+      }
+      const out = new T.BufferGeometry();
+      out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      out.computeVertexNormals();
+      return out;
+    };
+    const lifeSkin = () => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const herd = (geometry, count, shadow = true) => {
+      const mesh = new T.InstancedMesh(geometry, lifeSkin(), count);
+      mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.count = count;
+      mesh.setColorAt(0, new T.Color(1, 1, 1));
+      for (let i = 0; i < count; i++) mesh.setColorAt(i, new T.Color(1, 1, 1));
+      scene.add(mesh);
+      return mesh;
+    };
+    const ball = (r, sx, sy, sz, x, y, z, w = 6, h = 5) => new T.SphereGeometry(r, w, h).scale(sx, sy, sz).translate(x, y, z);
+    const FROGS = 12, FLIES = 8, DUCKS = 8, LEAPERS = 2;
+    const frogMesh = herd(paintGeo([
+      [ball(1, 1.25, .7, 1, 0, .55, 0), '#5fae3c'], [ball(.62, 1, .85, 1, .95, .8, 0), '#6fc244'], [ball(.9, 1.1, .35, .95, .1, .3, 0), '#d9e8a0'],
+      [ball(.2, 1, 1, 1, 1.12, 1.28, .34), '#ffd24a'], [ball(.2, 1, 1, 1, 1.12, 1.28, -.34), '#ffd24a'],
+      [new T.BoxGeometry(1.1, .35, .45).rotateY(.5).translate(-.55, .3, .95), '#4a9434'], [new T.BoxGeometry(1.1, .35, .45).rotateY(-.5).translate(-.55, .3, -.95), '#4a9434'],
+    ]), FROGS);
+    const flyBody = herd(paintGeo([
+      [new T.CylinderGeometry(.13, .07, 2.7, 5).rotateZ(Math.PI / 2).translate(-.6, 0, 0), '#ffffff'], [ball(.26, 1, 1, 1, .8, .04, 0), '#ffffff'], [ball(.2, 1.4, 1, 1, .45, .02, 0), '#ffffff'],
+    ]), FLIES, false);
+    const flyWings = herd(paintGeo([
+      [new T.PlaneGeometry(.55, 1.9).rotateX(-Math.PI / 2).translate(.35, .12, 1.0), '#eef8ff'], [new T.PlaneGeometry(.55, 1.9).rotateX(-Math.PI / 2).translate(.35, .12, -1.0), '#eef8ff'],
+      [new T.PlaneGeometry(.5, 1.6).rotateX(-Math.PI / 2).translate(-.15, .1, .85), '#d8ecf6'], [new T.PlaneGeometry(.5, 1.6).rotateX(-Math.PI / 2).translate(-.15, .1, -.85), '#d8ecf6'],
+    ]), FLIES, false);
+    flyWings.material.side = T.DoubleSide;
+    const duckMesh = herd(paintGeo([
+      [ball(1, 1.55, .78, .95, 0, .5, 0, 7, 5), '#8a6a48'], [new T.ConeGeometry(.5, 1.1, 5).rotateZ(Math.PI / 2 + .5).translate(-1.6, .85, 0), '#6f5236'],
+      [new T.CylinderGeometry(.26, .32, 1.0, 5).translate(1.05, 1.15, 0), '#f1ead8'], [ball(.46, 1.1, 1, 1, 1.2, 1.75, 0), '#2f6a4a'],
+      [new T.BoxGeometry(.6, .16, .36).translate(1.8, 1.68, 0), '#f0b52c'], [ball(.5, 1.3, .4, .5, -.1, .95, .62), '#b89a70'], [ball(.5, 1.3, .4, .5, -.1, .95, -.62), '#b89a70'],
+    ]), DUCKS);
+    const leapMesh = herd(paintGeo([
+      [ball(1, 1.7, .55, .28, 0, 0, 0, 7, 5), '#cfe0e6'], [new T.ConeGeometry(.6, 1.1, 3).rotateZ(Math.PI / 2).scale(1, 1, .2).translate(-2.0, 0, 0), '#9fb8c4'], [ball(.5, 1.6, .5, .3, .2, .2, 0), '#f4fbff'],
+    ]), LEAPERS, false);
+    const lifeDummy = new T.Object3D(), FLY_HUES = ['#e8443a', '#3aa6e8', '#2fd0a8', '#f2b93a', '#c86ae8'];
+    lifeDummy.rotation.order = 'YZX';
+    const setLife = (mesh, i, x, y, z, yaw, pitch, sx, sy = sx, sz = sx) => {
+      lifeDummy.position.set(x, y, z); lifeDummy.rotation.set(0, -yaw, pitch); lifeDummy.scale.set(sx, sy, sz); lifeDummy.updateMatrix();
+      mesh.setMatrixAt(i, lifeDummy.matrix);
+    };
+    const frogs = Array.from({ length: FROGS }, (_, i) => ({ mode: 'gone', wait: i * .4, t: 0 }));
+    const flies = Array.from({ length: FLIES }, (_, i) => ({ home: null, wait: i * .3, x: 0, y: 4, z: 0, tx: 0, ty: 4, tz: 0, next: 0, yaw: 0 }));
+    for (let i = 0; i < FLIES; i++) { const c = new T.Color(FLY_HUES[i % FLY_HUES.length]); flyBody.setColorAt(i, c); }
+    const brood = { on: false, x: 0, z: 0, yaw: 0, wait: 6, trail: [], flee: 0, wake: 0 };
+    for (let i = 0; i < DUCKS; i++) duckMesh.setColorAt(i, i === 0 ? new T.Color(1, 1, 1) : new T.Color(2.1, 1.8, .7));
+    duckMesh.instanceColor.needsUpdate = true; flyBody.instanceColor.needsUpdate = true;
+    const leapers = Array.from({ length: LEAPERS }, (_, i) => ({ on: false, wait: 5 + i * 4, t: 0 }));
+    const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const landAt = (state, x, z, pad) => (state.islands || []).some(isle => Math.hypot(isle.x - x, isle.y - z) < (isle.radius || isle.size || 60) + pad);
+    function keepLife(state, time, dt) {
+      const b = state.boat, calm = (state.dread || 0) < .25 && !state.sinking;
+      // Frogs: one to a pad, on about half the pads. A hull coming close sends it off in an arc; a ring marks where it went in.
+      for (let i = 0; i < FROGS; i++) {
+        const f = frogs[i];
+        if (f.mode === 'gone') {
+          setLife(frogMesh, i, 0, -50, 0, 0, 0, .001);
+          if (time > f.wait && padSpots.length && calm) {
+            const pad = padSpots[Math.floor(rnd(time * 3.7, i * 9.1) * padSpots.length) % padSpots.length], d = Math.hypot(pad[0] - b.x, pad[1] - b.y);
+            if (d > 80 && d < 430 && pad[2] > 6.5 && rnd(pad[0], pad[1]) < .55 && !frogs.some(o => o !== f && o.mode !== 'gone' && o.px === pad[0] && o.pz === pad[1])) {
+              Object.assign(f, { mode: 'sit', px: pad[0], pz: pad[1], yaw: rnd(pad[1], pad[0]) * 6.283, nerve: 46 + rnd(i, pad[0]) * 26 });
+            } else f.wait = time + .3;
+          }
+          continue;
+        }
+        const d = Math.hypot(f.px - b.x, f.pz - b.y);
+        if (f.mode === 'sit') {
+          const puff = 1 + Math.max(0, Math.sin(time * 3.1 + i * 2)) * .06;
+          setLife(frogMesh, i, f.px, .95, f.pz, f.yaw, 0, 2.3, 2.3 * puff, 2.3);
+          if (d < f.nerve) {
+            const away = Math.atan2(f.pz - b.y, f.px - b.x) + (rnd(i, time) - .5) * 1.2;
+            Object.assign(f, { mode: 'leap', t: 0, yaw: away, tx: f.px + Math.cos(away) * 17, tz: f.pz + Math.sin(away) * 17 });
+          } else if (d > 540) { f.mode = 'gone'; f.wait = time + 1; }
+        } else {
+          f.t += dt / .52;
+          const p = Math.min(1, f.t), x = f.px + (f.tx - f.px) * p, z = f.pz + (f.tz - f.pz) * p;
+          setLife(frogMesh, i, x, .95 + Math.sin(p * Math.PI) * 7.5, z, f.yaw, .7 - p * 1.6, 2.3 * (1 + Math.sin(p * Math.PI) * .35), 2.3 * (1 - Math.sin(p * Math.PI) * .2), 2.3);
+          if (p >= 1) { ripple(f.tx, f.tz, 10, 1.1, .85); f.mode = 'gone'; f.wait = time + 9 + rnd(i, time) * 12; }
+        }
+      }
+      frogMesh.instanceMatrix.needsUpdate = true;
+      // Dragonflies: hover, dart, hover, each keeping to one pad.
+      for (let i = 0; i < FLIES; i++) {
+        const f = flies[i];
+        if (!f.home) {
+          setLife(flyBody, i, 0, -50, 0, 0, 0, .001); setLife(flyWings, i, 0, -50, 0, 0, 0, .001);
+          if (time > f.wait && padSpots.length && calm && !(state.weather && state.weather.storm > .3)) {
+            const pad = padSpots[Math.floor(rnd(time * 1.9, i * 5.3) * padSpots.length) % padSpots.length], d = Math.hypot(pad[0] - b.x, pad[1] - b.y);
+            if (d < 400) { f.home = pad; f.x = f.tx = pad[0]; f.z = f.tz = pad[1]; f.y = f.ty = 5; f.next = 0; } else f.wait = time + .4;
+          }
+          continue;
+        }
+        if (time > f.next) {
+          f.next = time + .5 + rnd(i, time) * 1.7;
+          const a = rnd(time, i * 3) * 6.283, r = 3 + rnd(i * 7, time) * 16;
+          f.tx = f.home[0] + Math.cos(a) * r; f.tz = f.home[1] + Math.sin(a) * r; f.ty = 3 + rnd(time * 2, i) * 4.5;
+          f.yaw = Math.atan2(f.tz - f.z, f.tx - f.x);
+        }
+        const k = 1 - Math.exp(-dt * 9);
+        f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; f.z += (f.tz - f.z) * k;
+        setLife(flyBody, i, f.x, f.y + Math.sin(time * 9 + i) * .15, f.z, f.yaw, 0, 1.5);
+        setLife(flyWings, i, f.x, f.y + Math.sin(time * 9 + i) * .15, f.z, f.yaw, 0, 1.5, 1.5, 1.5 * (.72 + .28 * Math.sin(time * 70 + i * 2)));
+        if (Math.hypot(f.home[0] - b.x, f.home[1] - b.y) > 520 || !calm) { f.home = null; f.wait = time + 1; }
+      }
+      flyBody.instanceMatrix.needsUpdate = true; flyWings.instanceMatrix.needsUpdate = true;
+      // A duck and her brood, somewhere ahead in quiet shallows; they paddle off in a line when the boat comes.
+      if (!brood.on) {
+        for (let i = 0; i < DUCKS; i++) setLife(duckMesh, i, 0, -50, 0, 0, 0, .001);
+        if (time > brood.wait && calm) {
+          brood.wait = time + 3;
+          const a = rnd(time, 5) * 6.283, r = 300 + rnd(7, time) * 120, x = b.x + Math.cos(a) * r, z = b.y + Math.sin(a) * r, floor = bedAt(x, z);
+          if (floor < -5 && floor > -75 && !landAt(state, x, z, 40)) {
+            Object.assign(brood, { on: true, x, z, yaw: rnd(time, 9) * 6.283, flee: 0, trail: [], count: 3 + Math.floor(rnd(time, 2) * 4) });
+          }
+        }
+      } else {
+        const d = Math.hypot(brood.x - b.x, brood.z - b.y);
+        if (d < 125) brood.flee = 2.5;
+        brood.flee = Math.max(0, brood.flee - dt);
+        const want = brood.flee > 0 ? Math.atan2(brood.z - b.y, brood.x - b.x) : brood.yaw + Math.sin(time * .23) * .004;
+        let turn = want - brood.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        brood.yaw += turn * Math.min(1, dt * 2.2);
+        const pace = brood.flee > 0 ? 40 : 9, nx = brood.x + Math.cos(brood.yaw) * pace * dt, nz = brood.z + Math.sin(brood.yaw) * pace * dt;
+        if (landAt(state, nx, nz, 24) || bedAt(nx, nz) > -3) brood.yaw += 1.4 * dt * 3; else { brood.x = nx; brood.z = nz; }
+        brood.trail.unshift([brood.x, brood.z, brood.yaw]);
+        if (brood.trail.length > 240) brood.trail.length = 240;
+        const bob = Math.sin(time * 2.4) * .12;
+        setLife(duckMesh, 0, brood.x, .25 + bob, brood.z, brood.yaw, 0, 3.1);
+        for (let i = 1; i < DUCKS; i++) {
+          if (i > brood.count) { setLife(duckMesh, i, 0, -50, 0, 0, 0, .001); continue; }
+          // Each duckling swims where its mother was a moment ago, a little late and a little to one side.
+          let gap = i * 5.2, at = brood.trail[brood.trail.length - 1];
+          for (let k = 1; k < brood.trail.length; k++) { gap -= Math.hypot(brood.trail[k][0] - brood.trail[k - 1][0], brood.trail[k][1] - brood.trail[k - 1][1]); if (gap <= 0) { at = brood.trail[k]; break; } }
+          const side = Math.sin(time * 1.7 + i * 2.1) * .9;
+          setLife(duckMesh, i, at[0] - Math.sin(at[2]) * side, .15 + Math.sin(time * 3 + i) * .1, at[1] + Math.cos(at[2]) * side, at[2] + Math.sin(time * 2 + i) * .15, 0, 1.45);
+        }
+        if (time > brood.wake) { brood.wake = time + (brood.flee > 0 ? .22 : .7); ripple(brood.x - Math.cos(brood.yaw) * 3, brood.z - Math.sin(brood.yaw) * 3, brood.flee > 0 ? 9 : 6, 1.1, .45); }
+        if (d > 640 || !calm) { brood.on = false; brood.wait = time + 8 + rnd(time, 3) * 14; }
+      }
+      duckMesh.instanceMatrix.needsUpdate = true;
+      // Now and then a fish clears the water.
+      for (let i = 0; i < LEAPERS; i++) {
+        const f = leapers[i];
+        if (!f.on) {
+          setLife(leapMesh, i, 0, -50, 0, 0, 0, .001);
+          if (time > f.wait) {
+            f.wait = time + 2;
+            const a = rnd(time, i + 11) * 6.283, r = 110 + rnd(i + 3, time) * 210, x = b.x + Math.cos(a) * r, z = b.y + Math.sin(a) * r;
+            if (bedAt(x, z) < -16 && !landAt(state, x, z, 30)) {
+              Object.assign(f, { on: true, t: 0, x, z, yaw: rnd(time, i) * 6.283, size: 2.2 + rnd(i, time * 2) * 2.4 });
+              ripple(x, z, 8 + f.size * 2, 1.2, .8);
+            }
+          }
+          continue;
+        }
+        f.t += dt / .8;
+        const p = Math.min(1, f.t), reach = 9 + f.size * 4, x = f.x + Math.cos(f.yaw) * reach * p, z = f.z + Math.sin(f.yaw) * reach * p, y = Math.sin(p * Math.PI) * (5 + f.size * 2.2) - 1;
+        setLife(leapMesh, i, x, y, z, f.yaw, Math.cos(p * Math.PI) * 1.1, f.size);
+        if (p >= 1) { ripple(x, z, 10 + f.size * 2.5, 1.3, .9); f.on = false; f.wait = time + 7 + rnd(time, i) * 16; }
+      }
+      leapMesh.instanceMatrix.needsUpdate = true;
+    }
+
     function update(state, speciesInfo, time, dt, ax, az, world) {
       clock = time;
+      keepLife(state, time, dt);
       keepWaters(world, state.boat.x, state.boat.y);
       keepVents(time, dt);
       keepMotes(time, ax, az);
@@ -18530,6 +18706,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff' })), 520);
     const padGeometry = new T.CircleGeometry(1, 22, .32, TAU - .64);
     padGeometry.rotateX(-Math.PI / 2);
+    const padSpots = [];   // where the lily pads lie, for the frogs and dragonflies (scenery3d.js)
     const pads = new T.InstancedMesh(padGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 1900);
     const petalGeometry = new T.ConeGeometry(.5, 1.5, 5);
     petalGeometry.translate(0, .75, 0);
@@ -18620,6 +18797,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     function scatter(world, islands, port) {
       rockCells.clear();
       const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish, reeds, mats].map(mesh => [mesh, 0]));
+      padSpots.length = 0;
       const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
       const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
         const n = counts.get(mesh);
@@ -18760,6 +18938,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             if (blocked(x, z, -4)) continue;
             const size = 5 + randomAt(k + i, j - k) * 7;
             place(pads, x, .55 + k * .012, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
+            padSpots.push([x, z, size]);
             if (randomAt(k * 9 + i, j) > .80) {
               const pink = randomAt(i, k + j) > .45 ? '#f6a9c8' : '#fff4ee';
               for (let petal = 0; petal < 7; petal++) {
@@ -19857,7 +20036,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
     const pendingEvents = [];
     const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple,
-      climesAt, biomeOf, seabed, coneAt, coneCell: CONE });
+      climesAt, biomeOf, seabed, coneAt, coneCell: CONE, padSpots });
     let dread = 0;
     const labels = [];
     const projector = new T.Vector3();

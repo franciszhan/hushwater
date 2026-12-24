@@ -916,6 +916,7 @@
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff' })), 520);
     const padGeometry = new T.CircleGeometry(1, 22, .32, TAU - .64);
     padGeometry.rotateX(-Math.PI / 2);
+    const padSpots = [];   // where the lily pads lie, for the frogs and dragonflies (scenery3d.js)
     const pads = new T.InstancedMesh(padGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 1900);
     const petalGeometry = new T.ConeGeometry(.5, 1.5, 5);
     petalGeometry.translate(0, .75, 0);
@@ -1006,6 +1007,7 @@
     function scatter(world, islands, port) {
       rockCells.clear();
       const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish, reeds, mats].map(mesh => [mesh, 0]));
+      padSpots.length = 0;
       const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
       const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
         const n = counts.get(mesh);
@@ -1146,6 +1148,7 @@
             if (blocked(x, z, -4)) continue;
             const size = 5 + randomAt(k + i, j - k) * 7;
             place(pads, x, .55 + k * .012, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
+            padSpots.push([x, z, size]);
             if (randomAt(k * 9 + i, j) > .80) {
               const pink = randomAt(i, k + j) > .45 ? '#f6a9c8' : '#fff4ee';
               for (let petal = 0; petal < 7; petal++) {
@@ -2243,7 +2246,7 @@
     }
     const pendingEvents = [];
     const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple,
-      climesAt, biomeOf, seabed, coneAt, coneCell: CONE });
+      climesAt, biomeOf, seabed, coneAt, coneCell: CONE, padSpots });
     let dread = 0;
     const labels = [];
     const projector = new T.Vector3();
