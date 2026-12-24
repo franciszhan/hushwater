@@ -327,6 +327,21 @@ git push -u origin 3d-rebuild
 - In progress: `src/trader3d.js` (`HushTrader`, a wading elephant with a trading post, to replace `buildEatery`), pirate crews with a
   generated name, colours, emblem and a home base per pirate sea (rules first, then flags on `ships3d.js`).
 
+## Next up (asked for by the owner on 24 Dec 2026, not done yet; continue here)
+
+1. Sunlight and exposure: the owner finds the game underexposed and wants more sun, drama and cinema. Study the two underwater
+   videos they sent (youtube G52dUQLxPzg and YFmV_MRSD7M) frame by frame first: how each species swims, how the surface reflects the
+   sky, how strong sun rays look in water. Then lift exposure, add real sun rays and stronger lit and shaded water.
+2. The white oval dabs on the water (`touches()` in `waterMaterial`) look poor to the owner: research how sun glint and sky
+   reflection on water really look and replace them.
+3. Bring the broad paint strokes back by about another 20 percent (`r` in `FINE_FILTER`), keeping the detail.
+4. Wire the elephant trader when `src/trader3d.js` is finished (replace `buildEatery`; add the file to `build.cjs`).
+5. Pirate crews: when the rules give each pirate sea a crew (name, colours, emblem, pattern, base), draw its flag and colours on
+   `ships3d.js` ships and build the home base; show the crew name on first sight.
+6. A brewing page in the port yard for the twelve items (`interact('brew', id)`), and show item finds in pickups and chests.
+7. Wind on weed, trees, the hero's scarf and birds; contact shadows and sky-coloured ambient from the Tiny Glade research.
+8. Not yet played through: a boss kill to the chests under the harder rules, a full trial road, even-level difficulty.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).
