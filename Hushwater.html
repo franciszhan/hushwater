@@ -24538,7 +24538,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Two looks. 'glade' (the default): the scene at full size, what stands above the water kept crisp, what lies under it
     // painted the looser the deeper it is, focus falling away from the boat, creases shaded, edges caught by light, a soft
     // bloom. 'old': the first look, one heavy brush over everything. F2 or ?look=old switches, to compare.
-    let look = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('look') === 'old' ? 'old' : 'glade'; } catch (error) { return 'glade'; } })();
+    // Three looks. 'fine' (the default) is the first painting, stroke for stroke and colour for colour, with a finer brush on what
+    // stands above the water, so small things keep their detail. 'old' is the first look untouched. 'glade' is the sharp experiment.
+    let look = (() => { try { const want = new URLSearchParams(globalThis.location?.search || '').get('look'); return want === 'old' || want === 'glade' ? want : 'fine'; } catch (error) { return 'fine'; } })();
     const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
     const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
@@ -24614,6 +24616,32 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           if(v2 < least) { least = v2; color = m2; }
           if(v3 < least) { color = m3; }
 `;
+    const FINE_FILTER = `float grain = 1., roll = 0.;
+          float d0 = texture2D(tDepth, vUv).r;
+          vec3 W = worldAt(vUv, d0);
+          // The same brush everywhere, only smaller, so the same picture is made of more strokes: about half size on the water
+          // and what lies under it, a third on what stands in the air. Nothing is left unpainted.
+          float above = smoothstep(-.5, .6, W.y);
+          float r = mix(mix(.5, .7, smoothstep(8., 40., -W.y)), .36, above);
+          float lean = (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2;
+          mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
+          vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
+          vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
+          for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
+            vec2 o = vec2(float(i)*1.8,float(j)*1.0)*r;
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
+          }
+          m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
+          float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
+          float v2 = dot(abs(s2/16.-m2*m2),vec3(1.)), v3 = dot(abs(s3/16.-m3*m3),vec3(1.));
+          // The calmest patch wins, as before; only a near tie is shared, which is what used to flicker.
+          float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
+          float w0 = pow(least/(v0+1e-7),8.), w1 = pow(least/(v1+1e-7),8.), w2 = pow(least/(v2+1e-7),8.), w3 = pow(least/(v3+1e-7),8.);
+          vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
+`;
     const GLADE_FILTER = `float grain = .4, roll = 1.;
           float d0 = texture2D(tDepth, vUv).r, z = linZ(d0);
           vec3 W = worldAt(vUv, d0);
@@ -24664,6 +24692,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 `;
     const paint = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(OLD_FILTER) });
     const glade = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(GLADE_FILTER) });
+    const fine = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: paintUniforms, vertexShader: paintVertex, fragmentShader: paintShader(FINE_FILTER) });
     const bloomMat = new T.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { tMap: { value: null }, uStep: { value: new T.Vector2() }, uCut: { value: 0 } }, vertexShader: paintVertex,
       fragmentShader: `uniform sampler2D tMap; uniform vec2 uStep; uniform float uCut; varying vec2 vUv;
@@ -24841,13 +24870,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function resize() {
       const bounds = canvas.getBoundingClientRect();
-      globalThis.HushLook = (name) => { look = name === 'old' ? 'old' : name === 'glade' ? 'glade' : look === 'glade' ? 'old' : 'glade'; resize(); return look; };
+      globalThis.HushLook = (name) => { look = name === 'old' || name === 'glade' || name === 'fine' ? name : look === 'fine' ? 'old' : look === 'old' ? 'glade' : 'fine'; resize(); return look; };
       view.width = Math.max(bounds.width, 1);
       view.height = Math.max(bounds.height, 1);
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
       renderer.setSize(view.width, view.height, false);
-      const strokes = (flat ? .5 : look === 'glade' ? 1 : .82) * renderer.getPixelRatio();
+      const strokes = (flat ? .5 : look === 'old' ? .82 : 1) * renderer.getPixelRatio();
       easel.setSize(Math.max(2, Math.round(view.width * strokes)), Math.max(2, Math.round(view.height * strokes)));
       bloomA.setSize(Math.max(2, easel.width >> 2), Math.max(2, easel.height >> 2)); bloomB.setSize(bloomA.width, bloomA.height);
       { const fine = clamp(view.height * strokes / 900, .8, 2); paintUniforms.uPixel.value.set(fine / easel.width, fine / easel.height); }
@@ -25965,9 +25994,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
-      if (look === 'glade') {
+      if (look !== 'old') {
         paintUniforms.uInvProj.value.copy(camera.projectionMatrixInverse); paintUniforms.uCamWorld.value.copy(camera.matrixWorld);
         paintUniforms.uNearFar.value.set(camera.near, camera.far);
+      }
+      if (look === 'glade') {
         paintUniforms.uFocus.value = Math.hypot(camera.position.x - b.x, camera.position.y - 4, camera.position.z - b.y);
         // Bloom: what is brightest, a quarter size, spread twice (a tight glow and a wide one).
         const u = bloomMat.uniforms, pass = (from, to, x, y, cut) => { u.tMap.value = from.texture; u.uStep.value.set(x, y); u.uCut.value = cut; renderer.setRenderTarget(to); renderer.render(bloomScene, paintCamera); };
@@ -25975,7 +26006,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         pass(bloomA, bloomB, 1.2 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 1.2 / bloomA.height, 0);
         pass(bloomA, bloomB, 2.6 / bloomA.width, 0, 0); pass(bloomB, bloomA, 0, 2.6 / bloomA.height, 0);
       }
-      paintQuad.material = look === 'glade' ? glade : paint;
+      paintQuad.material = look === 'glade' ? glade : look === 'fine' ? fine : paint;
       renderer.setRenderTarget(null);
       renderer.render(paintScene, paintCamera);
 
@@ -29117,7 +29148,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Shift: a burst of the oar, out from under whatever is coming down.
     if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && !event.repeat && !hud.isBlocking()) { if (world.dash) world.dash(); else world.interact?.('dash'); }
     // F2 switches between the two looks, to compare them.
-    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(globalThis.HushLook?.() === 'old' ? 'First look' : 'Glade look'); return; }
+    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(({ old: 'First look', glade: 'Glade look', fine: 'Painted, fine brush' })[globalThis.HushLook?.()] || ''); return; }
     // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
     if (event.code === 'KeyX' && !event.repeat && !hud.isBlocking()) {
       const s = world.state, pals = [...(s.friends || []), ...(s.pets || []).map(pet => 'pet:' + pet.id)];

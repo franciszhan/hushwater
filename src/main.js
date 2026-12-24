@@ -407,7 +407,7 @@
     // Shift: a burst of the oar, out from under whatever is coming down.
     if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && !event.repeat && !hud.isBlocking()) { if (world.dash) world.dash(); else world.interact?.('dash'); }
     // F2 switches between the two looks, to compare them.
-    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(globalThis.HushLook?.() === 'old' ? 'First look' : 'Glade look'); return; }
+    if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(({ old: 'First look', glade: 'Glade look', fine: 'Painted, fine brush' })[globalThis.HushLook?.()] || ''); return; }
     // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
     if (event.code === 'KeyX' && !event.repeat && !hud.isBlocking()) {
       const s = world.state, pals = [...(s.friends || []), ...(s.pets || []).map(pet => 'pet:' + pet.id)];
