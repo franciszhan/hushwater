@@ -306,6 +306,27 @@ git push -u origin 3d-rebuild
 - Lab kinds now also `cephalopod`, `croc`, `frog` (frogs, toads, newts, axolotls), `shrimp`, `nautilus` (block `// >>> small kinds` in
   `creaturelab.js`; `LABKIND` and the `SMALL` gene table in `creatures3d.js`). One mesh and one material each.
 
+- Look (default `fine`; `?look=old|glade`, F2 cycles, `HushLook(name)`): `FINE_FILTER` in `render3d.js` is the first Kuwahara
+  painting with a much smaller hard-edged brush on a canvas up to 1.5 times the screen (about a third of the old stroke on what is above
+  water, two thirds under it), fine drawing put back by an unsharp step, strokes anchored to the sea, a soft copy of the frame (`softA`,
+  `tSoft`) mixed in only at the rim of the frame (the owner wants bokeh at the very edge and faint), bloom, and sun pools (`sun` = 1 in
+  the shared shader body). The sun is lower and warmer (`SUN`, hemisphere light cooler). The owner's rule: keep the old painterly
+  style, no outlines, more and finer strokes; study their references against a screenshot before changing the look.
+- Wheels: right mouse is the pal wheel (ten places, `palChoices`), Q the item wheel (`itemChoices`: `HushWorld.items`, `state.items`,
+  `state.quick`, then bait); tools are only on scroll and 1-4. `hud.setRadial(on, x, y, 'pals' | 'items')`. Item pictures are
+  `ITEM_GLYPHS` in `hud.js` (`HushItemArt(id)`); running buffs are discs under the vitals (`drawBuffs` in `stage.js`).
+- Items (rules): twelve in `HushWorld.items` (tar, tea, baitoil, chum, powder, lampoil, treat, ward, horn and the three baits);
+  `interact('use' | 'brew' | 'quick', ...)`, `state.buffs`, events `use`, `buff`, `brew`. Brewing has no shop page yet. Dash:
+  `world.dash()` on Shift (`state.dash`). Pal roster up to `PAL_SLOTS` (10), one swimming.
+- The sea moves (`render3d.js`): the hull is a float on a spring over a short chop (`hullPitch`, `hullRoll`, `hullHeave`), bow spray;
+  `spray(x, z, count, power, spread, lean)` is an instanced pool of drops; fish hop, rays and whales breach (`item.leap`;
+  `globalThis.__leapNow = true` forces one for testing); crabs with a stone in reach back in under it when they bury (`rockNear`,
+  `item.den`). One wind (`shared.uWind`, `GUST_GLSL`, `gustAt`): gust fronts darken and ruffle the water, lift lily pads, and are
+  passed to ships and wanderers. Weed, trees, the hero's scarf and the birds do not use it yet.
+- The chart (`radar.js`) also shows chiefs (crown in the threat colour), wanderers (teal sail), trial locks and the mapmaker's marks.
+- In progress: `src/trader3d.js` (`HushTrader`, a wading elephant with a trading post, to replace `buildEatery`), pirate crews with a
+  generated name, colours, emblem and a home base per pirate sea (rules first, then flags on `ships3d.js`).
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

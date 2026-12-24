@@ -22814,7 +22814,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
   const climeTexture = new T.DataTexture(climePixels, ZN, ZN, T.RGBAFormat);
   zoneTexture.magFilter = zoneTexture.minFilter = climeTexture.magFilter = climeTexture.minFilter = T.LinearFilter;
-  const shared = { uStorm: { value: 0 }, uTime: { value: 0 }, uBoat: { value: new T.Vector3() },
+  const shared = { uStorm: { value: 0 }, uTime: { value: 0 }, uWind: { value: new T.Vector3(.8, .6, .5) }, uBoat: { value: new T.Vector3() },
     uZones: { value: zoneTexture }, uClimes: { value: climeTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
 
   const noiseGLSL = `
@@ -23041,14 +23041,29 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     return material;
   }
 
+  // One wind for everything (`shared.uWind`: direction x, z and strength). It comes in gusts: fronts that travel downwind
+  // over the sea. The water darkens and ruffles under a gust, and what floats or flies answers as the front reaches it.
+  const GUST_GLSL = `float gustAt(vec2 p, vec3 wind, float t) {
+      vec2 W = wind.xy, Wp = vec2(-W.y, W.x);
+      float a = dot(p,W)/360. - t*.22, c = dot(p,Wp)/150.;
+      float n = sin(a*6.2831 + sin(c*4.1)*1.3)*.5 + sin(a*14.7 + c*9.2 + 1.7)*.3 + sin(c*6. + a*3.3)*.2;
+      return smoothstep(-.1,.75,n)*wind.z;
+    }`;
+  const gustAt = (x, z, t) => {
+    const w = shared.uWind.value, a = (x * w.x + z * w.y) / 360 - t * .22, c = (-x * w.y + z * w.x) / 150;
+    const n = Math.sin(a * 6.2831 + Math.sin(c * 4.1) * 1.3) * .5 + Math.sin(a * 14.7 + c * 9.2 + 1.7) * .3 + Math.sin(c * 6 + a * 3.3) * .2;
+    const k = Math.min(1, Math.max(0, (n + .1) / .85));
+    return k * k * (3 - 2 * k) * w.z;
+  };
   // Things floating on the surface drift aside as the hull pushes through them, and bob with the swell.
   function floating(material) {
     material.customProgramCacheKey = () => 'floating';
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uBoat = shared.uBoat;
+      shader.uniforms.uWind = shared.uWind;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBoat;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBoat, uWind;\n' + GUST_GLSL)
         .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed,1.);
           #ifdef USE_INSTANCING
             mvPosition = instanceMatrix * mvPosition;
@@ -23059,6 +23074,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             float inside = length(local);
             if(inside < 1.) mvPosition.xz += normalize(away + vec2(.001)) * (1.-inside) * 34.;
             mvPosition.xz += vec2(sin(uTime*.6 + home.y*.03),cos(uTime*.5 + home.x*.03)) * 1.4;
+            // A gust reaches it: it is pushed a little downwind, its windward rim lifts and it flutters, then it settles back.
+            float gust = gustAt(home, uWind, uTime);
+            vec2 rim = mvPosition.xz - home;
+            mvPosition.y += (dot(rim,-uWind.xy)*.085 + sin(uTime*7.3 + home.x*.7 + home.y*.4)*length(rim)*.035)*gust;
+            mvPosition.xz += uWind.xy*gust*3.4;
           #endif
           mvPosition = modelViewMatrix * mvPosition;
           gl_Position = projectionMatrix * mvPosition;`);
@@ -23440,16 +23460,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         uTime: shared.uTime,
         uStorm: shared.uStorm,
         uSun: { value: SUN },
+        uWind: shared.uWind,
         uRings: { value: Array.from({ length: 24 }, () => new T.Vector4()) },
         uClimes: shared.uClimes,
         uZoneBox: shared.uZoneBox,
       },
       vertexShader: `varying vec3 vWp;
         void main() { vec4 w = modelMatrix * vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun; uniform vec4 uRings[24];
+      fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun, uWind; uniform vec4 uRings[24];
         uniform sampler2D uClimes; uniform vec4 uZoneBox;
         varying vec3 vWp;
         ${noiseGLSL}
+        ${GUST_GLSL}
         float swell(vec2 p) {
           return vnoise(p*.030+vec2(uTime*.30,uTime*.17))*.62 + vnoise(p*.083-vec2(uTime*.42,-uTime*.26))*.30
             + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22
@@ -23486,6 +23508,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           float gather = smoothstep(.34,.72,vnoise(p*vec2(.013,.030)+vec2(uTime*.05,-uTime*.09)));
           float density = road*road*gather*.80 + road*.035 + .004;
           float dab = max(touches(p,vec2(14.,6.6),density,3.),touches(p,vec2(8.,4.2),density,11.));
+          // Cat's paws: where a gust is passing the surface ruffles, goes a shade darker and breaks the light into small sparks.
+          float paw = gustAt(p,uWind,uTime)*smoothstep(.30,.62,vnoise(p*.045+vec2(uTime*.4,0.)));
+          dab = max(dab, touches(p,vec2(5.2,2.6),paw*(.05+road*.4),31.));
           // Pale lines wander along the swells where they tilt to the sky.
           float slope = max(.004,length(g));
           float contour = smoothstep(1.5,.3,abs(fract(h*3.2+vnoise(p*.02)*1.5)-.5)/(slope*3.2)) * smoothstep(.42,.75,vnoise(p*.017-uTime*.03));
@@ -23503,7 +23528,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           // Under threat the surface goes to slate and bruise, and the troughs go black.
           color = mix(color,mix(vec3(.05,.07,.13),vec3(.30,.26,.40),fresnel)*(1.-trough*.6),uStorm*.82);
           color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white*(1.-uStorm*.55));
-          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
+          color = mix(color,vec3(.03,.20,.27),paw*.45*(1.-white));
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+paw*.15+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
           // Low mist lies on the marsh in slow banks; ash floats on the cinder sea in grey flecks.
           float mist = smoothstep(.40,.76,fbm2(p*.0055+vec2(uTime*.012,-uTime*.008)))*clime.g;
           mist *= .75 + .25*vnoise(p*.03-uTime*.05);
@@ -26037,7 +26063,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
             folk.update(dt, { time, speed, turn: swing / Math.max(dt, .001), hail: state.hail?.id === e.id ? 1 : clamp(1 - (gap - 150) / 150, 0, .7), faceYaw: face,
-              wind: state.weather?.wind || [.8, .3], happy: craft.userData.happy, night: nightNow });
+              wind: (() => { const w = shared.uWind.value, g = .25 + gustAt(e.x, e.y, time) * 1.1; return [w.x * g, w.y * g]; })(), happy: craft.userData.happy, night: nightNow });
             continue;
           }
           // Pirates sail real ships: a longboat, a war junk, and the black flagship with its lure.
@@ -26060,7 +26086,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             craft.position.set(e.x, (swellAt(e.x, e.y) - .55) * 3.2, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
             ship.update(dt, { time, speed, turn: swing / Math.max(dt, .001), hp: clamp(e.hp / full, 0, 1), firing: craft.userData.fire, sinking: 0,
-              alert: Boolean(e.alert || e.hunting || Math.hypot(e.x - b.x, e.y - b.y) < 420), wind: state.weather?.wind || [.8, .3] });
+              alert: Boolean(e.alert || e.hunting || Math.hypot(e.x - b.x, e.y - b.y) < 420), wind: (() => { const w = shared.uWind.value, g = .25 + gustAt(e.x, e.y, time) * 1.1; return [w.x * g, w.y * g]; })() });
             continue;
           }
           if (!craft) {
@@ -26349,6 +26375,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       drawPuffs(dt);
       drawSpray(dt);
+      {
+        const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;
+        const wx = sky?.wind ? sky.wind[0] : Math.cos(veer), wz = sky?.wind ? sky.wind[1] : Math.sin(veer), len = Math.hypot(wx, wz) || 1;
+        w.x += (wx / len - w.x) * Math.min(1, dt * .5); w.y += (wz / len - w.y) * Math.min(1, dt * .5);
+        { const l = Math.hypot(w.x, w.y) || 1; w.x /= l; w.y /= l; }
+        w.z += (clamp(.55 + (sky?.storm || 0) * .6 + shared.uStorm.value * .4, 0, 1.2) - w.z) * Math.min(1, dt * .5);
+      }
       for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
       for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); craft.userData.ship?.dispose(); raiders.delete(id); }
