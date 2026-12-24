@@ -270,5 +270,7 @@
     c.globalCompositeOperation = 'source-over';
   }, 202);
 
-  globalThis.HushBestiary = { catalog, waters };
+  // Animals added elsewhere get their picture the same way.
+  const portray = (id, plan, palette, o = {}, seed = 300) => { try { paint(id, c => (plans[plan] || plans.fish)(c, palette, o), seed); } catch (error) { /* no canvas (tests): the card goes without a picture */ } };
+  globalThis.HushBestiary = { catalog, waters, portray };
 })();

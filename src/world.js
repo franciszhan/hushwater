@@ -341,6 +341,7 @@
     return out;
   })();
 
+  if (globalThis.HushBestiary?.portray && typeof document !== 'undefined') Object.entries(newcomers).forEach(([id, row], k) => { if (row.palette && !(globalThis.HushAssets || {})[id]) globalThis.HushBestiary.portray(id, row.plan, row.palette, row.look || {}, 320 + k); });
   const fauna = { ...(globalThis.HushCreatureCatalog || {}), ...(globalThis.HushBestiary?.catalog || {}), ...newcomers };
   const boats = globalThis.HushBoats;
   // Experience needed to stand at a level: 14(L-1)^2 + 0.6(L-1)^3. Level 2 is two catches (15), level 5 is 262,
