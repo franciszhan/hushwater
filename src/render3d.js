@@ -593,6 +593,17 @@
       scull.add(shaft, blade);
       group.add(scull);
       crew.scull = scull;
+      // The Lamplighter proper (hero3d.js): a jointed figure with his own oar, rod and harpoon. The old figure stays as the fallback.
+      // He is drawn half as big again as life: at the game's distance the one character has to carry the frame.
+      const HERO = 1.5, hero = globalThis.HushHero?.build(T, { oarLock: [-13 / HERO, 4.5 / HERO, 0] });
+      if (hero) {
+        hero.group.position.copy(figure.position);
+        hero.group.scale.setScalar(HERO);
+        hero.group.traverse(part => { if (part.isMesh) { part.castShadow = true; part.frustumCulled = false; } });
+        group.add(hero.group);
+        figure.visible = scarf.visible = scull.visible = false;
+        crew.hero = hero;
+      }
       // Lantern on a bowed pole over the stem.
       const dark = new T.MeshLambertMaterial({ color: '#3a2c22' });
       const pole = new T.Mesh(new T.TorusGeometry(13, .55, 6, 14, 1.25), dark);
@@ -1529,7 +1540,8 @@
       }
       const crew = skiff.crew;
       crew.figure.position.set(look.mount ? -6 : -23 * L, seat, 0);
-      crew.scull.visible = !look.mount;
+      if (crew.hero) { crew.hero.group.position.copy(crew.figure.position); crew.heroHome = crew.figure.position.clone(); }
+      crew.scull.visible = !look.mount && !crew.hero;
       crew.scull.position.x = -36 * L;
       crew.lantern.position.x = 37.5 * L;
       crew.pole.position.x = 22 * L;
@@ -2458,6 +2470,63 @@
     globalThis.HushShot = (key) => { if (shots.has(key)) return shots.get(key); if (!shotQueue.includes(key)) shotQueue.push(key); return null; };
     globalThis.HushTryBoat = (id) => { tryBoat = id || null; };
 
+    // What the Lamplighter is doing: one pose a frame, picked from the game state (hero3d.js cross-fades them).
+    let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0;
+    function heroFrame(state, crew, wear, b, cos, sin, speed, dt) {
+      const hero = crew.hero, worn = state.worn || {}, W = globalThis.HushWorld || {};
+      const piece = (slot) => (((W.forge || []).find(item => item.id === worn[slot]) || (W.relics || []).find?.(item => item.id === worn[slot]) || {}).look) || {};
+      const r = piece('robe'), m = piece('mask'), h = piece('hat');
+      hero.dress({ hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
+        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: clamp(state.gear.rod || 1, 1, 5) }, scarf: wear.scarf });
+      if (heroAngle === null) heroAngle = b.angle;
+      let swing = b.angle - heroAngle; swing = Math.atan2(Math.sin(swing), Math.cos(swing)); heroAngle = b.angle;
+      heroTurn += (swing / Math.max(dt, .001) - heroTurn) * Math.min(1, dt * 8);
+      const local = (x, y) => { const dx = x - b.x, dy = y - b.y; return [dx * cos + dy * sin, -dx * sin + dy * cos]; };
+      let face = b.angle - Math.PI / 2; face = Math.atan2(Math.sin(face), Math.cos(face));
+      const s = { time, speed, turn: heroTurn, rowPhase, rowPower, pose: 'idle', wind: [0, 0], strain: 0, bigness: 0 };
+      if (heroAct && time - heroAct.at > heroAct.life) heroAct = null;
+      if (cheer) {
+        const t = time - cheer.at;
+        if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
+        else { s.pose = cheer.big ? 'lift' : 'show'; s.poseT = t; s.faceYaw = face; s.bigness = clamp(cheer.long / 260, 0, 1); }
+      }
+      if (state.sinking) { s.pose = 'swim'; }
+      else if (cheer) { /* set above */ }
+      else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
+      else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
+      else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
+      else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
+      else if (rowPower > .06) s.pose = 'row';
+      // Abandon ship: he jumps clear and swims for it while she goes down; he is back aboard when the boat is.
+      if (state.sinking && !heroSwim) {
+        hero.group.getWorldPosition(handAt);
+        const away = b.angle + 2.3;
+        heroSwim = { at: time, x: handAt.x, y0: handAt.y, z: handAt.z, yaw: away };
+        scene.add(hero.group);
+      }
+      if (heroSwim && !state.sinking) { skiff.group.add(hero.group); hero.group.position.copy(crew.heroHome || crew.figure.position); hero.group.rotation.set(0, 0, 0); heroSwim = null; }
+      if (heroSwim) {
+        const t = time - heroSwim.at, out = Math.min(t, .6) / .6 * 22 + Math.max(0, t - .6) * 30;
+        s.poseT = t; s.speed = 30;
+        const hx = heroSwim.x + Math.cos(heroSwim.yaw) * out, hz = heroSwim.z + Math.sin(heroSwim.yaw) * out;
+        hero.group.position.set(hx, heroSwim.y0 * clamp(1 - t / .6, 0, 1) + (t > .6 ? Math.sin(time * 7) * .35 : 0), hz);
+        hero.group.rotation.set(0, -heroSwim.yaw, 0);
+        if (t > .55 && time > heroSplash) { heroSplash = time + (t < .8 ? .08 : .3); ripple(hx, hz, t < .8 ? 34 : 15, 1.2, t < .8 ? .95 : .7); }
+      }
+      hero.update(dt, s);
+      // The catch sits in his hands: held out for a small one, overhead for a giant.
+      if (cheer?.model) {
+        const t = time - cheer.at, up = clamp(t / .3, 0, 1) * clamp((cheer.life - t) / .35, 0, 1), pop = up * (1 + Math.max(0, .3 - t) * .8);
+        hero.hold.getWorldPosition(handAt);
+        const g = cheer.model.group, sway = cheer.big ? Math.sin(t * 2.6) * .12 : Math.sin(t * 5) * .06;
+        g.scale.setScalar(cheer.long * pop);
+        g.position.set(handAt.x, handAt.y + (cheer.big ? 5 + cheer.long * .13 : cheer.flat ? 2 : 3.5) + Math.sin(t * 5) * .5, handAt.z + (cheer.big ? 0 : 2));
+        g.rotation.order = 'YXZ';
+        g.rotation.set(cheer.flat ? .55 : -.7, (cheer.big ? .25 : 0) + Math.sin(t * 1.7) * .12, sway);
+        cheer.model.update(dt, { pace: 70, turn: Math.sin(t * 11) * 2.4, size: 30, time, hooked: true });
+      }
+    }
+
     function event(e) {
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
@@ -2471,11 +2540,13 @@
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
         const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
         const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
-        cheer = { at: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        cheer = { at: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
         if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.
-      if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
+      if (e.type === 'fire') { shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4); heroAct = { pose: 'gun', at: time, life: .45, x: e.toX ?? e.x, y: e.toY ?? e.y }; }
+      if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
+      if (e.type === 'net' || e.type === 'harpoon') heroAct = { pose: e.type, at: time, life: e.type === 'net' ? .9 : .7, x: e.x, y: e.y };
       if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);
     }
@@ -2686,6 +2757,8 @@
       dressBoat(state);
       {
         const crew = skiff.crew, wear = state.look || {};
+        if (crew.hero) heroFrame(state, crew, wear, b, cos, sin, speed, dt);
+        else {
         crew.dress?.(state);
         if (wornGold) crew.hat.material.color.set('#f0c040');
         // The rod shows its rank: reed, bound, banded, storm-dark, pale as bone.
@@ -2724,6 +2797,7 @@
         crew.figure.scale.y = 1 + (lift > 0 ? .22 : 0);
         const high = lift > 0 && (!cheer || cheer.big);
         crew.arms.forEach((arm, i) => { arm.rotation.z = high ? -1.2 : lift > 0 ? -.1 : 1.15; arm.position.y = high ? 17 : lift > 0 ? 15 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
+        }
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
@@ -2783,11 +2857,13 @@
       rowPhase += dt * (3.4 + speed * .016) * Math.min(1, rowPower * 3);
       const crew = skiff.crew;
       const sweep = Math.sin(rowPhase) * .55 * rowPower;
+      if (!crew.hero) {
       crew.scull.rotation.set(Math.cos(rowPhase) * .5 * rowPower, sweep, 0);
       crew.figure.rotation.set(0, sweep * .35, -.08 - rowPower * .10 + Math.cos(rowPhase) * .05 * rowPower);
+      }
       crew.lantern.rotation.set(-(rollNow + lean) * 1.6 + Math.sin(time * 1.7) * .08, 0, -(pitchNow + squat) * 1.6 + Math.sin(time * 1.3) * .06);
       crew.birdHead.rotation.y = Math.sin(time * .6) * .9 + Math.sin(time * 2.3) * .15;
-      {
+      if (!crew.hero) {
         // The scarf streams behind on the wind of the boat's own way, and hangs when it stops.
         const at = crew.scarf.geometry.attributes.position;
         const way = clamp(speed / 120, 0, 1);
@@ -2804,7 +2880,8 @@
       }
       if (rowPower > .2 && Math.floor(rowPhase / Math.PI) > Math.floor(before / Math.PI)) {
         const lx = -62, lz = Math.sin(rowPhase) > 0 ? 10 : -10;
-        ripple(b.x + cos * lx - sin * lz, b.y + sin * lx + cos * lz, 22, 1.4, .7);
+        if (crew.hero && !heroSwim) { crew.hero.bladeTip.getWorldPosition(handAt); ripple(handAt.x, handAt.z, 20, 1.3, .75); }
+        else ripple(b.x + cos * lx - sin * lz, b.y + sin * lx + cos * lz, 22, 1.4, .7);
       }
       layWake(b, cos, sin, moving ? speed : 0, dt);
       // A current shows itself: streaks of foam slide past on it.
@@ -2872,8 +2949,10 @@
       fishingStrand.visible = float.visible = rod.visible = false;
       if (castFlight && castFlight.line !== line) castFlight = null;
       if (line) {
-        rod.visible = true;
-        const tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
+        const hero = skiff.crew.hero;
+        rod.visible = !hero;
+        let tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
+        if (hero) { hero.rodTip.getWorldPosition(handAt); tipX = handAt.x; tipY = handAt.y; tipZ = handAt.z; }
         const flight = castFlight ? clamp((time - castFlight.at) / castFlight.duration, 0, 1) : 1;
         if (castFlight && flight >= 1) { ripple(line.x, line.y, 30, 1.3, .95); ripple(line.x, line.y, 16, .9, .9); castFlight = null; }
         const biting = line.phase === 'bite', towing = line.phase === 'towing';
