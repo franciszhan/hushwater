@@ -23,7 +23,7 @@
   // [id, icon, name]
   const bookTabs = [["bag", "bag", "Bag"], ["pals", "heart", "Companion"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
   const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
-    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["brew", "urn", "Galley"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
   // A companion's skill names its icon (`HushWorld.companionSkill(id).icon`); anything unknown gets the heart.
   const skillIcon = { hull: "hull", dig: "winch", rod: "rod", luck: "clover", sail: "sail", eye: "eye", gun: "cannon", shield: "shield", xp: "up", pearl: "pearl" };
   // The trophy forge: four ladders of six rungs, one for each big piece the Lamplighter wears or carries. Each slot has
@@ -1251,6 +1251,18 @@
           button(selected ? "On the hook" : "Use", "selectBait", id, { disabled: selected || (!bare && !s.bait[id]) }) +
           (docked && !bare ? button("Buy", "buyBait", id, { primary: true, disabled: s.credits < item.price }) : ''), item.description, "hud-art-icon");
       }
+      if (kind === "item") {
+        const it = itemList().find((entry) => entry.id === id);
+        if (!it) return "";
+        const count = s.items?.[id] || 0, locked = s.level < (it.level || 1), full = count >= (it.max || 1);
+        const short = Object.entries(it.recipe || {}).some(([m, n]) => have(s, m) < n);
+        const quick = Array.isArray(s.quick) ? s.quick : [], at = quick.indexOf(id), free = quick.indexOf(null);
+        return card(itemArt(it), "", "×" + count + " / " + it.max, it.name,
+          it.recipe ? '<div class="hud-chips">' + (locked ? lv(it.level, true) : '') + Object.entries(it.recipe).map(([m, n]) => chip(m, n, { short: have(s, m) < n, have: have(s, m) })).join("") + '</div>' : "",
+          (docked && it.recipe ? button(full ? "Full" : "Brew", "brew", id, { primary: true, disabled: locked || full || short }) : "") +
+          (at >= 0 ? button("On the wheel", "quick", at + "=", {}) : free >= 0 ? button("Add to wheel", "quick", free + "=" + id) : ""),
+          (it.text || "") + " Q opens the item wheel at sea.", "hud-art-icon");
+      }
       if (kind === "pal" && id) {
         const item = species[id];
         if (!item) return "";
@@ -1465,6 +1477,16 @@
             '<button type="button" class="hud-swatch" data-hud-action="setLook" data-hud-id="' + attr(part + "=" + colour) + '" aria-pressed="' + (String(look[part]).toLowerCase() === String(colour).toLowerCase()) +
             '" style="--tone:' + attr(colour) + '" aria-label="' + attr(part + " " + colour) + '"></button>').join("") + '</div>').join("") + '</div>';
       },
+      // The galley: what can be brewed from the hold, one tile each, with how many are aboard.
+      brew(w, add) {
+        const s = w.state;
+        return '<div class="hud-grid">' + itemList().filter((it) => it.recipe).map((it) => {
+          const count = s.items?.[it.id] || 0, locked = s.level < (it.level || 1);
+          const can = !locked && count < (it.max || 1) && Object.entries(it.recipe).every(([m, n]) => have(s, m) >= n);
+          return add("item:" + it.id, itemArt(it), { state: locked ? "locked" : can ? "next" : count ? "owned" : "later", title: it.name,
+            badge: locked ? "Lv " + it.level : count + " / " + it.max, mark: locked ? icons("lock") : "", cls: "hud-tile-item" });
+        }).join("") + '</div>';
+      },
       trade(w, add) {
         const s = w.state;
         return section("coin", "Sell", sellTiles(s, add)) + section("hook", "Bait", baitTiles(s, add));
@@ -1479,7 +1501,7 @@
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.items, s.quick]);
     }
 
     function renderYard(keepScroll = true) {

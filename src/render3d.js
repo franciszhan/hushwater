@@ -2048,11 +2048,13 @@
     let look = (() => { try { const want = new URLSearchParams(globalThis.location?.search || '').get('look'); return want === 'old' || want === 'glade' ? want : 'fine'; } catch (error) { return 'fine'; } })();
     const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
     const softA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), softB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
-    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+    let rushNow = 0, rushAt = 0;
+    const rushA = new T.Vector3(), rushB = new T.Vector3();
+    const paintUniforms = { uRush: { value: new T.Vector2() }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
         uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -2060,6 +2062,17 @@
         void main() {
           vec2 canvasAt = vUv*vec2(uAspect,1.);
           ${filter}
+          // Speed: past a certain pace the sea streaks by along the way the boat is going, as in a panned photograph of riders;
+          // the boat, in the middle of the frame, stays sharp.
+          { float rush = length(uRush);
+            if(rush > .0008) {
+              float edge = smoothstep(.06,.46,length((vUv-vec2(.5,.52))*vec2(1.,1.25)));
+              float jit = hash21(gl_FragCoord.xy + uTime*61.);
+              vec3 acc = vec3(0.);
+              for(int k = 0; k < 9; k++) acc += texture2D(tScene, vUv + uRush*edge*((float(k)+jit)/9.-.5)).rgb;
+              color = mix(color, acc/9., min(1., rush*34.)*mix(.25,1.,edge));
+            }
+          }
           // Pull every colour a little toward the water's own hue, so the frame reads as shades of one colour.
           float value = dot(color,vec3(.25,.60,.15));
           float warm = smoothstep(.0,.10,color.r-max(color.g,color.b)*.9);
@@ -2072,7 +2085,12 @@
           color *= 1. - grain*.015 + hash21(floor(gl_FragCoord.xy/1.5))*.03*grain;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.60,.84),uDread*.40)*(1.-uDread*.17);
+          // A fight is graded like a battle painting: sea and sky go to dark slate, and what is red, gold or burning keeps all its colour.
+          { float lumD = dot(color,vec3(.25,.60,.15)), top = max(color.r,max(color.g,color.b)), low = min(color.r,min(color.g,color.b));
+            float keep = clamp(smoothstep(.02,.14,color.r-color.b)*smoothstep(-.12,.02,color.r-color.g)*smoothstep(.14,.40,top-low)*1.3, 0., 1.);
+            vec3 slate = vec3(lumD)*vec3(.60,.64,.82)*mix(.62,1.,smoothstep(0.,.6,lumD));
+            color = mix(color, mix(slate, color*vec3(1.16,1.04,.96), keep), uDread*.62);
+          }
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           // Cloud shadow drifts over the sea: big soft shapes that give the water scale, with sun between them.
           {
@@ -3027,6 +3045,15 @@
         dread = state.dread ?? 0;
         shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
+        {
+          // Motion blur by pace: a dash, a fast hull or being dragged streaks the sea along the boat's way.
+          const pace = Math.hypot(b.vx, b.vy), want = clamp((pace - 128) / 150, 0, 1), step = clamp(time - rushAt, 0, .1);
+          rushAt = time;
+          rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 9 : 3.5));
+          rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
+          const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
+          if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
+        }
         paintUniforms.uBloom.value = .55 + dread * .5;   // a fight glows: what burns on a boss carries further
         // One day lasts nine minutes; a quarter of it is night.
         const hour = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;

@@ -24932,11 +24932,13 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     let look = (() => { try { const want = new URLSearchParams(globalThis.location?.search || '').get('look'); return want === 'old' || want === 'glade' ? want : 'fine'; } catch (error) { return 'fine'; } })();
     const bloomA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), bloomB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
     const softA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), softB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
-    const paintUniforms = { tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+    let rushNow = 0, rushAt = 0;
+    const rushA = new T.Vector3(), rushB = new T.Vector3();
+    const paintUniforms = { uRush: { value: new T.Vector2() }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
         uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -24944,6 +24946,17 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         void main() {
           vec2 canvasAt = vUv*vec2(uAspect,1.);
           ${filter}
+          // Speed: past a certain pace the sea streaks by along the way the boat is going, as in a panned photograph of riders;
+          // the boat, in the middle of the frame, stays sharp.
+          { float rush = length(uRush);
+            if(rush > .0008) {
+              float edge = smoothstep(.06,.46,length((vUv-vec2(.5,.52))*vec2(1.,1.25)));
+              float jit = hash21(gl_FragCoord.xy + uTime*61.);
+              vec3 acc = vec3(0.);
+              for(int k = 0; k < 9; k++) acc += texture2D(tScene, vUv + uRush*edge*((float(k)+jit)/9.-.5)).rgb;
+              color = mix(color, acc/9., min(1., rush*34.)*mix(.25,1.,edge));
+            }
+          }
           // Pull every colour a little toward the water's own hue, so the frame reads as shades of one colour.
           float value = dot(color,vec3(.25,.60,.15));
           float warm = smoothstep(.0,.10,color.r-max(color.g,color.b)*.9);
@@ -24956,7 +24969,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           color *= 1. - grain*.015 + hash21(floor(gl_FragCoord.xy/1.5))*.03*grain;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.60,.84),uDread*.40)*(1.-uDread*.17);
+          // A fight is graded like a battle painting: sea and sky go to dark slate, and what is red, gold or burning keeps all its colour.
+          { float lumD = dot(color,vec3(.25,.60,.15)), top = max(color.r,max(color.g,color.b)), low = min(color.r,min(color.g,color.b));
+            float keep = clamp(smoothstep(.02,.14,color.r-color.b)*smoothstep(-.12,.02,color.r-color.g)*smoothstep(.14,.40,top-low)*1.3, 0., 1.);
+            vec3 slate = vec3(lumD)*vec3(.60,.64,.82)*mix(.62,1.,smoothstep(0.,.6,lumD));
+            color = mix(color, mix(slate, color*vec3(1.16,1.04,.96), keep), uDread*.62);
+          }
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           // Cloud shadow drifts over the sea: big soft shapes that give the water scale, with sun between them.
           {
@@ -25911,6 +25929,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         dread = state.dread ?? 0;
         shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
+        {
+          // Motion blur by pace: a dash, a fast hull or being dragged streaks the sea along the boat's way.
+          const pace = Math.hypot(b.vx, b.vy), want = clamp((pace - 128) / 150, 0, 1), step = clamp(time - rushAt, 0, .1);
+          rushAt = time;
+          rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 9 : 3.5));
+          rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
+          const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
+          if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
+        }
         paintUniforms.uBloom.value = .55 + dread * .5;   // a fight glows: what burns on a boss carries further
         // One day lasts nine minutes; a quarter of it is night.
         const hour = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;
@@ -26627,7 +26654,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // [id, icon, name]
   const bookTabs = [["bag", "bag", "Bag"], ["pals", "heart", "Companion"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
   const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
-    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
+    ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["brew", "urn", "Galley"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
   // A companion's skill names its icon (`HushWorld.companionSkill(id).icon`); anything unknown gets the heart.
   const skillIcon = { hull: "hull", dig: "winch", rod: "rod", luck: "clover", sail: "sail", eye: "eye", gun: "cannon", shield: "shield", xp: "up", pearl: "pearl" };
   // The trophy forge: four ladders of six rungs, one for each big piece the Lamplighter wears or carries. Each slot has
@@ -27855,6 +27882,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           button(selected ? "On the hook" : "Use", "selectBait", id, { disabled: selected || (!bare && !s.bait[id]) }) +
           (docked && !bare ? button("Buy", "buyBait", id, { primary: true, disabled: s.credits < item.price }) : ''), item.description, "hud-art-icon");
       }
+      if (kind === "item") {
+        const it = itemList().find((entry) => entry.id === id);
+        if (!it) return "";
+        const count = s.items?.[id] || 0, locked = s.level < (it.level || 1), full = count >= (it.max || 1);
+        const short = Object.entries(it.recipe || {}).some(([m, n]) => have(s, m) < n);
+        const quick = Array.isArray(s.quick) ? s.quick : [], at = quick.indexOf(id), free = quick.indexOf(null);
+        return card(itemArt(it), "", "×" + count + " / " + it.max, it.name,
+          it.recipe ? '<div class="hud-chips">' + (locked ? lv(it.level, true) : '') + Object.entries(it.recipe).map(([m, n]) => chip(m, n, { short: have(s, m) < n, have: have(s, m) })).join("") + '</div>' : "",
+          (docked && it.recipe ? button(full ? "Full" : "Brew", "brew", id, { primary: true, disabled: locked || full || short }) : "") +
+          (at >= 0 ? button("On the wheel", "quick", at + "=", {}) : free >= 0 ? button("Add to wheel", "quick", free + "=" + id) : ""),
+          (it.text || "") + " Q opens the item wheel at sea.", "hud-art-icon");
+      }
       if (kind === "pal" && id) {
         const item = species[id];
         if (!item) return "";
@@ -28069,6 +28108,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             '<button type="button" class="hud-swatch" data-hud-action="setLook" data-hud-id="' + attr(part + "=" + colour) + '" aria-pressed="' + (String(look[part]).toLowerCase() === String(colour).toLowerCase()) +
             '" style="--tone:' + attr(colour) + '" aria-label="' + attr(part + " " + colour) + '"></button>').join("") + '</div>').join("") + '</div>';
       },
+      // The galley: what can be brewed from the hold, one tile each, with how many are aboard.
+      brew(w, add) {
+        const s = w.state;
+        return '<div class="hud-grid">' + itemList().filter((it) => it.recipe).map((it) => {
+          const count = s.items?.[it.id] || 0, locked = s.level < (it.level || 1);
+          const can = !locked && count < (it.max || 1) && Object.entries(it.recipe).every(([m, n]) => have(s, m) >= n);
+          return add("item:" + it.id, itemArt(it), { state: locked ? "locked" : can ? "next" : count ? "owned" : "later", title: it.name,
+            badge: locked ? "Lv " + it.level : count + " / " + it.max, mark: locked ? icons("lock") : "", cls: "hud-tile-item" });
+        }).join("") + '</div>';
+      },
       trade(w, add) {
         const s = w.state;
         return section("coin", "Sell", sellTiles(s, add)) + section("hook", "Bait", baitTiles(s, add));
@@ -28083,7 +28132,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.items, s.quick]);
     }
 
     function renderYard(keepScroll = true) {
@@ -28691,6 +28740,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
   function mount() {
     if (root || typeof document === 'undefined') return;
+    // Brush and ink: headings are roughened like a loaded brush on dry paper (edges wander, dry streaks open in the stroke).
+    const ink = document.createElement('div');
+    ink.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    ink.innerHTML = '<svg width="0" height="0" aria-hidden="true"><defs>' +
+      '<filter id="hush-ink" x="-10%" y="-25%" width="125%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".03 .11" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency=".010 .5" numOctaves="2" seed="3" result="s"/><feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -10 6.5" result="streak"/><feComposite in="d" in2="streak" operator="in"/></filter>' +
+      '<filter id="hush-rough" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".06 .16" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>' +
+      '</defs></svg>';
+    document.body.appendChild(ink);
     const style = document.createElement('style');
     style.textContent = `
       #stage{position:fixed;inset:0;z-index:7;pointer-events:none;font-family:Georgia,'Times New Roman',serif}
@@ -28699,10 +28757,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       #stage.on .bar{transform:none}
       #stage-card{position:absolute;left:9vw;bottom:27vh;opacity:0;transform:translateX(-24px);transition:opacity .7s,transform .9s cubic-bezier(.2,.7,.2,1)}
       #stage.on #stage-card{opacity:1;transform:none;transition-delay:.35s}
-      #stage-title{position:relative;font-size:clamp(34px,5.4vw,76px);letter-spacing:.06em;color:#fbf5e4;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 34px rgba(0,0,0,.6);padding:0 .35em .08em .1em}
+      #stage-title{position:relative;font-size:clamp(40px,6.6vw,96px);font-weight:900;letter-spacing:.02em;line-height:.95;color:#fdf8ea;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 40px rgba(0,0,0,.55);padding:0 .35em .08em .1em;filter:url(#hush-ink)}
+      #stage-title::after{content:'';position:absolute;right:-.5em;top:-.35em;width:1.5em;height:1.3em;z-index:-1;background:radial-gradient(circle at 22% 68%,#c8241a 0 .11em,transparent .12em),radial-gradient(circle at 54% 30%,#c8241a 0 .06em,transparent .07em),radial-gradient(circle at 76% 58%,#c8241a 0 .15em,transparent .16em),radial-gradient(circle at 90% 16%,#c8241a 0 .04em,transparent .05em),radial-gradient(circle at 38% 12%,#c8241a 0 .035em,transparent .045em)}
+      #stage.place #stage-title::after{opacity:.0}
       #stage-title::before{content:'';position:absolute;left:-.3em;right:-.2em;bottom:.02em;height:.42em;z-index:-1;
         background:linear-gradient(90deg,rgba(200,36,26,0),rgba(200,36,26,.92) 8%,rgba(200,36,26,.85) 70%,rgba(200,36,26,0));
-        clip-path:polygon(0 38%,6% 12%,22% 24%,41% 6%,63% 20%,82% 4%,100% 30%,97% 78%,80% 94%,58% 82%,37% 100%,17% 84%,3% 92%);transform:skewX(-8deg)}
+        clip-path:polygon(0 38%,6% 12%,22% 24%,41% 6%,63% 20%,82% 4%,100% 30%,97% 78%,80% 94%,58% 82%,37% 100%,17% 84%,3% 92%);transform:skewX(-8deg) scaleY(1.9);transform-origin:50% 80%}
       #stage.place #stage-title::before{background:linear-gradient(90deg,rgba(240,228,190,0),rgba(240,228,190,.5) 10%,rgba(240,228,190,.4) 70%,rgba(240,228,190,0))}
       #stage-sub{margin-top:.5em;font-size:clamp(13px,1.3vw,18px);letter-spacing:.34em;text-transform:uppercase;color:rgba(251,245,228,.82);text-shadow:0 2px 8px #000}
       #stage-seal{position:absolute;left:-3.2em;top:.1em;width:2.5em;height:2.5em;display:grid;place-items:center;background:#c8241a;color:#fff3e0;font-size:clamp(13px,1.4vw,20px);
@@ -28740,7 +28800,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       #hud-rise svg{position:absolute;left:50%;top:50%;width:560px;height:150px;transform:translate(-50%,-50%);z-index:-1;overflow:visible}
       #hud-rise.on svg path{animation:risewipe .55s cubic-bezier(.2,.7,.2,1) both}
       #hud-rise .k{font-size:13px;letter-spacing:.62em;text-indent:.62em;text-transform:uppercase;opacity:.9}
-      #hud-rise .n{font-size:86px;line-height:.95;font-weight:700;text-shadow:0 3px 0 rgba(40,8,4,.55),0 0 28px rgba(255,220,150,.35)}
+      #hud-rise .n{filter:url(#hush-ink);font-size:86px;line-height:.95;font-weight:700;text-shadow:0 3px 0 rgba(40,8,4,.55),0 0 28px rgba(255,220,150,.35)}
       #hud-rise .w{margin-top:6px;font-size:15px;letter-spacing:.08em;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
       #hud-rise .w span{padding:3px 12px;border-radius:14px;background:rgba(12,24,28,.55);border:1px solid rgba(244,220,150,.45)}
       #hud-rise.on .n{animation:risepop .7s cubic-bezier(.2,1.5,.4,1) .12s both}
@@ -28979,7 +29039,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       #hud-crew.on{opacity:1;transform:translate(-50%,0)}
       #hud-crew img{width:60px;height:40px;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
       #hud-crew i{width:60px;height:40px;border-radius:3px;display:block}
-      #hud-crew b{display:block;font:700 17px/1.15 Georgia,serif;letter-spacing:.01em}
+      #hud-crew b{display:block;font:700 17px/1.15 Georgia,serif;letter-spacing:.01em;filter:url(#hush-rough)}
+      #hud-yard-title,#hud-yard-heading,#hud-dialog-title,#hush-hud .hud-card h3{filter:url(#hush-rough)}
       #hud-crew span{display:block;font:12px/1.3 system-ui,sans-serif;opacity:.8}
       #hud-buffs{position:fixed;left:24px;top:104px;z-index:5;display:flex;gap:6px;pointer-events:none}
       #hud-buffs i{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f4d470 calc(var(--left)*360deg),rgba(10,22,26,.55) 0);box-shadow:0 2px 8px rgba(0,0,0,.35)}
