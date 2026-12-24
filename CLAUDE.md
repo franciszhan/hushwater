@@ -137,6 +137,33 @@ git push -u origin 3d-rebuild
   and hold E to winch it up for crowns, materials, sometimes glimmer or one of 14 curios (`state.curios`).
 - HUD: hull and level bars are one block at the top left (`#hud-vitals`).
 
+- Free sailing: no gear gates, no push-back current, no conveyor in the Ravel Current. `state.blocked` is always null and
+  `state.drift` zero. Only hull, damage and weapons limit where the boat can go.
+- Bosses are smaller (270 to 330), rarer (three trench blocks in ten, past 2200) and staged (`maintainBoss`): near a
+  sleeper `state.dread` rises; linger inside 300 and it starts to `stalk` (`state.boss.stage`, `escape` runs 1 to 0 over
+  8 seconds; sail past 440 and it lets go); then `fight`. A hook still wakes it at once. Bosses and big pirates have a `level`.
+- `state.dread` (0..1) drives the look and the sound: `uStorm` (bigger, darker swell; the boat rides it), the paint
+  filter's `uDread`, and `music.set({ danger, fight, speed, sinking })` (drone, heartbeat, war drums, hull and water noise).
+- Creatures are up less (`showing` .14 rare, .42 small, .24 others) and the renderer fades a body out by `shown`
+  (`model.fade`, a screen-door discard), so what is down is not seen even in clear shallows.
+- The rod is not bought: `syncRod` sets its rank from the level (`rod` event). Turtles and anything of size 140 or more
+  are `heavy`: the rod refuses them, the harpoon takes them (`world.harpoon`, tool `harpoon`, from level 5).
+- On a `catch` event the renderer stands the Lamplighter up holding the animal over his head (`cheer`).
+- Trading junk (`merchant`, `vessel: true`): roams open water, heaves to when the boat is near, counts as a port.
+  `state.dockAt` says where the boat could dock (`home`, `island`, `ship`). `renderer.yard(on)` is the close orbiting view.
+- `state.look` (hat, scarf, coat colours from `HushWorld.looks`, `interact('setLook', 'scarf=#hex')`).
+- Tasks: `state.quests` holds three at a time (`catch`, `net`, `sink`, `raise`); the world pays and replaces them (`quest` event).
+- The Drowned City (`metropolis` landmark): one fixed far along the trench line, a very few others past 4200. The renderer
+  digs a 310-deep basin under it (`rebuildBed`), so tower roofs sit just under the keel. Four Rust Wardens (`machine`,
+  cannot be caught, `plans.robot`) walk it and The Custodian (boss, level 45) sleeps at its centre.
+
+- Interface: at sea only the vitals block, two corner buttons, the tool badge and short prompts. Tab/I opens the field
+  book (Bag, Journal, Tasks, Curios, Options; picture tiles). E at a port docks into the yard (`#hud-yard`, `hud.dock`,
+  `hud.isDocked`): Shipwright, Gunsmith, Rod & tackle, Sail & keel, Decorations, Lamplighter, Trade, Repair. All buying
+  and building happens there. Scroll cycles rod, net, harpoon, gun.
+- Not checked: the sounds by ear, the harpoon and auto-rod cards in a real game, a trading junk's yard, tasks completing.
+  The Custodian still fights with the Knotmother's tentacle arms. Reef scenery and forts can appear inside the city.
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).

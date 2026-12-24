@@ -23,7 +23,7 @@
   const zonePixels = new Uint8Array(ZN * ZN * 4);
   const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
   zoneTexture.magFilter = zoneTexture.minFilter = T.LinearFilter;
-  const shared = { uTime: { value: 0 }, uBoat: { value: new T.Vector3() },
+  const shared = { uStorm: { value: 0 }, uTime: { value: 0 }, uBoat: { value: new T.Vector3() },
     uZones: { value: zoneTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
 
   const noiseGLSL = `
@@ -384,6 +384,8 @@
       group.add(figure);
       crew.figure = figure;
       crew.hat = hat;
+      crew.coat = coat;
+      crew.arms = figure.children.filter(part => part.geometry.type === 'CapsuleGeometry');
       const scarf = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 9), red);
       scarf.frustumCulled = false;
       scarf.castShadow = true;
@@ -463,17 +465,19 @@
       depthWrite: false,
       uniforms: {
         uTime: shared.uTime,
+        uStorm: shared.uStorm,
         uSun: { value: SUN },
         uRings: { value: Array.from({ length: 24 }, () => new T.Vector4()) },
       },
       vertexShader: `varying vec3 vWp;
         void main() { vec4 w = modelMatrix * vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform vec4 uRings[24];
+      fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun; uniform vec4 uRings[24];
         varying vec3 vWp;
         ${noiseGLSL}
         float swell(vec2 p) {
           return vnoise(p*.030+vec2(uTime*.30,uTime*.17))*.62 + vnoise(p*.083-vec2(uTime*.42,-uTime*.26))*.30
-            + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22;
+            + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22
+            + uStorm*(sin(dot(p,vec2(.021,-.013))-uTime*1.7)*.75 + vnoise(p*.05+vec2(-uTime*.9,uTime*.6))*.9);
         }
         // One touch of a loaded brush per cell: a small soft-ended oval that swells, holds and is gone.
         float touches(vec2 p, vec2 size, float density, float salt) {
@@ -513,8 +517,10 @@
           vec3 sky = mix(vec3(.10,.46,.56),vec3(.55,.84,.90),fresnel);
           float trough = smoothstep(.15,-.25,dot(N.xz,uSun.xz)*3.);
           vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(.42,.80,.78),contour*.6);
-          color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white);
-          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16),0.,.5),white*.90);
+          // Under threat the surface goes to slate and bruise, and the troughs go black.
+          color = mix(color,mix(vec3(.05,.07,.13),vec3(.30,.26,.40),fresnel)*(1.-trough*.6),uStorm*.82);
+          color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white*(1.-uStorm*.55));
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
           gl_FragColor = vec4(color,alpha);
           #include <colorspace_fragment>
         }`,
@@ -801,14 +807,18 @@
       }
     }
 
+    const cityKey = state => (state.landmarks || []).filter(m => m.kind === 'metropolis').map(m => m.id).join();
     function rebuildBed(world, state, cx, cz) {
+      const cities = (state.landmarks || []).filter(m => m.kind === 'metropolis');
       bedX = cx; bedZ = cz; bedWorld = world;
-      bedIslands = state.islands.map(i => i.id).join();
+      bedIslands = state.islands.map(i => i.id).join() + cityKey(state);
       chartWaters(world, cx, cz);
       const at = bedGeometry.attributes.position;
       for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
         const x = cx - HALF + i * STEP, z = cz - HALF + j * STEP;
         let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
+        // The old city stands in a basin: its streets are a long way down.
+        for (const city of cities) depth = Math.max(depth, 310 * clamp((1050 - Math.hypot(x - city.x, z - city.y)) / 330, 0, 1));
         for (const island of state.islands) {
           const edge = Math.hypot(x - island.x, z - island.y) - island.size * .40;
           depth = Math.min(depth, Math.max(-6, 5 + edge * .42));
@@ -1078,7 +1088,7 @@
       launcher.position.y = look.mount ? seat + 4 : 12.5;
       crew.lamp.material.color.set(worn('bluelamp') ? '#7ae8ff' : '#ffd768');
       crew.lamp.material.emissive.set(worn('bluelamp') ? '#1a9ad8' : '#e09a18');
-      crew.hat.material.color.set(worn('goldhat') ? '#f0c040' : '#efe4c6');
+      wornGold = worn('goldhat');
       const timberTint = matte('#6a4a30'), red = matte('#d83a2a'), white = matte('#f6f2e8'), bone = matte('#f4f0dc'), gold = matte('#f0c040', '#6a4a08');
       for (let i = 0; i < (look.sails || 0); i++) {
         const n = look.sails, x = (n === 1 ? 2 : -16 + i * 34 / (n - 1)) * L, tall = 44 + (n > 2 && i === 1 ? 12 : 0) + L * 4;
@@ -1333,7 +1343,8 @@
           color *= .985 + hash21(floor(gl_FragCoord.xy/1.5))*.03;
           // The edges of the frame fall away into the dark: you only ever see the water around you.
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
-          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.62,.74,.80),uDread*.45)*(1.-uDread*.22);
+          color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
+          color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           gl_FragColor = vec4(color,1.);
           #include <colorspace_fragment>
@@ -1346,13 +1357,16 @@
     paintScene.add(paintQuad);
     const hueNow = new T.Vector3(.1, .5, .55), hueGoal = new T.Vector3();
 
+    let wornGold = false;
+    let yardOn = false, yardView = 0, cheer = null;
     let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
     let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
     const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
-      + smooth(x * .030 + time * .30, z * .030 + time * .17) * .62 + smooth(x * .083 - time * .42, z * .083 + time * .26) * .30;
+      + smooth(x * .030 + time * .30, z * .030 + time * .17) * .62 + smooth(x * .083 - time * .42, z * .083 + time * .26) * .30
+      + shared.uStorm.value * (Math.sin(x * .021 - z * .013 - time * 1.7) * .75 + smooth(x * .05 - time * .9, z * .05 + time * .6) * .9);
     // Flecks of foam carried on a current.
     const STREAKS = 170;
     const streaks = Array.from({ length: STREAKS }, () => ({ life: 0, age: 0 }));
@@ -1526,6 +1540,13 @@
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') shake = 7;
+      if (e.type === 'catch' && e.species) {
+        // He stands, lifts it over his head and shows it to the sky.
+        if (cheer?.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); }
+        const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny });
+        cheer = { at: time, model, size: speciesInfo()[e.species]?.size || 40 };
+        if (model) skiff.group.add(model.group);
+      }
       // The gun kicks, and a hit is felt.
       if (e.type === 'fire') shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4);
       if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
@@ -1553,6 +1574,8 @@
       else if (habit === 'jelly') { hidden = Math.min(floor - 4, 44); shallow = 4; }
       if (size > 300) { hidden = 100 + size * .05; shallow = 15 + size * .02; }
       if (speciesInfo()[entity.species]?.boss) { hidden = 205; shallow = 30; }
+      // The old machines stand upright: up close their heads come to just under the surface.
+      if (speciesInfo()[entity.species]?.machine) { hidden = 60 + size * .42; shallow = 22 + size * .33; }
       hidden = Math.max(shallow + 4, hidden);
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }
@@ -1576,16 +1599,20 @@
       anchorZ += (tz - anchorZ) * follow;
       shake *= Math.exp(-8 * dt);
       const jx = Math.sin(time * 58) * shake, jz = Math.cos(time * 45) * shake * .8;
-      const reach = 520, pitch = .93;
-      camera.position.set(anchorX + jx, Math.sin(pitch) * reach, anchorZ + Math.cos(pitch) * reach + jz);
-      camera.lookAt(anchorX + jx, 0, anchorZ + jz);
+      yardView += ((yardOn ? 1 : 0) - yardView) * (1 - Math.exp(-2.6 * Math.max(dt, .016)));
+      const yv = yardView * yardView * (3 - 2 * yardView), around = yv * (time * .09 + .6);
+      const reach = 520 - yv * 290, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
+      // In the yard the panel fills the right of the screen, so the boat is held left of centre.
+      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv;
+      camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
+      camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       view.x = anchorX; view.y = anchorZ;
       sun.target.position.set(anchorX, 0, anchorZ - 60);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 900);
       sea.position.set(anchorX, 0, anchorZ);
       skirt.position.x = anchorX; skirt.position.z = anchorZ;
 
-      const islandKey = state.islands.map(i => i.id).join();
+      const islandKey = state.islands.map(i => i.id).join() + cityKey(state);
       const snapX = Math.round(anchorX / 160) * 160, snapZ = Math.round((anchorZ - 120) / 160) * 160;
       if (world !== bedWorld || islandKey !== bedIslands || Math.abs(snapX - bedX) > 200 || Math.abs(snapZ - bedZ) > 200) {
         rebuildBed(world, state, snapX, snapZ);
@@ -1619,6 +1646,35 @@
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       dressBoat(state);
+      {
+        const crew = skiff.crew, wear = state.look || {};
+        crew.hat.material.color.set(wornGold ? '#f0c040' : wear.hat || '#efe4c6');
+        crew.scarf.material.color.set(wear.scarf || '#e2452c');
+        crew.coat.color.set(wear.coat || '#2a3470');
+        // The rod shows its rank: reed, bound, banded, storm-dark, pale as bone.
+        rod.material.color.set(['#7a5632', '#9a6a3a', '#c8923a', '#3a4a6a', '#e8e2d0'][clamp((state.gear.rod || 1) - 1, 0, 4)]);
+        rod.scale.set(1 + (state.gear.rod || 1) * .12, 1 + (state.gear.rod || 1) * .06, 1 + (state.gear.rod || 1) * .12);
+        const home = crew.figure.userData.homeY ??= crew.figure.position.y;
+        let lift = 0;
+        if (cheer) {
+          const t = time - cheer.at;
+          if (t > 2.6) { if (cheer.model) { skiff.group.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
+          else {
+            const up = clamp(t / .25, 0, 1) * clamp((2.6 - t) / .3, 0, 1);
+            lift = up * (5 + Math.abs(Math.sin(t * 9)) * 2.2 * clamp(1.6 - t, 0, 1));
+            if (cheer.model) {
+              const long = clamp(cheer.size * .4, 20, 44);
+              cheer.model.group.scale.setScalar(long * up);
+              cheer.model.group.position.set(crew.figure.position.x, home + lift + 40 + Math.sin(t * 5) * 1.2, 0);
+              cheer.model.group.rotation.set(Math.sin(t * 7) * .25, t * 1.4, .5);
+              cheer.model.update(dt, { pace: 90, turn: Math.sin(t * 12) * 3, size: 30, time, hooked: true });
+            }
+          }
+        }
+        crew.figure.position.y = home + lift;
+        crew.figure.scale.y = 1 + (lift > 0 ? .22 : 0);
+        crew.arms.forEach((arm, i) => { arm.rotation.z = lift > 0 ? -1.2 : 1.15; arm.position.y = lift > 0 ? 17 : 12.6; arm.position.x = lift > 0 ? 0 : -4.2; });
+      }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
       if (mountSwim) { const riding = globalThis.HushBoats?.byId[state.boatId]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
@@ -1653,13 +1709,8 @@
         if (time > wakeAt) { wakeAt = time + .35; ripple(b.x, b.y, 40 + t * 40, 1.6, .9); }
       }
       {
-        let goal = state.sinking ? .7 : 0;
-        for (const e of state.creatures) {
-          if (e.visible === false || !speciesInfo()[e.species]?.boss) continue;
-          const range = Math.hypot(e.x - b.x, e.y - b.y);
-          goal = Math.max(goal, e.asleep ? .5 * clamp(1 - range / 420, 0, 1) : clamp(1.3 - range / 700, 0, 1));
-        }
-        dread += (goal - dread) * (1 - Math.exp(-dt * .9));
+        dread = state.dread ?? 0;
+        shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
       }
       extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ, world);
@@ -1795,15 +1846,22 @@
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
         if (e.species === 'fort') continue;
-        if (speciesInfo()[e.species]?.hostile) {
+        if (speciesInfo()[e.species]?.hostile || speciesInfo()[e.species]?.vessel) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft) {
             const grand = e.species === 'flagship', captain = e.species === 'corsair';
-            craft = buildBoat(parts, { hull: grand ? '#25201f' : '#4a4038', deck: '#6b5a48', trim: grand || captain ? '#8f2a22' : '#2c2c30', crew: false }).group;
-            const cloth = new T.MeshLambertMaterial({ color: grand ? '#17191d' : captain ? '#8f2a22' : '#3e454d', side: T.DoubleSide });
+            const junk = e.species === 'merchant';
+            craft = buildBoat(parts, junk ? { hull: '#8a4a2a', deck: '#d9b070', trim: '#e0a030', crew: false }
+              : { hull: grand ? '#25201f' : '#4a4038', deck: '#6b5a48', trim: grand || captain ? '#8f2a22' : '#2c2c30', crew: false }).group;
+            const cloth = new T.MeshLambertMaterial({ color: junk ? '#e8c27a' : grand ? '#17191d' : captain ? '#8f2a22' : '#3e454d', side: T.DoubleSide });
+            if (junk) for (const x of [-26, -6, 16, 30]) {
+              const lamp = new T.Mesh(new T.SphereGeometry(2.2, 8, 6), new T.MeshBasicMaterial({ color: '#ffd27a' }));
+              lamp.position.set(x, 15 + (x & 3), x % 2 ? 9 : -9);
+              craft.add(lamp);
+            }
             const spar = new T.MeshLambertMaterial({ color: '#3a2f27' });
-            for (const x of grand ? [-18, 4, 24] : [4]) {
+            for (const x of grand ? [-18, 4, 24] : junk ? [-12, 16] : [4]) {
               const tall = grand && x === 4 ? 56 : 46;
               const sailShape = new T.BufferGeometry();
               sailShape.setAttribute('position', new T.Float32BufferAttribute([x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, 5, x, tall, 0, x, 12, 0, x - (grand ? 17 : 28), 13, -5], 3));
@@ -1828,6 +1886,9 @@
         if (e.species === 'reeffry' || speciesInfo()[e.species]?.shoal) {
           seenSchools.add(e.id);
           const group = schoolFor(e);
+          const schoolFade = clamp(((e.shown ?? 1) - .03) / .3, 0, 1);
+          group.visible = schoolFade > .02;
+          group.userData.fish.forEach(model => model.fade(schoolFade));
           group.position.set(e.x, -2.5 - depth * .55, e.y);
           // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
           const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
@@ -1850,6 +1911,12 @@
         const item = swimmerFor(e);
         if (!item) continue;
         seen.add(e.id);
+        // Out of sight means out of sight: a sleeping giant is a faint shape, everything else fades in as it rises.
+        const isBoss = Boolean(speciesInfo()[e.species]?.boss), shownNow = e === state.tow ? 1 : e.shown ?? 1;
+        const fade = isBoss ? clamp(.10 + shownNow * 1.5, 0, 1) : clamp((shownNow - .03) / .3, 0, 1);
+        item.group.visible = fade > .02;
+        item.mesh.castShadow = fade > .6;
+        item.model.fade(fade);
         const heading = e.angle || 0, long = e.size;
         const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt) : 0;
         let swing = heading - (item.lastAngle ?? heading);
@@ -1977,6 +2044,7 @@
     }
 
     return { ready, resize, draw, point, event, view, touchesIsland,
+      yard: on => { yardOn = Boolean(on); },
       style: mode => { flat = mode === 'flat'; resize(); },
       hover: position => { hover = position; }, scene };
   }

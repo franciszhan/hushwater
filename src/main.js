@@ -92,7 +92,7 @@
       cast:[[305,125,.17,.13]], bite:[[980,540,.12,.26],[620,350,.16,.13]],
       catch:[[440,402,.31,.18],[659,632,.38,.12]], escape:[[293,102,.23,.09]],
       damage:[[102,53,.47,.24]], purchase:[[393,360,.21,.13],[587,563,.27,.095]],
-      tame:[[392,370,.31,.11],[523,496,.42,.09]], harpoon:[[148,73,.25,.17]],
+      tame:[[392,370,.31,.11],[523,496,.42,.09]],
       wreck:[[92,41,.62,.23],[61,30,1.5,.22]],
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
@@ -105,9 +105,13 @@
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
       throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
+      harpoon:[[520,880,.14,.07],[340,560,.2,.05]], rod:[[392,392,.12,.12],[494,494,.12,.12],[587,587,.12,.12],[784,784,.6,.14]],
+      quest:[[523,523,.12,.12],[659,659,.12,.12],[784,784,.12,.12],[1047,1047,.5,.13]],
       dig:[[98,70,.5,.12],[147,110,.6,.07]], excavate:[[330,330,.12,.12],[440,440,.12,.12],[554,554,.12,.12],[659,659,.14,.13],[880,880,.7,.14]],
     };
     const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
+    // The harpoon: a whoosh on the throw, and a thunk if it bites.
+    if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
     const notes = palettes[event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
@@ -164,7 +168,7 @@
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -174,6 +178,7 @@
 
   function newVoyage() {
     world = makeWorld();
+    renderer.yard?.(false);
     held.clear();
     currentPoint = null;
     renderer.hover(null);
@@ -191,13 +196,16 @@
   function act(at) {
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
+    else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
     else world.cast(at.x, at.y);
   }
 
-  // Scroll down goes rod, net, gun and round again; scroll up goes the other way. The net is not in the cycle until level 3.
+  // Scroll down goes rod, net, harpoon, gun and round again; scroll up goes the other way. The net joins the cycle at
+  // level 3 and the harpoon at level 5.
   function switchTool(step = 1) {
-    const tools = world.state.level >= globalThis.HushWorld.NET_LEVEL ? ['rod', 'net', 'gun'] : ['rod', 'gun'];
+    const {NET_LEVEL, HARPOON_LEVEL = 5} = globalThis.HushWorld;
+    const tools = ['rod', world.state.level >= NET_LEVEL && 'net', world.state.level >= HARPOON_LEVEL && 'harpoon', 'gun'].filter(Boolean);
     const next = tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length];
     if (next !== 'rod' && world.state.line) world.interact('cancelLine', '');
     world.interact('setTool', next);
@@ -206,8 +214,16 @@
 
   world = makeWorld(readStorage(saveKey));
   renderer.style(mode);
+  // Docking swings the camera in on the boat and stops the sea (the yard counts as an open panel).
+  function onDock(docked) {
+    resetInput();
+    renderer.yard?.(docked);
+    if (docked) playSound({type:'dock'});
+    else save();
+  }
+
   hud = globalThis.HushHUD.create({world: () => world, onStyle: changeMode, onNewVoyage: newVoyage,
-    style:mode, art:assets, onAudio:changeAudio, audio});
+    style:mode, art:assets, onAudio:changeAudio, audio, onDock});
 
   window.addEventListener('resize', renderer.resize);
   window.addEventListener('blur', resetInput);
@@ -263,8 +279,13 @@
       event.preventDefault();
       held.add(event.code);
     }
-    // E works the winch for as long as it is held (see maintainDigs in world.js).
-    if (event.code === 'KeyE') { event.preventDefault(); winching = true; }
+    // E docks at a port. Anywhere else, or with a find under the boat, it works the winch for as long as it is held
+    // (see maintainDigs in world.js).
+    if (event.code === 'KeyE') {
+      event.preventDefault();
+      if (!event.repeat && !winching && hud.canDock()) { hud.dock(); return; }
+      winching = true;
+    }
     if (event.code === 'KeyF' && [canvas, document.body].includes(document.activeElement)) {
       event.preventDefault();
       const {x, y, angle} = world.state.boat;
@@ -293,7 +314,12 @@
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }
     renderer.hover(currentPoint && !hud.isBlocking() ? renderer.point(currentPoint.x, currentPoint.y) : null);
-    music?.hush(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
+    if (music?.set) {
+      music.set({danger: world.state.dread || 0, fight: Boolean(world.state.boss?.active),
+        speed: Math.min(1, Math.hypot(world.state.boat.vx, world.state.boat.vy) / 220), sinking: Boolean(world.state.sinking)});
+    } else {
+      music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
+    }
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     hud.update(dt);
     autosave += dt;

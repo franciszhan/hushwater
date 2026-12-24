@@ -162,6 +162,48 @@
         for (let k = 0; k < 10; k++) { const a = r() * TAU, d = 40 + r() * 140; sprout(r, Math.cos(a) * d, 6, Math.sin(a) * d * .78, 6 + r() * 8); }
         return { group: finish(), height: 172 };
       },
+      // A city of the old world: a grid of streets, and towers whose roofs come up to just under the keel.
+      metropolis(r) {
+        const { put, sprout, finish } = plan();
+        put(unit.box, slate, 0, -6, 0, 640, 6, 640);
+        const skins = [slate, stone, roof];
+        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+          const bx = i * 84 + (r() - .5) * 6, bz = j * 84 + (r() - .5) * 6, far = Math.hypot(bx, bz);
+          if (far > 300 || r() < .1) continue;
+          const w = 44 + r() * 20, d = 44 + r() * 20, tallest = (i === 0 && j === 0) || r() < .1;
+          const h = tallest ? 282 : r() < .25 ? 150 + r() * 60 : 215 + r() * 62, skinOf = skins[Math.floor(r() * 3)];
+          if (r() < .07) {                                                              // one that came down across the street
+            put(unit.box, skinOf, bx, 10, bz, w, h * .8, d, 0, r() * TAU, 1.35);
+            continue;
+          }
+          put(unit.box, skinOf, bx, 0, bz, w, h, d);
+          // Floors: dark bands of window all the way up.
+          for (let y = 12; y < h - 6; y += 15) put(unit.box, hollow, bx, y, bz, w + .8, 6, d + .8);
+          // Piers between the windows.
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(unit.box, skinOf, bx + sx * w * .5, 0, bz + sz * d * .5, 3, h, 3);
+          let top = h;
+          put(unit.box, skinOf, bx, top, bz, w + 3, 3, d + 3);                          // parapet
+          const pick = r();
+          if (pick < .3) {                                                              // a setback and a mast
+            put(unit.box, skinOf, bx, top, bz, w * .6, 36, d * .6);
+            for (let y = top + 8; y < top + 30; y += 12) put(unit.box, hollow, bx, y, bz, w * .6 + .8, 5, d * .6 + .8);
+            put(unit.column, stone, bx, top + 36, bz, 2.5, 40, 2.5);
+          } else if (pick < .6) {                                                       // plant on the roof, and a water tank
+            put(unit.box, skinOf, bx - w * .18, top + 3, bz + d * .1, w * .4, 9, d * .45);
+            put(unit.box, hollow, bx + w * .22, top + 3, bz - d * .2, w * .22, 5, d * .3);
+            put(unit.column, roof, bx + w * .25, top + 3, bz + d * .25, 9, 12, 9);
+          } else if (pick < .8) {                                                       // a courtyard roof
+            put(unit.box, hollow, bx, top + 2.5, bz, w * .5, 1.5, d * .5);
+          }
+          // Two centuries of weed.
+          for (let k = 0; k < 3; k++) if (r() < .7) sprout(r, bx + (r() - .5) * w * .8, top + 3, bz + (r() - .5) * d * .8, 7 + r() * 9);
+          if (r() < .3) sprout(r, bx + w * .5, h * (.4 + r() * .4), bz, 8 + r() * 6);
+        }
+        // What is left of a bridge deck between two rows.
+        put(unit.box, slate, 42, 96, -42, 40, 5, 9);
+        put(unit.box, slate, -126, 70, 42, 40, 5, 9);
+        return { group: finish(), height: 290 };
+      },
       // What is left of something much bigger than the boat.
       bones(r) {
         const { put, sprout, finish } = plan();
@@ -208,16 +250,16 @@
       },
     };
 
-    const spread = { ring: 1.9, arch: 1.9, colossus: 2.3, city: 1.9, bones: 1.25, wreck: 1.7 };
+    const spread = { metropolis: 3, ring: 1.9, arch: 1.9, colossus: 2.3, city: 1.9, bones: 1.25, wreck: 1.7 };
     const standing = new Map();
     function keepLandmarks(state, ax, az) {
       const live = new Set();
       for (const mark of state.landmarks || []) {
-        if (Math.hypot(mark.x - ax, mark.y - az) > 1250 || !builders[mark.kind]) continue;
+        if (Math.hypot(mark.x - ax, mark.y - az) > (mark.kind === 'metropolis' ? 2300 : 1250) || !builders[mark.kind]) continue;
         live.add(mark.id);
         if (standing.has(mark.id)) continue;
         const built = builders[mark.kind](seeded(mark.x, mark.y));
-        const floor = bedAt(mark.x, mark.y);
+        const floor = mark.kind === 'metropolis' ? 300 : bedAt(mark.x, mark.y);
         // In the shallows it stands on the bottom and is cut to fit; over deep water its top stays just under the keel
         // and the rest of it goes down out of sight.
         // It keeps its full spread either way: these are meant to be far bigger than the boat.

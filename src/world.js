@@ -193,6 +193,42 @@
 
   // What each level of the ship's gun does. Shot flies flat and fast (`speed`) out to `range`, then bursts over `blast`.
   // `auto` fires by itself; `pierce` goes on through whatever it hits.
+  // Sleepers are a few boat lengths, not the size of an island: it is enough when it is under you.
+  Object.assign(legacySpecies.knotmother, { size: 330, level: 30 });
+  Object.assign(legacySpecies.palechoir, { size: 300, level: 38 });
+  Object.assign(legacySpecies.drowncoil, { size: 270, level: 24 });
+  Object.assign(legacySpecies.corsair, { level: 12 });
+  Object.assign(legacySpecies.flagship, { level: 28 });
+  Object.assign(legacySpecies.fort, { level: 16 });
+  // The old world. Its machines still walk the streets they were built to keep.
+  legacySpecies.rustwarden = {
+    name: "Rust Warden", rarity: "Relic",
+    description: "A machine from before the water. It walks the drowned streets very slowly, tending something that is no longer there.",
+    habitat: "The Drowned City", water: [], bait: "none", material: null, amount: 0, value: 0, salvage: 0,
+    companion: null, requiredRod: 9, size: 230, chance: 0, machine: true, plan: "robot", depth: 0.7, speed: 9,
+    palette: ["#5f8f84", "#27443f", "#a9c9b4", "#ffb14a"],
+  };
+  legacySpecies.custodian = {
+    ...legacySpecies.knotmother, name: "The Custodian", rarity: "Apex",
+    description: "The last of the city's keepers, taller than its towers were wide. One eye still lights when something crosses its street.",
+    habitat: "The Drowned City", water: [], material: "plate", amount: 12, value: 220, salvage: 90,
+    size: 320, level: 45, hp: 30, plan: "robot", motion: undefined, pace: 22,
+    strike: { every: 2.8, count: 3, radius: 50, warn: 1.3, harm: 20 },
+    palette: ["#6f7f8a", "#232c36", "#b9c7c9", "#ff5a3a"],
+  };
+  // A friendly sail: a floating port. Come alongside and dock.
+  legacySpecies.merchant = {
+    name: "Trading Junk", rarity: "Friendly",
+    description: "A slow junk with lanterns at every yard. It sells what the mooring sells, wherever it happens to be.",
+    habitat: "Open water", water: [], bait: "none", material: null, amount: 0, value: 0, salvage: 0,
+    companion: null, requiredRod: 9, size: 150, chance: 0, vessel: true, depth: 0, speed: 30,
+  };
+  // Colours the Lamplighter can wear.
+  const looks = {
+    hat: ["#efe4c6", "#f0c040", "#d9d2c0", "#3a3f4a", "#b8563a", "#7fb0a8"],
+    scarf: ["#e2452c", "#f2b33a", "#2f9a8a", "#3b6fd0", "#b44ad0", "#f2f0e6"],
+    coat: ["#27407a", "#2c5a48", "#5a2f4a", "#3a3a3e", "#8a5a2a", "#a8322c"],
+  };
   const weapon = [
     { damage: 1, reload: 0.7, range: 360, blast: 40, speed: 920 },
     { damage: 2, reload: 0.65, range: 400, blast: 46, speed: 950 },
@@ -237,6 +273,9 @@
   const MAX_LEVEL = 50;
   const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
+  const HARPOON_LEVEL = 5, HARPOON_COOLDOWN = 1.6, HARPOON_REACH = 300;
+  // Turtles and big fish are harpoon work: a line will not lift them.
+  const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
   const legends = globalThis.HushLegends?.catalog || {};
   const legendIds = Object.keys(legends);
@@ -379,8 +418,11 @@
       line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
-      net: null, netReady: 1,
+      net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
+      dread: 0, dockAt: null,
+      look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
+      quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3) : [],
       digs: [], digSite: null, digging: null, curios: flags(curios, save?.curios), raised: Math.max(0, coordinate(save?.raised)),
     };
 
@@ -392,7 +434,7 @@
     let gateNoticeAt = -10;
     const openWater = { x: 0, y: 0 };
     let fireAt = -10;
-    let netAt = -10;
+    let netAt = -10, harpoonAt = -10;
     let shotId = 0;
     let stillHint = -100;
     let digHint = -100;
@@ -433,6 +475,14 @@
       { id: "home-ring", kind: "ring", x: 372, y: -268, angle: 0.4, scale: 1 },
       { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
     ];
+    for (let k = 1.5; k < 4; k += 0.1) {
+      const x = trench.x * k, y = trench.y * k;
+      if (Math.hypot(x, y) < 3000 || !["trench", "current"].includes(biomeAt(x, y))) continue;
+      fixedLandmarks.push({ id: "old-city", kind: "metropolis", x, y, angle: 0.3, scale: 1 });
+      fixedCreatures.push(entity("old-city/custodian", "custodian", x, y, 1, seed));
+      for (let n = 0; n < 4; n++) fixedCreatures.push(entity("old-city/warden" + n, "rustwarden", x + Math.cos(n * 1.7) * 380, y + Math.sin(n * 1.7) * 380, n, seed));
+      break;
+    }
     if (legends.wenyao) fixedCreatures.push(entity("home-wenyao", "wenyao", 404, -246, 2.2, seed));
     // One small cache a short sail from the mooring, in water any hull can reach, so the winch is learned early.
     const fixedDigs = [];
@@ -453,8 +503,16 @@
     state.seen.cairnback = true;
 
     const rig = () => boats.byId[state.boatId];
+    state.equippedRod = state.gear.rod;
 
+    function syncRod(announce) {
+      const rank = Math.max(1, gear.rod.levels.filter((item) => (item.level || 1) <= state.level).length);
+      if (rank <= state.gear.rod) return;
+      state.gear.rod = state.equippedRod = rank;
+      if (announce) signal("rod", "Your rod is now the " + gear.rod.levels[rank - 1].name + ". Stronger creatures will hold on it.", { rank, name: gear.rod.levels[rank - 1].name, x: state.boat.x, y: state.boat.y });
+    }
     function gainXp(amount) {
+      if (!Number.isFinite(amount)) return 0;
       state.xp += amount;
       const level = levelFor(state.xp);
       if (level > state.level) {
@@ -463,11 +521,12 @@
         const within = (n) => n > state.level && n <= level;
         for (const boat of boats.list) if (within(boat.level)) opened.push("the " + boat.name);
         for (const kit of Object.values(gear)) for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
-        const net = within(NET_LEVEL);
+        const net = within(NET_LEVEL), spear = within(HARPOON_LEVEL);
         state.level = level;
         signal("levelup", "Level " + level + (net ? " · You have a fishing net. Scroll to it and click to throw it over small fish" : "") +
           (opened.length ? " · " + opened.slice(0, 3).join(", ") + (opened.length > 3 ? " and more" : "") + " can now be built" : ""),
-          { level, net, opened, x: state.boat.x, y: state.boat.y });
+          { level, net, harpoon: spear, opened, x: state.boat.x, y: state.boat.y });
+        syncRod(true);
       }
       return amount;
     }
@@ -511,9 +570,47 @@
       return clime > 0.55 && r2 > 900 * 900 ? "reef" : "shelf";
     }
 
+    // Where the boat could dock right now: the home mooring, a trader's landing, or a trading junk alongside.
+    function dockSpot() {
+      if (distance(state.boat, state.port) <= state.port.radius) return { kind: "home", name: state.port.name };
+      if (state.islands.some((island) => island.feature === "trader" && distance(state.boat, island) < island.size * 0.36 + 150)) return { kind: "island", name: "Trader's Landing" };
+      if (state.creatures.some((item) => item.visible && species[item.species].vessel && distance(state.boat, item) < 200)) return { kind: "ship", name: "Trading Junk" };
+      return null;
+    }
     function atPort() {
-      if (distance(state.boat, state.port) <= state.port.radius) return true;
-      return state.islands.some((island) => island.feature === "trader" && distance(state.boat, island) < island.size * 0.36 + 150);
+      return Boolean(dockSpot());
+    }
+
+    // Small tasks, three at a time. Each names one thing to do and pays when it is done.
+    function newQuest() {
+      const level = state.level, kinds = ["catch", "catch", "raise"];
+      if (level >= NET_LEVEL) kinds.push("net");
+      if (level >= 4) kinds.push("sink");
+      const kind = kinds[Math.floor(random() * kinds.length)];
+      const quest = { id: "q" + Math.floor(random() * 1e9).toString(36), kind, need: 1, have: 0, reward: { crowns: 20 + level * 6, xp: 20 + level * 5 } };
+      if (kind === "catch") {
+        const pool = Object.keys(fauna).filter((id) => !fauna[id].rare && fauna[id].requiredRod <= state.equippedRod && !state.quests.some((q) => q.species === id));
+        quest.species = pool[Math.floor(random() * pool.length)] || "sunbutton";
+        quest.need = 2 + Math.floor(random() * 3);
+        quest.reward.material = species[quest.species].material || "scale";
+        quest.reward.amount = 2 + quest.need;
+      } else if (kind === "net") { quest.need = 5 + Math.floor(random() * 6); quest.reward.material = "scale"; quest.reward.amount = 6; }
+      else if (kind === "sink") { quest.need = 1 + Math.floor(random() * 3); quest.reward.material = "salvage"; quest.reward.amount = 3 + quest.need; quest.reward.crowns *= 2; }
+      else { quest.need = 1 + Math.floor(random() * 2); quest.reward.material = "pearl"; quest.reward.amount = 1; quest.reward.crowns *= 2; }
+      return quest;
+    }
+    function questTick(kind, id, n = 1) {
+      state.quests.forEach((quest, slot) => {
+        if (quest.kind !== kind || (quest.species && quest.species !== id)) return;
+        quest.have = Math.min(quest.need, quest.have + n);
+        if (quest.have < quest.need) return;
+        quest.done = true;
+        state.credits += quest.reward.crowns;
+        if (quest.reward.material) state.materials[quest.reward.material] += quest.reward.amount;
+        state.quests[slot] = newQuest();
+        gainXp(quest.reward.xp);
+        signal("quest", "Task done", { x: state.boat.x, y: state.boat.y, quest });
+      });
     }
 
     function getRepairCost() {
@@ -526,14 +623,14 @@
       const variation = Math.sin(phase) * 0.032;
       const depth = data.hostile ? 0 : clamp(data.depth + variation, 0, 1);
       const item = {
-        id, species: kind, x, y, angle, size: data.size, depth, baseX: x, baseY: y, heading: angle, phase,
+        id, species: kind, x, y, angle, size: data.boss || data.hostile || data.vessel ? data.size : Math.min(data.size, 420), depth, baseX: x, baseY: y, heading: angle, phase,
         goalX: x, goalY: y, wanderIn: 0, alarm: 0, shown: 0, rs: ((phase * 683565275) >>> 0) || 1,
         temper: temperOf(data),
         // For the renderer: how far it has dug itself into the bottom (0..1), and what it is doing.
         buried: 0, act: "cruise", v: 0, bottom: bottomOf(data),
         // The share of its time it spends up where it can be seen and hooked.
-        showing: data.rare ? 0.3 : data.size <= 40 ? 0.72 : 0.45,
-        period: 12 + (phase / TAU) * 14 + Math.min(12, data.size * 0.02),
+        showing: data.rare ? 0.14 : data.size <= 40 ? 0.42 : 0.24,
+        period: 18 + (phase / TAU) * 16 + Math.min(14, data.size * 0.03),
       };
       if (data.hp) item.hp = item.maxHp = data.hp;
       if (data.boss) item.asleep = true;
@@ -589,16 +686,33 @@
           if (pool.length > 0) cells.schools.push(entity(id, pool[Math.floor(draw / 0.42 * pool.length)], x, y, heading, seed));
         }
       }
-      // Every stretch of trench has something asleep in it. One sleeper to each two-by-two block of chunks.
+      // Now and then a trading junk works a stretch of open water.
+      if (room(51, 7) < 0.13) {
+        const x = (cx + 0.3 + room(52, 3) * 0.4) * CHUNK, y = (cy + 0.3 + room(53, 5) * 0.4) * CHUNK;
+        if (Math.hypot(x, y) > 1000 && !cells.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 320)) {
+          cells.creatures.push(entity(cx + "/" + cy + "/merchant", "merchant", x, y, room(54, 9) * TAU, seed));
+        }
+      }
+      // Few stretches of trench have something asleep in them: at most one sleeper to a two-by-two block of chunks.
       if ((cx & 1) === 0 && (cy & 1) === 0) {
         for (let k = 0; k < 9; k++) {
           const x = (cx + 0.35 + (k % 3) * 0.65 + (room(30 + k, 77) - 0.5) * 0.3) * CHUNK;
           const y = (cy + 0.35 + Math.floor(k / 3) * 0.65 + (room(30 + k, 78) - 0.5) * 0.3) * CHUNK;
-          if (Math.hypot(x, y) < 1500 || biomeAt(x, y) !== "trench") continue;
+          if (room(45, 13) > 0.3 || Math.hypot(x, y) < 2200 || biomeAt(x, y) !== "trench") continue;
           const kind = ["knotmother", "palechoir", "drowncoil"][Math.floor(room(40, 311) * 3)];
           cells.creatures.push(entity(cx + "/" + cy + "/sleeper", kind, x, y, room(41, 5) * TAU, seed));
           if (room(42, 9) < 0.6) cells.landmarks.push({ id: cx + "/" + cy + "/grave", kind: "bones", x: x + 70, y: y - 40, angle: room(43, 2) * TAU, scale: 1.1 + room(44, 3) * 0.5 });
           break;
+        }
+      }
+      // The rarest water of all: a city of the old world, whole, under the keel.
+      if ((cx & 3) === 0 && (cy & 3) === 0 && room(60, 4441) < 0.1) {
+        const x = (cx + 1 + room(61, 3) * 2) * CHUNK, y = (cy + 1 + room(62, 5) * 2) * CHUNK;
+        if (Math.hypot(x, y) > 4200 && ["trench", "current"].includes(biomeAt(x, y))) {
+          const id = cx + "/" + cy + "/city";
+          cells.landmarks.push({ id, kind: "metropolis", x, y, angle: room(63, 7) * TAU, scale: 1 });
+          cells.creatures.push(entity(id + "/custodian", "custodian", x, y, 1, seed));
+          for (let n = 0; n < 4; n++) cells.creatures.push(entity(id + "/warden" + n, "rustwarden", x + Math.cos(n * 1.7 + 1) * 380, y + Math.sin(n * 1.7 + 1) * 380, n, seed));
         }
       }
       // Things left on the sea floor, and the one-of-a-kind animals that keep to them.
@@ -776,6 +890,11 @@
     // Life wanders its own patch of water. It notices a hull bearing down on it.
     function moveEntity(item, dt) {
       const data = species[item.species];
+      if (data.vessel) {
+        const a = state.time * 0.02 + item.phase, near = distance(item, state.boat) < 260;
+        swim(item, Math.atan2(item.baseY + Math.sin(a) * 280 - item.y, item.baseX + Math.cos(a) * 280 - item.x), near ? 0 : data.speed, dt, 0.5, 1.2);
+        return;
+      }
       if (data.hostile) return prowl(item, data, dt);
       if (data.boss) return lurk(item, data, dt);
       const profile = swimProfiles[data.motion];
@@ -891,6 +1010,8 @@
         // Eased, so one that has just gone back to sleep turns to its resting place instead of snapping to it.
         turn(item, item.heading + Math.sin(state.time * 0.07 + item.phase) * 0.25, dt, 1.2, 0.6);
         item.v = 0;
+        // Watching, it drifts in under the hull.
+        if (item.stalking && distance(item, state.boat) > 60) steer(item, state.boat.x, state.boat.y, data.pace * 0.35, dt);
         return;
       }
       const boat = state.boat, range = distance(item, boat);
@@ -985,6 +1106,7 @@
       if (item.hp > 0) return signal("hit", "", { x: item.x, y: item.y, species: item.species });
       mark(item);
       state.sunk++;
+      questTick("sink");
       gainXp(data.boss ? 300 : item.species === "flagship" ? 150 : data.bar ? 50 : 15);
       if (data.boss) {
         state.inventory[item.species]++;
@@ -1028,6 +1150,7 @@
     function maintainWeapon() {
       const stats = weapon[state.gear.cannon - 1];
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
+      state.harpoonReady = clamp(1 - (harpoonAt - state.time) / HARPOON_COOLDOWN, 0, 1);
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
       if (!stats.auto || state.time < fireAt || state.wrecked > 0) return;
       let best = null, nearest = stats.range;
@@ -1049,8 +1172,9 @@
 
     function surface(item, data, dt) {
       let goal;
-      if (data.hostile) goal = 1;
-      else if (data.boss) goal = item.asleep ? 0.06 : 1;
+      if (data.hostile || data.vessel) goal = 1;
+      // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
+      else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (state.line?.targetId === item.id) goal = 1;
       else if (item.leaving || item.hide > 0 || item.nap > 0) goal = 0;
       else if (item.alarm > 0 && item.temper === "elusive") goal = 0;
@@ -1061,6 +1185,8 @@
 
     // Up where a hook can reach it, and not dug into the bottom.
     function catchable(item) {
+      if (species[item.species].vessel) return false;
+      if (species[item.species].machine) return false;
       return species[item.species].boss ? true : item.shown > 0.3 && item.buried < 0.5;
     }
 
@@ -1093,7 +1219,7 @@
         }
         if (data.boss && item.asleep && range < 250 && state.time - stillHint > 45 && state.wrecked <= 0) {
           stillHint = state.time;
-          signal("omen", "The water here is too still. Something very large is asleep below. A hook would wake it.", { x: item.x, y: item.y, species: item.species });
+          signal("omen", "The water here is too still.", { x: item.x, y: item.y, species: item.species });
         }
         if (range > 425 || (data.boss && item.asleep) || item.shown < 0.25) continue;
         const firstSight = !state.seen[item.species];
@@ -1103,7 +1229,14 @@
           signal("discovery", "Rare movement under the surface", { x: item.x, y: item.y, species: item.species });
         }
       }
-      maintainBoss();
+      maintainBoss(dt);
+      state.dockAt = dockSpot();
+      const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
+      if (city && !marks.has("seen:" + city.id)) {
+        marks.add("seen:" + city.id);
+        signal("notice", "Streets. Rooftops. There was a world here before the water.", { x: state.boat.x, y: state.boat.y });
+      }
+      while (state.quests.length < 3) state.quests.push(newQuest());
     }
     function mark(item) {
       if (!item) return;
@@ -1121,15 +1254,42 @@
     }
 
     // The fight on the boss bar: a woken sleeper, or the nearest raider captain that has seen the boat.
-    function maintainBoss() {
-      let foe = null, nearest = Infinity;
+    function maintainBoss(dt) {
+      let foe = null, nearest = Infinity, dread = state.sinking ? 0.7 : 0, stage = "fight";
       for (const item of state.creatures) {
         const data = species[item.species];
         if (!item.visible) continue;
         const range = distance(item, state.boat);
-        if (data.boss && !item.asleep) {
+        if (data.boss && item.asleep) {
+          // It knows the boat is there before the boat knows it. The water turns as you come near. Linger over it and it
+          // rises to look; keep lingering and it attacks. Sail off while it is only looking and it lets you go.
+          if (state.wrecked > 0) { item.stalking = false; item.watch = 0; continue; }
+          dread = Math.max(dread, clamp(1 - (range - 160) / 440, 0, 1) * 0.5);
+          item.watch = clamp((item.watch || 0) + (range < 300 ? dt / 2.4 : -dt / 3), 0, 1);
+          if (item.watch >= 1 && !item.stalking) {
+            item.stalking = true;
+            item.escape = 1;
+            state.seen[item.species] = true;
+            signal("omen", "Something below has seen you. Get away while it is only looking.", { x: item.x, y: item.y, species: item.species });
+          }
+          if (!item.stalking) continue;
+          if (range > 440) {
+            item.stalking = false;
+            item.watch = 0;
+            signal("notice", "It lets you go", { x: item.x, y: item.y });
+            continue;
+          }
+          item.escape -= dt / 8;
+          dread = Math.max(dread, 0.6 + (1 - item.escape) * 0.3);
+          if (item.escape <= 0) provoke(item);
+          else { foe = item; nearest = -1; stage = "stalk"; }
+          continue;
+        }
+        if (data.boss) {
           if (range > 760 || state.wrecked > 0) {
             item.asleep = true;
+            item.stalking = false;
+            item.watch = 0;
             item.hp = item.maxHp;
             state.shots = state.shots.filter((shot) => shot.kind !== "limb");
             if (state.wrecked <= 0) signal("notice", "The " + data.name + " sinks back into the dark", { x: item.x, y: item.y });
@@ -1137,17 +1297,25 @@
           }
           foe = item;
           nearest = -1;
+          stage = "fight";
+          dread = 1;
         } else if (data.bar && item.alert && range < nearest) {
           foe = item;
           nearest = range;
+          dread = Math.max(dread, 0.4);
         }
       }
-      state.boss = foe && { id: foe.id, species: foe.species, health: foe.hp, maxHealth: foe.maxHp, active: true, phase: "awake" };
+      state.dread += (dread - state.dread) * (1 - Math.exp(-dt * (dread > state.dread ? 0.9 : 0.5)));
+      const data = foe && species[foe.species];
+      state.boss = foe && { id: foe.id, species: foe.species, name: data.name, level: data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
+        health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake" };
     }
 
     function provoke(item) {
       const data = species[item.species];
       item.asleep = false;
+      item.stalking = false;
+      item.watch = 0;
       item.hp = item.maxHp;
       item.strikeAt = state.time + 2.6;
       state.seen[item.species] = true;
@@ -1181,7 +1349,7 @@
         const angle = random() * TAU, reach = 800 + random() * 1500;
         const x = from.x + Math.cos(angle) * reach, y = from.y + Math.sin(angle) * reach;
         const need = biomes[biomeAt(x, y)].gear;
-        if (attempt < 20 && need && !state.gear[need]) continue;
+        if (attempt < 20 && need === "never") continue;
         boat.x = x;
         boat.y = y;
         currentChunk = "";
@@ -1225,7 +1393,7 @@
           turn(boat, Math.atan2(target.y - boat.y, target.x - boat.x), dt, 3);
         }
       }
-      const pushing = state.biome === "current" && state.gear.sail;
+      const pushing = false;
       // There are no walls. Water the hull is not fitted for runs against the boat like an escalator going the other way:
       // the further in it sails, the harder the current carries it back toward the last easy water.
       const here = biomeAt(boat.x, boat.y);
@@ -1237,7 +1405,8 @@
       const inX = boat.x - openWater.x;
       const inY = boat.y - openWater.y;
       const inward = Math.hypot(inX, inY);
-      const pushBack = need && !state.gear[need] && inward > 1 ? Math.min(speed * 1.12, inward * 0.62) : 0;
+      // The boat may go anywhere. What decides whether it should is its hull and its gun.
+      const pushBack = 0;
       const ease = 1 - Math.exp(-dt * 1.6);
       state.drift.x += ((inward > 1 ? -inX / inward * pushBack : 0) - state.drift.x) * ease;
       state.drift.y += ((inward > 1 ? -inY / inward * pushBack : 0) - state.drift.y) * ease;
@@ -1315,6 +1484,43 @@
     function netable(item) {
       const data = species[item.species];
       return data.requiredRod === 1 && !data.rare && !data.boss && !data.hostile && !data.legend && item.size < 70;
+    }
+
+    // The harpoon: thrown at what has come up, for the animals a line cannot lift.
+    function harpoon(x, y) {
+      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (state.level < HARPOON_LEVEL) return refuse("The harpoon comes at level " + HARPOON_LEVEL);
+      if (state.time < harpoonAt) return false;
+      const boat = state.boat, dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1, reach = Math.min(range, HARPOON_REACH);
+      const px = boat.x + dx / range * reach, py = boat.y + dy / range * reach;
+      harpoonAt = state.time + HARPOON_COOLDOWN;
+      let best = null, score = Infinity;
+      for (const item of entities.values()) {
+        const data = species[item.species];
+        if (!item.visible || data.hostile || data.vessel || data.boss || !catchable(item) || state.time < (item.restUntil ?? 0)) continue;
+        const off = Math.hypot(item.x - px, item.y - py) - Math.min(90, item.size * 0.3);
+        if (off < 34 && off < score) { best = item; score = off; }
+      }
+      signal("harpoon", "", { x: best ? best.x : px, y: best ? best.y : py, fromX: boat.x, fromY: boat.y, hit: Boolean(best) });
+      if (!best) {
+        signal("escape", "The harpoon found only water", { x: px, y: py, reason: "missed" });
+        return true;
+      }
+      const data = species[best.species];
+      if (!heavy(data)) {
+        scare(best, 2.4);
+        signal("escape", "Too small for a harpoon. Use the rod or the net.", { x: best.x, y: best.y, species: best.species, reason: "missed" });
+        return true;
+      }
+      const rod = state.equippedRod, under = Math.max(0, data.requiredRod - rod);
+      const probability = clamp((0.55 + Math.min(3, rod - data.requiredRod) * 0.12 + rig().luck) * Math.pow(0.3, under), 0.02, 0.97);
+      if (random() >= probability) {
+        if (under > 0 && data.fierce) damage(5 + data.fierce * 5, best, "The " + data.name + " turned on the boat");
+        scare(best, 3);
+        signal("escape", under > 0 ? "It tore the harpoon out. This one needs a higher level." : "The harpoon glanced off", { x: best.x, y: best.y, species: best.species, reason: under > 0 ? "outmatched" : "slip" });
+        return true;
+      }
+      return land(best, 0.8);
     }
 
     function net(x, y) {
@@ -1422,6 +1628,7 @@
       marks.add("dig:" + site.id);
       state.digging = state.digSite = null;
       state.raised++;
+      questTick("raise");
       const tier = site.tier;
       const crowns = 25 * tier + Math.floor(random() * 35 * tier);
       const gained = [];
@@ -1490,8 +1697,7 @@
     }
 
     function eligibleWater(item) {
-      const gate = biomes[biomeAt(item.x, item.y)].gear;
-      return !gate || state.gear[gate];
+      return true;
     }
 
     let tooDeep = null;
@@ -1553,9 +1759,7 @@
       if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
       if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
       const data = species[target.species];
-      if (!eligibleWater(target)) {
-        return refuse("Your boat needs better gear to fish these waters", { x: target.x, y: target.y });
-      }
+      if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Scroll to the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
       const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
       if (bait !== "none") state.bait[bait]--;
       state.line = {
@@ -1660,6 +1864,8 @@
       else target.restUntil = state.time + 2.6;
       if (!quiet) state.line = null;
       state.catches++;
+      questTick("catch", target.species);
+      if (quiet) questTick("net");
       state.inventory[target.species]++;
       state.seen[target.species] = true;
       state.known[target.species] = true;
@@ -1746,8 +1952,14 @@
           return true;
       }
       switch (action) {
+        case "setLook": {
+          const [part, colour] = String(id).split("=");
+          if (!looks[part]?.includes(colour)) return false;
+          state.look[part] = colour;
+          return true;
+        }
         case "setTool":
-          state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : "rod";
+          state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
@@ -1796,6 +2008,7 @@
         case "buyGear": {
           const level = Object.hasOwn(gear, id) ? gear[id].levels[state.gear[id]] : null;
           if (!level) return false;
+          if (id === "rod") return refuse("The rod grows with your level");
           if (state.level < (level.level || 1)) return refuse("Needs level " + level.level);
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
@@ -1832,11 +2045,13 @@
         sunk: state.sunk, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised,
+        look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
     }
 
-    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, adjustLine, interact, serialize };
+    syncRod(false);
+    return { state, update, biomeAt, atPort, getRepairCost, cast, fish, fire, net, harpoon, adjustLine, interact, serialize };
   }
 
-  globalThis.HushWorld = { create, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+  globalThis.HushWorld = { create, looks, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());

@@ -47,6 +47,7 @@
     slug: { wave: [9, .01, .02, 1], wing: [16, .12, 9], stride: .25, idle: .5, walker: true }, nautilus: { wave: [0, 0, 0, 2], stride: .6, idle: .5, pulse: .05 },
     clam: { wave: [0, 0, 0, 2], stride: .45, idle: .15, limbs: 1 }, pad: { wave: [0, 0, 0, 2], stride: 1, idle: 0 },
 urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
+    robot: { wave: [0, 0, 0, 2], stride: .45, idle: .07, limbs: 1, walker: true },
   };
 
   function create(T, kit) {
@@ -356,6 +357,35 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       for (let k = 0; k < 18; k++) { const x = .1 - k * .032; w.tube([[x, .036, 0], [x - .012, .036 + .02 + (k > 6 ? .012 : 0), 0]], t => .009 * (1 - t), flat(P.accent), 3); }
     };
 
+    // An old machine: barrel chest, small flat head with two eyes that do not match, arms down to its knees.
+    plans.robot = (w, P, o, rnd) => {
+      const moss = [.2, .36, .16], plate = (t, a) => mix(mix(P.base, P.dark, noise(t * 9, a * 2) * .7), P.light, sm(.7, 1, Math.sin(a + 1)) * .35);
+      const band = (t, a) => mix(plate(t, a), P.dark, sm(.6, .9, Math.sin(t * 40)) * .7);
+      w.tube([[0, -.04, 0], [0, .02, 0], [.01, .12, 0], [.01, .2, 0], [0, .23, 0]], t => .055 + Math.sin(t * Math.PI) * .03, band, 10, 1.6);
+      w.tube([[0, .22, 0], [.005, .26, 0]], () => .022, plate, 6);
+      w.ball([.012, .29, 0], [.05, .036, .062], P.base, 0, 7);
+      w.ball([.052, .292, .026], [.016, .016, .016], [P.accent[0], P.accent[1], P.accent[2]], 2.6, 5);
+      w.ball([.05, .285, -.03], [.009, .009, .009], [.02, .02, .03], 0, 4);
+      w.ball([.07, .13, 0], [.014, .02, .02], [P.accent[0], P.accent[1], P.accent[2]], 1.2, 5);
+      for (const s of [1, -1]) {
+        const sh = [0, .2, .13 * s], hip = [0, -.03, .055 * s];
+        w.ball(sh, [.04, .035, .04], P.dark, 0, 5);
+        // The arms swing from the shoulder, opposite the legs; each is three plates and a hand of three fingers.
+        w.part(sh, [0, 0, .38], [s > 0 ? 0 : Math.PI, 1, 0, 0], () => {
+          w.tube([sh, [.01, .06, .15 * s], [.03, -.09, .15 * s]], t => .024 - t * .006, band, 6);
+          w.ball([.03, -.1, .15 * s], [.026, .03, .026], P.dark, 0, 5);
+          for (let k = -1; k <= 1; k++) w.tube([[.03, -.11, .15 * s], [.04 + k * .012, -.17, (.15 + k * .012) * s]], t => .008 * (1 - t * .5), plate, 4);
+        });
+        w.part(hip, [0, 0, .34], [s > 0 ? Math.PI : 0, 1, 0, 0], () => {
+          w.tube([hip, [.012, -.14, .06 * s], [0, -.26, .062 * s]], t => .032 - t * .008, band, 6);
+          w.ball([.02, -.275, .062 * s], [.05, .016, .034], P.dark, 0, 5);
+        });
+        w.ball([-.01, .235, .12 * s], [.05, .02, .045], moss, 0, 5);
+      }
+      w.ball([-.01, .325, 0], [.04, .014, .05], moss, 0, 5);
+      for (let k = 0; k < 6; k++) w.ball([-.04 + rnd() * .06, .0 + rnd() * .2, (rnd() - .5) * .16], [.02, .012, .02], moss, 0, 4);
+    };
+
     plans.jelly = (w, P, o, rnd) => {
       const R = .3, cx = .16, arms = o.arms || 10 + Math.floor(rnd() * 8);
       const bell = (s, t) => {
@@ -601,10 +631,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       u.uBody = { value: new T.Vector4(...gait.wave) };
       u.uWing = { value: new T.Vector4(...(gait.wing || [0, 0, 0]), shape.plan === 'jelly' ? .16 : 0) };
       u.uGlow = { value: new T.Vector2(1, 0) };
+      u.uFade = { value: 1 };
       return {
         key: 'creature',
         apply(shader) {
-          Object.assign(shader.uniforms, { uSwim: u.uSwim, uLimb: u.uLimb, uBody: u.uBody, uWing: u.uWing, uGlow: u.uGlow });
+          Object.assign(shader.uniforms, { uSwim: u.uSwim, uLimb: u.uLimb, uBody: u.uBody, uWing: u.uWing, uGlow: u.uGlow, uFade: u.uFade });
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', `#include <common>
               attribute vec3 aHinge; attribute vec3 aAxis; attribute vec4 aBeat; attribute float aGlow; attribute float aFlex;
@@ -632,7 +663,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
                 vGlow = aGlow;
               }`);
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow;')
+            .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow; uniform float uFade;')
+            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
             .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x + uGlow.y);\n#include <tonemapping_fragment>');
         },
       };
@@ -680,6 +712,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           } else u.uLimb.value.set(clamp(power, .4, 1.2), stroke, Math.max(buried, clamp(lengths - 1.2, 0, .8)), 0);
           u.uGlow.value.x = .75 + .25 * Math.sin(time * 1.7 + stroke * .1);
         },
+        fade(amount) { u.uFade.value = amount; },
         dispose() { material.dispose(); },
       };
     }
