@@ -668,3 +668,12 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
   70% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
   100% { opacity: 0; clip-path: inset(0 0 0 0); transform: translateY(-10px); }
 }
+
+/* Forged pieces drawn as themselves. */
+:where(.hud-dialog) .hud-tile-forge > svg.hud-forge-art, .hud-thumb > svg.hud-forge-art { width: 88%; height: 88%; }
+:where(.hud-dialog) .hud-card-art > svg.hud-forge-art { width: auto !important; height: 94% !important; aspect-ratio: 1; }
+.hud-result-find > svg.hud-forge-art { width: 120px; height: 120px; }
+#hush-hud svg.hud-forge-art, .hud-dialog svg.hud-forge-art { fill: none; stroke: none; }
+
+/* What is still to be earned should be seen clearly enough to be wanted. */
+.hud-tile-forge[data-state="locked"] > svg.hud-forge-art, .hud-tile-forge[data-state="later"] > svg.hud-forge-art, .hud-tile-gear[data-state="locked"] > svg.hud-gear-art, .hud-tile-gear[data-state="later"] > svg.hud-gear-art { opacity: .78; filter: grayscale(.35) brightness(.85); }

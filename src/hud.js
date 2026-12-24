@@ -217,10 +217,55 @@
     }
     const tint = (value) => typeof value === "number" && Number.isFinite(value) ? "#" + (value & 0xffffff).toString(16).padStart(6, "0") :
       typeof value === "string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%\/]+\))$/i.test(value.trim()) ? value.trim() : "";
+    // Each forged piece is drawn as itself: its slot gives the shape, its rung what has been added to it, its look the colours.
     function forgeGlyph(item, cls = "") {
-      const colour = tint(item?.look?.color), accent = tint(item?.look?.accent);
-      return '<svg class="hud-forge-glyph' + (cls ? ' ' + cls : '') + '" aria-hidden="true"' + (colour ? ' style="color:' + colour + (accent ? ';--accent:' + accent : '') + '"' : '') +
-        '><use href="#h-forge-' + (forgeSlots.some(([slot]) => slot === item?.slot) ? item.slot : "rod") + '"/></svg>';
+      const c = tint(item?.look?.color) || "#c98f5e", a = tint(item?.look?.accent) || "#f1e2b4", n = clamp(item?.rung | 0, 1, 6), ink = "#1b1612", slot = item?.slot;
+      const P = (d, fill, more = "") => '<path d="' + d + '" fill="' + fill + '" stroke="' + ink + '" stroke-width="2.200" stroke-linejoin="round" ' + more + '/>';
+      const L = (d, col, w = 1.6, more = "") => '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round" ' + more + '/>';
+      let g = "";
+      if (slot === "hat") {
+        const top = 40 - n * 3, half = 34 + n * 2;
+        if (n >= 5) g += P("M" + (60 - half + 8) + " 72 Q" + (60 - half - 14) + " 50 " + (60 - half - 2) + " 30 Q" + (60 - half + 4) + " 52 " + (60 - half + 18) + " 64Z", a) + P("M" + (60 + half - 8) + " 72 Q" + (60 + half + 14) + " 50 " + (60 + half + 2) + " 30 Q" + (60 + half - 4) + " 52 " + (60 + half - 18) + " 64Z", a);
+        g += '<ellipse cx="60" cy="86" rx="' + (half + 8) + '" ry="' + (11 + n * .5) + '" fill="' + c + '" stroke="' + ink + '" stroke-width="2.200"/>';
+        g += P("M" + (60 - half) + " 84 Q60 " + top + " " + (60 + half) + " 84 Q60 95 " + (60 - half) + " 84Z", c);
+        for (let k = 1; k < 4 + n; k++) { const x = 60 - half + 2 * half * k / (4 + n); g += L("M60 " + (top + 22) + " Q" + ((60 + x) / 2) + " " + (top + 40) + " " + x + " 87", ink, .9, 'opacity=".45"'); }
+        g += L("M" + (60 - half + 3) + " 82 Q60 92 " + (60 + half - 3) + " 82", a, 3.2);
+        if (n >= 2) for (let k = 0; k < 6; k++) { const x = 60 - half * .72 + k * half * 1.44 / 5; g += P("M" + (x - 6) + " 76 Q" + x + " 86 " + (x + 6) + " 76Z", a); }
+        if (n >= 3) for (let k = 0; k < 4; k++) { const x = 60 - half * .42 + k * half * .84 / 3; g += P("M" + (x - 5) + " 66 Q" + x + " 75 " + (x + 5) + " 66Z", a); }
+        if (n >= 4) for (let k = -1; k <= 1; k++) g += P("M" + (60 + k * 12 - 4) + " " + (top + 30 + Math.abs(k) * 6) + " L" + (60 + k * 14) + " " + (top + 12 + Math.abs(k) * 8) + " L" + (60 + k * 12 + 4) + " " + (top + 30 + Math.abs(k) * 6) + "Z", a);
+        if (n >= 6) { g += '<circle cx="60" cy="' + (top + 20) + '" r="5.500" fill="' + a + '" stroke="' + ink + '" stroke-width="2"/>'; for (const x of [22, 98]) g += L("M" + x + " 90 V104", ink, 1.2) + '<circle cx="' + x + '" cy="107" r="4" fill="' + a + '" stroke="' + ink + '" stroke-width="1.500"/>'; }
+      } else if (slot === "mask") {
+        if (n >= 6) for (let k = -3; k <= 3; k++) g += P("M" + (60 + k * 9 - 5) + " 34 L" + (60 + k * 13) + " " + (8 + Math.abs(k) * 5) + " L" + (60 + k * 9 + 5) + " 34Z", a);
+        if (n >= 4) g += P("M38 38 Q22 26 24 8 Q34 22 46 30Z", a) + P("M82 38 Q98 26 96 8 Q86 22 74 30Z", a);
+        g += P("M32 42 Q60 22 88 42 Q94 76 60 104 Q26 76 32 42Z", c);
+        if (n >= 2) g += P("M36 48 Q48 38 58 50 L54 54 Q46 48 38 54Z", a) + P("M84 48 Q72 38 62 50 L66 54 Q74 48 82 54Z", a);
+        const eye = n >= 5 ? a : ink;
+        g += '<path d="M40 60 Q48 54 56 60 Q48 65 40 60Z" fill="' + eye + '" stroke="' + ink + '" stroke-width="1.500"/><path d="M80 60 Q72 54 64 60 Q72 65 80 60Z" fill="' + eye + '" stroke="' + ink + '" stroke-width="1.500"/>';
+        g += L("M60 60 V76 M54 78 Q60 82 66 78", ink, 1.6) + L("M46 88 Q60 96 74 88", ink, 2);
+        if (n >= 3) g += P("M50 89 L53 100 L57 91Z", "#f6f1e2") + P("M70 89 L67 100 L63 91Z", "#f6f1e2");
+        for (let k = 0; k < Math.min(n, 3); k++) g += L("M" + (36 + k * 2) + " " + (68 + k * 6) + " l8 3 M" + (84 - k * 2) + " " + (68 + k * 6) + " l-8 3", a, 2.2);
+      } else if (slot === "robe") {
+        g += P("M60 20 L84 28 L106 62 L92 72 L82 54 L86 106 L34 106 L38 54 L28 72 L14 62 L36 28Z", c);
+        g += P("M48 24 L60 48 L72 24 L66 22 L60 34 L54 22Z", a);
+        g += '<rect x="36" y="64" width="48" height="8" fill="' + a + '" stroke="' + ink + '" stroke-width="1.800"/>' + L("M56 72 V88 M62 72 V84", a, 2.4);
+        for (let k = 0; k < n; k++) g += L("M" + (37 - k * .3) + " " + (100 - k * 5) + " H" + (83 + k * .3), a, 1.5, 'opacity=".85"');
+        if (n >= 2) for (let k = 0; k < 4; k++) g += L("M" + (42 + k * 10) + " 82 q5 -6 10 0", ink, 1.1, 'opacity=".5"');
+        if (n >= 3) g += L("M18 60 q5 4 9 -2 M102 60 q-5 4 -9 -2", a, 2.4);
+        if (n >= 4) g += P("M36 28 L22 40 L34 46 L44 34Z", a) + P("M84 28 L98 40 L86 46 L76 34Z", a);
+        if (n >= 5) g += '<circle cx="60" cy="54" r="6" fill="' + a + '" stroke="' + ink + '" stroke-width="1.800"/><circle cx="60" cy="54" r="2" fill="' + ink + '"/>';
+        if (n >= 6) for (const x of [40, 50, 60, 70, 80]) g += L("M" + x + " 106 v8", a, 2.2);
+      } else {
+        g += L("M22 102 L" + (92 + n) + " " + (24 - n), ink, 6.5) + L("M22 102 L" + (92 + n) + " " + (24 - n), c, 4);
+        g += L("M26 98 L40 83", a, 5.5) + '<circle cx="46" cy="84" r="6" fill="' + c + '" stroke="' + ink + '" stroke-width="2"/><circle cx="46" cy="84" r="2" fill="' + a + '"/>';
+        g += L("M" + (92 + n) + " " + (24 - n) + " Q104 60 96 92", "#f6f1e2", 1.1) + L("M96 92 q-1 8 -7 6", ink, 2);
+        if (n >= 1) g += P("M18 106 q-8 -2 -6 -12 q4 6 12 6Z", a);
+        if (n >= 2) for (let k = 0; k < 4; k++) g += L("M" + (48 + k * 11) + " " + (72 - k * 12) + " l5 9", a, 2.2);
+        if (n >= 3) g += L("M" + (92 + n) + " " + (24 - n) + " l12 -13", a, 3);
+        if (n >= 4) for (let k = 0; k < 6; k++) g += L("M" + (40 + k * 8.500) + " " + (86 - k * 9.500) + " l4 -1.500", "#f6f1e2", 1.8);
+        if (n >= 5) g += '<circle cx="' + (92 + n) + '" cy="' + (24 - n) + '" r="5" fill="' + a + '" opacity=".85"/>';
+        if (n >= 6) g += L("M" + (92 + n) + " " + (24 - n) + " q16 -20 2 -22", a, 1.6);
+      }
+      return '<svg class="hud-forge-glyph hud-forge-art' + (cls ? ' ' + cls : '') + '" viewBox="0 0 120 120" aria-hidden="true">' + g + '</svg>';
     }
     const trophyName = (id) => catalog().species[id]?.name || trophyLook[id]?.[1] || id;
     const trophyArt = (id, lazy = false) => artOf(id) ? picture(id, lazy) : icons(trophyLook[id]?.[0] || "trophy");

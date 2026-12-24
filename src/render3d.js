@@ -1423,7 +1423,32 @@
       mast.visible = false;
       skiff.group.add(mast);
     }
-    const launcher = new T.Mesh(new T.CylinderGeometry(1.5, 2.1, 13, 8).rotateZ(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#30383b' }));
+    // The bow gun is built again whenever its tier changes: longer, thicker, more banded, then brass, jade, ice and star iron,
+    // a loader's cog from the fifth and a lance at the muzzle from the seventh.
+    const launcher = new T.Group();
+    const GUN_LOOKS = [['#4a4f54', '#9aa0a4'], ['#b08a3a', '#e8c060'], ['#8a4a2a', '#ffb050'], ['#7a2a1e', '#ff6a3a'], ['#d8c070', '#fff6c0'], ['#3a8a6a', '#d8ffe6'], ['#9ad0ee', '#e6fbff'], ['#7a5ac8', '#ffffff']];
+    let gunShown = -1;
+    function dressGun(tier) {
+      if (tier === gunShown) return;
+      gunShown = tier;
+      launcher.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      launcher.clear();
+      const n = clamp(tier, 1, 8) - 1, [metal, bright] = GUN_LOOKS[n];
+      const iron = new T.MeshLambertMaterial({ color: metal }), trim = new T.MeshLambertMaterial({ color: bright, emissive: n >= 4 ? bright : '#000000', emissiveIntensity: n >= 4 ? .4 : 0 });
+      const wood = new T.MeshLambertMaterial({ color: '#6f4a2c' });
+      const long = 12 + n * 1.7, fat = 1.6 + n * .17, put = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; launcher.add(mesh); return mesh; };
+      put(new T.Mesh(new T.CylinderGeometry(fat * .8, fat * 1.15, long, 10).rotateZ(-Math.PI / 2), iron), long * .12, 0, 0);
+      put(new T.Mesh(new T.SphereGeometry(fat * 1.2, 8, 6), iron), -long * .4, 0, 0);
+      const bands = 2 + (n >> 1);
+      for (let k = 0; k < bands; k++) put(new T.Mesh(new T.TorusGeometry(fat * 1.08, .34, 6, 12).rotateY(Math.PI / 2), trim), -long * .3 + k * long * .72 / (bands - 1), 0, 0);
+      put(new T.Mesh(new T.TorusGeometry(fat * .92, .5, 6, 12).rotateY(Math.PI / 2), trim), long * .62, 0, 0);
+      put(new T.Mesh(new T.BoxGeometry(7 + n * .5, 2, 4.6 + n * .2), wood), -1, -fat - .9, 0);
+      for (const side of [-1, 1]) for (const along of [-1, 1]) put(new T.Mesh(new T.CylinderGeometry(1.5, 1.5, .9, 8).rotateX(Math.PI / 2), wood), -1 + along * 2.6, -fat - 1.6, side * (2.6 + n * .1));
+      if (n >= 4) put(new T.Mesh(new T.TorusGeometry(2.1, .5, 5, 8), trim), -long * .2, fat + 1.6, 0);
+      if (n >= 6) put(new T.Mesh(new T.ConeGeometry(fat * .85, 5.5, 6).rotateZ(-Math.PI / 2), trim), long * .62 + 3, 0, 0);
+      if (n >= 7) for (const side of [-1, 1]) put(new T.Mesh(new T.OctahedronGeometry(1.3), trim), long * .3, .4, side * (fat + 1.5));
+    }
+    dressGun(1);
     launcher.position.set(27, 12.5, 0);
     launcher.rotation.z = .16;
     launcher.visible = false;
@@ -2699,6 +2724,7 @@
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
+      dressGun(state.gear.cannon | 0 || 1);
       if (mountSwim) { const riding = globalThis.HushBoats?.byId[shownBoat(state)]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
       if (stacks.length && time > smokeAt) {
         smokeAt = time + .26;
