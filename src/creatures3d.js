@@ -866,7 +866,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow; uniform float uFade;')
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
-            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = gl_FragColor.rgb * 1.1 + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
+            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = max(gl_FragColor.rgb * 1.1, vColor.rgb * .3) + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
         },
       };
     }
@@ -882,10 +882,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const hook = { key: 'labfade', apply(shader) {
         shader.uniforms.uFade = uFade;
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade;')
-          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;');
+          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
+          // No face of a body goes black: whatever the light misses still shows a third of its own colour.
+          .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * .34);\n#include <tonemapping_fragment>');
       } };
       const long = genes.kind === 'serpent', swims = genes.kind !== 'crab';
-      const body = lab.build(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff' }); kit.aquatic(m, { extra: hook }); return m; } });
+      const body = lab.build(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff', side: T.DoubleSide }); kit.aquatic(m, { extra: hook }); return m; } });
       body.group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
       const wrap = new T.Group();
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);

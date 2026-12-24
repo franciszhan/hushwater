@@ -231,7 +231,7 @@
             hazeNear = mix(hazeNear,vec3(.10,.42,.38),silt);
             hazeNear = mix(hazeNear,vec3(.055,.050,.012),tea*.8);
             hazeNear = mix(hazeNear,vec3(.075,.028,.11),strange);
-            vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.0012,.008,.034),abyss);
+            vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.004,.026,.090),abyss);   // deep things sink into blue, never into black
             hazeFar = mix(hazeFar,hazeNear*.16,max(chl,max(tea,strange))*.7);
             float shaft = .80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.));
             // Cinderwater is dark with ash, teal going to black. Reedmere is steeped like tea. The Sunken Stair is so clear and
@@ -248,11 +248,16 @@
             shaft = mix(shaft,.50 + 1.0*smoothstep(.30,.74,vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.011-uTime*.05,vWp.z*.0022+3.))),zStair);
             vec2 netAt = vWp.xz + 14.*vec2(vnoise(vWp.xz*.008),vnoise(vWp.xz*.008+19.));
             float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
+            if(!(net < 3.)) net = 0.;   // the ripple sum can run away to infinity on a seam; an unreadable value is no light
             net *= exp(-below*.016) * smoothstep(0.,6.,below);
             vec3 seen = gl_FragColor.rgb * (1. + net*2.6);
             vec3 through = exp(-below*(absorb+murk));
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
+            // Nothing leaves here that is not a colour: a runaway value would be smeared into black blots by the paint pass.
+            if(!(gl_FragColor.r >= 0. && gl_FragColor.r < 8.)) gl_FragColor.r = haze.r;
+            if(!(gl_FragColor.g >= 0. && gl_FragColor.g < 8.)) gl_FragColor.g = haze.g;
+            if(!(gl_FragColor.b >= 0. && gl_FragColor.b < 8.)) gl_FragColor.b = haze.b;
           }
           // What is alight is not lit from above, so the water takes far less of it: lava shows through the dark.
           gl_FragColor.rgb += aquaGlow*exp(-below*vec3(.0045,.008,.012));`);
@@ -1851,10 +1856,10 @@
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
           for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
             vec2 o = vec2(float(i)*1.8,float(j)*1.0);
-            vec3 c = texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb; m0 += c; s0 += c*c;
-            c = texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb; m1 += c; s1 += c*c;
-            c = texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb; m2 += c; s2 += c*c;
-            c = texture2D(tScene,vUv+turn*o*uTexel).rgb; m3 += c; s3 += c*c;
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
           }
           m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
           float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
@@ -1877,7 +1882,7 @@
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
-          color = pow(color, vec3(1.) / max(uTint, vec3(.5)));
+          color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);

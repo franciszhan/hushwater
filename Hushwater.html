@@ -8748,7 +8748,7 @@ three/build/three.module.js:
           const lacking = Object.entries(item.needs.trophies).find(([key, n]) => (state.trophies[key] || 0) < n);
           if (lacking) return refuse("You need " + (lacking[1] > 1 ? lacking[1] + " trophies" : "a trophy") + " from " + (trophyNames[lacking[0]] || "the " + species[lacking[0]].name));
           if (!pay({ credits: item.needs.crowns, ...item.needs.materials })) return refuse("You need more materials or crowns");
-          for (const [key, n] of Object.entries(item.needs.trophies)) state.trophies[key] -= n;
+          for (const [key, n] of Object.entries(item.needs.trophies)) if ((state.trophies[key] -= n) <= 0) delete state.trophies[key];
           state.forged.push(item.id);
           state.worn[item.slot] = item.id;
           syncHull("add");
@@ -10203,7 +10203,18 @@ three/build/three.module.js:
     const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
     return '#' + f(0) + f(8) + f(4);
   };
-  const rgb = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  // Any colour that comes in (short hex, rgb(), a three.js colour, nothing at all) is read; a bad one is a mid grey, never black.
+  const rgb = c => {
+    if (c && typeof c === 'object' && 'r' in c) return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)];
+    const s = String(c || '').trim();
+    let m = /^#([0-9a-f]{6})/i.exec(s);
+    if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)];
+    m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(s);
+    if (m) return [parseInt(m[1] + m[1], 16), parseInt(m[2] + m[2], 16), parseInt(m[3] + m[3], 16)];
+    m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) return [Math.min(255, +m[1]) | 0, Math.min(255, +m[2]) | 0, Math.min(255, +m[3]) | 0];
+    return [128, 132, 128];
+  };
   const blend = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(lerp(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
 
   // ---- the crab's genes ----
@@ -12196,7 +12207,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec2 uGlow; uniform float uFade;')
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
-            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = gl_FragColor.rgb * 1.1 + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
+            .replace('#include <tonemapping_fragment>', '{ float wet = pow(max(0., normalize(vNormal).y), 6.) * .35; float edge = pow(1. - abs(normalize(vNormal).z), 2.5) * .22; gl_FragColor.rgb = max(gl_FragColor.rgb * 1.1, vColor.rgb * .3) + vColor.rgb * (.03 + edge * .6) + vec3(wet) * uFade; }\ngl_FragColor.rgb += vColor.rgb * (vGlow*uGlow.x*1.7 + uGlow.y);\n#include <tonemapping_fragment>');
         },
       };
     }
@@ -12212,10 +12223,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const hook = { key: 'labfade', apply(shader) {
         shader.uniforms.uFade = uFade;
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade;')
-          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;');
+          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;')
+          // No face of a body goes black: whatever the light misses still shows a third of its own colour.
+          .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * .34);\n#include <tonemapping_fragment>');
       } };
       const long = genes.kind === 'serpent', swims = genes.kind !== 'crab';
-      const body = lab.build(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff' }); kit.aquatic(m, { extra: hook }); return m; } });
+      const body = lab.build(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff', side: T.DoubleSide }); kit.aquatic(m, { extra: hook }); return m; } });
       body.group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
       const wrap = new T.Group();
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
@@ -12677,7 +12690,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             hazeNear = mix(hazeNear,vec3(.10,.42,.38),silt);
             hazeNear = mix(hazeNear,vec3(.055,.050,.012),tea*.8);
             hazeNear = mix(hazeNear,vec3(.075,.028,.11),strange);
-            vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.0012,.008,.034),abyss);
+            vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.004,.026,.090),abyss);   // deep things sink into blue, never into black
             hazeFar = mix(hazeFar,hazeNear*.16,max(chl,max(tea,strange))*.7);
             float shaft = .80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.));
             // Cinderwater is dark with ash, teal going to black. Reedmere is steeped like tea. The Sunken Stair is so clear and
@@ -12694,11 +12707,16 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             shaft = mix(shaft,.50 + 1.0*smoothstep(.30,.74,vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.011-uTime*.05,vWp.z*.0022+3.))),zStair);
             vec2 netAt = vWp.xz + 14.*vec2(vnoise(vWp.xz*.008),vnoise(vWp.xz*.008+19.));
             float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
+            if(!(net < 3.)) net = 0.;   // the ripple sum can run away to infinity on a seam; an unreadable value is no light
             net *= exp(-below*.016) * smoothstep(0.,6.,below);
             vec3 seen = gl_FragColor.rgb * (1. + net*2.6);
             vec3 through = exp(-below*(absorb+murk));
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
+            // Nothing leaves here that is not a colour: a runaway value would be smeared into black blots by the paint pass.
+            if(!(gl_FragColor.r >= 0. && gl_FragColor.r < 8.)) gl_FragColor.r = haze.r;
+            if(!(gl_FragColor.g >= 0. && gl_FragColor.g < 8.)) gl_FragColor.g = haze.g;
+            if(!(gl_FragColor.b >= 0. && gl_FragColor.b < 8.)) gl_FragColor.b = haze.b;
           }
           // What is alight is not lit from above, so the water takes far less of it: lava shows through the dark.
           gl_FragColor.rgb += aquaGlow*exp(-below*vec3(.0045,.008,.012));`);
@@ -14297,10 +14315,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
           for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
             vec2 o = vec2(float(i)*1.8,float(j)*1.0);
-            vec3 c = texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb; m0 += c; s0 += c*c;
-            c = texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb; m1 += c; s1 += c*c;
-            c = texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb; m2 += c; s2 += c*c;
-            c = texture2D(tScene,vUv+turn*o*uTexel).rgb; m3 += c; s3 += c*c;
+            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
           }
           m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
           float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
@@ -14323,7 +14341,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           float rim = smoothstep(.42,1.02,length((vUv-.5)*vec2(1.18,1.32)));
           color = mix(color,vec3(dot(color,vec3(.25,.60,.15)))*vec3(.60,.56,.82),uDread*.62)*(1.-uDread*.30);
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
-          color = pow(color, vec3(1.) / max(uTint, vec3(.5)));
+          color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
@@ -17124,6 +17142,130 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   globalThis.HushHUD = { create };
 })();
 
+// The radar: a small round chart at the bottom right. It shows only what is close (about two screens each way):
+// the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
+(() => {
+  'use strict';
+  const TAU = Math.PI * 2, SIZE = 168, REACH = 1500, CELLS = 26;
+  const WATERS = {
+    shelf: [72, 176, 170], reef: [255, 150, 130], kelp: [58, 128, 84], shoal: [214, 200, 140], current: [44, 96, 170],
+    trench: [22, 32, 74], mangrove: [96, 120, 62], ice: [214, 234, 244], volcano: [150, 52, 34], marsh: [128, 142, 76], canyon: [36, 66, 150],
+  };
+  let root = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
+
+  function mount() {
+    if (root || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = `#hud-radar{position:fixed;right:22px;bottom:22px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;z-index:6;pointer-events:none;
+      box-shadow:0 0 0 2px rgba(240,228,190,.55),0 0 0 6px rgba(16,26,34,.55),0 8px 26px rgba(0,0,0,.35);overflow:hidden;opacity:.92;transition:opacity .4s}
+      #hud-radar.off{opacity:0}#hud-radar canvas{width:100%;height:100%;display:block}`;
+    document.head.appendChild(style);
+    root = document.createElement('div');
+    root.id = 'hud-radar';
+    chart = document.createElement('canvas');
+    chart.width = chart.height = SIZE * 2;
+    root.appendChild(chart);
+    document.body.appendChild(root);
+    g = chart.getContext('2d');
+    small = document.createElement('canvas');
+    small.width = small.height = CELLS;
+    sg = small.getContext('2d');
+  }
+
+  // The waters round the boat, as a tiny picture that is stretched soft over the chart.
+  function sample(world, bx, by) {
+    const image = sg.createImageData(CELLS, CELLS), step = REACH * 2 / CELLS;
+    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+      const c = WATERS[world.biomeAt(bx + (i + .5 - CELLS / 2) * step, by + (j + .5 - CELLS / 2) * step)] || WATERS.shelf, k = (j * CELLS + i) * 4;
+      image.data[k] = c[0]; image.data[k + 1] = c[1]; image.data[k + 2] = c[2]; image.data[k + 3] = 255;
+    }
+    sg.putImageData(image, 0, 0);
+    sampled = { x: bx, y: by };
+  }
+
+  function gather(state) {
+    const out = [], species = globalThis.HushWorld?.species || {}, b = state.boat;
+    const put = (kind, x, y, extra) => { if (Math.hypot(x - b.x, y - b.y) < REACH * 1.05) out.push({ kind, x, y, ...extra }); };
+    for (const c of state.creatures || []) {
+      const d = species[c.species] || {};
+      if (d.boss) put('boss', c.x, c.y, { awake: !c.asleep });
+      else if (d.hostile) put('foe', c.x, c.y);
+      else if (c.vessel || c.species === 'merchant') put('port', c.x, c.y);
+      else if ((c.shiny || d.rarity === 'Legend' || d.legend) && (c.shown || 0) > .4) put('odd', c.x, c.y);
+    }
+    for (const m of state.landmarks || []) put(m.kind === 'gate' || m.kind === 'watchers' || m.kind === 'metropolis' ? 'lair' : 'odd', m.x, m.y);
+    for (const d of state.digs || []) if (!d.done) put('odd', d.x, d.y, { small: true });
+    for (const f of state.flotsam || []) put('odd', f.x, f.y, { small: true });
+    for (const i of state.islands || []) put(i.feature === 'fort' ? 'foe' : i.feature ? 'odd' : 'land', i.x, i.y, { size: i.size });
+    if (state.event && Number.isFinite(state.event.x)) put('event', state.event.x, state.event.y);
+    if (state.port) put('home', state.port.x, state.port.y);
+    return out;
+  }
+
+  function draw(state) {
+    const W = SIZE * 2, mid = W / 2, scale = mid / REACH, b = state.boat;
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.clip();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const ox = (sampled.x - b.x) * scale, oy = (sampled.y - b.y) * scale;
+    g.filter = 'blur(7px)';
+    g.drawImage(small, ox - 8, oy - 8, W + 16, W + 16);
+    g.filter = 'none';
+    // Range rings: one screen, two screens.
+    g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5;
+    for (const r of [.36, .72]) { g.beginPath(); g.arc(mid, mid, mid * r, 0, TAU); g.stroke(); }
+    const at = (p) => [mid + (p.x - b.x) * scale, mid + (p.y - b.y) * scale];
+    for (const s of spots) if (s.kind === 'land') { const [x, y] = at(s); g.fillStyle = '#e8d6a0'; g.beginPath(); g.arc(x, y, Math.max(4, (s.size || 80) * scale * .55), 0, TAU); g.fill(); }
+    for (const s of spots) {
+      const [x, y] = at(s), beat = .5 + .5 * Math.sin(pulse * 3 + x * .05);
+      if (s.kind === 'boss' || s.kind === 'lair') {
+        const hot = s.kind === 'boss', r = (hot ? 30 : 22) + beat * 12, glow = g.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, hot ? (s.awake ? 'rgba(255,60,40,.95)' : 'rgba(255,90,50,.8)') : 'rgba(255,240,230,.85)'); glow.addColorStop(1, 'rgba(255,60,40,0)');
+        g.fillStyle = glow; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+        g.fillStyle = hot ? '#fff0e0' : '#d8241a'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+      } else if (s.kind === 'foe') {
+        g.fillStyle = '#ff5a3a'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y + 5); g.lineTo(x - 6, y + 5); g.closePath(); g.fill();
+      } else if (s.kind === 'odd' || s.kind === 'event') {
+        const r = (s.small ? 4 : 7) * (.75 + beat * .5);
+        g.fillStyle = s.kind === 'event' ? '#9af0ff' : '#fff6c8'; g.strokeStyle = 'rgba(40,30,0,.5)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y - r * 1.6); g.lineTo(x + r * .45, y - r * .45); g.lineTo(x + r * 1.6, y); g.lineTo(x + r * .45, y + r * .45); g.lineTo(x, y + r * 1.6); g.lineTo(x - r * .45, y + r * .45); g.lineTo(x - r * 1.6, y); g.lineTo(x - r * .45, y - r * .45); g.closePath(); g.fill(); g.stroke();
+      } else if (s.kind === 'port' || s.kind === 'home') {
+        g.fillStyle = '#ffd24a'; g.strokeStyle = '#3a2a08'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#3a2a08'; g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 4.5, y - 2, 9, 2.5);
+      }
+    }
+    // Home, when it is off the chart: a gold tick on the rim.
+    if (state.port) {
+      const dx = state.port.x - b.x, dy = state.port.y - b.y, d = Math.hypot(dx, dy);
+      if (d > REACH) { const a = Math.atan2(dy, dx); g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(mid + Math.cos(a) * (mid - 10), mid + Math.sin(a) * (mid - 10), 6, 0, TAU); g.fill(); }
+    }
+    // The boat: a pale arrow that turns with the bow.
+    g.translate(mid, mid); g.rotate(b.angle || 0);
+    g.fillStyle = '#fffaf0'; g.strokeStyle = '#1c2226'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(13, 0); g.lineTo(-9, 8); g.lineTo(-4, 0); g.lineTo(-9, -8); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    // A soft dark rim so the edge fades like an old chart.
+    const rim = g.createRadialGradient(mid, mid, mid * .7, mid, mid, mid);
+    rim.addColorStop(0, 'rgba(10,18,26,0)'); rim.addColorStop(1, 'rgba(10,18,26,.55)');
+    g.fillStyle = rim; g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.fill();
+  }
+
+  function update(world, hud, dt) {
+    mount();
+    if (!root || !world?.state) return;
+    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking);
+    root.classList.toggle('off', hidden);
+    if (hidden) return;
+    pulse += dt; clock -= dt;
+    if (!sampled || Math.hypot(sampled.x - state.boat.x, sampled.y - state.boat.y) > REACH * .12) sample(world, state.boat.x, state.boat.y);
+    if (clock <= 0) { clock = .4; spots = gather(state); }
+    draw(state);
+  }
+
+  globalThis.HushRadar = { update, WATERS, REACH };
+})();
+
 // PROTOTYPE - NOT FOR PRODUCTION
 // The playlist. Nothing is recorded: each piece is a key, a tempo, four chords and a way of playing them, and the
 // notes are chosen as it goes, so no two passes are the same. Slow soft piano, a music box, a warm pad, long gaps.
@@ -17761,6 +17903,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     placeBubble(dt);
     hud.update(dt);
+    globalThis.HushRadar?.update(world, hud, dt);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }
     requestAnimationFrame(frame);

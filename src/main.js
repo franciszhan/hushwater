@@ -471,6 +471,7 @@
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     placeBubble(dt);
     hud.update(dt);
+    globalThis.HushRadar?.update(world, hud, dt);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }
     requestAnimationFrame(frame);

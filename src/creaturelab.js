@@ -12,7 +12,18 @@
     const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
     return '#' + f(0) + f(8) + f(4);
   };
-  const rgb = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  // Any colour that comes in (short hex, rgb(), a three.js colour, nothing at all) is read; a bad one is a mid grey, never black.
+  const rgb = c => {
+    if (c && typeof c === 'object' && 'r' in c) return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)];
+    const s = String(c || '').trim();
+    let m = /^#([0-9a-f]{6})/i.exec(s);
+    if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)];
+    m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(s);
+    if (m) return [parseInt(m[1] + m[1], 16), parseInt(m[2] + m[2], 16), parseInt(m[3] + m[3], 16)];
+    m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) return [Math.min(255, +m[1]) | 0, Math.min(255, +m[2]) | 0, Math.min(255, +m[3]) | 0];
+    return [128, 132, 128];
+  };
   const blend = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(lerp(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
 
   // ---- the crab's genes ----

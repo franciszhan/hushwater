@@ -3095,7 +3095,7 @@
           const lacking = Object.entries(item.needs.trophies).find(([key, n]) => (state.trophies[key] || 0) < n);
           if (lacking) return refuse("You need " + (lacking[1] > 1 ? lacking[1] + " trophies" : "a trophy") + " from " + (trophyNames[lacking[0]] || "the " + species[lacking[0]].name));
           if (!pay({ credits: item.needs.crowns, ...item.needs.materials })) return refuse("You need more materials or crowns");
-          for (const [key, n] of Object.entries(item.needs.trophies)) state.trophies[key] -= n;
+          for (const [key, n] of Object.entries(item.needs.trophies)) if ((state.trophies[key] -= n) <= 0) delete state.trophies[key];
           state.forged.push(item.id);
           state.worn[item.slot] = item.id;
           syncHull("add");

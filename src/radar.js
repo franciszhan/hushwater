@@ -1,0 +1,123 @@
+// The radar: a small round chart at the bottom right. It shows only what is close (about two screens each way):
+// the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
+(() => {
+  'use strict';
+  const TAU = Math.PI * 2, SIZE = 168, REACH = 1500, CELLS = 26;
+  const WATERS = {
+    shelf: [72, 176, 170], reef: [255, 150, 130], kelp: [58, 128, 84], shoal: [214, 200, 140], current: [44, 96, 170],
+    trench: [22, 32, 74], mangrove: [96, 120, 62], ice: [214, 234, 244], volcano: [150, 52, 34], marsh: [128, 142, 76], canyon: [36, 66, 150],
+  };
+  let root = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
+
+  function mount() {
+    if (root || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = `#hud-radar{position:fixed;right:22px;bottom:22px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;z-index:6;pointer-events:none;
+      box-shadow:0 0 0 2px rgba(240,228,190,.55),0 0 0 6px rgba(16,26,34,.55),0 8px 26px rgba(0,0,0,.35);overflow:hidden;opacity:.92;transition:opacity .4s}
+      #hud-radar.off{opacity:0}#hud-radar canvas{width:100%;height:100%;display:block}`;
+    document.head.appendChild(style);
+    root = document.createElement('div');
+    root.id = 'hud-radar';
+    chart = document.createElement('canvas');
+    chart.width = chart.height = SIZE * 2;
+    root.appendChild(chart);
+    document.body.appendChild(root);
+    g = chart.getContext('2d');
+    small = document.createElement('canvas');
+    small.width = small.height = CELLS;
+    sg = small.getContext('2d');
+  }
+
+  // The waters round the boat, as a tiny picture that is stretched soft over the chart.
+  function sample(world, bx, by) {
+    const image = sg.createImageData(CELLS, CELLS), step = REACH * 2 / CELLS;
+    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+      const c = WATERS[world.biomeAt(bx + (i + .5 - CELLS / 2) * step, by + (j + .5 - CELLS / 2) * step)] || WATERS.shelf, k = (j * CELLS + i) * 4;
+      image.data[k] = c[0]; image.data[k + 1] = c[1]; image.data[k + 2] = c[2]; image.data[k + 3] = 255;
+    }
+    sg.putImageData(image, 0, 0);
+    sampled = { x: bx, y: by };
+  }
+
+  function gather(state) {
+    const out = [], species = globalThis.HushWorld?.species || {}, b = state.boat;
+    const put = (kind, x, y, extra) => { if (Math.hypot(x - b.x, y - b.y) < REACH * 1.05) out.push({ kind, x, y, ...extra }); };
+    for (const c of state.creatures || []) {
+      const d = species[c.species] || {};
+      if (d.boss) put('boss', c.x, c.y, { awake: !c.asleep });
+      else if (d.hostile) put('foe', c.x, c.y);
+      else if (c.vessel || c.species === 'merchant') put('port', c.x, c.y);
+      else if ((c.shiny || d.rarity === 'Legend' || d.legend) && (c.shown || 0) > .4) put('odd', c.x, c.y);
+    }
+    for (const m of state.landmarks || []) put(m.kind === 'gate' || m.kind === 'watchers' || m.kind === 'metropolis' ? 'lair' : 'odd', m.x, m.y);
+    for (const d of state.digs || []) if (!d.done) put('odd', d.x, d.y, { small: true });
+    for (const f of state.flotsam || []) put('odd', f.x, f.y, { small: true });
+    for (const i of state.islands || []) put(i.feature === 'fort' ? 'foe' : i.feature ? 'odd' : 'land', i.x, i.y, { size: i.size });
+    if (state.event && Number.isFinite(state.event.x)) put('event', state.event.x, state.event.y);
+    if (state.port) put('home', state.port.x, state.port.y);
+    return out;
+  }
+
+  function draw(state) {
+    const W = SIZE * 2, mid = W / 2, scale = mid / REACH, b = state.boat;
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.clip();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const ox = (sampled.x - b.x) * scale, oy = (sampled.y - b.y) * scale;
+    g.filter = 'blur(7px)';
+    g.drawImage(small, ox - 8, oy - 8, W + 16, W + 16);
+    g.filter = 'none';
+    // Range rings: one screen, two screens.
+    g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5;
+    for (const r of [.36, .72]) { g.beginPath(); g.arc(mid, mid, mid * r, 0, TAU); g.stroke(); }
+    const at = (p) => [mid + (p.x - b.x) * scale, mid + (p.y - b.y) * scale];
+    for (const s of spots) if (s.kind === 'land') { const [x, y] = at(s); g.fillStyle = '#e8d6a0'; g.beginPath(); g.arc(x, y, Math.max(4, (s.size || 80) * scale * .55), 0, TAU); g.fill(); }
+    for (const s of spots) {
+      const [x, y] = at(s), beat = .5 + .5 * Math.sin(pulse * 3 + x * .05);
+      if (s.kind === 'boss' || s.kind === 'lair') {
+        const hot = s.kind === 'boss', r = (hot ? 30 : 22) + beat * 12, glow = g.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, hot ? (s.awake ? 'rgba(255,60,40,.95)' : 'rgba(255,90,50,.8)') : 'rgba(255,240,230,.85)'); glow.addColorStop(1, 'rgba(255,60,40,0)');
+        g.fillStyle = glow; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+        g.fillStyle = hot ? '#fff0e0' : '#d8241a'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+      } else if (s.kind === 'foe') {
+        g.fillStyle = '#ff5a3a'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y + 5); g.lineTo(x - 6, y + 5); g.closePath(); g.fill();
+      } else if (s.kind === 'odd' || s.kind === 'event') {
+        const r = (s.small ? 4 : 7) * (.75 + beat * .5);
+        g.fillStyle = s.kind === 'event' ? '#9af0ff' : '#fff6c8'; g.strokeStyle = 'rgba(40,30,0,.5)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x, y - r * 1.6); g.lineTo(x + r * .45, y - r * .45); g.lineTo(x + r * 1.6, y); g.lineTo(x + r * .45, y + r * .45); g.lineTo(x, y + r * 1.6); g.lineTo(x - r * .45, y + r * .45); g.lineTo(x - r * 1.6, y); g.lineTo(x - r * .45, y - r * .45); g.closePath(); g.fill(); g.stroke();
+      } else if (s.kind === 'port' || s.kind === 'home') {
+        g.fillStyle = '#ffd24a'; g.strokeStyle = '#3a2a08'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#3a2a08'; g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 4.5, y - 2, 9, 2.5);
+      }
+    }
+    // Home, when it is off the chart: a gold tick on the rim.
+    if (state.port) {
+      const dx = state.port.x - b.x, dy = state.port.y - b.y, d = Math.hypot(dx, dy);
+      if (d > REACH) { const a = Math.atan2(dy, dx); g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(mid + Math.cos(a) * (mid - 10), mid + Math.sin(a) * (mid - 10), 6, 0, TAU); g.fill(); }
+    }
+    // The boat: a pale arrow that turns with the bow.
+    g.translate(mid, mid); g.rotate(b.angle || 0);
+    g.fillStyle = '#fffaf0'; g.strokeStyle = '#1c2226'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(13, 0); g.lineTo(-9, 8); g.lineTo(-4, 0); g.lineTo(-9, -8); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    // A soft dark rim so the edge fades like an old chart.
+    const rim = g.createRadialGradient(mid, mid, mid * .7, mid, mid, mid);
+    rim.addColorStop(0, 'rgba(10,18,26,0)'); rim.addColorStop(1, 'rgba(10,18,26,.55)');
+    g.fillStyle = rim; g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.fill();
+  }
+
+  function update(world, hud, dt) {
+    mount();
+    if (!root || !world?.state) return;
+    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking);
+    root.classList.toggle('off', hidden);
+    if (hidden) return;
+    pulse += dt; clock -= dt;
+    if (!sampled || Math.hypot(sampled.x - state.boat.x, sampled.y - state.boat.y) > REACH * .12) sample(world, state.boat.x, state.boat.y);
+    if (clock <= 0) { clock = .4; spots = gather(state); }
+    draw(state);
+  }
+
+  globalThis.HushRadar = { update, WATERS, REACH };
+})();
