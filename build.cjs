@@ -37,10 +37,10 @@ for (const id of ids) {
   if (!images[id] || !images[`motion-${id}`] || !motion[id]) throw new Error(`Missing poster or swim atlas for ${id}`);
 }
 const three = fs.readFileSync(path.join(__dirname,'vendor','three.min.js'),'utf8');
-// Creatures edited in CreatureStudio.html and saved to lab/crabs.json replace the species of the same id.
-const labFile = path.join(__dirname,'lab','crabs.json');
+// Creatures edited in CreatureStudio.html and saved to lab/creatures.json replace the species of the same id.
+const labFile = path.join(__dirname,'lab','creatures.json');
 const labGenes = fs.existsSync(labFile) ? JSON.stringify(JSON.parse(fs.readFileSync(labFile,'utf8'))) : '{}';
-const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','scenery3d.js','creaturelab.js','creatures3d.js','render3d.js','hud.js','music.js','main.js'].map(text).join('\n');
+const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','scenery3d.js','creaturelab.js','creatures3d.js','lairs3d.js','render3d.js','hud.js','music.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?

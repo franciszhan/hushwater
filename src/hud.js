@@ -35,6 +35,7 @@
     amphora: "h-icon-urn", coin: "h-curio-coin", lantern: "h-icon-lamp", idol: "h-curio-idol", chart: "h-curio-chart", hook: "h-icon-hook",
     crown: "h-curio-crown", glass: "h-curio-glass", horn: "h-curio-horn" };
   const toolLook = { rod: ["hook", "Rod"], net: ["net", "Net"], harpoon: ["harpoon", "Harpoon"], gun: ["cannon", "Gun"] };
+  const toolOrder = ["rod", "net", "harpoon", "gun"];
   const BOAT_LENGTH = 56;
 
   const use = (href, cls = "") => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><use href="#' + href + '"/></svg>';
@@ -77,7 +78,7 @@
   }
   const press = (html, key) => key ? html.replace('data-hud-id="' + attr(key) + '" aria-pressed="false"', 'data-hud-id="' + attr(key) + '" aria-pressed="true"') : html;
 
-  function create({ world, onNewVoyage, onAudio, onDock, audio = true, art = {} }) {
+  function create({ world, onNewVoyage, onAudio, onDock, onTool, audio = true, art = {} }) {
     const el = (id) => document.getElementById(id);
     const root = el("hush-hud");
     const dialog = el("hud-dialog");
@@ -101,7 +102,10 @@
     let statSig = "";
     let journalWater = "all";
     let confirmingNew = false;
-    let rmbStart = null;
+    let radialStart = null;
+    let reelSig = "", slipSig = "", reelWho = "", reelKey = -1, reelUp = false, reelLast = 0;
+    let kitSig = "", kitItem = "", kitReady = "";
+    let areaAt = -1;
     let radialChoices = [];
     let radialSelection = null;
     let audioEnabled = audio;
@@ -448,10 +452,16 @@
     function celebrate(e) {
       const fish = catalog().species[e.species];
       if (!fish) return;
-      const tags = (e.first ? '<span class="hud-result-tag">New</span>' : '') + (e.shiny ? '<span class="hud-result-tag hud-result-shiny">Shiny</span>' : '');
-      showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
-        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), fish.name, gains(e.gained, { xp: e.xp || 0 })),
-        e.first || e.shiny ? "first" : "catch", e.first || e.shiny ? 4.6 : 2.8);
+      // A mutant (`strain`) is stamped with the twisted strand and the strain's name, if it has one.
+      const strain = e.strain ? fieldName(e.strain === true ? "" : e.strain, "") : null;
+      const level = Number(e.level) > 0 ? Math.round(e.level) : 0;
+      const tags = (level ? '<span class="hud-result-tag hud-result-lv">Lv ' + level + '</span>' : '') + (e.first ? '<span class="hud-result-tag">New</span>' : '') +
+        (e.shiny ? '<span class="hud-result-tag hud-result-shiny">Shiny</span>' : '') +
+        (strain !== null ? '<span class="hud-result-tag hud-result-mutant" title="Mutant">' + icons("mutant") + attr(typeof strain === "string" ? strain : "") + '</span>' : '');
+      const special = e.first || e.shiny || strain !== null;
+      showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
+        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 })),
+        special ? "first" : "catch", special ? 4.6 : 2.8);
     }
 
     // A creature has joined the befriended: its picture and a heart.
@@ -473,7 +483,9 @@
       for (const got of e.caught) for (const [id, n] of got.gained) total[id] = (total[id] || 0) + n;
       const others = e.caught.slice(1, 6).map((got) => '<span class="hud-thumb" title="' + attr(species[got.species]?.name || "") + '">' + picture(got.species) + '<b class="hud-badge">' + got.count + '</b></span>').join("");
       const isNew = e.caught.some((got) => got.first || got.shiny);
-      showResult('<div class="hud-result-art">' + picture(lead.species) + (isNew ? '<div class="hud-result-tags"><span class="hud-result-tag">New</span></div>' : '') + '</div>' +
+      const warped = e.caught.some((got) => got.strain);
+      showResult('<div class="hud-result-art">' + picture(lead.species) + (isNew || warped ? '<div class="hud-result-tags">' + (isNew ? '<span class="hud-result-tag">New</span>' : '') +
+        (warped ? '<span class="hud-result-tag hud-result-mutant" title="Mutant">' + icons("mutant") + '</span>' : '') + '</div>' : '') + '</div>' +
         resultInfo(icons("net") + ' ×' + e.count, (species[lead.species]?.name || "") + (lead.count > 1 ? " ×" + lead.count : ""),
           (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 })), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
       if (e.torn?.length) pill("net", "too big", { tone: "danger", key: "net" });
@@ -534,6 +546,7 @@
         void gauge.offsetWidth;
         gauge.classList.add("hud-hit");
       }
+      if (e.type === "reel") return reelEvent(e);
       if (e.type === "spot") return spot(e);
       if (e.type === "befriend") return befriended(e);
       if (e.type === "net") return haul(e);
@@ -583,6 +596,139 @@
       hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
     }
 
+    // The tool in hand, bottom left: a large disc, the tools scroll would bring on either side, and under it what the
+    // tool is loaded with (the bait and how many are left; the gun's tier and what it does).
+    const toolNeeds = () => ({ rod: 1, net: catalog().NET_LEVEL ?? 3, harpoon: catalog().HARPOON_LEVEL ?? 5, gun: 1 });
+    function toolsOpen(s) {
+      const need = toolNeeds();
+      return toolOrder.filter((id) => s.level >= need[id]);
+    }
+    function gunTier(s) {
+      const list = catalog().weapon || [];
+      const tier = clamp(s.gear?.cannon || 1, 1, Math.max(1, list.length));
+      return { tier, stats: list[tier - 1] || {} };
+    }
+    function updateKit(s) {
+      const open = toolsOpen(s), tool = toolLook[s.tool] ? s.tool : "rod";
+      const at = Math.max(0, open.indexOf(tool));
+      const signature = tool + "|" + open.join();
+      if (signature !== kitSig) {
+        const swapped = kitSig && kitSig.split("|")[0] !== tool;
+        kitSig = signature;
+        const kit = el("hud-kit");
+        kit.dataset.tool = tool;
+        el("hud-tool").title = toolLook[tool][1];
+        el("hud-tool-icon").setAttribute("href", "#h-icon-" + toolLook[tool][0]);
+        el("hud-kit-slot").textContent = String(toolOrder.indexOf(tool) + 1);
+        el("hud-kit-prev-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + open.length - 1) % open.length]][0]);
+        el("hud-kit-next-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + 1) % open.length]][0]);
+        el("hud-kit-digits").textContent = open.length === toolOrder.length ? "1-4" : open.map((id) => toolOrder.indexOf(id) + 1).join(" ");
+        if (swapped) {
+          kit.classList.remove("hud-kit-swap");
+          void kit.offsetWidth;
+          kit.classList.add("hud-kit-swap");
+        }
+      }
+      // The rim of the disc fills as the tool comes ready again.
+      const ready = tool === "gun" ? s.reload ?? 1 : tool === "net" ? (s.net ? 0 : s.netReady ?? 1) : tool === "harpoon" ? s.harpoonReady ?? 1 : 1;
+      const rim = clamp(Number(ready) || 0, 0, 1).toFixed(2);
+      if (rim !== kitReady) { kitReady = rim; el("hud-tool").style.setProperty("--ready", rim); }
+      let html = "", low = false;
+      if (tool === "rod") {
+        const id = Object.hasOwn(catalog().baits || {}, s.equippedBait) ? s.equippedBait : "none";
+        const left = id === "none" ? null : s.bait?.[id] || 0;
+        low = left === 0;
+        html = baitIco(id) + (left === null ? '' : '<b>' + left + '</b>');
+      } else if (tool === "gun") {
+        const { tier, stats } = gunTier(s);
+        html = icons("burst") + '<b>' + tier + '</b>' + (typeof s.ammo === "number" ? '<b>×' + Math.max(0, Math.floor(s.ammo)) + '</b>' : '') + (stats.auto ? icons("auto") : '') + (stats.pierce ? icons("pierce") : '');
+        low = s.ammo === 0;
+      } else html = icons(tool === "net" ? "ripple" : "fish");
+      if (html + low !== kitItem) {
+        kitItem = html + low;
+        const item = el("hud-kit-item");
+        item.innerHTML = html;
+        item.dataset.low = String(low);
+      }
+    }
+
+    // The reel: the fish pulls one way and the arrow says to pull the other. The strip shows the keys still to come,
+    // the one to press now large with a ring that runs down, and a pip for every slip the line will still forgive.
+    function updateReel(s) {
+      const reel = s.reel, box = el("hud-reel");
+      if (!reel || !Array.isArray(reel.keys) || !reel.keys.length) {
+        if (reelSig) { reelSig = ""; slipSig = ""; reelWho = ""; reelKey = -1; box.hidden = true; }
+        return;
+      }
+      if (!radial.hidden) setRadial(false);
+      const keys = reel.keys, index = clamp(reel.index | 0, 0, keys.length);
+      const who = [reel.id, reel.species, reel.name, reel.level, Boolean(reel.strain)].join("|");
+      if (who !== reelWho) {
+        reelWho = who;
+        const name = reel.name || catalog().species[reel.species]?.name || "";
+        el("hud-reel-who").innerHTML = '<span class="hud-reel-art">' + picture(reel.species) + (reel.strain ? '<i class="hud-reel-strain">' + icons("mutant") + '</i>' : '') + '</span>' +
+          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '') + (name ? '<span class="hud-reel-name">' + attr(name) + '</span>' : '');
+      }
+      const signature = who + "|" + keys.join(",") + "|" + index;
+      if (signature !== reelSig) {
+        reelSig = signature;
+        box.hidden = false;
+        // A long fight shows nine keys at a time, the current one fourth from the left.
+        const span = 9, from = keys.length <= span ? 0 : clamp(index - 3, 0, keys.length - span);
+        el("hud-reel-keys").innerHTML = (from > 0 ? '<i class="hud-reel-more"></i>' : '') + keys.slice(from, from + span).map((raw, k) => {
+          const i = from + k, dir = ["left", "right", "up", "down"].includes(raw) ? raw : "up";
+          const state = i < index ? "done" : i === index ? "now" : "next";
+          return '<span class="hud-reel-key" data-state="' + state + '" data-dir="' + dir + '"' + (i === index - 1 ? ' data-last="true"' : '') + '>' +
+            (state === "now" ? '<svg class="hud-reel-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" pathLength="100"/></svg>' : '') +
+            icons("arrow", "hud-reel-arrow") + (state === "done" ? icons("tick", "hud-reel-tick") : '') + '</span>';
+        }).join("") + (from + span < keys.length ? '<i class="hud-reel-more"></i>' : '');
+        box.dataset.pull = ["left", "right", "up", "down"].includes(reel.pull) ? reel.pull : "";
+      }
+      const most = Math.max(0, reel.maxSlips | 0), slips = clamp(reel.slips | 0, 0, most);
+      if (most + "|" + slips !== slipSig) {
+        slipSig = most + "|" + slips;
+        el("hud-reel-slips").innerHTML = most ? pips(most, most - slips, { tone: "slip" }) : "";
+      }
+      // `time` over `limit` is what is left of this key's moment. A world that counts the other way (up from nothing)
+      // is told apart by where the number starts and which way it moves.
+      const limit = Math.max(1e-3, Number(reel.limit) || 1), time = Number(reel.time) || 0;
+      if (reelKey !== index) { reelKey = index; reelUp = time < limit * 0.5; }
+      else if (time > reelLast + 1e-6) reelUp = true;
+      else if (time < reelLast - 1e-6) reelUp = false;
+      reelLast = time;
+      const left = clamp(reelUp ? 1 - time / limit : time / limit, 0, 1);
+      box.style.setProperty("--reel-left", left.toFixed(3));
+      const urgent = String(left < 0.3);
+      if (box.dataset.urgent !== urgent) box.dataset.urgent = urgent;
+    }
+    // A key answered: the strip pulses. A wrong one, or none in time: it shakes and goes red.
+    function reelEvent(e) {
+      const box = el("hud-reel");
+      const cls = { start: "hud-reel-start", hit: "hud-reel-hit", miss: "hud-reel-miss" }[e.stage];
+      if (!cls) return;
+      for (const old of ["hud-reel-start", "hud-reel-hit", "hud-reel-miss"]) box.classList.remove(old);
+      void box.offsetWidth;
+      box.classList.add(cls);
+      const s = getWorld()?.state;
+      if (s) updateReel(s);
+    }
+
+    // How dangerous these waters are, beside the player's own level: amber three levels over, red eight over.
+    function updateArea(w) {
+      const s = w.state, ask = typeof catalog().ecology === "function" ? catalog().ecology : typeof w.ecology === "function" ? w.ecology.bind(w) : null;
+      let level = 0;
+      if (ask) { try { level = Math.round(Number(ask(s.boat.x, s.boat.y)?.level) || 0); } catch { level = 0; } }
+      const chip = el("hud-area");
+      chip.hidden = !(level > 0);
+      if (!(level > 0)) return;
+      if (el("hud-area-level").textContent !== String(level)) el("hud-area-level").textContent = String(level);
+      const gap = level - s.level, tone = gap >= 8 ? "danger" : gap >= 3 ? "warn" : "calm";
+      if (chip.dataset.tone !== tone) {
+        chip.dataset.tone = tone;
+        el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : "wave"));
+      }
+    }
+
     function updateBoss(s) {
       const boss = s.boss && (s.boss.stage ? s.boss : s.boss.active ? s.boss : null);
       bossBar.classList.toggle("hud-boss-on", Boolean(boss));
@@ -628,13 +774,8 @@
       el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / Math.max(1, next - floor), 0, 1)) + ")";
       const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor);
       if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
-      const tool = el("hud-tool");
-      if (tool.dataset.tool !== s.tool) {
-        const [icon, name] = toolLook[s.tool] || toolLook.rod;
-        tool.dataset.tool = s.tool;
-        el("hud-tool-icon").setAttribute("href", "#h-icon-" + icon);
-        el("hud-tool-name").textContent = name;
-      }
+      updateKit(s);
+      if (uiTime >= areaAt) { areaAt = uiTime + 0.3; updateArea(w); }
       const tools = "Rod" + (s.level >= NET_LEVEL ? " / net" : "") + (s.level >= HARPOON_LEVEL ? " / harpoon" : "") + " / gun";
       if (lastTools !== tools) { lastTools = tools; el("hud-guide-tools").textContent = tools; }
       // The winch: a bar while something is under the hull, filling while E is held.
@@ -651,7 +792,8 @@
 
       const threat = Boolean(s.boss?.active) || s.shots?.some((shot) => shot.enemy);
       const biting = s.line?.phase === "bite";
-      if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
+      if (s.reel) showPrompt("");
+      else if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
       else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
       else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
       else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
@@ -665,7 +807,7 @@
       else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
       // Until three catches are in the hold, the rod comes with its picture.
-      const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
+      const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.reel && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
       showHint(!learning ? "" : s.line ? (biting ? "bite" : "wait") : s.digSite || w.atPort() ? "" : "cast");
     }
 
@@ -1182,6 +1324,15 @@
           refresh(scope, trigger);
           return;
         }
+        case "setTool":
+          // The game's own switch reels the line in first and makes the sound; without it the world is asked directly.
+          if (id === w.state.tool) return;
+          if (typeof onTool === "function") onTool(id);
+          else {
+            if (id !== "rod" && w.state.line) w.interact("cancelLine", "");
+            w.interact("setTool", id);
+          }
+          return;
         default:
           break;
       }
@@ -1190,51 +1341,91 @@
       refresh(scope, trigger);
     }
 
-    // ---- the bait wheel
+    // ---- the wheel: tools on the inner ring, what the tool in hand is loaded with on the outer one
+
+    // It opens where the cursor is (held Q or the right button). Moving the cursor toward a wedge aims at it, letting
+    // go picks it, and the sea carries on behind. The dot in the wheel is the cursor's pull from where it opened.
+    function quickItems(w, tool) {
+      const s = w.state, c = catalog(), out = [];
+      if (tool === "rod") {
+        for (const [id, bait] of Object.entries(c.baits || {})) out.push({ label: bait.name, detail: id === "none" ? "" : String(s.bait?.[id] || 0), icon: baitIco(id),
+          action: "selectBait", id, selected: id === s.equippedBait, disabled: id !== "none" && !s.bait?.[id] });
+      } else if (tool === "gun") {
+        // Shot to choose between, if the world ever keeps any (`HushWorld.ammo`, `state.ammo`); then what the gun is.
+        if (c.ammo && typeof c.ammo === "object" && s.ammo && typeof s.ammo === "object") {
+          for (const [id, shot] of Object.entries(c.ammo)) out.push({ label: fieldName(shot, id), detail: String(s.ammo[id] || 0), icon: icons("burst"),
+            action: "selectAmmo", id, selected: id === s.equippedAmmo, disabled: !s.ammo[id] });
+        }
+        const { tier, stats } = gunTier(s);
+        out.push({ label: "Gun tier " + tier, detail: String(tier), icon: icons("burst"), info: true, disabled: true });
+        if (stats.auto) out.push({ label: "Fires by itself", detail: "", icon: icons("auto"), info: true, disabled: true });
+        if (stats.pierce) out.push({ label: "Pierces", detail: "", icon: icons("pierce"), info: true, disabled: true });
+      }
+      // A patch at sea, only if the world says it allows one (`HushWorld.quickRepair`).
+      const cost = c.quickRepair && typeof w.getRepairCost === "function" ? w.getRepairCost() : 0;
+      if (cost > 0) out.push({ label: "Repair", detail: String(cost), icon: icons("hammer"), action: "repair", id: "", disabled: s.credits < cost });
+      return out;
+    }
 
     function setRadial(visible, x, y) {
       radial.hidden = !visible;
       if (!visible) {
-        rmbStart = null;
+        radialStart = null;
         radialSelection = null;
         return;
       }
-      if (dialog.open || docked) {
+      const w = getWorld(), s = w.state;
+      if (dialog.open || docked || s.reel) {
         radial.hidden = true;
         return;
       }
-      const s = getWorld().state;
-      const { baits } = catalog();
-      rmbStart = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
-      radial.style.setProperty("--radial-y", clamp(y ?? innerHeight * 0.55, 145, Math.max(145, innerHeight - 150)) + "px");
-      radialChoices = Object.entries(baits).map(([id, bait]) => ({
-        label: bait.name, detail: id === "none" ? "" : String(s.bait[id] || 0), icon: baitIco(id),
-        action: "selectBait", id, selected: id === s.equippedBait, disabled: id !== "none" && !s.bait[id]
-      }));
+      const wide = globalThis.innerWidth || 1280, tall = globalThis.innerHeight || 720;
+      radialStart = { x: Number.isFinite(x) ? x : wide / 2, y: Number.isFinite(y) ? y : tall / 2 };
+      radialSelection = null;
+      radial.style.setProperty("--radial-x", clamp(radialStart.x, 175, Math.max(175, wide - 175)) + "px");
+      radial.style.setProperty("--radial-y", clamp(radialStart.y, 175, Math.max(175, tall - 175)) + "px");
+      radial.style.setProperty("--dot-x", "0px");
+      radial.style.setProperty("--dot-y", "0px");
+      const tool = toolLook[s.tool] ? s.tool : "rod", need = toolNeeds();
+      radial.dataset.tool = tool;
+      el("hud-radial-icon").setAttribute("href", "#h-icon-" + toolLook[tool][0]);
+      // Inner ring: the four tools, each always in the same place (rod up, net right, harpoon down, gun left).
+      const inner = toolOrder.map((id, slot) => ({ ring: 0, label: toolLook[id][1], detail: s.level < need[id] ? "Lv " + need[id] : String(slot + 1), icon: icons(s.level < need[id] ? "lock" : toolLook[id][0]),
+        action: "setTool", id, selected: id === tool, disabled: s.level < need[id], angle: -Math.PI / 2 + slot * Math.PI / 2, reach: Math.PI / 4 }));
+      // Outer ring: spread round the circle, set between the tools so the two rings do not line up.
+      const items = quickItems(w, tool);
+      const outer = items.map((item, index) => ({ ...item, ring: 1, angle: -Math.PI / 2 + Math.PI * 2 * (index + 0.5) / Math.max(items.length, 4), reach: Math.PI / Math.max(items.length, 4) }));
+      radialChoices = inner.concat(outer);
       el("hud-radial-items").innerHTML = radialChoices.map((choice, index) => {
-        const angle = -Math.PI / 2 + Math.PI * 2 * index / radialChoices.length;
-        choice.angle = angle;
-        return '<button class="hud-radial-choice" type="button" data-hud-action="' + choice.action + '" data-hud-id="' +
-          attr(choice.id) + '" data-radial-index="' + index + '" style="--rx:' + Math.round(Math.cos(angle) * 86) +
-          'px;--ry:' + Math.round(Math.sin(angle) * 86) + 'px" aria-pressed="' + Boolean(choice.selected) + '" title="' + attr(choice.label) + '" aria-label="' + attr(choice.label) + '"' +
+        const far = choice.ring ? 128 : 62;
+        return '<button class="hud-radial-choice" type="button" data-ring="' + choice.ring + '"' + (choice.action ? ' data-hud-action="' + choice.action + '" data-hud-id="' + attr(choice.id) + '"' : '') +
+          (choice.info ? ' data-info="true"' : '') + ' data-radial-index="' + index + '" style="--rx:' + Math.round(Math.cos(choice.angle) * far) +
+          'px;--ry:' + Math.round(Math.sin(choice.angle) * far) + 'px" aria-pressed="' + Boolean(choice.selected) + '" title="' + attr(choice.label) + '" aria-label="' + attr(choice.label) + '"' +
           (choice.disabled ? ' disabled' : '') + '>' + choice.icon + (choice.detail ? '<small>' + attr(choice.detail) + '</small>' : '') + '</button>';
       }).join("");
     }
 
     function aimRadial(x, y) {
-      if (radial.hidden) return null;
-      const choice = document.elementFromPoint(x, y)?.closest("[data-radial-index]");
-      let index = choice ? Number(choice.dataset.radialIndex) : null;
-      if (index === null && rmbStart) {
-        const dx = x - rmbStart.x;
-        const dy = y - rmbStart.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > 33 && distance < 205) {
-          const f = Math.atan2(dy, dx) + (5 * Math.PI / 2);
-          index = Math.round(f * radialChoices.length / (Math.PI * 2)) % radialChoices.length;
-        }
+      if (radial.hidden || !radialStart) return null;
+      const dx = x - radialStart.x, dy = y - radialStart.y, distance = Math.hypot(dx, dy);
+      const hold = distance > 150 ? 150 / distance : 1;
+      radial.style.setProperty("--dot-x", Math.round(dx * hold) + "px");
+      radial.style.setProperty("--dot-y", Math.round(dy * hold) + "px");
+      let index = null;
+      if (distance >= 24) {
+        const heading = Math.atan2(dy, dx);
+        const nearest = (ring) => {
+          let best = Infinity, found = null;
+          radialChoices.forEach((choice, at) => {
+            if (choice.ring !== ring || choice.info) return;
+            const off = Math.abs(Math.atan2(Math.sin(heading - choice.angle), Math.cos(heading - choice.angle)));
+            if (off <= choice.reach + 1e-9 && off < best) { best = off; found = at; }
+          });
+          return found;
+        };
+        // Past the inner ring the cursor is on the outer one; where the outer ring is empty, the tool behind it.
+        index = distance >= 96 ? nearest(1) ?? nearest(0) : nearest(0);
       }
-      if (index !== null && !radialChoices[index]) index = null;
       if (index !== radialSelection) {
         radial.querySelector('[data-radial-aim="true"]')?.removeAttribute("data-radial-aim");
         if (index !== null && !radialChoices[index].disabled) {
@@ -1265,7 +1456,8 @@
         if (dialog.open) { close(); return true; }
         if (docked) { undock(); return true; }
         if (help.dataset.open === "true") { setHelp(false); return true; }
-        if (!e.repeat && getWorld().state.line) { action("cancelLine", "", "sea"); return true; }
+        // Esc gives the line up, mid-reel too.
+        if (!e.repeat && (getWorld().state.line || getWorld().state.reel)) { action("cancelLine", "", "sea"); return true; }
         return false;
       }
       const layered = dialog.open || docked;
@@ -1288,6 +1480,8 @@
       const w = getWorld();
       if (!w?.state) return;
       uiTime += Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0.016;
+      // The reel is read every frame: its ring is the one thing here that has to move smoothly.
+      updateReel(w.state);
       if (uiTime >= lastClocks + 0.055) {
         lastClocks = uiTime;
         if (docked && !w.atPort()) undock();
@@ -1341,7 +1535,7 @@
     root.hidden = false;
     update(0);
     return { update, event, isBlocking: () => dialog.open || docked || !radial.hidden, isPaused: () => dialog.open || docked, isDocked: () => docked, canDock, dock, undock,
-      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill };
+      open, close, setRadial, aimRadial, radialActive: () => !radial.hidden, commitRadial, keyboard, toast, pill, tools: () => toolsOpen(getWorld().state) };
   }
 
   globalThis.HushHUD = { create };

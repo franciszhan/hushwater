@@ -69,11 +69,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const part = (hingeAt, axisBy, beatBy, fn) => { const old = joint; joint = { hinge: hingeAt, axis: axisBy, beat: beatBy }; fn(); joint = old; };
       // A body lofted through stations [x, y, half width, height above, height below].
       const loft = (stations, paint, ring = 14, flexAt) => {
+        // The body is cut into flat planes like the rocks and the hull: a few stations and a many-sided section carry the
+        // shape, and the fine vertices only lie on those planes to carry the paint. Each corner is chipped a little, the same
+        // on both sides.
+        const n = stations.length - 1, K = ring <= 10 ? ring : ring >= 24 ? 10 : 8, m = Math.max(1, Math.round(n / clamp(Math.round(n / 3.2), 4, 11)));
+        const chipAt = (i, k) => { const h = Math.sin((i + 1) * 91.7 + Math.min(k, K - k) * 37.3 + n * 5.1) * 43758.5453; return 1 + (h - Math.floor(h) - .5) * (i === 0 || i >= n ? 0 : .13); };
+        const corner = (i, k) => { const s = stations[i], th = k / K * TAU, cy = Math.cos(th), c = chipAt(i, k % K); return [s[0], s[1] + (cy > 0 ? s[3] : (s[4] ?? s[3])) * cy * c, s[2] * Math.sin(th) * c]; };
         const rows = stations.map((s, i) => {
-          const u = i / (stations.length - 1), row = [];
+          const u = i / n, row = [], a = Math.min(Math.floor(i / m) * m, n), b = Math.min(a + m, n), t = b > a ? (i - a) / (b - a) : 0;
           for (let j = 0; j <= ring; j++) {
-            const th = j / ring * TAU, cy = Math.cos(th);
-            const p = [s[0], s[1] + (cy > 0 ? s[3] : (s[4] ?? s[3])) * cy, s[2] * Math.sin(th)];
+            const th = j / ring * TAU, f = j / ring * K, k = Math.min(K - 1, Math.floor(f)), w = f - k;
+            const p00 = corner(a, k), p01 = corner(a, k + 1), p10 = corner(b, k), p11 = corner(b, k + 1);
+            const p = [0, 1, 2].map(q => (p00[q] * (1 - w) + p01[q] * w) * (1 - t) + (p10[q] * (1 - w) + p11[q] * w) * t);
             row.push(v(p, paint(u, th, p), 0, flexAt ? flexAt(u) : 0));
           }
           return row;
@@ -117,8 +124,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         g.setAttribute('aGlow', new T.Float32BufferAttribute(glow, 1));
         g.setAttribute('aFlex', new T.Float32BufferAttribute(flex, 1));
         g.setIndex(index);
-        g.computeVertexNormals();
-        return g;
+        // Flat planes that catch the light one by one: no smoothed normals.
+        const f = g.toNonIndexed(); g.dispose();
+        f.computeVertexNormals();
+        return f;
       };
       return { v, quad, part, loft, surf, tube, ball, finish };
     }
@@ -783,8 +792,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
 
     const shapes = new Map();
-    function shapeFor(id, data, palette, hue) {
-      const key = id + (hue === undefined ? '' : '*' + hue);
+    function shapeFor(id, data, palette, hue, strain = 0) {
+      const key = id + (hue === undefined ? '' : '*' + hue) + (strain ? '~' + strain : '');
       if (shapes.has(key)) return shapes.get(key);
       const { plan, o } = design(id, data);
       const raw = (palette || data.palette || []).map(linear);
@@ -805,8 +814,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       const eyeTones = [[1, .5, .1], [1, .8, .2], [.95, .95, .88], [1, .26, .2], P.accent, [1, .5, .1]];
       P.eye = eyeTones[hashOf(id + 'eye') % eyeTones.length];
+      if (strain) {
+        const turn = c => { const col = new T.Color(c[0], c[1], c[2]), h = {}; col.getHSL(h); col.setHSL((h.h + strain * .13) % 1, Math.min(1, h.s * 1.15), h.l); return [col.r, col.g, col.b]; };
+        P = { ...P, base: turn(P.base), dark: turn(P.dark), accent: turn(P.accent) };
+      }
       const w = writer();
-      (plans[plan] || plans.fish)(w, P, o, rng(hashOf(id) ^ 7));
+      (plans[plan] || plans.fish)(w, P, o, rng(hashOf(id) ^ 7 ^ (strain * 977)));
       const shape = { geometry: w.finish(), plan, gait: GAITS[plan] || GAITS.fish };
       shapes.set(key, shape);
       return shape;
@@ -860,29 +873,31 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 
     // One living animal. `palette` (four colours) is only needed for species that do not carry their own.
     // Crabs come from the creature lab: a jointed body with a painted shell, from saved genes or genes grown from the species.
-    function labCrab(entity, data, palette, quirks) {
+    function labBody(entity, data, palette, quirks, plan) {
       const lab = globalThis.HushLab, saved = (globalThis.HushLabGenes || {})[entity.species];
-      let genes = saved || lab.crabFor(entity.species, data.palette || palette, quirks);
+      let genes = saved || (plan === 'eel' ? lab.serpentFor(entity.species, data.palette || palette, { glow: quirks.glowspots || quirks.lure }) : plan === 'fish' ? lab.fishFor(entity.species, data.palette || palette, quirks) : lab.crabFor(entity.species, data.palette || palette, quirks));
       if (entity.shiny) genes = lab.mutate({ ...genes, glow: .8 }, .9, hashOf(entity.species) + 5);
+      else if (entity.strain) genes = lab.mutate(genes, .32, entity.strain);
       const uFade = { value: 1 };
       const hook = { key: 'labfade', apply(shader) {
         shader.uniforms.uFade = uFade;
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade;')
           .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > uFade) discard;');
       } };
-      const body = lab.crab(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff' }); kit.aquatic(m, { extra: hook }); return m; } });
+      const long = genes.kind === 'serpent', swims = genes.kind !== 'crab';
+      const body = lab.build(T, genes, { material: (kind, p) => { const m = new T.MeshLambertMaterial({ map: p.map || null, color: p.color || '#ffffff' }); kit.aquatic(m, { extra: hook }); return m; } });
       body.group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
       const wrap = new T.Group();
-      body.group.scale.setScalar(1.1); body.group.position.y = .1; wrap.add(body.group);
-      return { group: wrap, mesh: body.shell, material: body.shell.material, plan: 'crab', gait: GAITS.crab,
-        update(dt, { pace, size, time, buried = 0 }) { body.update(dt, { walk: clamp(pace / Math.max(8, size) * 1.4, 0, 1) * (1 - buried), time }); },
+      body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
+      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab,
+        update(dt, { pace, size, time, buried = 0 }) { body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time }); },
         fade(amount) { uFade.value = amount; }, dispose() { body.dispose(); } };
     }
     function make(entity, data, palette) {
       const drawn = globalThis.HushLab && design(entity.species, data);
-      if (drawn && drawn.plan === 'crab' && !drawn.o.helmet) return labCrab(entity, data, palette, drawn.o);
+      if (drawn && ((drawn.plan === 'crab' && !drawn.o.helmet) || drawn.plan === 'eel' || drawn.plan === 'fish')) return labBody(entity, data, palette, drawn.o, drawn.plan);
       const hue = entity.shiny ? Math.floor((((entity.phase || 0) * 2.7) % 1) * 8) : undefined;
-      const shape = shapeFor(entity.species, data, palette, hue);
+      const shape = shapeFor(entity.species, data, palette, hue, entity.strain ? entity.strain % 5 + 1 : 0);
       const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
       kit.aquatic(material, { extra: deform(material, shape) });
       const mesh = new T.Mesh(shape.geometry, material);

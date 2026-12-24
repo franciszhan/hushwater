@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
 const three = fs.readFileSync(path.join(root, 'vendor', 'three.min.js'), 'utf8');
 const lab = fs.readFileSync(path.join(root, 'src', 'creaturelab.js'), 'utf8');
-const libraryFile = path.join(root, 'lab', 'crabs.json');
+const libraryFile = path.join(root, 'lab', 'creatures.json');
 const library = fs.existsSync(libraryFile) ? fs.readFileSync(libraryFile, 'utf8') : '{}';
 
 const css = `
@@ -30,11 +30,12 @@ small{color:#7c8496}
 const html = `
 <div id="app">
   <div id="stage"><canvas id="view"></canvas><img id="ref" alt="">
-    <div id="bar"><button data-view="top">Top</button><button data-view="three">Three-quarter</button><button data-view="front">Front</button><button id="walk" class="on">Walking</button><button id="bg">Background</button></div>
+    <div id="bar"><button data-view="top">Top</button><button data-view="three">Three-quarter</button><button data-view="front">Front</button><button data-view="side">Side</button><button id="walk" class="on">Walking</button><button id="bg">Background</button></div>
   </div>
   <div id="side">
+    <h2>Kind</h2><div class="chips" id="kinds"></div>
     <h2>From life</h2><div class="chips" id="presets"></div>
-    <h2>Make</h2><div class="chips"><button id="random">Random crab</button><button id="mutants">12 mutants of this one</button></div>
+    <h2>Make</h2><div class="chips"><button id="random">Random one</button><button id="mutants">12 mutants of this one</button></div>
     <div id="thumbs" style="margin-top:8px"></div>
     <h2>Reference picture</h2><input type="file" id="file" accept="image/*"> <small>or drop an image on the view. It stays on this page only.</small>
     <h2>Pattern</h2><div id="choices"></div>
@@ -43,8 +44,8 @@ const html = `
     <h2>Keep</h2>
     <div class="chips"><input type="text" id="name" placeholder="species id, e.g. mudbaron" style="flex:1;min-width:0"><button id="save">Save</button></div>
     <div class="chips" id="library" style="margin-top:6px"></div>
-    <div class="chips" style="margin-top:6px"><button id="download">Download crabs.json</button><button id="copy">Copy genes</button></div>
-    <small>Put crabs.json in the project's <b>lab</b> folder and rebuild: a saved name that matches a species id replaces that species in the game.</small>
+    <div class="chips" style="margin-top:6px"><button id="download">Download creatures.json</button><button id="copy">Copy genes</button></div>
+    <small>Put creatures.json in the project's <b>lab</b> folder and rebuild: a saved name that matches a species id replaces that species in the game.</small>
     <textarea id="json" spellcheck="false"></textarea><button id="load">Load genes from the box</button>
   </div>
 </div>`;
@@ -66,34 +67,47 @@ const studio = `
   const library = Object.assign(${library}, JSON.parse(localStorage.getItem('hush-lab-crabs') || '{}'));
   function rebuild() {
     if (body) { scene.remove(body.group); body.dispose(); }
-    body = L.crab(T, genes, { material }); scene.add(body.group);
+    body = L.build(T, genes, { material }); scene.add(body.group);
     $('json').value = JSON.stringify(genes);
   }
   function place() { const p = orbit.pitch, y = orbit.yaw; cam.position.set(Math.cos(y) * Math.cos(p) * orbit.dist, Math.sin(p) * orbit.dist, Math.sin(y) * Math.cos(p) * orbit.dist); cam.up.set(p > 1.5 ? 1 : 0, p > 1.5 ? 0 : 1, 0); cam.lookAt(0, .02, 0); }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', resize);
   // ---- controls ----
+  let kind = null, spec = null;
   const sync = () => {
-    for (const [k] of L.CRAB.numbers) { const i = $('n-' + k); i.value = genes[k]; i.nextElementSibling.textContent = (+genes[k]).toFixed(2); }
-    for (const k in L.CRAB.choices) $('c-' + k).value = genes[k];
-    for (const [k] of L.CRAB.colours) $('k-' + k).value = genes[k];
+    for (const [k] of spec.numbers) { const i = $('n-' + k); i.value = genes[k]; i.nextElementSibling.textContent = (+genes[k]).toFixed(2); }
+    $('n-seed').value = genes.seed; $('n-seed').nextElementSibling.textContent = genes.seed;
+    for (const k in spec.choices) $('c-' + k).value = genes[k];
+    for (const [k] of spec.colours) $('k-' + k).value = genes[k];
   };
-  const set = g => { genes = { ...L.defaults(), ...g }; sync(); rebuild(); };
-  $('numbers').innerHTML = L.CRAB.numbers.map(([k, label, lo, hi]) => '<div class="row"><label for="n-' + k + '">' + label + '</label><input type="range" id="n-' + k + '" min="' + lo + '" max="' + hi + '" step="' + ((hi - lo) / 100) + '"><span></span></div>').join('')
-    + '<div class="row"><label for="n-seed">Seed</label><input type="range" id="n-seed" min="1" max="999" step="1"><span></span></div>';
+  let pending = 0; const later = () => { clearTimeout(pending); pending = setTimeout(rebuild, 60); };
+  // The panel is laid out afresh for each kind of animal.
+  function panel(name) {
+    kind = L.kinds[name]; spec = kind.spec;
+    for (const b of $('kinds').children) b.classList.toggle('on', b.dataset.k === name);
+    $('numbers').innerHTML = spec.numbers.map(([k, label, lo, hi]) => '<div class="row"><label for="n-' + k + '">' + label + '</label><input type="range" id="n-' + k + '" min="' + lo + '" max="' + hi + '" step="' + ((hi - lo) / 100) + '"><span></span></div>').join('')
+      + '<div class="row"><label for="n-seed">Seed</label><input type="range" id="n-seed" min="1" max="999" step="1"><span></span></div>';
+    $('choices').innerHTML = Object.entries(spec.choices).map(([k, list]) => '<div class="row"><label for="c-' + k + '">' + ((spec.labels || {})[k] || k) + '</label><select id="c-' + k + '">' + list.map(v => '<option>' + v + '</option>').join('') + '</select><span></span></div>').join('');
+    $('colours').innerHTML = spec.colours.map(([k, label]) => '<label>' + label + '<input type="color" id="k-' + k + '"></label>').join('');
+    for (const [k] of [...spec.numbers, ['seed']]) $('n-' + k).addEventListener('input', e => { genes[k] = +e.target.value; e.target.nextElementSibling.textContent = (+genes[k]).toFixed(k === 'seed' ? 0 : 2); later(); });
+    for (const k in spec.choices) $('c-' + k).addEventListener('change', e => { genes[k] = e.target.value; rebuild(); });
+    for (const [k] of spec.colours) $('k-' + k).addEventListener('input', e => { genes[k] = e.target.value; later(); });
+    $('presets').innerHTML = Object.keys(kind.presets).map(n => '<button data-p="' + n + '">' + n + '</button>').join('');
+    for (const v in views) views[v].dist = base[v] * kind.view;
+    orbit.dist = views.three.dist;
+  }
+  const set = g => { const name = L.kinds[g.kind] ? g.kind : 'crab'; if (!kind || kind !== L.kinds[name]) panel(name); genes = { ...kind.defaults(), ...g, kind: name }; sync(); rebuild(); };
+  $('kinds').innerHTML = Object.entries(L.kinds).map(([k, v]) => '<button data-k="' + k + '">' + v.name + '</button>').join('');
+  $('kinds').addEventListener('click', e => { const k = L.kinds[e.target.dataset.k]; if (k) set(Object.values(k.presets)[0]); });
   $('choices').innerHTML = Object.entries(L.CRAB.choices).map(([k, list]) => '<div class="row"><label for="c-' + k + '">' + (k === 'pattern' ? 'Shell marks' : 'Leg marks') + '</label><select id="c-' + k + '">' + list.map(v => '<option>' + v + '</option>').join('') + '</select><span></span></div>').join('');
   $('colours').innerHTML = L.CRAB.colours.map(([k, label]) => '<label>' + label + '<input type="color" id="k-' + k + '"></label>').join('');
-  let pending = 0; const later = () => { clearTimeout(pending); pending = setTimeout(rebuild, 60); };
-  for (const [k] of [...L.CRAB.numbers, ['seed']]) $('n-' + k).addEventListener('input', e => { genes[k] = +e.target.value; e.target.nextElementSibling.textContent = (+genes[k]).toFixed(k === 'seed' ? 0 : 2); later(); });
-  for (const k in L.CRAB.choices) $('c-' + k).addEventListener('change', e => { genes[k] = e.target.value; rebuild(); });
-  for (const [k] of L.CRAB.colours) $('k-' + k).addEventListener('input', e => { genes[k] = e.target.value; later(); });
-  $('presets').innerHTML = Object.keys(L.presets).map(n => '<button data-p="' + n + '">' + n + '</button>').join('');
-  $('presets').addEventListener('click', e => { if (e.target.dataset.p) set(L.presets[e.target.dataset.p]); });
-  $('random').addEventListener('click', () => set(L.randomCrab(Math.floor(Math.random() * 1e6))));
+  $('presets').addEventListener('click', e => { if (e.target.dataset.p) set(kind.presets[e.target.dataset.p]); });
+  $('random').addEventListener('click', () => set(kind.random(Math.floor(Math.random() * 1e6))));
   // Mutants: twelve nudged copies, each drawn once into its own little picture. Click one to carry on from it.
   function shot(g, target) {
-    const b = L.crab(T, g, { material }), keep = body; scene.remove(keep.group); scene.add(b.group);
-    const o = { ...orbit }; orbit = { yaw: .0001, pitch: 1.5705, dist: 2.1 }; place(); b.update(0, {}); renderer.render(scene, cam);
+    const b = L.build(T, g, { material }), keep = body; scene.remove(keep.group); scene.add(b.group);
+    const o = { ...orbit }; orbit = { yaw: .0001, pitch: 1.5705, dist: 2.1 * kind.view }; place(); b.update(0, {}); renderer.render(scene, cam);
     const cx = target.getContext('2d'), s = Math.min(canvas.width, canvas.height); cx.drawImage(canvas, (canvas.width - s) / 2, (canvas.height - s) / 2, s, s, 0, 0, target.width, target.height);
     scene.remove(b.group); b.dispose(); scene.add(keep.group); orbit = o; place();
   }
@@ -102,7 +116,8 @@ const studio = `
     for (let i = 0; i < 12; i++) { const g = L.mutate(genes, .12 + i * .035, Math.floor(Math.random() * 1e6)), c = document.createElement('canvas'); c.width = c.height = 160; $('thumbs').appendChild(c); shot(g, c); c.addEventListener('click', () => set(g)); }
   });
   // ---- view ----
-  const views = { top: { yaw: .0001, pitch: 1.5705, dist: 2.1 }, three: { yaw: .5, pitch: .95, dist: 2.3 }, front: { yaw: .0001, pitch: .22, dist: 2 } };
+  const views = { top: { yaw: .0001, pitch: 1.5705, dist: 2.1 }, three: { yaw: .5, pitch: .95, dist: 2.3 }, front: { yaw: .0001, pitch: .22, dist: 2 }, side: { yaw: 1.5708, pitch: .12, dist: 2 } };
+  const base = { top: 2.1, three: 2.3, front: 2, side: 2 };
   $('bar').addEventListener('click', e => { const v = views[e.target.dataset.view]; if (v) orbit = { ...v }; });
   $('walk').addEventListener('click', e => { walking = !walking; e.target.classList.toggle('on', walking); });
   $('bg').addEventListener('click', () => { ground = (ground + 1) % grounds.length; scene.background.set(grounds[ground]); });
@@ -120,10 +135,11 @@ const studio = `
   const shelf = () => { $('library').innerHTML = Object.keys(library).map(n => '<button data-n="' + n.replace(/"/g, '') + '">' + n.replace(/</g, '') + '</button>').join(''); };
   $('library').addEventListener('click', e => { const g = library[e.target.dataset.n]; if (g) { set(g); $('name').value = e.target.dataset.n; } });
   $('save').addEventListener('click', () => { const n = $('name').value.trim(); if (!n) return; library[n] = { ...genes }; localStorage.setItem('hush-lab-crabs', JSON.stringify(library)); shelf(); });
-  $('download').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(library, null, 1)], { type: 'application/json' })); a.download = 'crabs.json'; a.click(); });
+  $('download').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(library, null, 1)], { type: 'application/json' })); a.download = 'creatures.json'; a.click(); });
   $('copy').addEventListener('click', () => navigator.clipboard?.writeText(JSON.stringify(genes)));
   $('load').addEventListener('click', () => { try { set(JSON.parse($('json').value)); } catch (err) { alert('That is not a set of genes.'); } });
   shelf(); set(genes); resize();
+  if (new URLSearchParams(location.search).get('kind')) set(Object.values(L.kinds[new URLSearchParams(location.search).get('kind')].presets)[0]);
   let last = performance.now();
   (function frame() {
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;

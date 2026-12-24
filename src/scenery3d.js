@@ -7,7 +7,7 @@
   const TAU = Math.PI * 2;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  function create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple }) {
+  function create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple, climesAt = null, biomeOf = null, seabed = null, coneAt = null, coneCell = 480 }) {
     const lambert = color => new T.MeshLambertMaterial({ color });
     const stone = aquatic(lambert('#f0ead8'), { rock: true });
     const slate = aquatic(lambert('#c3cfd9'), { rock: true });
@@ -980,15 +980,92 @@
       }
     }
 
-    // ---- what marks a water out from the next: ice floes, mangrove stands, coral heads -------------------------------
+    // A drowned tree: a leaning trunk that goes down into the mud, broken off at the top, with a few bare limbs.
+    function snagGeometry() {
+      const limb = new T.CylinderGeometry(.26, .5, 1, 6).translate(0, .5, 0).toNonIndexed(), positions = [], normals = [];
+      const add = (x, y, z, wide, tall, ry, rz) => {
+        pose.position.set(x, y, z); pose.rotation.set(0, ry, rz); pose.scale.set(wide, tall, wide); pose.updateMatrix();
+        const copy = limb.clone().applyMatrix4(pose.matrix);
+        positions.push(...copy.attributes.position.array); normals.push(...copy.attributes.normal.array);
+      };
+      add(0, -26, 0, 5.2, 62, 0, .07);
+      add(-2.2, 14, 0, 2.2, 17, .4, .95);
+      add(-2.6, 22, .5, 1.9, 21, 2.6, .70);
+      add(-3.2, 28, 0, 1.5, 14, 4.4, 1.15);
+      add(3.2, 29.6, 4, .9, 9, .9, -.5);
+      add(-3.4, 33, 0, 1.3, 9, 1.4, -.35);
+      pose.rotation.set(0, 0, 0);
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+      return geometry;
+    }
+
+    // ---- what marks a water out from the next: ice floes and bergs, mangrove stands, coral heads, vents, stacks, pillars ----
     const CELL = 120, SPAN = 6;
     const sown = {
-      floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 220),
+      floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 260),
       stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 900),
-      crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 320),
+      crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 560),
       heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 700),
+      // Icebergs: the same cut boulders, flat-shaded so every plane of the ice is a facet. The root is one more, upside down
+      // and under water, pale enough to show blue through it.
+      bergs: new T.InstancedMesh(boulderGeometry(12, 2), new T.MeshLambertMaterial({ color: '#f3fbff', emissive: '#5f8799', flatShading: true }), 300),
+      roots: new T.InstancedMesh(unit.rocks[2], aquatic(new T.MeshLambertMaterial({ color: '#c6eef9', emissive: '#2a6d86' })), 40),
+      // Standing stone: basalt stacks in Cinderwater, sandstone pillars and arches in the Sunken Stair. The stone shader
+      // turns it black and cracks it with fire, or lays it in beds, by the water it stands in.
+      stacks: new T.InstancedMesh(unit.rocks[0], aquatic(lambert('#ffffff'), { rock: true }), 280),
+      snags: new T.InstancedMesh(snagGeometry(), aquatic(lambert('#ffffff')), 110),
     };
+    // Vents: the pit of each cone is ringed with cracked basalt, and the melt under it throws its light into the water:
+    // a wide dim glow and a small fierce one inside it.
+    const VENTS = 14, tick = { value: 0 };
+    const halos = new T.InstancedMesh(new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: tick },
+      vertexShader: `varying vec2 vUv; varying float vSeed;
+        void main() { vUv = uv; vSeed = instanceMatrix[3].x*.013 + instanceMatrix[3].z*.007; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vSeed;
+        void main() {
+          vec2 q = vUv - .5;
+          float r = length(q)*2., spoke = .82 + .18*sin(atan(q.y,q.x)*7. + vSeed*9. + sin(uTime*.6+vSeed)*1.5);
+          float a = pow(max(0.,1.-r/spoke),2.1) * (.80 + .20*sin(uTime*2.1+vSeed*30.)*sin(uTime*1.3+r*9.));
+          gl_FragColor = vec4(mix(vec3(.85,.13,.01),vec3(1.,.60,.16),a)*a*.95,1.);
+          #include <colorspace_fragment>
+        }`,
+    }), VENTS * 2);
+    const fizz = new T.InstancedMesh(unit.ball, new T.MeshBasicMaterial({ color: '#e4fbff', transparent: true, opacity: .5, depthWrite: false }), 96);
+    const steam = new T.InstancedMesh(unit.tufts[0], new T.MeshBasicMaterial({ color: '#f1eee6', transparent: true, opacity: .17, depthWrite: false }), 40);
+    for (const mesh of [halos, fizz, steam]) { mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); }
+    // Sparks over the cinder sea and glints over the reeds: one cloud of points that follows the boat.
+    const MOTES = 140;
+    const moteGeometry = new T.BufferGeometry();
+    moteGeometry.setAttribute('position', new T.BufferAttribute(new Float32Array(MOTES * 3), 3));
+    moteGeometry.setAttribute('color', new T.BufferAttribute(new Float32Array(MOTES * 3), 3));
+    moteGeometry.setAttribute('aSize', new T.BufferAttribute(new Float32Array(MOTES), 1));
+    const motes = new T.Points(moteGeometry, new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
+      vertexShader: `attribute float aSize; varying vec3 vTone;
+        void main() { vTone = color; vec4 mv = modelViewMatrix*vec4(position,1.); gl_PointSize = aSize*1700./max(1.,-mv.z); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `varying vec3 vTone;
+        void main() { float d = length(gl_PointCoord-.5); gl_FragColor = vec4(vTone*smoothstep(.5,.12,d),1.);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    motes.frustumCulled = false; motes.visible = false; scene.add(motes);
+    let ventList = [], motesOn = false;
     for (const mesh of Object.values(sown)) { mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = true; scene.add(mesh); }
+    const basalt = ['#4b4845', '#3d3b3a', '#565250'].map(c => new T.Color(c));
+    const sandstone = ['#e2b487', '#cf9a6c', '#edc79a'].map(c => new T.Color(c));
+    const sedge = ['#8a9a3c', '#a8a24a', '#6f8a36', '#c2b25c'].map(c => new T.Color(c));
+    const deadwood = ['#9a927e', '#7d7868', '#b0a78f'].map(c => new T.Color(c));
+    const none = [0, 0, 0, 0];
+    // How high the stacking stone really stands for a height of one, so a column can be cut to end where it should.
+    unit.rocks[0].computeBoundingBox();
+    const rockTop = unit.rocks[0].boundingBox.max.y;
+    // The share of each shaping water at a place. Without the renderer's blurred field, the water's own id decides.
+    const weigh = (x, z, water) => climesAt ? climesAt(x, z)
+      : [water === 'volcano' ? 1 : 0, water === 'marsh' ? 1 : 0, water === 'canyon' ? 1 : 0, water === 'ice' ? 1 : 0];
+    const floorAt = (x, z) => seabed ? seabed(x, z) : bedAt(x, z);
     const vivid = ['#ff6a5a', '#ffb347', '#ff8ac0', '#c98aff', '#6ae0c8', '#fff0a0', '#ff5a8a'].map(c => new T.Color(c));
     const leafy = ['#4f8a3a', '#3c7434', '#6a9a42', '#2f6a3a'].map(c => new T.Color(c));
     let sownAt = '';
@@ -996,7 +1073,7 @@
       const cx = Math.round(bx / CELL), cz = Math.round(bz / CELL), key = cx + ',' + cz;
       if (key === sownAt || !world) return;
       sownAt = key;
-      const n = { floes: 0, stilts: 0, crowns: 0, heads: 0 };
+      const n = { floes: 0, stilts: 0, crowns: 0, heads: 0, bergs: 0, roots: 0, stacks: 0, snags: 0 };
       const set = (name, x, y, z, sx, sy, sz, ry = 0, rz = 0, rx = 0, color = null) => {
         const mesh = sown[name];
         if (n[name] >= mesh.instanceMatrix.count) return;
@@ -1011,7 +1088,86 @@
       for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
         const x0 = (cx + i) * CELL, z0 = (cz + j) * CELL, r = seeded(x0 * 3 + 1, z0 * 5 - 7);
         const x = x0 + (r() - .5) * CELL * .8, z = z0 + (r() - .5) * CELL * .8, pick = r();
-        const water = world.biomeAt(x, z);
+        const water = biomeOf ? biomeOf(world, x, z) : world.biomeAt(x, z);
+        {
+          const k = weigh(x, z, water) || none, cinder = k[0], mire = k[1], stair = k[2], frost = k[3];
+          const q = seeded(x0 * 7 + 13, z0 * 3 - 5), roll = q();
+          if (frost > .3) {
+            if (roll < frost * .11) {
+              // An iceberg: a broad mass, a leaning spire, a low shoulder, and under them the root, bigger than all three.
+              const S = 26 + q() * q() * 50, turn = q() * TAU, a = turn + 1 + q(), deep = Math.max(24, bedAt(x, z));
+              set('bergs', x, -S * .10, z, S, S * (1.0 + q() * .8), S * (.7 + q() * .3), turn, (q() - .5) * .16);
+              set('bergs', x + Math.cos(a) * S * .30, -S * .05, z + Math.sin(a) * S * .30, S * .42, S * (1.7 + q() * .9), S * .36, q() * TAU, (q() - .5) * .36, (q() - .5) * .30);
+              set('bergs', x - Math.cos(a) * S * .52, -S * .08, z - Math.sin(a) * S * .52, S * .62, S * (.35 + q() * .3), S * .55, q() * TAU);
+              const down = Math.min(S * 1.7, (deep - 4) / .9);
+              set('roots', x, -down * .18 - 1, z, S * 1.35, down, S * 1.2, turn, 0, Math.PI);
+            } else if (roll < frost * .24) {
+              // A pressure ridge: where two floes met, the ice stood up on edge in a broken line across the slab.
+              const s = 40 + q() * 36, turn = q() * TAU, shards = 5 + Math.floor(q() * 3);
+              set('floes', x, -s * .12, z, s, s * .2, s * .7, turn);
+              for (let m = 0; m < shards; m++) {
+                const t = (m / (shards - 1) - .5) * s * 1.3 + (q() - .5) * 6, off = (q() - .5) * 9;
+                set('bergs', x + Math.cos(turn) * t + Math.sin(turn) * off, 0, z - Math.sin(turn) * t + Math.cos(turn) * off,
+                  5 + q() * 6, 12 + q() * 17, 3.5 + q() * 4, turn + (q() - .5) * .7, (q() - .5) * .8, (q() - .5) * .5);
+              }
+            } else if (roll < frost * .40) {
+              // Growlers: lumps calved off something bigger, low in the water.
+              for (let m = 0; m < 2 + Math.floor(q() * 3); m++) {
+                const g = 7 + q() * 10;
+                set('bergs', x + (q() - .5) * 80, -g * .22, z + (q() - .5) * 80, g, g * (.5 + q() * .6), g * (.7 + q() * .3), q() * TAU, (q() - .5) * .5, (q() - .5) * .4);
+              }
+            }
+          }
+          if (cinder > .3 && roll > 1 - cinder * .10) {
+            // A basalt stack: a few splintered columns on one plinth that goes all the way down to the bed.
+            const deep = Math.max(20, floorAt(x, z));
+            set('stacks', x, -deep - 4, z, 30 + q() * 14, (deep - 4) / rockTop, 28 + q() * 12, q() * TAU, 0, 0, basalt[0]);
+            for (let m = 0; m < 3 + Math.floor(q() * 3); m++) {
+              const a = q() * TAU, d = m ? 7 + q() * 15 : 0, wide = 8 + q() * 9;
+              set('stacks', x + Math.cos(a) * d, -16, z + Math.sin(a) * d, wide, (m ? 40 : 70) + q() * 60, wide * (.65 + q() * .5),
+                q() * TAU, (q() - .5) * .34, (q() - .5) * .34, basalt[m % 3]);
+            }
+          }
+          if (stair > .5 && roll < .19) {
+            const deep = floorAt(x, z);
+            // A pillar is three courses of stone on one footing, each narrower, so it stands in shoulders.
+            const pillar = (px, pz, top, girth) => {
+              const d = floorAt(px, pz) + 10, tall = d + top;
+              for (let m = 0; m < 3; m++) {
+                set('stacks', px + (q() - .5) * girth * .3, -d + tall * m * .3, pz + (q() - .5) * girth * .3,
+                  girth * (1 - m * .22), tall * (1 - m * .3) / rockTop, girth * (1 - m * .22) * (.8 + q() * .3), q() * TAU, 0, 0, sandstone[m]);
+              }
+            };
+            if (deep > 110 && roll < .14) {
+              // Most stop short of the keel; one in four stands clear of the water.
+              for (let m = 0; m < 1 + Math.floor(q() * 2.4); m++) pillar(x + (q() - .5) * 90, z + (q() - .5) * 90, q() < .26 ? 22 + q() * 30 : -9 - q() * 30, 15 + q() * 12);
+            } else if (deep > 110) {
+              // An arch: two pillars and the slab the sea left lying across them.
+              const a = q() * TAU, span = 76 + q() * 40, top = 36 + q() * 14, ux = Math.cos(a) * span / 2, uz = Math.sin(a) * span / 2;
+              pillar(x + ux, z + uz, top, 15 + q() * 4);
+              pillar(x - ux, z - uz, top, 15 + q() * 4);
+              set('stacks', x, top - 9, z, span * .74, 22 + q() * 6, 15 + q() * 4, -a, 0, 0, sandstone[2]);
+            }
+          }
+          if (mire > .3) {
+            if (roll < mire * .16) {
+              // Drowned trees, bare and grey, still standing where the water came up round them.
+              for (let m = 0; m < 1 + Math.floor(q() * 2); m++) {
+                const size = .75 + q() * .9;
+                set('snags', x + (q() - .5) * 60, 0, z + (q() - .5) * 60, size, size * (.8 + q() * .5), size, q() * TAU, (q() - .5) * .22, (q() - .5) * .22, deadwood[m % 3]);
+              }
+            } else if (roll < mire * .34) {
+              // A tussock islet: sedge hummocks crowded on a mud bank, with a stump or two.
+              for (let m = 0; m < 2 + Math.floor(q() * 4); m++) {
+                const a = q() * TAU, d = m ? 8 + q() * 20 : 0, wide = 10 + q() * 13;
+                set('crowns', x + Math.cos(a) * d, -1.6, z + Math.sin(a) * d, wide, 4 + q() * 5, wide * (.7 + q() * .3), q() * TAU, 0, 0, sedge[Math.floor(q() * 4)]);
+              }
+              if (q() < .6) set('stilts', x + (q() - .5) * 30, -14, z + (q() - .5) * 30, 4 + q() * 3, 19 + q() * 7, 4 + q() * 3, 0, (q() - .5) * .2);
+            } else if (roll < mire * .40) {
+              for (let m = 0; m < 1 + Math.floor(q() * 3); m++) set('stilts', x + (q() - .5) * 50, -14, z + (q() - .5) * 50, 3.5 + q() * 3, 17 + q() * 8, 3.5 + q() * 3, 0, (q() - .5) * .3);
+            }
+          }
+        }
         if (water === 'ice' && pick < .55) {
           // Floes: flat white slabs, most of each one under the water and showing blue.
           for (let k = 0; k < 1 + Math.floor(r() * 3); k++) {
@@ -1042,11 +1198,115 @@
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+      // The vents that are near enough to matter, nearest first.
+      ventList = [];
+      if (coneAt && climesAt) {
+        const c0 = Math.floor((bx - 760) / coneCell), c1 = Math.floor((bx + 760) / coneCell);
+        const d0 = Math.floor((bz - 760) / coneCell), d1 = Math.floor((bz + 760) / coneCell);
+        for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) {
+          const cone = coneAt(i, j);
+          if (!cone) continue;
+          const heat = climesAt(cone.x, cone.z)[0];
+          if (heat > .35) ventList.push({ x: cone.x, z: cone.z, y: -floorAt(cone.x, cone.z), reach: cone.reach, heat, seed: (i * 7.31 + j * 3.17) % 1, next: 0 });
+        }
+        ventList.sort((a, b) => Math.hypot(a.x - bx, a.z - bz) - Math.hypot(b.x - bx, b.z - bz));
+        ventList.length = Math.min(ventList.length, VENTS);
+      }
+      ventList.forEach((vent, i) => {
+        pose.rotation.set(0, vent.seed * TAU, 0);
+        pose.position.set(vent.x, vent.y + 7, vent.z);
+        pose.scale.setScalar(vent.reach * (.55 + vent.heat * .35));
+        pose.updateMatrix();
+        halos.setMatrixAt(i * 2, pose.matrix);
+        pose.position.y = vent.y + 2.5;
+        pose.scale.setScalar(20 + vent.heat * 8);
+        pose.updateMatrix();
+        halos.setMatrixAt(i * 2 + 1, pose.matrix);
+        // Slabs of crust tilted up round the pit.
+        for (let m = 0; m < 5; m++) {
+          const a = m / 5 * TAU + vent.seed * 6, d = 21 + (m % 2) * 7, px = vent.x + Math.cos(a) * d, pz = vent.z + Math.sin(a) * d;
+          set('stacks', px, -floorAt(px, pz) - 2, pz, 9 + (m % 3) * 3, 9 + (m * 5 % 7), 6 + (m % 2) * 3, -a, .35 + (m % 3) * .12, 0, basalt[m % 3]);
+        }
+      });
+      halos.count = ventList.length * 2;
+      halos.instanceMatrix.needsUpdate = true;
+      sown.stacks.count = n.stacks;
+      sown.stacks.instanceMatrix.needsUpdate = true;
+      if (sown.stacks.instanceColor) sown.stacks.instanceColor.needsUpdate = true;
+    }
+
+    // Gas climbs from each vent in a wavering string of bubbles, breaks the surface in rings, and goes on up as steam.
+    function keepVents(time, dt) {
+      tick.value = time;
+      let b = 0, p = 0;
+      for (const vent of ventList) {
+        const rise = -vent.y;
+        for (let k = 0; k < 6 && b < 96; k++) {
+          const u = (time * (.16 + (k % 3) * .03) + k / 6 + vent.seed * 5) % 1, a = k * 2.1 + vent.seed * 9, size = (1.1 + (k % 3) * .7) * (1 + u * 1.3);
+          pose.rotation.set(0, 0, 0);
+          pose.position.set(vent.x + Math.cos(a) * (5 + k) + Math.sin(time * 2.3 + k) * 2.2 * u, vent.y + 3 + u * (rise - 4), vent.z + Math.sin(a) * (5 + k) + Math.cos(time * 1.9 + k * 2) * 2.2 * u);
+          pose.scale.set(size, size * .8, size);
+          pose.updateMatrix();
+          fizz.setMatrixAt(b++, pose.matrix);
+        }
+        for (let k = 0; k < 3 && p < 40; k++) {
+          const u = (time * .085 + k / 3 + vent.seed * 3) % 1, a = k * 2.4 + vent.seed * 6, body = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** .7;
+          pose.rotation.set(0, a + u * 2, 0);
+          pose.position.set(vent.x + Math.cos(a) * 7 + u * 26, 1 + u * 74, vent.z + Math.sin(a) * 7 + u * 11);
+          pose.scale.set((7 + u * 20) * body, (6 + u * 15) * body, (7 + u * 18) * body);
+          pose.updateMatrix();
+          steam.setMatrixAt(p++, pose.matrix);
+        }
+        vent.next -= dt;
+        if (vent.next <= 0) {
+          vent.next = .9 + ((time * 7.7 + vent.seed * 13) % 1) * 1.4;
+          const a = time * 3.3 + vent.seed * 20;
+          ripple(vent.x + Math.cos(a) * 9, vent.z + Math.sin(a) * 9, 15, 1.3, .5);
+        }
+      }
+      fizz.count = b; steam.count = p;
+      if (b) fizz.instanceMatrix.needsUpdate = true;
+      if (p) steam.instanceMatrix.needsUpdate = true;
+    }
+
+    // Embers ride the heat up off Cinderwater and go out; over Reedmere small lights blink low among the reeds.
+    function keepMotes(time, ax, az) {
+      if (!climesAt) return;
+      const here = climesAt(ax, az);
+      // Nothing to draw unless one of the two waters is within sight.
+      if (here[0] < .02 && here[1] < .02 && !motesOn) { if (Math.floor(time * 2) % 4) return; }
+      const at = moteGeometry.attributes.position, tone = moteGeometry.attributes.color, size = moteGeometry.attributes.aSize;
+      const W = 1000, D = 820;
+      let any = false;
+      for (let i = 0; i < MOTES; i++) {
+        const hx = (i * 617.31) % W, hz = (i * 389.77) % D;
+        let x = hx + Math.round((ax - hx) / W) * W, z = hz + Math.round((az - 90 - hz) / D) * D;
+        const k = climesAt(x, z), cinder = k[0], mire = k[1];
+        if (cinder < .05 && mire < .05) { size.setX(i, 0); continue; }
+        any = true;
+        if (cinder >= mire) {
+          const u = (time * (.10 + (i % 5) * .02) + i * .137) % 1;
+          x += Math.sin(time * .7 + i) * 9 + u * 30; z += Math.cos(time * .5 + i * 2) * 9;
+          at.setXYZ(i, x, 3 + u * 95, z);
+          const glow = Math.sin(Math.PI * u) * (.7 + .3 * Math.sin(time * 9 + i * 5)) * cinder;
+          tone.setXYZ(i, 1 * glow, .42 * glow, .08 * glow);
+          size.setX(i, (i % 3 ? 2.2 : 3.4) * Math.min(1, cinder * 2));
+        } else {
+          at.setXYZ(i, x + Math.sin(time * .31 + i * 1.7) * 24, 7 + (i % 7) * 2.6 + Math.sin(time * .9 + i) * 3, z + Math.cos(time * .27 + i * 2.3) * 24);
+          const blink = Math.max(0, Math.sin(time * (1.1 + (i % 4) * .23) + i * 2.9)) ** 3 * mire;
+          tone.setXYZ(i, .80 * blink, 1 * blink, .36 * blink);
+          size.setX(i, 2.8 * Math.min(1, mire * 2));
+        }
+      }
+      motesOn = motes.visible = any;
+      if (any) at.needsUpdate = tone.needsUpdate = size.needsUpdate = true;
     }
 
     function update(state, speciesInfo, time, dt, ax, az, world) {
       clock = time;
       keepWaters(world, state.boat.x, state.boat.y);
+      keepVents(time, dt);
+      keepMotes(time, ax, az);
       keepIslands(state, time, dt);
       keepLandmarks(state, ax, az);
       keepBirds(time, dt, ax, az);

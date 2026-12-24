@@ -13,6 +13,9 @@
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
+  // The same eight keys answer the reel: while a fish is on the line they pull against it and do not steer.
+  const pull = {KeyW:'up', ArrowUp:'up', KeyA:'left', ArrowLeft:'left', KeyS:'down', ArrowDown:'down', KeyD:'right', ArrowRight:'right'};
+  const toolKeys = {Digit1:'rod', Digit2:'net', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'net', Numpad3:'harpoon', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
@@ -20,6 +23,8 @@
   let ready = false;
   let saveRequested = false;
   let rightDown = false;
+  let wheelKey = false;
+  let pointer = null;
   let winching = false;
   let currentPoint = null;
   let audioContext;
@@ -100,6 +105,8 @@
       treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
+      // The reel: a rising pair as the fight starts, a bright tick for a key answered, a dull drop for a slip.
+      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelHit:[[880,1320,.07,.11]], reelMiss:[[196,110,.2,.16],[147,82,.26,.12]],
       throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
       harpoon:[[520,880,.14,.07],[340,560,.2,.05]], rod:[[392,392,.12,.12],[494,494,.12,.12],[587,587,.12,.12],[784,784,.6,.14]],
       quest:[[523,523,.12,.12],[659,659,.12,.12],[784,784,.12,.12],[1047,1047,.5,.13]],
@@ -110,7 +117,12 @@
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
-    const notes = palettes[event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    // Each key answered rings a little higher than the last, so a clean run climbs.
+    if (event.type === 'reel' && event.stage === 'hit') {
+      const tone = 660 * 2 ** (Math.min(12, Math.max(0, event.index | 0)) / 12);
+      palettes.reelHit = [[tone, tone * 1.5, .07, .11]];
+    }
+    const notes = palettes[event.type === 'reel' ? {start:'reelStart', hit:'reelHit', miss:'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);
@@ -164,7 +176,7 @@
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon', 'spot', 'hunt'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool', 'dig', 'harpoon', 'spot', 'hunt', 'reel'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -185,11 +197,14 @@
     held.clear();
     winching = false;
     rightDown = false;
+    wheelKey = false;
     if (hud?.radialActive()) hud.setRadial(false);
   }
 
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
+    // With a fish on the reel the hands are full: only the arrows answer it.
+    if (world.state.reel) return;
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
@@ -199,13 +214,26 @@
 
   // Scroll down goes rod, net, harpoon, gun and round again; scroll up goes the other way. The net joins the cycle at
   // level 3 and the harpoon at level 5.
-  function switchTool(step = 1) {
-    const {NET_LEVEL, HARPOON_LEVEL = 5} = globalThis.HushWorld;
-    const tools = ['rod', world.state.level >= NET_LEVEL && 'net', world.state.level >= HARPOON_LEVEL && 'harpoon', 'gun'].filter(Boolean);
-    const next = tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length];
+  function toolLevels() {
+    const {NET_LEVEL = 3, HARPOON_LEVEL = 5} = globalThis.HushWorld;
+    return {rod:1, net:NET_LEVEL, harpoon:HARPOON_LEVEL, gun:1};
+  }
+  // Takes a tool in hand: by scroll, by its number key, or from the wheel. A tool not yet earned answers with its level.
+  function takeTool(next) {
+    if (world.state.reel) return false;
+    const need = toolLevels()[next];
+    if (!need) return false;
+    if (world.state.level < need) { hud?.pill('lock', 'Lv ' + need, {tone:'danger', key:'tool'}); playSound({type:'notice'}); return false; }
+    if (next === world.state.tool) return true;
     if (next !== 'rod' && world.state.line) world.interact('cancelLine', '');
     world.interact('setTool', next);
     playSound({type: next === 'gun' ? 'gun' : 'tool'});
+    return true;
+  }
+  function switchTool(step = 1) {
+    const need = toolLevels();
+    const tools = ['rod', 'net', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
+    takeTool(tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length]);
   }
 
   world = makeWorld(readStorage(saveKey));
@@ -219,7 +247,7 @@
     else save();
   }
 
-  hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock});
+  hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   window.addEventListener('resize', renderer.resize);
   window.addEventListener('blur', resetInput);
@@ -227,12 +255,15 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } });
   document.addEventListener('pointerdown', unlockAudio, {capture:true});
   canvas.addEventListener('contextmenu', event => event.preventDefault());
-  // The bait wheel opens on the right button and the sea carries on behind it. A left click while it is open closes it
+  // The wheel opens under the cursor, so the right button is often let go over one of its wedges.
+  document.getElementById('hush-hud')?.addEventListener('contextmenu', event => event.preventDefault());
+  // The wheel (tools and bait) opens on the right button, or on Q, and the sea carries on behind it. A left click while it is open closes it
   // and acts. (A second button going down while one is held does not raise pointerdown, so this listens for the mouse event.)
   canvas.addEventListener('mousedown', event => {
     if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
     event.preventDefault();
     rightDown = false;
+    wheelKey = false;
     if (hud.radialActive()) hud.setRadial(false);
     if (!hud.isPaused()) act(renderer.point(event.clientX, event.clientY));
   });
@@ -244,17 +275,20 @@
       rightDown = true;
       hud.setRadial(true, event.clientX, event.clientY);
     } else {
+      wheelKey = false;
       if (hud.radialActive()) hud.setRadial(false);
       act(renderer.point(event.clientX, event.clientY));
     }
   });
   window.addEventListener('pointermove', event => {
-    if (rightDown) hud.aimRadial(event.clientX, event.clientY);
+    pointer = {x:event.clientX, y:event.clientY};
+    if (rightDown || wheelKey) hud.aimRadial(event.clientX, event.clientY);
     currentPoint = event.target === canvas ? {x:event.clientX,y:event.clientY} : null;
   });
   window.addEventListener('pointerup', event => {
     if (!rightDown || event.button !== 2) return;
     rightDown = false;
+    wheelKey = false;
     hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
@@ -287,9 +321,36 @@
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
     if (hud.keyboard(event) || hud.isPaused()) return;
+    // A fish on the reel: the arrows (and WASD) pull against it, one press a pull, and nothing else is in hand.
+    if (world.state.reel) {
+      if (Object.hasOwn(pull, event.code)) {
+        event.preventDefault();
+        if (!event.repeat) world.reel?.(pull[event.code]);
+      }
+      return;
+    }
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
+    }
+    // Q held is the wheel, the same one the right button opens; letting go picks what the cursor was moved toward.
+    if (event.code === 'KeyQ') {
+      event.preventDefault();
+      if (!event.repeat && !rightDown && !hud.radialActive()) {
+        wheelKey = true;
+        hud.setRadial(true, pointer?.x, pointer?.y);
+        if (!hud.radialActive()) wheelKey = false;
+      }
+      return;
+    }
+    // 1 to 4: rod, net, harpoon, gun.
+    if (Object.hasOwn(toolKeys, event.code)) {
+      event.preventDefault();
+      if (!event.repeat) {
+        if (hud.radialActive()) { rightDown = false; wheelKey = false; hud.setRadial(false); }
+        takeTool(toolKeys[event.code]);
+      }
+      return;
     }
     // E docks at a port. Anywhere else, or with a find under the boat, it works the winch for as long as it is held
     // (see maintainDigs in world.js). Only a fresh press docks: a hold that began as winching never turns into docking,
@@ -309,11 +370,18 @@
     // Space is the left mouse button: whatever is in hand, at the cursor. With no cursor over the sea it acts ahead of the bow.
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
-    if (hud.radialActive()) { rightDown = false; hud.setRadial(false); }
+    if (hud.radialActive()) { rightDown = false; wheelKey = false; hud.setRadial(false); }
     const {x, y, angle} = world.state.boat;
     act(currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
-  window.addEventListener('keyup', event => { held.delete(event.code); if (event.code === 'KeyE') winching = false; });
+  window.addEventListener('keyup', event => {
+    held.delete(event.code);
+    if (event.code === 'KeyE') winching = false;
+    if (event.code === 'KeyQ' && wheelKey) {
+      wheelKey = false;
+      if (pointer) hud.commitRadial(pointer.x, pointer.y); else hud.setRadial(false);
+    }
+  });
 
   let previousTime;
   let autosave = 0;
@@ -323,7 +391,8 @@
     if (!hud.isPaused()) {
       let x = 0;
       let y = 0;
-      for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
+      // Keys still down from before the bite do not steer while the reel is on.
+      if (!world.state.reel) for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
       const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching};
       const steps = Math.max(1, Math.ceil(dt / .054));
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);

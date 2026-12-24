@@ -16,15 +16,31 @@
   const WATERS = {
     shelf: [.15, .10, 0, 52], kelp: [1, .05, 0, 70], shoal: [.25, 1, 0, 30],
     current: [0, 0, .55, 190], trench: [0, 0, 1, 420],
-    reef: [.03, .34, 0, 36], mangrove: [.85, .6, 0, 34], ice: [0, .55, .3, 150]
+    reef: [.03, .34, 0, 36], mangrove: [.85, .6, 0, 34], ice: [0, .55, .3, 150],
+    // Cinderwater (dark, over black sand), Reedmere (a tea-green shallow), The Sunken Stair (a clear blue chasm).
+    volcano: [0, .10, .45, 120], marsh: [.80, .45, 0, 20], canyon: [0, 0, .45, 250]
   };
+  // Four waters also shape the bed, the stone and the surface, so each has a weight of its own (0..1), blurred with the rest.
+  // They travel in a second texture: r Cinderwater, g Reedmere, b The Sunken Stair, a Frostmere.
+  const CLIMES = { volcano: 0, marsh: 1, canyon: 2, ice: 3 };
+  // Debug switch, read once: Hushwater.html?verify&biome=volcano (or marsh, canyon, ice, or any id in WATERS) makes the
+  // renderer treat every place as that water, whatever world.biomeAt says. It does nothing without ?verify, and it only
+  // changes the look: the rules in world.js still spawn what they would have.
+  const FORCED = (() => {
+    try {
+      const query = new URLSearchParams(globalThis.location?.search || ''), id = query.get('biome');
+      return query.has('verify') && id && Object.prototype.hasOwnProperty.call(WATERS, id) ? id : null;
+    } catch (error) { return null; }
+  })();
+  const biomeOf = (world, x, z) => FORCED || world.biomeAt(x, z);
   const ZN = 40, ZCELL = 110;
   const SUN = new T.Vector3(.50, .78, -.38).normalize();
-  const zonePixels = new Uint8Array(ZN * ZN * 4);
+  const zonePixels = new Uint8Array(ZN * ZN * 4), climePixels = new Uint8Array(ZN * ZN * 4);
   const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
-  zoneTexture.magFilter = zoneTexture.minFilter = T.LinearFilter;
+  const climeTexture = new T.DataTexture(climePixels, ZN, ZN, T.RGBAFormat);
+  zoneTexture.magFilter = zoneTexture.minFilter = climeTexture.magFilter = climeTexture.minFilter = T.LinearFilter;
   const shared = { uStorm: { value: 0 }, uTime: { value: 0 }, uBoat: { value: new T.Vector3() },
-    uZones: { value: zoneTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
+    uZones: { value: zoneTexture }, uClimes: { value: climeTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
 
   const noiseGLSL = `
     float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -53,6 +69,7 @@
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uZones = shared.uZones;
+      shader.uniforms.uClimes = shared.uClimes;
       shader.uniforms.uZoneBox = shared.uZoneBox;
       shader.uniforms.uBoat = shared.uBoat;
       if (swim) { shader.uniforms.uSwim = material.userData.swim; shader.uniforms.uFlap = material.userData.flap; }
@@ -105,8 +122,11 @@
           #endif
           vWp = (modelMatrix * aquaWorld).xyz;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform vec4 uZoneBox;\n${noiseGLSL}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform sampler2D uClimes;\nuniform vec4 uZoneBox;\n${noiseGLSL}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+          // Which of the four shaping waters this is (cinder, mire, stair, frost), and any light it gives off itself.
+          vec4 zClime = texture2D(uClimes,(vWp.xz-uZoneBox.xy)/uZoneBox.zw);
+          vec3 aquaGlow = vec3(0.);
           ${bed ? `
             float patchA = fbm2(vWp.xz*.011);
             float patchB = fbm2(vWp.xz*.043+9.);
@@ -126,7 +146,38 @@
             diffuseColor.rgb = mix(diffuseColor.rgb,crustTone*(.7+vnoise(vWp.xz*.3)*.5),crust*.6*sandy);
             float weed = smoothstep(.55,.75,vnoise(vWp.xz*.16+33.))*smoothstep(.45,.7,patchA);
             diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.02,.16,.10),weed*.55);
-            diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;` : ''}
+            diffuseColor.rgb *= .86 + vnoise(vWp.xz*.35)*.22;
+            vec3 bedUp = inverseTransformDirection(normalize(vNormal),viewMatrix);
+            if(zClime.g > .01) {
+              // Reedmere: peat and mud, darker in the hollows, with a skin of pale leaf litter.
+              vec3 mud = mix(vec3(.23,.19,.10),vec3(.09,.12,.055),smoothstep(.30,.62,patchA));
+              mud = mix(mud,vec3(.36,.33,.18),smoothstep(.62,.80,vnoise(vWp.xz*.19+12.))*.45);
+              diffuseColor.rgb = mix(diffuseColor.rgb,mud*(.78+vnoise(vWp.xz*.4)*.4),zClime.g*.88);
+            }
+            if(zClime.b > .01) {
+              // The Sunken Stair: pale sand on the treads; the risers show the sandstone in its beds, cream over rust over ochre.
+              float steep = 1.-smoothstep(.62,.93,bedUp.y);
+              float course = vWp.y*.075 + vnoise(vWp.xz*.010)*1.4 + vnoise(vWp.xz*.06)*.18;
+              float layer = fract(course);
+              vec3 beds = mix(vec3(.80,.50,.28),vec3(.94,.80,.58),smoothstep(.15,.45,layer));
+              beds = mix(beds,vec3(.58,.27,.18),smoothstep(.70,.86,layer));
+              beds *= 1. - .35*smoothstep(.06,0.,abs(layer-.5)) - .25*smoothstep(.04,0.,layer);
+              vec3 tread = vec3(.86,.77,.58)*(.86+comb*.08+vnoise(vWp.xz*.3)*.14);
+              diffuseColor.rgb = mix(diffuseColor.rgb,mix(tread,beds*(.82+vnoise(vWp.xz*.11)*.3),clamp(steep*1.2+.12,0.,1.)),zClime.b*.92);
+            }
+            if(zClime.a > .01) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.60,.69,.76)*(.82+vnoise(vWp.xz*.05)*.3),zClime.a*.5);
+            if(zClime.r > .01) {
+              // Cinderwater: black basalt sand over pillow lava, grey ash in drifts, and seams that are still alight.
+              float pillow = vnoise(vWp.xz*.085+7.)*.6 + vnoise(vWp.xz*.23)*.4;
+              vec3 basalt = vec3(.050,.052,.062)*(.55+pillow*1.0);
+              basalt *= 1. - .5*smoothstep(.07,0.,abs(vnoise(vWp.xz*.085+7.)-.5));
+              basalt = mix(basalt,vec3(.17,.15,.13),smoothstep(.60,.80,vnoise(vWp.xz*.028+90.))*.55);
+              diffuseColor.rgb = mix(diffuseColor.rgb,basalt,zClime.r*.95);
+              float heat = smoothstep(.56,.80,fbm2(vWp.xz*.0075+210.));
+              float crack = smoothstep(.040,0.,abs(vnoise(vWp.xz*.045+3.)-.5)) + smoothstep(.030,0.,abs(vnoise(vWp.xz*.12+50.)-.5))*.5;
+              float pulse = .74 + .26*sin(uTime*.9+vnoise(vWp.xz*.02)*9.);
+              aquaGlow += (vec3(1.,.30,.03)*crack*1.5 + vec3(.50,.09,.01)*heat*.30)*heat*zClime.r*pulse;
+            }` : ''}
           ${rock ? `{
             // Worn stone: mottled, seamed, furred with algae where it faces up underwater, sun-bleached above, dark where it is wet.
             vec3 facing = inverseTransformDirection(normalize(vNormal),viewMatrix);
@@ -139,6 +190,23 @@
             diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.60,.43,.22)*(.8+mottle*.4),up*smoothstep(.50,.78,fbm2(across*.034+60.))*.34);
             diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.28,1.16,.98),dry);
             diffuseColor.rgb *= 1. - .48*smoothstep(4.5,1.,vWp.y+fleck*2.)*smoothstep(-4.,-.5,vWp.y);
+            if(zClime.b > .01) {
+              // Sandstone in level beds, whatever the stone was.
+              float layer = fract(vWp.y*.075 + vnoise(vWp.xz*.010)*1.4 + mottle*.3);
+              vec3 beds = mix(vec3(.80,.50,.28),vec3(.94,.80,.58),smoothstep(.15,.45,layer));
+              beds = mix(beds,vec3(.58,.27,.18),smoothstep(.70,.86,layer));
+              beds *= (1. - .35*smoothstep(.06,0.,abs(layer-.5)))*(.74+mottle*.5)*(1.-seam*.25);
+              diffuseColor.rgb = mix(diffuseColor.rgb,mix(beds,diffuseColor.rgb,up*.35),zClime.b*.85);
+            }
+            if(zClime.a > .01) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.86,.93,.97),zClime.a*up*dry*.8);
+            if(zClime.r > .01) {
+              // Basalt: near black, glassy on the faces, and split by cracks with the fire still in them.
+              vec3 basalt = vec3(.070,.068,.078)*(.50+mottle*1.0)*(1.+dry*.5);
+              diffuseColor.rgb = mix(diffuseColor.rgb,basalt,zClime.r*.92);
+              float vein = smoothstep(.060,0.,abs(vnoise(across*.047+31.)-.5)) + smoothstep(.045,0.,abs(vnoise(across*.13+8.)-.5))*.5;
+              float hot = smoothstep(.36,.66,fbm2(across*.019+77.));
+              aquaGlow += vec3(1.,.32,.04)*vein*hot*zClime.r*1.7*(.72+.28*sin(uTime*1.1+mottle*12.));
+            }
           }` : ''}
           ${moss ? `{
             float clump = fbm2(vWp.xz*.075+vWp.y*.05), leaf = vnoise(vWp.xz*.42+vWp.y*.3);
@@ -166,6 +234,18 @@
             vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.0012,.008,.034),abyss);
             hazeFar = mix(hazeFar,hazeNear*.16,max(chl,max(tea,strange))*.7);
             float shaft = .80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.));
+            // Cinderwater is dark with ash, teal going to black. Reedmere is steeped like tea. The Sunken Stair is so clear and
+            // blue that the steps can be counted on the way down, with the light standing in it in shafts. Frostmere is milky.
+            float zCinder = zClime.r, zMire = zClime.g, zStair = zClime.b, zFrost = zClime.a;
+            absorb += zCinder*vec3(.004,.006,.008) + zMire*vec3(-.004,.005,.022) + zStair*vec3(.002,-.0034,-.0022);
+            murk = max(.0012,murk + zCinder*.008 + zMire*.010 - zStair*.0125);
+            hazeNear = mix(hazeNear,vec3(.012,.062,.066),zCinder*.9);
+            hazeNear = mix(hazeNear,vec3(.090,.118,.030),zMire*.85);
+            hazeNear = mix(hazeNear,vec3(.010,.185,.43),zStair*.85);
+            hazeNear = mix(hazeNear,vec3(.17,.41,.47),zFrost*.35);
+            hazeFar = mix(hazeFar,vec3(.003,.011,.013),zCinder*.9);
+            hazeFar = mix(hazeFar,vec3(.003,.046,.175),zStair*.85);
+            shaft = mix(shaft,.50 + 1.0*smoothstep(.30,.74,vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.011-uTime*.05,vWp.z*.0022+3.))),zStair);
             vec2 netAt = vWp.xz + 14.*vec2(vnoise(vWp.xz*.008),vnoise(vWp.xz*.008+19.));
             float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
             net *= exp(-below*.016) * smoothstep(0.,6.,below);
@@ -173,7 +253,9 @@
             vec3 through = exp(-below*(absorb+murk));
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
-          }`);
+          }
+          // What is alight is not lit from above, so the water takes far less of it: lava shows through the dark.
+          gl_FragColor.rgb += aquaGlow*exp(-below*vec3(.0045,.008,.012));`);
       extra?.apply(shader);
     };
     return material;
@@ -221,8 +303,9 @@
   }
 
   // Worn boulders: a sphere cut by a few random planes whose edges have been rubbed round, so each has broad faces and soft shoulders.
-  function boulderGeometry(seed) {
-    const geometry = new T.IcosahedronGeometry(1, 4);
+  // `detail` is how finely the sphere is cut up: 4 for stone, less for flat-shaded ice, whose facets should be few and big.
+  function boulderGeometry(seed, detail = 4) {
+    const geometry = new T.IcosahedronGeometry(1, detail);
     const at = geometry.attributes.position;
     const v = new T.Vector3();
     const cuts = Array.from({ length: 8 }, (_, i) => {
@@ -494,10 +577,13 @@
         uStorm: shared.uStorm,
         uSun: { value: SUN },
         uRings: { value: Array.from({ length: 24 }, () => new T.Vector4()) },
+        uClimes: shared.uClimes,
+        uZoneBox: shared.uZoneBox,
       },
       vertexShader: `varying vec3 vWp;
         void main() { vec4 w = modelMatrix * vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun; uniform vec4 uRings[24];
+        uniform sampler2D uClimes; uniform vec4 uZoneBox;
         varying vec3 vWp;
         ${noiseGLSL}
         float swell(vec2 p) {
@@ -541,12 +627,27 @@
           float contour = smoothstep(1.5,.3,abs(fract(h*3.2+vnoise(p*.02)*1.5)-.5)/(slope*3.2)) * smoothstep(.42,.75,vnoise(p*.017-uTime*.03));
           float white = clamp(max(ring,dab),0.,1.);
           vec3 sky = mix(vec3(.10,.46,.56),vec3(.55,.84,.90),fresnel);
+          // The surface takes its colour from the water it lies on: ash-grey over Cinderwater, olive over Reedmere,
+          // a hard clear blue over the Sunken Stair, pale and cold over Frostmere.
+          vec4 clime = texture2D(uClimes,(p-uZoneBox.xy)/uZoneBox.zw);
+          sky = mix(sky,mix(vec3(.025,.070,.078),vec3(.36,.37,.37),fresnel),clime.r*.78);
+          sky = mix(sky,mix(vec3(.17,.25,.10),vec3(.68,.75,.56),fresnel),clime.g*.62);
+          sky = mix(sky,mix(vec3(.03,.29,.62),vec3(.50,.78,.96),fresnel),clime.b*.70);
+          sky = mix(sky,mix(vec3(.30,.60,.70),vec3(.84,.94,.98),fresnel),clime.a*.50);
           float trough = smoothstep(.15,-.25,dot(N.xz,uSun.xz)*3.);
           vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(.42,.80,.78),contour*.6);
           // Under threat the surface goes to slate and bruise, and the troughs go black.
           color = mix(color,mix(vec3(.05,.07,.13),vec3(.30,.26,.40),fresnel)*(1.-trough*.6),uStorm*.82);
           color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white*(1.-uStorm*.55));
           float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
+          // Low mist lies on the marsh in slow banks; ash floats on the cinder sea in grey flecks.
+          float mist = smoothstep(.40,.76,fbm2(p*.0055+vec2(uTime*.012,-uTime*.008)))*clime.g;
+          mist *= .75 + .25*vnoise(p*.03-uTime*.05);
+          color = mix(color,vec3(.80,.86,.73),mist*.55);
+          alpha = max(alpha,mist*.40);
+          float ash = touches(p,vec2(6.,3.6),.16,23.)*clime.r*smoothstep(.35,.6,vnoise(p*.012+uTime*.01));
+          color = mix(color,vec3(.50,.48,.46),ash*.75);
+          alpha = max(alpha,ash*.62);
           gl_FragColor = vec4(color,alpha);
           #include <colorspace_fragment>
         }`,
@@ -584,7 +685,7 @@
     bed.frustumCulled = false;
     scene.add(bed);
     const depths = new Float32Array(GRID * GRID);
-    const zoneField = new Float32Array(ZN * ZN * 4);
+    const zoneField = new Float32Array(ZN * ZN * 4), climeField = new Float32Array(ZN * ZN * 4);
     let zoneX = 0, zoneZ = 0;
     const smooth = (x, y) => {
       const ix = Math.floor(x), iy = Math.floor(y);
@@ -596,41 +697,96 @@
     function chartWaters(world, cx, cz) {
       zoneX = Math.round(cx / ZCELL) * ZCELL - ZN / 2 * ZCELL;
       zoneZ = Math.round(cz / ZCELL) * ZCELL - ZN / 2 * ZCELL;
-      let from = new Float32Array(ZN * ZN * 4);
+      let from = new Float32Array(ZN * ZN * 4), kinds = new Float32Array(ZN * ZN * 4);
       for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) {
-        from.set(WATERS[world.biomeAt(zoneX + (i + .5) * ZCELL, zoneZ + (j + .5) * ZCELL)] || WATERS.shelf, (j * ZN + i) * 4);
+        const id = biomeOf(world, zoneX + (i + .5) * ZCELL, zoneZ + (j + .5) * ZCELL);
+        from.set(WATERS[id] || WATERS.shelf, (j * ZN + i) * 4);
+        if (id in CLIMES) kinds[(j * ZN + i) * 4 + CLIMES[id]] = 1;
       }
-      for (let pass = 0; pass < 5; pass++) {
-        const to = pass === 4 ? zoneField : new Float32Array(ZN * ZN * 4);
-        for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) for (let k = 0; k < 4; k++) {
-          let sum = 0, n = 0;
-          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-            const a = clamp(i + di, 0, ZN - 1), b = clamp(j + dj, 0, ZN - 1);
-            sum += from[(b * ZN + a) * 4 + k]; n++;
+      const blur = (from, out) => {
+        for (let pass = 0; pass < 5; pass++) {
+          const to = pass === 4 ? out : new Float32Array(ZN * ZN * 4);
+          for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) for (let k = 0; k < 4; k++) {
+            let sum = 0, n = 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+              const a = clamp(i + di, 0, ZN - 1), b = clamp(j + dj, 0, ZN - 1);
+              sum += from[(b * ZN + a) * 4 + k]; n++;
+            }
+            to[(j * ZN + i) * 4 + k] = sum / n;
           }
-          to[(j * ZN + i) * 4 + k] = sum / n;
+          from = to;
         }
-        from = to;
-      }
+      };
+      blur(from, zoneField);
+      blur(kinds, climeField);
       for (let i = 0; i < ZN * ZN; i++) {
         zonePixels[i * 4] = zoneField[i * 4] * 255;
         zonePixels[i * 4 + 1] = zoneField[i * 4 + 1] * 255;
         zonePixels[i * 4 + 2] = zoneField[i * 4 + 2] * 255;
         zonePixels[i * 4 + 3] = clamp(zoneField[i * 4 + 3] / 420, 0, 1) * 255;
+        for (let k = 0; k < 4; k++) climePixels[i * 4 + k] = clamp(climeField[i * 4 + k], 0, 1) * 255;
       }
-      zoneTexture.needsUpdate = true;
+      zoneTexture.needsUpdate = climeTexture.needsUpdate = true;
       shared.uZoneBox.value.set(zoneX, zoneZ, ZN * ZCELL, ZN * ZCELL);
     }
-    const waters = [0, 0, 0, 95];
-    function watersAt(x, z) {
+    const waters = [0, 0, 0, 95], climes = [0, 0, 0, 0];
+    const sampleField = (field, out, x, z) => {
       const gx = clamp((x - zoneX) / ZCELL - .5, 0, ZN - 1.001), gz = clamp((z - zoneZ) / ZCELL - .5, 0, ZN - 1.001);
       const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
       for (let k = 0; k < 4; k++) {
-        const a = zoneField[(iz * ZN + ix) * 4 + k], b = zoneField[(iz * ZN + ix + 1) * 4 + k];
-        const c = zoneField[((iz + 1) * ZN + ix) * 4 + k], d = zoneField[((iz + 1) * ZN + ix + 1) * 4 + k];
-        waters[k] = (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+        const a = field[(iz * ZN + ix) * 4 + k], b = field[(iz * ZN + ix + 1) * 4 + k];
+        const c = field[((iz + 1) * ZN + ix) * 4 + k], d = field[((iz + 1) * ZN + ix + 1) * 4 + k];
+        out[k] = (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
       }
-      return waters;
+      return out;
+    };
+    const watersAt = (x, z) => sampleField(zoneField, waters, x, z);
+    // How much of each shaping water a place is: [Cinderwater, Reedmere, Sunken Stair, Frostmere]. One array, reused.
+    const climesAt = (x, z) => sampleField(climeField, climes, x, z);
+
+    // Cinderwater's seamounts: at most one cone to a cell, its summit on a bed vertex so the mesh has a true peak.
+    const CONE = 480;
+    function coneAt(ci, cj) {
+      if (randomAt(ci * 1.7 + 5.3, cj * 2.3 - 1.9) > .62) return null;
+      const r = randomAt(ci - 31.4, cj + 12.7);
+      return {
+        x: Math.round((ci + .22 + .56 * randomAt(ci + 7.7, cj - 3.1)) * CONE / STEP) * STEP,
+        z: Math.round((cj + .22 + .56 * randomAt(ci - 9.2, cj + 4.6)) * CONE / STEP) * STEP,
+        reach: 120 + r * 90, top: 13 + randomAt(ci + 2.2, cj + 8.8) * 13,
+      };
+    }
+    // The depth of the open bed at a place, before islands and the old city are cut into it.
+    function seabed(x, z) {
+      let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
+      const k = climesAt(x, z), cinder = k[0], mire = k[1], stair = k[2];
+      if (stair > .01) {
+        // The Sunken Stair: a winding chasm. From the rim the bed goes down in level treads and sheer risers to a floor
+        // far below. The risers wander, so no step is a straight line.
+        const line = smooth(x * .00085 + 40, z * .00085 - 9) + (smooth(x * .0043 - 7, z * .0043 + 3) - .5) * .20;
+        const out = clamp(Math.abs(line - .5) / .27, 0, 1), fall = 1 - out * out * (3 - 2 * out);
+        const raw = 80 + 338 * fall + (smooth(x * .011 + 3, z * .011 + 60) - .5) * 26;
+        const rise = 62, tread = Math.floor(raw / rise), part = raw / rise - tread;
+        const edge = clamp((part - .58) / .42, 0, 1);
+        const stepped = clamp(rise * (tread + part * .10 + .90 * edge * edge * (3 - 2 * edge)), 30, 425);
+        depth += (stepped - depth) * stair;
+      }
+      if (cinder > .01) {
+        // Cinderwater: a lumpy field of pillow lava, and cones that climb almost to the surface with a pit in the top.
+        let lifted = Math.max(16, depth - 20 * smooth(x * .019 + 80, z * .019 - 14) - 9 * smooth(x * .047, z * .047 + 5));
+        const ci = Math.floor(x / CONE), cj = Math.floor(z / CONE);
+        for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+          const cone = coneAt(i, j);
+          if (!cone) continue;
+          const d = Math.hypot(x - cone.x, z - cone.z);
+          if (d >= cone.reach) continue;
+          const up = (1 - d / cone.reach) ** 1.55 * (1 + (smooth(x * .03 + 9, z * .03) - .5) * .25 * Math.min(1, d / 60));
+          lifted = Math.min(lifted, lifted + (cone.top - lifted) * clamp(up, 0, 1)) + 9 * clamp(1 - d / 38, 0, 1);
+        }
+        depth += (lifted - depth) * cinder;
+      }
+      // Reedmere: a mud flat with a few slow channels through it, never deep.
+      if (mire > .01) depth += (8 + 16 * smooth(x * .0058 - 3, z * .0058 + 21) ** 1.6 - depth) * mire;
+      return depth;
     }
     let bedX = Infinity, bedZ = Infinity, bedWorld, bedIslands = '';
     function bedAt(x, z) {
@@ -684,9 +840,61 @@
     const petalGeometry = new T.ConeGeometry(.5, 1.5, 5);
     petalGeometry.translate(0, .75, 0);
     const blooms = new T.InstancedMesh(petalGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff' })), 1400);
-    for (const mesh of [weeds, tubes, corals, pads, blooms]) {
+    // Reedmere. A reed stand is one piece: a fistful of tapering blades rooted in the mud, olive at the water and straw at
+    // the tip, three of them carrying a brown cattail. A duckweed mat is a ragged green raft.
+    const reedGeometry = (() => {
+      const positions = [], colors = [], index = [];
+      const low = new T.Color('#3d5a24'), high = new T.Color('#c9c26a'), head = new T.Color('#5a3418'), shade = new T.Color();
+      const vertex = (x, y, z, c) => { positions.push(x, y, z); colors.push(c.r, c.g, c.b); return positions.length / 3 - 1; };
+      for (let b = 0; b < 9; b++) {
+        const a = b * 2.4 + randomAt(b, 3) * .8, out = 1 + randomAt(b, 9) * 4.5, tall = 30 * (.55 + randomAt(b, 17) * .45);
+        const bx = Math.cos(a) * out, bz = Math.sin(a) * out, lean = .05 + randomAt(b, 23) * .16, face = randomAt(b, 31) * TAU;
+        const wx = Math.cos(face), wz = Math.sin(face), cattail = b % 3 === 0;
+        let last = null;
+        for (let s = 0; s <= 5; s++) {
+          const t = s / 5, wide = (cattail ? .34 : .95) * (1 - t * .9) + .06, y = t * tall;
+          const px = bx + Math.cos(a) * lean * t * t * tall, pz = bz + Math.sin(a) * lean * t * t * tall;
+          shade.copy(low).lerp(high, t * t * .9 + randomAt(b, s) * .1);
+          const left = vertex(px - wx * wide, y, pz - wz * wide, shade), right = vertex(px + wx * wide, y, pz + wz * wide, shade);
+          if (last !== null) index.push(last, last + 1, left, left, last + 1, right);
+          last = left;
+        }
+        if (cattail) {
+          const y0 = tall * .74, y1 = tall * .90, at = t => [bx + Math.cos(a) * lean * t * t * tall, bz + Math.sin(a) * lean * t * t * tall];
+          const [x0, z0] = at(.74), [x1, z1] = at(.90), first = positions.length / 3;
+          for (let k = 0; k < 5; k++) {
+            const turn = k / 5 * TAU, c = Math.cos(turn) * .62, s = Math.sin(turn) * .62;
+            vertex(x0 + c, y0, z0 + s, head); vertex(x1 + c, y1, z1 + s, head);
+          }
+          for (let k = 0; k < 5; k++) { const m = first + k * 2, n = first + (k + 1) % 5 * 2; index.push(m, n, m + 1, m + 1, n, n + 1); }
+        }
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      geometry.setIndex(index);
+      geometry.computeVertexNormals();
+      return geometry;
+    })();
+    const reeds = new T.InstancedMesh(reedGeometry,
+      aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide, vertexColors: true }), { sway: true }), 1500);
+    const matGeometry = (() => {
+      const shape = [0, 0, 0], index = [];
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * TAU, far = .62 + .38 * randomAt(k, 41) * (k % 2 ? 1 : .7);
+        shape.push(Math.cos(a) * far, 0, Math.sin(a) * far * .8);
+        index.push(0, 1 + (k + 1) % 16, 1 + k);
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(shape, 3));
+      geometry.setIndex(index);
+      geometry.computeVertexNormals();
+      return geometry;
+    })();
+    const mats = new T.InstancedMesh(matGeometry, floating(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 420);
+    for (const mesh of [weeds, tubes, corals, pads, blooms, reeds, mats]) {
       mesh.frustumCulled = false;
-      mesh.castShadow = mesh !== weeds;
+      mesh.castShadow = mesh !== weeds && mesh !== mats;
       mesh.receiveShadow = true;
       scene.add(mesh);
     }
@@ -717,7 +925,7 @@
     }
     function scatter(world, islands, port) {
       rockCells.clear();
-      const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish].map(mesh => [mesh, 0]));
+      const counts = new Map([...rockShapes, weeds, tubes, corals, pads, blooms, reefFish, reeds, mats].map(mesh => [mesh, 0]));
       const fishTints = ['#ff8a2a', '#ffd23f', '#f4f1e6', '#49b6ff', '#ff5a3c', '#ffe9a8'];
       const place = (mesh, x, y, z, sx, sy, sz, turn, color, tiltX = 0, tiltZ = 0) => {
         const n = counts.get(mesh);
@@ -747,10 +955,12 @@
         const deepness = clamp((usual - 120) / 90, 0, 1);
         const deep = deepness > .6;
         const floor = -bedAt(x, z);
+        const [cinder, mire, stair, frost] = climesAt(x, z);
         // Habitat: rock, coral and sponge gather into reefs with open sand between; weed stands in groves; pads keep to sheltered shallows.
         const reef = clamp((smooth(x * .0065 + 3, z * .0065 + 8) - .44) / .26, 0, 1);
         const grove = clamp((smooth(x * .005 - 20, z * .005 + 31) - .50) / .28, 0, 1);
-        if (r < (.07 + reef * .62 + silt * .10) * (1 - deepness * .75) && !blocked(x, z, 18)) {
+        // Cinderwater is strewn with pillow lava (the stone shader turns it to basalt); the mud of Reedmere has little stone.
+        if (r < (.07 + reef * .62 + silt * .10 + cinder * .30) * (1 - deepness * .75) * (1 - mire * .7) && !blocked(x, z, 18)) {
           const big = r2 > .72;
           const size = big ? 21 + r3 * r3 * 40 : 7 + r3 * 12;
           // Loose rocks stay under the keel: only islands break the surface, because only islands stop the boat.
@@ -770,8 +980,23 @@
             place(rockShapes[Math.abs(i + j + k) % 5], x + Math.cos(a) * d, -bedAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + s * .1, z + Math.sin(a) * d, s * 1.2, s * .7, s, a, greys[k % 4]);
           }
         }
+        if (stair > .3 && r3 < .5 + stair * .4) {
+          // The Sunken Stair: weed hangs in curtains from the lip of each riser.
+          const gx = bedAt(x + 20, z) - bedAt(x - 20, z), gz = bedAt(x, z + 20) - bedAt(x, z - 20), drop = Math.hypot(gx, gz);
+          if (drop > 22) {
+            const ux = -gx / drop, uz = -gz / drop;
+            const lipX = x + ux * 16, lipZ = z + uz * 16, lip = -Math.min(bedAt(x + ux * 30, z + uz * 30), bedAt(lipX, lipZ)) - 1;
+            const strands = 4 + Math.floor(r * 5);
+            for (let k = 0; k < strands; k++) {
+              const along = (randomAt(i + k * 3, j - k) - .5) * 52, back = randomAt(k, i - j) * 8;
+              const tall = Math.min(drop * 1.4, 70) / 34 * (.45 + randomAt(i - k, j + k * 2) * .55);
+              place(weeds, lipX - uz * along - ux * back, lip - back * .5, lipZ + ux * along - uz * back, 1.5, tall, 1.5,
+                randomAt(i + k, j) * TAU, ['#2f7f6a', '#3f9a72', '#2a6a5c', '#57a878'][(i + k) & 3], Math.PI);
+            }
+          }
+        }
         if (deep) continue;
-        const lush = .05 + chl * .22 + grove * .55 + reef * .10;
+        const lush = (.05 + chl * .22 + grove * .55 + reef * .10) * (1 - cinder * .85);
         if (r3 < lush) {
           const wx = (i + randomAt(i, j + 5) * .9) * cell, wz = (j + randomAt(i + 5, j) * .9) * cell;
           if (!blocked(wx, wz, 4)) {
@@ -785,7 +1010,9 @@
             }
           }
         }
-        if (r2 < .13 && reef > .35) {
+        // Nothing soft grows on the cinder beds.
+        if (cinder > .25 && randomAt(i * 4.1 + 6, j * 2.9 - 2) < cinder * 1.2) {
+        } else if (r2 < .13 && reef > .35) {
           const tx = (i + .5 + (r - .5) * .6) * cell, tz = (j + .5 + (r3 - .5) * .6) * cell;
           if (!blocked(tx, tz, 6)) {
             const bottom = -bedAt(tx, tz);
@@ -805,7 +1032,31 @@
             place(corals, cx + s, -bedAt(cx + s, cz + 3) + s * .25, cz + 3, s * .8, s * .45, s * .75, r3 * TAU, '#3f9c7e');
           }
         }
-        const padChance = floor > -42 ? (.012 + grove * .15) * (1 - deepness) : 0;
+        if (mire > .15) {
+          // Reedmere: reeds and cattails stand in beds with open leads between; duckweed rafts lie in the lee of them.
+          const beds = clamp((smooth(x * .0085 + 14, z * .0085 - 6) - .36) / .22, 0, 1);
+          if (randomAt(i * 1.9 - 7, j * 2.7 + 13) < mire * (.10 + beds * .62)) {
+            const stands = 3 + Math.floor(r2 * 4);
+            for (let k = 0; k < stands; k++) {
+              const a = randomAt(i + k * 7, j - k * 3) * TAU, d = Math.sqrt(randomAt(k * 5 + i, j + k)) * 30;
+              const rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d;
+              if (blocked(rx, rz, 2)) continue;
+              const under = bedAt(rx, rz), grow = .8 + randomAt(i - k, j + k * 5) * .75;
+              // Rooted in the mud, so the stand is stretched by the water it has to climb through.
+              place(reeds, rx, -under - 1, rz, 1 + grow * .5, (under + 16 + grow * 16) / 30, 1 + grow * .5, a * 2,
+                ['#ffffff', '#e9f0c8', '#d6e2b0', '#f4e9c0'][(i + k) & 3]);
+            }
+          }
+          if (randomAt(i * 3.1 + 2, j * 1.3 - 9) < mire * (.08 + beds * .16 + grove * .14)) {
+            const rafts = 3 + Math.floor(r * 4);
+            for (let k = 0; k < rafts; k++) {
+              const a = randomAt(i * 5 + k, j * 7 - k) * TAU, d = randomAt(k + i, j * 3 + k) * 30, size = 4.5 + randomAt(k - i, j + k) ** 2 * 11;
+              const mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d;
+              if (!blocked(mx, mz, 0)) place(mats, mx, .42 + k * .01, mz, size, 1, size * (.6 + r3 * .5), a * 3, ['#86a83a', '#9dbb48', '#6f9638', '#7fa040'][Math.abs(i + k * 3) % 4]);
+            }
+          }
+        }
+        const padChance = floor > -42 ? (.012 + grove * .15 + mire * .16) * (1 - deepness) * (1 - cinder) * (1 - frost) : 0;
         if (randomAt(i * 2.3 + 11, j * 1.9 + 4) < padChance) {
           const px = (i + .5) * cell, pz = (j + .5) * cell;
           const count = 2 + Math.floor(r * 4);
@@ -842,7 +1093,7 @@
       const at = bedGeometry.attributes.position;
       for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
         const x = cx - HALF + i * STEP, z = cz - HALF + j * STEP;
-        let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
+        let depth = seabed(x, z);
         // The old city stands in a basin: its streets are a long way down.
         for (const city of cities) depth = Math.max(depth, 310 * clamp((1050 - Math.hypot(x - city.x, z - city.y)) / 330, 0, 1));
         for (const island of state.islands) {
@@ -1704,7 +1955,8 @@
       wakeInk.needsUpdate = true;
     }
     const pendingEvents = [];
-    const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple });
+    const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple,
+      climesAt, biomeOf, seabed, coneAt, coneCell: CONE });
     let dread = 0;
     const labels = [];
     const projector = new T.Vector3();
@@ -1800,7 +2052,8 @@
 
     // Life keeps to the dark and comes up only for a few seconds at a time. Returns how far below the surface it is now.
     const TINTS = { shelf: [1, 1, 1], reef: [1.16, 1.0, 1.06], kelp: [.84, 1.08, .86], shoal: [1.14, 1.1, .96], mangrove: [1.2, 1.02, .74],
-      current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22] };
+      current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22],
+      volcano: [1.06, .88, .84], marsh: [1.08, 1.08, .78], canyon: [.88, 1.0, 1.24] };
     const adrift = new Map(), eyes = new Map();
     const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const eyeMaps = new Map();
@@ -2149,7 +2402,7 @@
           emote.position.set(b.x - cos * 23, 46 + Math.sin(age * 9) * Math.max(0, 1 - age) * 3 + age * 3, b.y - sin * 23);
         }
         // Each water has its own light. The grade drifts toward the water under the keel.
-        const want = TINTS[state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
+        const want = TINTS[FORCED || state.biome] || TINTS.shelf, tint = paint.uniforms.uTint.value, ease = 1 - Math.exp(-dt * .35);
         tint.set(tint.x + (want[0] - tint.x) * ease, tint.y + (want[1] - tint.y) * ease, tint.z + (want[2] - tint.z) * ease);
         // Things adrift.
         const live = new Set();

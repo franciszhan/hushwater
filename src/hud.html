@@ -67,6 +67,9 @@
   <symbol id="h-icon-ruin" viewBox="0 0 24 24"><path d="M2 21h20M5 21V10m4 11V10M4 10h6V7H4v3Zm11 11v-6m4 6v-9m-5 2.500 6-3"/></symbol>
   <symbol id="h-icon-sleep" viewBox="0 0 24 24"><path d="M2 10c2.600 3.700 6 5.500 10 5.500s7.400-1.800 10-5.500M5.500 14 4 16.500m8-1v3m6.500-4.500 1.500 2.500"/></symbol>
   <symbol id="h-icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3.500v.2"/></symbol>
+  <symbol id="h-icon-arrow" viewBox="0 0 24 24"><path d="M12 3.500 20 12h-5v8.500H9V12H4l8-8.500Z"/></symbol>
+  <symbol id="h-icon-wheel" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 6.500v4" stroke-width="2.600"/></symbol>
+  <symbol id="h-icon-mutant" viewBox="0 0 24 24"><path d="M8 2c0 5 8 5 8 10s-8 5-8 10M16 2c0 5-8 5-8 10s8 5 8 10M9.500 5h5m-5 4h5m-5 6h5m-5 4h5"/></symbol>
   <symbol id="h-curio-bell" viewBox="0 0 24 24"><path d="M6 17c1-2 1.500-4 1.500-7a4.500 4.500 0 0 1 9 0c0 3 .5 5 1.500 7H6Zm4 2.500a2 2 0 0 0 4 0M12 3v2.500"/></symbol>
   <symbol id="h-curio-mask" viewBox="0 0 24 24"><path d="M5 5c4-2 10-2 14 0v6c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5Zm2.500 5.500c1.500-1 3-1 4 0m1 0c1-1 2.500-1 4 0M10 16h4"/></symbol>
   <symbol id="h-curio-astrolabe" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="3"/><path d="M12 2v3M4 13h16M6.500 7.500l11 11"/></symbol>
@@ -111,6 +114,7 @@
         <output id="hud-xp-count" aria-label="Experience"></output>
       </div>
     </div>
+    <div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b>Lv <output id="hud-area-level"></output></b></div>
   </div>
   <div id="hud-boss" class="hud-boss" role="status" aria-hidden="true">
     <div class="hud-boss-head">
@@ -131,8 +135,9 @@
       <div id="hud-help-card" class="hud-help-card" role="tooltip">
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-sail"/></svg>Sail</span>
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
-        <span><kbd>Scroll</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">Rod / gun</em></span>
-        <span><kbd>Hold RMB</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Bait</span>
+        <span><kbd>Arrows</kbd><svg aria-hidden="true"><use href="#h-icon-arrow"/></svg>Reel: pull against the fish</span>
+        <span><kbd>Scroll / 1-4</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">Rod / gun</em></span>
+        <span><kbd>Hold Q / RMB</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Tool and bait wheel</span>
         <span><kbd>Hold E</kbd><svg aria-hidden="true"><use href="#h-icon-winch"/></svg>Raise a find</span>
         <span><kbd>E</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Dock at a port</span>
         <span><kbd>F</kbd><svg aria-hidden="true"><use href="#h-icon-burst"/></svg>Fire the gun</span>
@@ -147,11 +152,26 @@
     <div id="hud-toast-list" class="hud-pills" aria-live="polite" aria-atomic="false"></div>
     <div id="hud-dig" class="hud-dig" role="status" hidden><svg aria-hidden="true"><use href="#h-icon-winch"/></svg><span id="hud-dig-name">Winch</span><div class="hud-meter"><i id="hud-dig-meter"></i></div><output id="hud-dig-count"></output></div>
     <div id="hud-prompt" class="hud-prompt" role="status" hidden><svg aria-hidden="true"><use id="hud-prompt-icon" href="#h-icon-hook"/></svg><span id="hud-prompt-more" class="hud-prompt-more" hidden></span><span id="hud-prompt-text"></span><kbd id="hud-prompt-key" hidden></kbd></div>
-    <div class="hud-hand"><div id="hud-tool" class="hud-tool" title="Scroll to change"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><span id="hud-tool-name">Rod</span></div><div id="hud-hint" class="hud-hint" aria-hidden="true" hidden></div></div>
+    <div id="hud-reel" class="hud-reel" role="status" aria-live="off" hidden>
+      <div id="hud-reel-who" class="hud-reel-who"></div>
+      <div id="hud-reel-keys" class="hud-reel-keys"></div>
+      <div id="hud-reel-slips" class="hud-reel-slips"></div>
+    </div>
   </div>
-  <div id="hud-radial" class="hud-radial" hidden aria-label="Quick tackle">
+  <div id="hud-kit" class="hud-kit" data-tool="rod" role="group" aria-label="Tool in hand">
+    <div class="hud-kit-row">
+      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-prev-icon" href="#h-icon-cannon"/></svg></span>
+      <div id="hud-tool" class="hud-kit-main" title="Rod"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><b id="hud-kit-slot">1</b></div>
+      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-next-icon" href="#h-icon-cannon"/></svg></span>
+    </div>
+    <div id="hud-kit-item" class="hud-kit-item"></div>
+    <div class="hud-kit-keys" aria-hidden="true"><kbd>Q</kbd><kbd id="hud-kit-digits">1-2</kbd><svg><use href="#h-icon-wheel"/></svg></div>
+    <div id="hud-hint" class="hud-hint" aria-hidden="true" hidden></div>
+  </div>
+  <div id="hud-radial" class="hud-radial" hidden aria-label="Tools and tackle">
     <div class="hud-radial-ring"></div>
-    <div class="hud-radial-center"><svg aria-hidden="true"><use href="#h-icon-hook"/></svg></div>
+    <div class="hud-radial-center"><svg aria-hidden="true"><use id="hud-radial-icon" href="#h-icon-hook"/></svg></div>
+    <i id="hud-radial-dot" class="hud-radial-dot" aria-hidden="true"></i>
     <div id="hud-radial-items"></div>
   </div>
 </div>
