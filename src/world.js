@@ -234,6 +234,24 @@
     strike: { every: 2.8, count: 3, radius: 50, warn: 1.3, harm: 26 },
     palette: ["#6f7f8a", "#232c36", "#b9c7c9", "#ff5a3a"],
   };
+  // Lair bosses: found by chance, each in a place made for it. They are meant to be hard.
+  legacySpecies.keptone = {
+    ...legacySpecies.knotmother, name: "The Kept One", rarity: "Apex",
+    description: "White from snout to tail, and older than the gate that was built to hold it. The sea round it has no colour left.",
+    habitat: "Behind the Pale Gate", water: [], material: "pearl", amount: 16, value: 400, salvage: 120,
+    size: 300, level: 40, hp: 46, plan: "eel", motion: undefined, pace: 84, depth: 0.5,
+    strike: { every: 1.5, count: 4, radius: 54, warn: 0.9, harm: 30 },
+    palette: ["#f6f4ee", "#b8bcc6", "#ffffff", "#d8241a"],
+  };
+  legacySpecies.hundredth = {
+    ...legacySpecies.knotmother, name: "The Hundredth Watcher", rarity: "Apex",
+    description: "Ninety-nine small stone figures stand in the shallows with their bowls. The hundredth is not small, and it is not asleep for long.",
+    habitat: "Among the Watchers", water: [], material: "plate", amount: 12, value: 260, salvage: 90,
+    size: 280, level: 26, hp: 34, plan: "robot", motion: undefined, pace: 30, depth: 0.5,
+    strike: { every: 1.9, count: 3, radius: 58, warn: 1.0, harm: 26 },
+    palette: ["#6f7a5c", "#2c3626", "#a9b48a", "#ffb648"],
+  };
+  for (const id of ["drowncoil", "knotmother", "palechoir", "custodian"]) legacySpecies[id].hp = Math.round(legacySpecies[id].hp * 1.5);
   // A friendly sail: a floating port. Come alongside and dock.
   legacySpecies.merchant = {
     name: "The Kettle & Shell", rarity: "Friendly",
@@ -723,6 +741,16 @@
       { id: "home-ring", kind: "ring", x: 372, y: -268, angle: 0.4, scale: 1 },
       { id: "trench-bones", kind: "bones", x: trench.x * 0.91 + 60, y: trench.y * 0.91 - 30, angle: 1.1, scale: 1.25 },
     ];
+    // Two lairs with a fixed place, so they can be found: the Watchers across the home water, the Pale Gate far behind it.
+    {
+      const far = Math.hypot(trench.x, trench.y) || 1, ux = trench.x / far, uy = trench.y / far;
+      const lair = (id, kind, boss, x, y, angle) => {
+        fixedLandmarks.push({ id, kind, x, y, angle, scale: 1 });
+        fixedCreatures.push(entity(id + "/boss", boss, x + (kind === "gate" ? 70 * Math.sin(angle) : 0), y - (kind === "gate" ? 70 * Math.cos(angle) : 0), angle, seed));
+      };
+      lair("first-watchers", "watchers", "hundredth", -uy * 1900, ux * 1900, 0.6);
+      lair("first-gate", "gate", "keptone", -ux * 3600, -uy * 3600, Math.atan2(-ux, uy));
+    }
     for (let k = 1.5; k < 4; k += 0.1) {
       const x = trench.x * k, y = trench.y * k;
       if (Math.hypot(x, y) < 3000 || !["trench", "current"].includes(biomeAt(x, y))) continue;
@@ -1026,6 +1054,19 @@
           cells.landmarks.push({ id, kind: "metropolis", x, y, angle: room(63, 7) * TAU, scale: 1 });
           { const a = room(63, 7) * TAU; cells.creatures.push(entity(id + "/custodian", "custodian", x + 126 * (Math.cos(a) - Math.sin(a)), y + 126 * (Math.sin(a) + Math.cos(a)), 1, seed)); }
           for (let n = 0; n < 4; n++) cells.creatures.push(entity(id + "/warden" + n, "rustwarden", x + Math.cos(n * 1.7 + 1) * 380, y + Math.sin(n * 1.7 + 1) * 380, n, seed));
+        }
+      }
+      // Lairs: the Pale Gate in any far water, the Watchers in the shallows. One block of sixteen chunks in eight or so.
+      if ((cx & 3) === 1 && (cy & 3) === 1) {
+        const x = (cx + 1 + room(71, 3) * 2) * CHUNK, y = (cy + 1 + room(72, 5) * 2) * CHUNK, far = Math.hypot(x, y), pick = room(70, 9001), a = room(73, 7) * TAU;
+        if (pick < 0.1 && far > 4200) {
+          const id = cx + "/" + cy + "/gate";
+          cells.landmarks.push({ id, kind: "gate", x, y, angle: a, scale: 1 });
+          cells.creatures.push(entity(id + "/boss", "keptone", x + 70 * Math.sin(a), y - 70 * Math.cos(a), a, seed));
+        } else if (pick > 0.86 && far > 2400 && ["shelf", "kelp", "shoal", "marsh", "mangrove", "reef"].includes(biomeAt(x, y))) {
+          const id = cx + "/" + cy + "/watchers";
+          cells.landmarks.push({ id, kind: "watchers", x, y, angle: a, scale: 1 });
+          cells.creatures.push(entity(id + "/boss", "hundredth", x, y, a, seed));
         }
       }
       // Things left on the sea floor, and the one-of-a-kind animals that keep to them.

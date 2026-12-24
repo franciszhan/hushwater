@@ -2461,7 +2461,7 @@
           watched.add(e.id);
           let eye = eyes.get(e.id);
           if (!eye) {
-            eye = new T.Mesh(eyeShape, new T.MeshBasicMaterial({ map: eyeMap(e.species === 'custodian' ? '#ff4a2a' : e.species === 'palechoir' ? '#ff2a3a' : '#ffc23a'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+            eye = new T.Mesh(eyeShape, new T.MeshBasicMaterial({ map: eyeMap(e.species === 'custodian' || e.species === 'keptone' ? '#ff4a2a' : e.species === 'palechoir' ? '#ff2a3a' : '#ffc23a'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
             eye.renderOrder = 4;
             scene.add(eye);
             eyes.set(e.id, eye);

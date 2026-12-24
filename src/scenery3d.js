@@ -873,7 +873,7 @@
       if (time > breathAt) breathAt = time + 1.9;
       armsUp += ((awake ? 1 : 0) - armsUp) * (1 - Math.exp(-dt * (awake ? .8 : 2.5)));
       arms.forEach((arm, k) => {
-        if (!awake || armsUp < .02 || awake.species === 'custodian') { arm.visible = false; return; }
+        if (!awake || armsUp < .02 || awake.species === 'custodian' || awake.species === 'keptone' || awake.species === 'hundredth') { arm.visible = false; return; }
         const a = k / arms.length * TAU + time * .11, d = awake.size * (.30 + .05 * Math.sin(k * 2.1));
         arm.visible = true;
         arm.material = flesh[awake.species] || flesh.knotmother;
