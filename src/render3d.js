@@ -15,7 +15,8 @@
   // These are blurred into one another over hundreds of metres, so a traveller never crosses a line.
   const WATERS = {
     shelf: [.15, .10, 0, 52], kelp: [1, .05, 0, 70], shoal: [.25, 1, 0, 30],
-    current: [0, 0, .55, 190], trench: [0, 0, 1, 420]
+    current: [0, 0, .55, 190], trench: [0, 0, 1, 420],
+    reef: [.03, .34, 0, 36], mangrove: [.85, .6, 0, 34], ice: [0, .55, .3, 150]
   };
   const ZN = 40, ZCELL = 110;
   const SUN = new T.Vector3(.50, .78, -.38).normalize();
@@ -63,9 +64,14 @@
             float along = position.x/uSwim.w + .5;
             float tailward = pow(clamp(1.-along,0.,1.),1.5);
             float stroke = uSwim.x + uTime*uSwim.y;
-            transformed.z += sin(stroke - along*5.5) * uSwim.z * (.12+tailward);
             float span = abs(position.z)/uSwim.w;
-            transformed.y += sin(stroke*.8 - along*2.2) * span*span*uSwim.w*uFlap;
+            if(uFlap < 0.) {
+              transformed.y += sin(stroke - along*4.2) * uSwim.z * (.10+tailward*1.3);
+              transformed.y += sin(stroke - 1.2) * span*span*uSwim.w*.10;
+            } else {
+              transformed.z += sin(stroke - along*5.5) * uSwim.z * (.12+tailward);
+              transformed.y += sin(stroke*.8 - along*2.2) * span*span*uSwim.w*uFlap;
+            }
           }` : ''}
           ${sway ? `#ifdef USE_INSTANCING
             float swayPhase = uTime*1.25 + instanceMatrix[3].x*.045 + instanceMatrix[3].z*.031;
@@ -332,7 +338,8 @@
     const wood = aquatic(new T.MeshLambertMaterial({ color: palette.hull, side: T.DoubleSide }));
     const plank = new T.MeshLambertMaterial({ color: palette.deck, side: T.DoubleSide });
     const trim = new T.MeshLambertMaterial({ color: palette.trim });
-    const add = (mesh, shadow = true) => { mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); return mesh; };
+    const shell = [];
+    const add = (mesh, shadow = true) => { mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); shell.push(mesh); return mesh; };
     add(new T.Mesh(parts.hull, wood));
     add(new T.Mesh(parts.deck, plank), false);
     add(new T.Mesh(parts.rim, trim));
@@ -375,6 +382,7 @@
       for (const part of [robe, sash, head, hat, hatRing, finial]) { part.castShadow = true; figure.add(part); }
       group.add(figure);
       crew.figure = figure;
+      crew.hat = hat;
       const scarf = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 9), red);
       scarf.frustumCulled = false;
       scarf.castShadow = true;
@@ -408,6 +416,8 @@
       pole.castShadow = lamp.castShadow = true;
       group.add(pole, lantern);
       crew.lantern = lantern;
+      crew.pole = pole;
+      crew.lamp = lamp;
       // The fishing bird on the gunwale.
       const feather = new T.MeshLambertMaterial({ color: '#1d2b33' });
       const bird = new T.Group();
@@ -434,12 +444,15 @@
       bird.traverse(part => { part.castShadow = true; });
       group.add(bird);
       crew.birdHead = birdHead;
+      crew.bird = bird;
       const barrel = add(new T.Mesh(new T.CylinderGeometry(4, 4, 6.5, 12), new T.MeshLambertMaterial({ color: '#8a5a33' })));
       barrel.position.set(17, 4.6, -3.5);
       const coil = add(new T.Mesh(new T.TorusGeometry(3, 1, 6, 14), new T.MeshLambertMaterial({ color: '#efe6cf' })), false);
       coil.rotation.x = Math.PI / 2;
       coil.position.set(4, 2.2, 5.5);
     }
+    group.userData.shell = shell;
+    group.userData.paint = { wood, plank, trim };
     return { group, crew };
   }
 
@@ -691,7 +704,7 @@
           const tall = Math.min(size * (.55 + r2 * .5), Math.max(3, (-floor - 5) / .98));
           place(rockShapes[Math.floor(randomAt(i + 9, j - 4) * 4.99)], x, floor + tall * .12, z, size * (1 + r * .6), tall, size, r3 * TAU, greys[Math.floor(r2 * 3.99)]);
           if (big && floor > -75) {
-            const shoalSize = 4 + Math.floor(r * 6);
+            const shoalSize = r2 > .88 ? 2 + Math.floor(r * 3) : 0;
             for (let k = 0; k < shoalSize; k++) {
               const scale = 2.2 + randomAt(i + k * 5, j - k) * 2.4;
               place(reefFish, x, floor + tall * .8 + 4 + randomAt(k, i * j) * Math.min(14, -floor * .3), z, scale, scale, scale, 0, fishTints[Math.floor(r2 * 5.99 + k * .34) % 6]);
@@ -963,6 +976,179 @@
     launcher.visible = false;
     skiff.group.add(launcher);
 
+    // The boat's look: paint and size, rig, and whatever has been bolted, strapped or tied on.
+    const dressing = new T.Group();
+    skiff.group.add(dressing);
+    let dressed = '', boatLong = 1, boatBeam = 1, mountSwim = null, stacks = [], plainRig = true, smokeAt = 0, sparkAt = 0;
+    const tintOf = new Map();
+    const matte = (color, glow) => {
+      const key = color + (glow || '');
+      if (!tintOf.has(key)) tintOf.set(key, new T.MeshLambertMaterial({ color, side: T.DoubleSide, emissive: glow || '#000000' }));
+      return tintOf.get(key);
+    };
+    const kit3 = { box: new T.BoxGeometry(1, 1, 1), rod: new T.CylinderGeometry(.5, .5, 1, 10), ball: new T.SphereGeometry(.5, 12, 9),
+      cone: new T.ConeGeometry(.5, 1, 4), arc: new T.TorusGeometry(1, .09, 6, 14, Math.PI), sheet: new T.PlaneGeometry(1, 1) };
+    const smoke = Array.from({ length: 12 }, () => {
+      const mesh = new T.Mesh(kit3.ball, new T.MeshBasicMaterial({ color: '#e8e4dc', transparent: true, opacity: 0, depthWrite: false }));
+      mesh.visible = false;
+      scene.add(mesh);
+      return { mesh, age: 9, life: 1, x: 0, z: 0 };
+    });
+    function dressBoat(state) {
+      const worn = id => Boolean(state.wearing?.[id]);
+      const key = state.boatId + '|' + Object.keys(state.wearing || {}).filter(worn).join();
+      if (key === dressed) return;
+      const look = globalThis.HushBoats?.byId[state.boatId]?.look || {};
+      let body = null;
+      if (look.mount) {
+        requestArt(look.mount);
+        body = bodyFor(look.mount);
+        if (!body) return;
+      }
+      dressed = key;
+      dressing.clear();
+      mountSwim = null;
+      stacks = [];
+      plainRig = !look.mount && !look.sails && !look.funnels && !look.roof && !look.tower && !look.kites;
+      const L = boatLong = look.mount ? 1 : look.long || 1, W = boatBeam = look.mount ? 1 : look.beam || 1;
+      const { shell, paint: coat } = skiff.group.userData;
+      coat.wood.color.set(look.hull || '#b9763c');
+      coat.plank.color.set(look.deck || '#dcae6c');
+      coat.trim.color.set(look.trim || '#cf4a2c');
+      coat.trim.emissive.set(look.glow ? '#1f8a70' : '#000000');
+      for (const mesh of shell) {
+        mesh.userData.home ??= mesh.position.clone();
+        const home = mesh.userData.home;
+        mesh.visible = !look.mount;
+        mesh.position.set(home.x * L, home.y, home.z * W);
+        if (home.lengthSq() === 0) mesh.scale.set(L, 1 + (L - 1) * .45, W);
+      }
+      const piece = (geometry, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+        const mesh = new T.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.scale.set(sx, sy, sz);
+        mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = true;
+        dressing.add(mesh);
+        return mesh;
+      };
+      let seat = 6;
+      if (body) {
+        // Not a hull at all: the painted animal itself, swimming, with a blanket for a saddle.
+        const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
+        material.userData.swim = { value: new T.Vector4(0, 0, look.still ? 0 : body.width * .045, body.width) };
+        material.userData.flap = { value: look.still ? 0 : .22 };
+        aquatic(material, { swim: true });
+        const mesh = new T.Mesh(body.geometry, material);
+        const scale = look.mountSize / body.width;
+        body.geometry.computeBoundingBox();
+        const top = body.geometry.boundingBox.max.y * scale;
+        mesh.scale.setScalar(scale);
+        mesh.position.y = -top * .5;
+        mesh.castShadow = true;
+        mesh.frustumCulled = false;
+        dressing.add(mesh);
+        mountSwim = material.userData.swim;
+        seat = top * .5 - .5;
+        if (!look.still) piece(kit3.box, matte('#c8402a'), -6, seat - .6, 0, 17, 1.4, 15);
+      }
+      const crew = skiff.crew;
+      crew.figure.position.set(look.mount ? -6 : -23 * L, seat, 0);
+      crew.scull.visible = !look.mount;
+      crew.scull.position.x = -36 * L;
+      crew.lantern.position.x = 37.5 * L;
+      crew.pole.position.x = 22 * L;
+      crew.lantern.visible = crew.pole.visible = !look.mount;
+      crew.bird.position.set(look.mount ? 14 : 14 * L, look.mount ? seat + 4 : 11.6, look.mount ? 0 : 11.5 * W);
+      launcher.position.x = look.mount ? 12 : 27 * L;
+      launcher.position.y = look.mount ? seat + 4 : 12.5;
+      crew.lamp.material.color.set(worn('bluelamp') ? '#7ae8ff' : '#ffd768');
+      crew.lamp.material.emissive.set(worn('bluelamp') ? '#1a9ad8' : '#e09a18');
+      crew.hat.material.color.set(worn('goldhat') ? '#f0c040' : '#efe4c6');
+      const timberTint = matte('#6a4a30'), red = matte('#d83a2a'), white = matte('#f6f2e8'), bone = matte('#f4f0dc'), gold = matte('#f0c040', '#6a4a08');
+      for (let i = 0; i < (look.sails || 0); i++) {
+        const n = look.sails, x = (n === 1 ? 2 : -16 + i * 34 / (n - 1)) * L, tall = 44 + (n > 2 && i === 1 ? 12 : 0) + L * 4;
+        piece(kit3.rod, timberTint, x, tall / 2 + 4, 0, 1.6, tall, 1.6);
+        piece(kit3.sheet, matte(look.cloth || '#f1e6c2'), x - 1.5, tall * .58 + 4, 0, 27 * W, tall * .7, 1, 0, Math.PI / 2 + .22, 0);
+        piece(kit3.rod, timberTint, x - 1, tall * .93 + 4, 0, 1, 29 * W, 1, Math.PI / 2, .22, 0);
+      }
+      if (look.funnels || look.roof) piece(kit3.box, matte(look.deck || '#dcae6c'), 2 * L, 9.5, 0, 24 * L, 8, 15 * W);
+      for (let i = 0; i < (look.funnels || 0); i++) {
+        const x = (2 - i * 12) * L;
+        piece(kit3.rod, matte('#2a2a2e'), x, 21, 0, 7, 22, 7);
+        piece(kit3.rod, red, x, 28, 0, 7.5, 3, 7.5);
+        stacks.push(x);
+      }
+      if (look.paddles) for (const side of [-1, 1]) {
+        piece(kit3.rod, matte('#8a3a2a'), -6, 6, side * 13.5 * W, 21, 3.4, 21, Math.PI / 2);
+        for (let k = 0; k < 4; k++) piece(kit3.box, matte('#e6c88a'), -6, 6, side * 13.5 * W, 20, 1.4, 3.8, k * Math.PI / 4, 0, Math.PI / 2);
+      }
+      for (let i = 0; i < (look.cannons || 0); i++) {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), rows = Math.ceil(look.cannons / 2);
+        piece(kit3.rod, matte('#2a2e30'), (rows === 1 ? 4 : -14 + row * 30 / (rows - 1)) * L, 9.5, side * 11.5 * W, 2.8, 10, 2.8, Math.PI / 2);
+      }
+      for (let i = 0; i < (look.lamps || 0); i++) {
+        const a = i / look.lamps * TAU + .4;
+        piece(kit3.box, matte('#ffd768', '#e09a18'), Math.cos(a) * 30 * L, 13.5, Math.sin(a) * 10.5 * W, 2.8, 3.6, 2.8);
+      }
+      if (look.eyes) for (const side of [-1, 1]) {
+        piece(kit3.ball, white, 30 * L, 7, side * 6.6 * W, 5.5, 5.5, 1.5);
+        piece(kit3.ball, matte('#111111'), 31 * L, 7, side * 7.2 * W, 2.6, 2.6, 1.2);
+      }
+      if (look.swan) {
+        piece(kit3.rod, white, 35 * L, 21, 0, 4.6, 27, 4.6, 0, 0, -.32);
+        piece(kit3.ball, white, 40 * L + 3, 35, 0, 9, 8, 8);
+        piece(kit3.cone, matte('#f0a03a'), 40 * L + 10, 34, 0, 4, 8, 4, 0, 0, -Math.PI / 2);
+        for (const side of [-1, 1]) piece(kit3.ball, white, -6 * L, 11, side * 13 * W, 46 * L, 13, 5, 0, side * .12, 0);
+      }
+      if (look.tower) {
+        piece(kit3.rod, white, -2, 25, 0, 9, 34, 9);
+        piece(kit3.rod, red, -2, 24, 0, 9.4, 8, 9.4);
+        piece(kit3.ball, matte('#fff2b0', '#ffd24a'), -2, 45, 0, 8.5, 8.5, 8.5);
+        piece(kit3.cone, red, -2, 52, 0, 13, 6, 13, 0, Math.PI / 4);
+      }
+      if (look.roof) piece(kit3.cone, matte(look.trim || '#2f5a4a'), 2 * L, 19, 0, 46 * L, 11, 30 * W, 0, Math.PI / 4);
+      for (let i = 0; i < (look.kites || 0); i++) {
+        piece(kit3.sheet, matte(['#e8432a', '#f0c040', '#2f9ad8'][i % 3]), 70 + i * 26, 58 + i * 16, (i - 1) * 22, 17, 23, 1, -Math.PI / 2 + .5, 0, Math.PI / 4);
+        piece(kit3.rod, white, 35 + i * 13 + 10, 34 + i * 8, (i - 1) * 11, .3, 78 + i * 30, .3, 0, 0, -1 + i * .04);
+      }
+      if (look.bell) {
+        piece(kit3.rod, matte('#3a2a20'), -22 * L, 16, 0, 2.4, 30, 2.4, 0, 0, .5);
+        piece(kit3.ball, matte('#d9a83a'), -33 * L, 13, 0, 18, 20, 18);
+        piece(kit3.ball, matte('#7ae8ff', '#1a9ad8'), -33 * L, 14, 8.6, 7, 7, 2);
+      }
+      if (look.winch) {
+        piece(kit3.rod, matte('#3a3a3a'), -20 * L, 22, 0, 2.2, 40, 2.2, 0, 0, .7);
+        piece(kit3.box, matte('#5a4a3a'), -8 * L, 9, 0, 9, 7, 9);
+      }
+      if (look.bones) {
+        for (let i = 0; i < 7; i++) piece(kit3.arc, bone, (-26 + i * 9) * L, 3, 0, 12.5 * W, 15, 12.5 * W, 0, Math.PI / 2);
+        piece(kit3.ball, bone, 41 * L, 13, 0, 14, 9, 9);
+        for (const side of [-1, 1]) piece(kit3.cone, bone, 36 * L, 20, side * 4, 3, 13, 3, 0, 0, .6);
+      }
+      if (look.dragon) {
+        piece(kit3.box, matte('#1e6a4a'), 42 * L, 18, 0, 15, 9, 9, 0, 0, .3);
+        piece(kit3.cone, gold, 51 * L, 21, 0, 6, 12, 6, 0, 0, -Math.PI / 2 + .3);
+        for (const side of [-1, 1]) piece(kit3.cone, gold, 38 * L, 27, side * 4, 3, 13, 3, 0, 0, .7);
+        piece(kit3.sheet, red, -40 * L, 16, 0, 16, 18, 1, 0, 0, .4);
+      }
+      if (worn('pennant')) {
+        piece(kit3.rod, timberTint, -34 * L, 22, 0, 1, 30, 1);
+        piece(kit3.sheet, matte('#e2452c'), -34 * L - 20, 34, 0, 38, 5, 1);
+      }
+      if (worn('garland')) for (let i = 0; i < 16; i++) {
+        const a = i / 16 * TAU;
+        piece(kit3.ball, matte('#fff8ea'), Math.cos(a) * 35 * L, 9.6, Math.sin(a) * 11.6 * W, 2.5, 2.5, 2.5);
+      }
+      if (worn('figurehead')) {
+        piece(kit3.ball, gold, 41 * L, 12.5, 0, 11, 5, 4, 0, 0, .5);
+        piece(kit3.cone, gold, 35 * L, 9, 0, 6, 7, 2, 0, 0, 2.2);
+      }
+      if (worn('kitetail')) for (let i = 0; i < 5; i++) {
+        piece(kit3.sheet, matte(['#e8432a', '#f0c040', '#2f9ad8', '#7ae8a0', '#f08ad0'][i]), -58 * L - i * 18, 30 + i * 9, Math.sin(i * 1.7) * 8, 9, 12, 1, -Math.PI / 2 + .5, 0, Math.PI / 4);
+      }
+    }
+
     const lineMaterial = new T.LineBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9 });
     const strand = () => {
       const geometry = new T.BufferGeometry();
@@ -1013,6 +1199,8 @@
       ray: { thick: .34, bend: .012, flap: .95 }, jelly: { thick: 1.0, bend: .020, flap: .40 },
       shell: { thick: .95, bend: .010, flap: .34 }, coil: { thick: .80, bend: .105, flap: .08 },
       leviathan: { thick: .60, bend: .034, flap: .30 },
+      crab: { thick: .55, bend: 0, flap: .30 }, turtle: { thick: .70, bend: .004, flap: .75 },
+      whale: { thick: .75, bend: .050, flap: -1 }, croc: { thick: .50, bend: .095, flap: .04 },
     };
     const habitOf = id => {
       const data = speciesInfo()[id] || {};
@@ -1059,7 +1247,7 @@
     const swimmers = new Map();
     function swimmerFor(entity) {
       let item = swimmers.get(entity.id);
-      if (item && item.species !== entity.species) {
+      if (item && (item.species !== entity.species || item.shiny !== Boolean(entity.shiny))) {
         scene.remove(item.group);
         item.material.dispose();
         swimmers.delete(entity.id);
@@ -1070,7 +1258,12 @@
       if (!body) return null;
       const material = new T.MeshLambertMaterial({ map: body.texture, alphaTest: .4, side: T.DoubleSide });
       const size = entity.size || 40;
-      material.userData.swim = { value: new T.Vector4((entity.phase || 0) * 3, clamp(46 / Math.sqrt(size), 1.1, 7), body.width * body.habit.bend, body.width) };
+      material.userData.swim = { value: new T.Vector4((entity.phase || 0) * 3, 0, body.width * body.habit.bend, body.width) };
+      if (entity.shiny) {
+        const hue = ((entity.phase || 0) * 2.7) % 1;
+        material.color.setHSL(hue, 1, .7);
+        material.emissive.setHSL(hue, 1, .13);
+      }
       material.userData.flap = { value: body.habit.flap };
       aquatic(material, { swim: true });
       const mesh = new T.Mesh(body.geometry, material);
@@ -1079,7 +1272,8 @@
       const group = new T.Group();
       group.add(mesh);
       scene.add(group);
-      item = { group, mesh, material, bodyWidth: body.width, species: entity.species, habit: habitOf(entity.species), stir: 0, depth: 99 };
+      item = { group, mesh, material, bodyWidth: body.width, species: entity.species, habit: habitOf(entity.species), stir: 0, depth: 99,
+        shiny: Boolean(entity.shiny), rate: clamp(46 / Math.sqrt(size), 1.1, 7), bank: 0, nose: 0 };
       swimmers.set(entity.id, item);
       return item;
     }
@@ -1104,12 +1298,16 @@
     scene.add(reefFish);
     const koiColors = ['#f07a2a', '#f5933a', '#fff1e2', '#e5552a'].map(color => aquatic(new T.MeshLambertMaterial({ color })));
     const schools = new Map();
+    const shoalTints = new Map();
     function schoolFor(entity) {
       let group = schools.get(entity.id);
       if (group) return group;
       group = new T.Group();
+      const palette = speciesInfo()[entity.species]?.shoal;
+      if (palette && !shoalTints.has(entity.species)) shoalTints.set(entity.species, palette.map(color => aquatic(new T.MeshLambertMaterial({ color }))));
+      const tints = shoalTints.get(entity.species) || koiColors;
       for (let i = 0; i < 9; i++) {
-        const fish = new T.Mesh(koiGeometry, koiColors[i % 4]);
+        const fish = new T.Mesh(koiGeometry, tints[i % 4]);
         fish.castShadow = true;
         group.add(fish);
       }
@@ -1346,7 +1544,7 @@
       // jellies hang near the light, and the giants stay far down where the water closes over them.
       const habit = habitOf(entity.species);
       let shallow = 5 + size * .022, hidden = Math.min(floor - 5, 40 + size * .10);
-      if (habit === 'shell' || habit === 'newt') { hidden = floor - 3 - size * .02; shallow = Math.max(6, floor * .45); }
+      if (habit === 'shell' || habit === 'newt' || habit === 'crab') { hidden = floor - 3 - size * .02; shallow = Math.max(6, floor * .45); }
       else if (habit === 'ray') { hidden = floor - 5; shallow = Math.max(6, floor * .35); }
       else if (habit === 'jelly') { hidden = Math.min(floor - 4, 44); shallow = 4; }
       if (size > 300) { hidden = 100 + size * .05; shallow = 15 + size * .02; }
@@ -1390,7 +1588,11 @@
       }
       const live = new Set(state.islands.map(i => i.id));
       for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); group.userData.own.forEach(geometry => geometry.dispose()); islandGroups.delete(id); }
-      for (const island of state.islands) if (!islandGroups.has(island.id)) islandGroups.set(island.id, buildIsland(island));
+      for (const island of state.islands) if (!islandGroups.has(island.id)) {
+        const group = buildIsland(island);
+        extras?.dressIsland(island, group);
+        islandGroups.set(island.id, group);
+      }
       dock.position.set(state.port.x, 0, state.port.y);
 
       // The skiff.
@@ -1412,8 +1614,31 @@
       skiff.group.rotation.order = 'YXZ';
       skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
-      mast.visible = Boolean(state.gear.sail);
+      dressBoat(state);
+      mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
+      if (mountSwim) mountSwim.value.x += dt * (1.3 + speed * .03);
+      if (stacks.length && time > smokeAt) {
+        smokeAt = time + .26;
+        const puff = smoke.find(item => item.age >= item.life);
+        if (puff) {
+          const at = stacks[Math.floor(Math.random() * stacks.length)];
+          Object.assign(puff, { age: 0, life: 2.3, x: b.x + cos * at, z: b.y + sin * at });
+        }
+      }
+      for (const puff of smoke) {
+        puff.age += dt;
+        const t = puff.age / puff.life;
+        puff.mesh.visible = t < 1;
+        if (t >= 1) continue;
+        puff.mesh.position.set(puff.x - t * 16, 32 + t * 40, puff.z + t * 9);
+        puff.mesh.scale.setScalar(5 + t * 17);
+        puff.mesh.material.opacity = .5 * (1 - t);
+      }
+      if (state.wearing?.halo && speed > 20 && time > sparkAt) {
+        sparkAt = time + .3;
+        ripple(b.x - cos * 46 + (Math.random() - .5) * 20, b.y - sin * 46 + (Math.random() - .5) * 20, 9, 1.4, 1);
+      }
       if (state.sinking) {
         // Going down: she rolls onto her side, lifts her bow and slides under.
         const t = clamp(1 - state.wrecked / 4.4, 0, 1);
@@ -1433,7 +1658,7 @@
         dread += (goal - dread) * (1 - Math.exp(-dt * .9));
         paint.uniforms.uDread.value = dread;
       }
-      extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ);
+      extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ, world);
       const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
       const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
       rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
@@ -1451,7 +1676,7 @@
         const way = clamp(speed / 120, 0, 1);
         for (let k = 0; k <= 9; k++) {
           const flutter = Math.sin(time * (4 + way * 5) - k * .85) * k * (.18 + way * .45);
-          const x = -23 - 3 - k * (.9 + way * 3.4);
+          const x = crew.figure.position.x - 3 - k * (.9 + way * 3.4);
           const y = 22 - k * (2.0 - way * 1.7) + Math.cos(time * 3.1 - k * .7) * k * .12;
           const row = (9 - k) * 2;
           at.setXYZ(row, x, y + .6, flutter + 2.6);
@@ -1565,6 +1790,7 @@
       if (state.tow) all.push(state.tow);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
+        if (e.species === 'fort') continue;
         if (speciesInfo()[e.species]?.hostile) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
@@ -1595,17 +1821,20 @@
         }
         const floor = bedAt(e.x, e.y);
         const depth = swimDepth(e, state, floor);
-        if (e.species === 'reeffry') {
+        if (e.species === 'reeffry' || speciesInfo()[e.species]?.shoal) {
           seenSchools.add(e.id);
           const group = schoolFor(e);
           group.position.set(e.x, -2.5 - depth * .55, e.y);
+          // A shoal streams along its heading in loose lanes, and bursts apart when the hull is on top of it.
+          const fright = clamp(1 - Math.hypot(b.x - e.x, b.y - e.y) / 95, 0, 1);
+          const ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
           group.children.forEach((fish, i) => {
-            const a = i * 2.39 + time * .32 + (e.phase || 0);
-            const radius = 5 + i * 3 + Math.sin(time * .9 + i * 1.4) * 3;
-            const scale = (e.size || 16) * (.34 + randomAt(i, 71) * .26);
-            fish.position.set(Math.cos(a) * radius, Math.sin(time + i) * 1.5, Math.sin(a) * radius * .75);
-            fish.rotation.y = -(a + Math.PI / 2) + Math.sin(time * 5 + i) * .25;
-            fish.scale.setScalar(scale);
+            const lane = (randomAt(i, 3) - .5) * 2, back = randomAt(i, 9);
+            const weave = Math.sin(time * (1.6 + back) + i * 1.7);
+            const along = (back - .5) * 40 * (1 + fright), side = lane * 15 * (1 + fright * 2.4) + weave * 3;
+            fish.position.set(ca * along - sa * side, Math.sin(time + i) * 1.5, sa * along + ca * side);
+            fish.rotation.y = -((e.angle || 0) + weave * .25 + lane * fright * .9);
+            fish.scale.setScalar(clamp((e.size || 16) * .3, 4.5, 8) * (.8 + randomAt(i, 71) * .5));
           });
           continue;
         }
@@ -1614,13 +1843,34 @@
         if (!item) continue;
         seen.add(e.id);
         const factor = e.size / item.bodyWidth;
+        // How it moves through the water: the beat follows its speed, it banks into a turn, and it noses down to dive.
+        const heading = e.angle || 0;
+        const pace = dt > 0 ? Math.hypot(e.x - (item.lastX ?? e.x), e.y - (item.lastY ?? e.y)) / dt : 0;
+        let swing = heading - (item.lastAngle ?? heading);
+        swing = Math.atan2(Math.sin(swing), Math.cos(swing));
+        const sink = dt > 0 ? (depth - (item.lastDepth ?? depth)) / dt : 0;
+        item.lastX = e.x; item.lastY = e.y; item.lastAngle = heading; item.lastDepth = depth;
+        const ease = 1 - Math.exp(-6 * Math.max(dt, .001));
+        item.bank += (clamp(swing / Math.max(dt, .001) * .22, -.5, .5) - item.bank) * ease;
+        item.nose += (clamp(-sink * .03, -.55, .55) - item.nose) * ease;
+        item.material.userData.swim.value.x += dt * item.rate * clamp(.4 + pace / 38, .4, 3.2);
+        const flat = item.habit === 'crab' || item.habit === 'shell';
         item.group.position.set(e.x, -depth, e.y);
+        item.group.rotation.order = 'YZX';
+        item.group.rotation.set(flat ? 0 : item.bank, -(heading + (item.habit === 'crab' ? Math.PI / 2 : 0)), flat ? 0 : item.nose);
+        const pulse = item.habit === 'jelly' ? 1 + Math.sin(time * 2.2 + (e.phase || 0)) * .07 : 1;
+        item.mesh.scale.set(factor * (2 - pulse), factor, factor * pulse);
+        // It breaks the surface coming up, and leaves a ring where it went down.
+        const up = depth < 14;
+        if (item.wasUp !== undefined && up !== item.wasUp) {
+          ripple(e.x, e.y, Math.min(60, 16 + e.size * .3), 1.6, .9);
+          if (up) ripple(e.x, e.y, Math.min(34, 8 + e.size * .16), 1.0, .9);
+        }
+        item.wasUp = up;
         item.depth = depth;
-        item.group.rotation.y = -(e.angle || 0);
-        item.mesh.scale.setScalar(factor);
         if (depth < 16 && time > item.stir) {
-          item.stir = time + 2.2 + randomAt(e.phase || 1, e.size) * 1.6;
-          ripple(e.x, e.y, Math.min(34, 10 + e.size * .2), 1.5, .5);
+          item.stir = time + (e.shiny ? .7 : 2.2 + randomAt(e.phase || 1, e.size) * 1.6);
+          ripple(e.x + (e.shiny ? (randomAt(time, 3) - .5) * e.size * .5 : 0), e.y, Math.min(34, 10 + e.size * .2), 1.5, e.shiny ? .95 : .5);
         }
       }
       for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.material.dispose(); swimmers.delete(id); }

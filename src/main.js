@@ -24,6 +24,7 @@
   let currentPoint = null;
   let audioContext;
   let audioGain;
+  let music;
   let hud;
   let world;
   const renderer = globalThis.HushRender.create(water, canvas, assets);
@@ -78,6 +79,8 @@
       filter.Q.value = .7;
       wash.connect(filter).connect(audioGain);
       wash.start();
+      music = globalThis.HushMusic?.create(audioContext, audioGain);
+      music?.start();
     }
     if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
   }
@@ -93,8 +96,16 @@
       fire:[[210,52,.24,.30]], volley:[[150,48,.28,.16]], splash:[[130,74,.18,.07]], hit:[[260,84,.2,.2]],
       sunk:[[170,48,.6,.24],[92,40,.8,.18]], boss:[[70,37,1.5,.30],[52,29,2.0,.26],[104,98,2.2,.07]],
       omen:[[82,73,1.8,.13],[55,52,2.2,.11]], slain:[[62,30,2.0,.28],[392,196,1.3,.10]], adrift:[[330,392,.6,.09],[440,494,.8,.07]],
+      first:[[523,523,.16,.15],[659,659,.16,.15],[784,784,.16,.15],[1047,1047,.2,.15],[784,784,.12,.1],[1047,1047,.7,.16]],
+      shiny:[[1319,1319,.1,.1],[1568,1568,.1,.1],[2093,2093,.1,.1],[1568,1568,.1,.1],[2093,2093,.1,.1],[2637,2637,.6,.1]],
+      fail:[[330,311,.16,.12],[262,196,.4,.12]],
+      levelup:[[392,392,.14,.14],[523,523,.14,.14],[659,659,.14,.14],[784,784,.14,.14],[1047,1047,.8,.16]],
+      treasure:[[659,659,.1,.12],[784,784,.1,.12],[988,988,.1,.12],[1319,1319,.6,.13]],
+      tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
+      harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
     };
-    const notes = palettes[event.type];
+    const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
+    const notes = palettes[event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * .09;
@@ -116,7 +127,7 @@
     renderer.event(event);
     hud?.event(event);
     playSound(event);
-    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen'].includes(event.type)) saveRequested = true;
+    if (!['notice', 'bite', 'dock', 'fire', 'volley', 'splash', 'hit', 'omen', 'tool'].includes(event.type)) saveRequested = true;
   }
 
   function makeWorld(saved) {
@@ -132,11 +143,24 @@
     save();
   }
 
-  let fired = false;
   function resetInput() {
     held.clear();
     rightDown = false;
     if (hud?.radialActive()) hud.setRadial(false);
+  }
+
+  // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
+  function act(at) {
+    if (world.state.tool === 'gun') world.fire(at.x, at.y);
+    else if (world.state.line) world.fish();
+    else world.cast(at.x, at.y);
+  }
+
+  function switchTool() {
+    const next = world.state.tool === 'gun' ? 'rod' : 'gun';
+    if (next === 'gun' && world.state.line) world.interact('cancelLine', '');
+    world.interact('setTool', next);
+    playSound({type: next === 'gun' ? 'gun' : 'tool'});
   }
 
   world = makeWorld(readStorage(saveKey));
@@ -150,32 +174,25 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } });
   document.addEventListener('pointerdown', unlockAudio, {capture:true});
   canvas.addEventListener('contextmenu', event => event.preventDefault());
-  // The ship's gun: with the right button held, a left click fires at the cursor. (A second button going down while one is
-  // already held does not raise pointerdown, so this listens for the mouse event.)
+  // The bait wheel opens on the right button and the sea carries on behind it. A left click while it is open closes it
+  // and acts. (A second button going down while one is held does not raise pointerdown, so this listens for the mouse event.)
   canvas.addEventListener('mousedown', event => {
     if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
     event.preventDefault();
+    rightDown = false;
     if (hud.radialActive()) hud.setRadial(false);
-    if (hud.isBlocking()) return;
-    fired = true;
-    const at = renderer.point(event.clientX, event.clientY);
-    world.fire(at.x, at.y);
+    if (!hud.isPaused()) act(renderer.point(event.clientX, event.clientY));
   });
   canvas.addEventListener('pointerdown', event => {
-    if (!ready || (event.button !== 0 && event.button !== 2) || hud.isBlocking()) return;
+    if (!ready || (event.button !== 0 && event.button !== 2) || hud.isPaused()) return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
     if (event.button === 2) {
       rightDown = true;
-      // In a fight the right button only aims the gun: the tackle wheel would stop the clock.
-      const state = world.state;
-      fired = Boolean(state.boss?.active) || state.shots.some(shot => shot.enemy) || state.creatures.some(item => item.alert && item.visible);
-      if (!fired) hud.setRadial(true, event.clientX, event.clientY);
-    } else if (rightDown) return;
-    else if (world.state.line) world.fish();
-    else {
-      const at = renderer.point(event.clientX, event.clientY);
-      world.cast(at.x, at.y);
+      hud.setRadial(true, event.clientX, event.clientY);
+    } else {
+      if (hud.radialActive()) hud.setRadial(false);
+      act(renderer.point(event.clientX, event.clientY));
     }
   });
   window.addEventListener('pointermove', event => {
@@ -185,20 +202,22 @@
   window.addEventListener('pointerup', event => {
     if (!rightDown || event.button !== 2) return;
     rightDown = false;
-    if (fired) { if (hud.radialActive()) hud.setRadial(false); }
-    else hud.commitRadial(event.clientX, event.clientY);
+    hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
+  let wheelAt = 0;
   canvas.addEventListener('wheel', event => {
-    if (!ready || hud.isBlocking() || !world.state.line) return;
+    if (!ready || hud.isPaused()) return;
     event.preventDefault();
-    world.adjustLine(event.deltaY);
+    if (performance.now() < wheelAt) return;
+    wheelAt = performance.now() + 220;
+    switchTool();
   }, {passive:false});
 
   window.addEventListener('keydown', event => {
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
-    if (hud.keyboard(event) || hud.isBlocking()) return;
+    if (hud.keyboard(event) || hud.isPaused()) return;
     if (Object.hasOwn(direction, event.code)) {
       event.preventDefault();
       held.add(event.code);
@@ -212,11 +231,8 @@
     }
     if (event.code !== 'Space' || event.repeat || ![canvas, document.body].includes(document.activeElement)) return;
     event.preventDefault();
-    if (world.state.line) world.fish();
-    else {
-      const {x, y, angle} = world.state.boat;
-      world.cast(x + Math.cos(angle) * 145, y + Math.sin(angle) * 145);
-    }
+    const {x, y, angle} = world.state.boat;
+    act(world.state.tool === 'gun' && currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
   });
   window.addEventListener('keyup', event => { held.delete(event.code); });
 
@@ -225,7 +241,7 @@
   function frame(at) {
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
-    if (!hud.isBlocking()) {
+    if (!hud.isPaused()) {
       let x = 0;
       let y = 0;
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
@@ -234,6 +250,7 @@
       for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
     }
     renderer.hover(currentPoint && !hud.isBlocking() ? renderer.point(currentPoint.x, currentPoint.y) : null);
+    music?.hush(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     hud.update(dt);
     autosave += dt;

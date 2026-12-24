@@ -320,3 +320,38 @@
 /* No map and no chart: the only view is the water around the boat. */
 .hud-radar-wrap { display: none !important; }
 .hud-chart-label > :not(#hud-chart-depth) { display: none !important; }
+
+/* Level, tool in hand, the result card and the boat yard */
+.hud-rank { align-items: center; gap: 8px; }
+.hud-rank b { color: var(--h-brass); font: 600 11px/1 var(--h-mono); letter-spacing: .06em; white-space: nowrap; }
+.hud-rank .hud-meter i { background: var(--h-brass); }
+.hud-tool { display: flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid #d4dfa341; border-radius: 99px; background: #10282bd9; color: #f7edcf; font: 600 12px/1.2 var(--h-sans); }
+.hud-tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.hud-tool kbd { color: var(--h-muted); font: 10px/1 var(--h-mono); }
+.hud-tool[data-tool="gun"] { border-color: #e69370a8; color: #ffd9c6; }
+.hud-result {
+  position: absolute; left: 50%; top: 21%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  max-width: min(520px, 88vw); padding: 12px 18px 12px 12px; border: 1px solid #e9c58590; border-radius: 4px;
+  background: linear-gradient(118deg,#204640f2,#10282bf2); box-shadow: 0 12px 40px #071d2480; animation: hud-result-in .34s cubic-bezier(.2,1.5,.4,1) both;
+}
+.hud-result[data-tone="first"] { border-color: #ffe08a; box-shadow: 0 0 0 2px #ffe08a40, 0 0 60px #ffd76a55, 0 12px 40px #071d2480; }
+.hud-result[data-tone="fail"] { border-color: #e6937086; background: linear-gradient(118deg,#40302cf2,#1c2224f2); padding: 9px 18px; animation-name: hud-result-shake; animation-duration: .4s; animation-timing-function: ease-out; }
+.hud-result-art { flex: none; width: 150px; height: 100px; display: grid; place-items: center; border-radius: 3px; background: radial-gradient(#3d7f78,#173c3c); }
+.hud-result-art img { max-width: 96%; max-height: 96%; filter: drop-shadow(0 4px 6px #0008); animation: hud-result-bob 1.6s ease-in-out infinite alternate; }
+.hud-result-glow { background: radial-gradient(#fff3a8,#e27ad0 55%,#2a2a6a); }
+.hud-result-glow img { filter: hue-rotate(140deg) saturate(2.2) brightness(1.2) drop-shadow(0 0 9px #fff8); }
+.hud-result-info { display: grid; gap: 3px; min-width: 0; }
+.hud-result-info strong { font: 400 24px/1.1 var(--h-serif); color: #fff3d2; }
+.hud-result-info p { margin: 0; color: var(--h-muted); font-size: 12px; }
+.hud-result-tag { justify-self: start; padding: 2px 8px; border-radius: 99px; background: #ffe08a; color: #2a2208; font: 700 10px/1.5 var(--h-mono); letter-spacing: .08em; text-transform: uppercase; }
+.hud-result-shiny { background: linear-gradient(90deg,#ff8ad8,#8ae8ff,#fff08a); }
+@keyframes hud-result-in { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.86); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes hud-result-shake { 0% { opacity: 0; transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 9px)); } 50% { opacity: 1; transform: translateX(calc(-50% + 7px)); } 75% { transform: translateX(calc(-50% - 4px)); } 100% { transform: translateX(-50%); } }
+@keyframes hud-result-bob { from { transform: translateY(-3px) rotate(-2deg); } to { transform: translateY(3px) rotate(2deg); } }
+.hud-level-card { display: grid; gap: 2px; margin: 0 0 11px; padding: 9px 11px; border: 1px solid #e5c78a66; border-radius: 3px; background: #1a3a36; }
+.hud-level-card strong { font: 400 20px/1.1 var(--h-serif); color: var(--h-brass); }
+.hud-level-card span { color: var(--h-muted); font-size: 12px; }
+.hud-boat { display: grid; grid-template-columns: 26px 1fr; align-items: center; }
+.hud-boat > b { color: var(--h-brass); font: 11px/1 var(--h-mono); }
+.hud-boat-locked { opacity: .55; }
+.hud-boat-current .hud-row-name { color: var(--h-brass); }

@@ -308,5 +308,5 @@
     assets[id] = canvas.toDataURL('image/png');
   }
 
-  globalThis.HushLegends = { catalog };
+  globalThis.HushLegends = { catalog, paintbox: { lin, rad, shape, dot, eye, strap, torso, fluke, both, over, brush, MID, TAU } };
 })();

@@ -484,14 +484,177 @@
       });
     }
 
-    function update(state, speciesInfo, time, dt, ax, az) {
+    // ---- what an island is worth landing at for ---------------------------------------------------------------------
+    const dry = color => new T.MeshLambertMaterial({ color });
+    const paints = { wood: dry('#7a5230'), band: dry('#e2b23c'), gold: new T.MeshLambertMaterial({ color: '#ffd84a', emissive: '#8a5a08' }),
+      wall: dry('#b9b2a2'), dark: dry('#3a3d42'), flag: dry('#8f2a22'), cloth: [dry('#e8432a'), dry('#f0c040'), dry('#2f8fa8')],
+      shell: dry('#6e8a4a'), skin: dry('#a8a070'), lamp: new T.MeshLambertMaterial({ color: '#ffd768', emissive: '#e09a18' }) };
+    const found = new Map();
+    function dressIsland(island, group) {
+      if (!island.feature) return;
+      const reach = island.size * .36, r = seeded(island.x, island.y);
+      const part = (geometry, material, x, y, z, sx, sy, sz, ry = 0, rz = 0) => {
+        const mesh = new T.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.scale.set(sx, sy, sz);
+        mesh.rotation.set(0, ry, rz);
+        mesh.castShadow = true;
+        group.add(mesh);
+        return mesh;
+      };
+      const a = r() * TAU, bx = Math.cos(a) * reach * .84, bz = Math.sin(a) * reach * .84;
+      const entry = { feature: island.feature, turtles: [] };
+      if (island.feature === 'chest') {
+        part(unit.box, paints.wood, bx, 1, bz, 13, 7, 9, -a);
+        part(unit.box, paints.band, bx, 1.2, bz, 3, 7.2, 9.4, -a);
+        entry.glow = part(unit.ball, paints.gold, bx, 8, bz, 9, 4, 6, -a);
+        entry.lid = part(unit.box, paints.wood, bx, 8, bz, 13.4, 3, 9.4, -a);
+        entry.at = [bx, bz, a];
+      } else if (island.feature === 'trader') {
+        // A jetty out over the water, a striped awning, a lamp, and crates.
+        for (let k = 0; k < 5; k++) part(unit.box, paints.wood, Math.cos(a) * (reach * .8 + k * 11), 2.2, Math.sin(a) * (reach * .8 + k * 11), 10, 1.2, 15, -a);
+        for (const side of [-1, 1]) for (const k of [1, 4]) part(unit.column, paints.wood, Math.cos(a) * (reach * .8 + k * 11) - Math.sin(a) * side * 7, -8, Math.sin(a) * (reach * .8 + k * 11) + Math.cos(a) * side * 7, 2, 13, 2);
+        for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) part(unit.column, paints.wood, bx * .8 + dx, 1, bz * .8 + dz, 1.4, 19, 1.4);
+        for (let k = 0; k < 4; k++) part(unit.box, paints.cloth[k % 2], bx * .8 - 9.5 + k * 6.3, 20, bz * .8, 6.3, 1, 23, 0, .1);
+        part(unit.box, paints.wood, bx * .8, 1, bz * .8, 16, 7, 6);
+        part(unit.box, paints.cloth[2], bx * .8 + 12, 1, bz * .8 + 8, 6, 6, 6, .4);
+        part(unit.column, paints.wood, Math.cos(a) * (reach * .8 + 50), 2, Math.sin(a) * (reach * .8 + 50), 1.4, 22, 1.4);
+        part(unit.ball, paints.lamp, Math.cos(a) * (reach * .8 + 50), 26, Math.sin(a) * (reach * .8 + 50), 6, 7, 6);
+      } else if (island.feature === 'fort') {
+        const tall = reach * 1.15 + 34, wide = Math.max(26, reach * .5);
+        entry.keep = [
+          part(unit.column, paints.wall, 0, 0, 0, wide, tall, wide),
+          part(unit.column, paints.dark, 0, tall, 0, wide * 1.25, 6, wide * 1.25),
+          part(unit.column, paints.wood, 0, tall + 6, 0, 1.6, 30, 1.6),
+          part(unit.box, paints.flag, 9, tall + 24, 0, 18, 11, .6),
+        ];
+        for (let k = 0; k < 8; k++) entry.keep.push(part(unit.box, paints.wall, Math.cos(k / 8 * TAU) * wide * .56, tall + 6, Math.sin(k / 8 * TAU) * wide * .56, 6, 6, 6, -k / 8 * TAU));
+        for (let k = 0; k < 3; k++) entry.keep.push(part(unit.column, paints.dark, Math.cos(k * 2.1 + a) * wide * .6, tall * .72, Math.sin(k * 2.1 + a) * wide * .6, 4, 15, 4, -(k * 2.1 + a), Math.PI / 2));
+        entry.tall = tall;
+      } else if (island.feature === 'turtles') {
+        // Land turtles on the sand. They walk a few steps, stop, and pull their heads in when the boat is close.
+        for (let k = 0; k < 2 + Math.floor(r() * 3); k++) {
+          const b = a + (k - 1) * .9 + r() * .4, size = 7 + r() * 9, turtle = new T.Group();
+          const add = (geometry, material, x, y, z, sx, sy, sz) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; turtle.add(m); return m; };
+          add(unit.ball, paints.shell, 0, size * .34, 0, size * 1.5, size * .8, size * 1.2);
+          const head = add(unit.ball, paints.skin, size * .86, size * .3, 0, size * .5, size * .4, size * .4);
+          for (const [lx, lz] of [[.5, .5], [.5, -.5], [-.5, .5], [-.5, -.5]]) add(unit.ball, paints.skin, lx * size, size * .1, lz * size, size * .36, size * .3, size * .36);
+          turtle.position.set(Math.cos(b) * reach * .82, 1.2, Math.sin(b) * reach * .82);
+          group.add(turtle);
+          entry.turtles.push({ turtle, head, size, around: b, phase: r() * TAU, reach: reach * .82 });
+        }
+      }
+      found.set(island.id, entry);
+    }
+
+    function keepIslands(state, time, dt) {
+      const live = new Map(state.islands.map(island => [island.id, island]));
+      for (const [id, entry] of found) {
+        const island = live.get(id);
+        if (!island) { found.delete(id); continue; }
+        if (entry.lid) {
+          // The lid swings back and the gold shows once the chest has been opened.
+          entry.open = (entry.open ?? (island.opened ? 1 : 0)) + ((island.opened ? 1 : 0) - (entry.open ?? 0)) * Math.min(1, dt * 5);
+          const [bx, bz, a] = entry.at;
+          entry.lid.rotation.set(0, -a, 0);
+          entry.lid.position.set(bx - Math.sin(a) * 0, 8 + entry.open * 5, bz);
+          entry.lid.rotation.x = -entry.open * 1.1;
+          entry.glow.visible = entry.open > .3;
+          entry.glow.position.y = 6.5 + Math.sin(time * 3) * .4;
+        }
+        if (entry.keep) {
+          const standing = state.creatures.some(item => item.id === id + '/fort' && !item.spent);
+          if (!standing && !entry.fallen) {
+            entry.fallen = true;
+            entry.keep.forEach((mesh, k) => { if (k) mesh.visible = false; });
+            entry.keep[0].scale.y = entry.tall * .32;
+          }
+        }
+        for (const t of entry.turtles) {
+          const shy = Math.hypot(state.boat.x - island.x, state.boat.y - island.y) < island.size * .36 + 110;
+          const step = Math.sin(time * .5 + t.phase) > .1 && !shy;
+          if (step) t.around += dt * 2.4 / t.reach * (t.phase > Math.PI ? 1 : -1);
+          t.turtle.position.set(Math.cos(t.around) * t.reach, 1.2 + (step ? Math.abs(Math.sin(time * 5 + t.phase)) * .5 : 0), Math.sin(t.around) * t.reach);
+          t.turtle.rotation.y = -(t.around + (t.phase > Math.PI ? 1 : -1) * Math.PI / 2);
+          t.head.position.x += ((shy ? .45 : .86) * t.size - t.head.position.x) * Math.min(1, dt * 4);
+        }
+      }
+    }
+
+    // ---- what marks a water out from the next: ice floes, mangrove stands, coral heads -------------------------------
+    const CELL = 120, SPAN = 6;
+    const sown = {
+      floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 220),
+      stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 900),
+      crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 320),
+      heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 700),
+    };
+    for (const mesh of Object.values(sown)) { mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = true; scene.add(mesh); }
+    const vivid = ['#ff6a5a', '#ffb347', '#ff8ac0', '#c98aff', '#6ae0c8', '#fff0a0', '#ff5a8a'].map(c => new T.Color(c));
+    const leafy = ['#4f8a3a', '#3c7434', '#6a9a42', '#2f6a3a'].map(c => new T.Color(c));
+    let sownAt = '';
+    function keepWaters(world, bx, bz) {
+      const cx = Math.round(bx / CELL), cz = Math.round(bz / CELL), key = cx + ',' + cz;
+      if (key === sownAt || !world) return;
+      sownAt = key;
+      const n = { floes: 0, stilts: 0, crowns: 0, heads: 0 };
+      const set = (name, x, y, z, sx, sy, sz, ry = 0, rz = 0, rx = 0, color = null) => {
+        const mesh = sown[name];
+        if (n[name] >= mesh.instanceMatrix.count) return;
+        pose.position.set(x, y, z);
+        pose.rotation.set(rx, ry, rz);
+        pose.scale.set(sx, sy, sz);
+        pose.updateMatrix();
+        mesh.setMatrixAt(n[name], pose.matrix);
+        if (color) mesh.setColorAt(n[name], color);
+        n[name]++;
+      };
+      for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
+        const x0 = (cx + i) * CELL, z0 = (cz + j) * CELL, r = seeded(x0 * 3 + 1, z0 * 5 - 7);
+        const x = x0 + (r() - .5) * CELL * .8, z = z0 + (r() - .5) * CELL * .8, pick = r();
+        const water = world.biomeAt(x, z);
+        if (water === 'ice' && pick < .55) {
+          // Floes: flat white slabs, most of each one under the water and showing blue.
+          for (let k = 0; k < 1 + Math.floor(r() * 3); k++) {
+            const s = 16 + r() * r() * 60;
+            set('floes', x + (r() - .5) * 90, -s * .12, z + (r() - .5) * 90, s, s * (.18 + r() * .12), s * (.6 + r() * .4), r() * TAU);
+          }
+        } else if (water === 'mangrove' && pick < .5) {
+          // A mangrove: a short trunk held clear of the water on arching prop roots, under a low wide crown.
+          const tall = 20 + r() * 12;
+          set('stilts', x, tall * .45, z, 3.4, tall * .6, 3.4);
+          const roots = 5 + Math.floor(r() * 4);
+          for (let k = 0; k < roots; k++) {
+            const a = k / roots * TAU + r(), out = 9 + r() * 9;
+            set('stilts', x + Math.cos(a) * out, -14, z + Math.sin(a) * out, 1.5, tall * .55 + 16, 1.5, -a, .0, 0);
+            set('stilts', x + Math.cos(a) * out * .5, tall * .32, z + Math.sin(a) * out * .5, 1.3, out * 1.25, 1.3, -a, Math.PI / 2 - .5);
+          }
+          for (let k = 0; k < 3; k++) set('crowns', x + (r() - .5) * 20, tall + 2 + k * 3, z + (r() - .5) * 20, 17 + r() * 9, 9 + r() * 4, 17 + r() * 9, r() * TAU, 0, 0, leafy[Math.floor(r() * 4)]);
+        } else if (water === 'reef' && pick < .8) {
+          if (bedAt(x, z) > 80) continue;
+          for (let k = 0; k < 3 + Math.floor(r() * 5); k++) {
+            const s = 6 + r() * 11, px = x + (r() - .5) * 70, pz = z + (r() - .5) * 70;
+            set('heads', px, Math.min(-7, -bedAt(px, pz) + s * .4), pz, s, s * (.5 + r() * .7), s, r() * TAU, 0, 0, vivid[Math.floor(r() * vivid.length)]);
+          }
+        }
+      }
+      for (const [name, mesh] of Object.entries(sown)) {
+        mesh.count = n[name];
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function update(state, speciesInfo, time, dt, ax, az, world) {
+      keepWaters(world, state.boat.x, state.boat.y);
+      keepIslands(state, time, dt);
       keepLandmarks(state, ax, az);
       keepBirds(time, dt, ax, az);
       keepShots(state, time, dt);
       keepSleepers(state, speciesInfo, time, dt, ax, az);
     }
 
-    return { update, event };
+    return { update, event, dressIsland };
   }
 
   globalThis.HushScenery = { create };

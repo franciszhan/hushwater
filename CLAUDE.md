@@ -53,7 +53,13 @@ git push -u origin 3d-rebuild
 - `src/creature-catalog.js`: the 50 catalogue species.
 - `src/legends.js`: twelve one-of-a-kind legend creatures and two boss portraits. Their posters are painted on a
   canvas at load time and added to `HushAssets`, so they need no image files. `docs/bestiary.md` explains the sources.
-- `src/scenery3d.js`: ruins on the sea floor, the crane flock, cannon shot and shell, boss arms, wreck debris.
+- `src/bestiary.js`: 57 more animals (crabs, turtles, crocodiles, sharks, whales...) as one table. Each row names a body
+  plan (`plans.fish`, `turtle`, `crab`, `croc`, ...), a palette and switches; the plan paints the poster at load. Also
+  paints the two mounts (`koimount`, `lilyraft`). To add an animal, add a row.
+- `src/boats.js`: the 30 hulls (`HushBoats.list`, one per level; numbers for the rules, `look` for the renderer) and the
+  decorations bought with glimmer.
+- `src/music.js`: the generated ambient playlist (six pieces: key, tempo, chords, lead voice). No audio files.
+- `src/scenery3d.js`: island finds (chest, trader's landing, fort, land turtles), ice floes, mangroves, coral heads, ruins on the sea floor, the crane flock, cannon shot and shell, boss arms, wreck debris.
   The renderer hands it a small kit (`aquatic`, `boulderGeometry`, `tuftGeometry`, `bedAt`, `ripple`).
 - `src/render.js`, `src/water-effects.js`: the old 2D renderer. Unused by the build now; kept for reference.
 - `assets/`: painted sprites. `assets/creatures/*.webp` are the creature posters the 3D bodies are made from.
@@ -96,6 +102,22 @@ git push -u origin 3d-rebuild
 - Shipwreck: at zero hull the boat sinks for a few seconds (`state.sinking`), then `washUp` puts it somewhere else
   in open water with a whole hull. Nothing is taken.
 
+- Eight waters. `biomeAt` adds a slow "clime" field: shelf turns to `reef` (Coral Garden) where it is warm, kelp to
+  `mangrove` (Rootwater) where it is low, and far out anything but trench can be `ice` (Frostmere). 132 species in all.
+- Hunt-to-progress loop: any creature can be hooked. Each has `requiredRod` (1 to 5); every rod level short of it
+  multiplies the catch chance by 0.3, and `fierce` ones hit the hull when they break free. A catch gives its material at
+  once (`land`), experience, and a journal count (`state.caught`). Level is `levelFor(xp)`; each level opens one hull.
+- Shinies: about 1 in 25 spawns is `shiny` (bright wrong colour). Catching one gives glimmer, which buys decorations.
+- Boats: `state.boatId`, `state.boats`; built and launched at the mooring or a trader's landing (`buyBoat`, `useBoat`).
+  A hull changes speed, hull points, catch luck, number of guns, shot damage and how close wary fish let it come.
+  Some are mounts (koi, turtle, manta, whale, lily pad): the hull is hidden and the painted animal swims under the crew.
+- Islands over size 96 may carry a `feature`: `chest` (opens when the boat is close), `trader` (counts as a port),
+  `fort` (a stationary hostile with a boss bar), `turtles`.
+- Controls: scroll switches `state.tool` between rod and gun; left click casts/hooks or fires. The bait wheel (hold right
+  mouse) no longer pauses: only an open panel does (`hud.isPaused`). Line depth is no longer adjustable.
+- Creatures that dive out of sight come back up somewhere else in their patch (`surface`). Raiders now carry a light gun.
+- Spawns were thinned: fewer schools and reef fish, pirate fleets only far from home (cutters past 1600, flagships past 3000).
+
 ## Direction the user has asked for
 
 - It is an artwork game: every frame should look like a painting (thick oil strokes; Ghibli, Arcane, print).
@@ -114,7 +136,11 @@ git push -u origin 3d-rebuild
 - Creature bodies are reliefs: flat underneath, and limbs do not articulate.
 - Combat balance is a first guess. Enemy damage, gun costs and boss health have had one short play-test each.
 - Ruins are squashed in height to fit shallow water, so towers there are squat. They have no collision.
-- Holding the right mouse button outside a fight still opens the tackle wheel, which pauses the world.
+- Boat looks are the same lofted hull stretched and recoloured, with parts added (`dressBoat`). Bigger ships do not yet
+  have their own hull shapes; only a handful of the 30 have been looked at on screen (koi, kettle, dreadnought, tea house).
+- Boat prices, experience curve and rod requirements are untested guesses. No one has played from level 1 to 30.
+- Mangrove trees, ice floes and forts have no collision. Trader landings sell the same things as the home mooring.
+- Not checked on screen: a shiny catch end to end, decorations, land turtles, the music by ear, most new animals swimming.
 - Old saves keep working but lose the Harpoon Rig (replaced by the ship's gun, which everyone starts with).
 - Deep water with a hidden giant, the tea-stained and violet waters, and the push-back current have not been
   checked on screen, only in code or rule simulation.
