@@ -300,7 +300,7 @@
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   // The wheel opens under the cursor, so the right button is often let go over one of its wedges.
   document.getElementById('hush-hud')?.addEventListener('contextmenu', event => event.preventDefault());
-  // The wheel (tools and bait) opens on the right button, or on Q, and the sea carries on behind it. A left click while it is open closes it
+  // Two wheels, and the sea carries on behind them: pals on the right button, items and bait on Q. (Tools are on scroll and 1 to 4.) A left click while it is open closes it
   // and acts. (A second button going down while one is held does not raise pointerdown, so this listens for the mouse event.)
   canvas.addEventListener('mousedown', event => {
     if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
@@ -316,7 +316,7 @@
     canvas.focus({preventScroll:true});
     if (event.button === 2) {
       rightDown = true;
-      hud.setRadial(true, event.clientX, event.clientY);
+      hud.setRadial(true, event.clientX, event.clientY, 'pals');
     } else {
       wheelKey = false;
       if (hud.radialActive()) hud.setRadial(false);
@@ -371,12 +371,12 @@
     }
     // Mid-fight nothing else is in hand: no wheel, no tool, no winch, no gun. (Esc, read by the HUD above, gives the line up.)
     if (world.state.reel) return;
-    // Q held is the wheel, the same one the right button opens; letting go picks what the cursor was moved toward.
+    // Q held is the item wheel; letting go picks what the cursor was moved toward.
     if (event.code === 'KeyQ') {
       event.preventDefault();
       if (!event.repeat && !rightDown && !hud.radialActive()) {
         wheelKey = true;
-        hud.setRadial(true, pointer?.x, pointer?.y);
+        hud.setRadial(true, pointer?.x, pointer?.y, 'items');
         if (!hud.radialActive()) wheelKey = false;
       }
       return;

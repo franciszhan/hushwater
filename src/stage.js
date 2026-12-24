@@ -295,6 +295,12 @@
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
       #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
       #hud-dash.off{opacity:0}
+      #hud-buffs{position:fixed;left:24px;top:104px;z-index:5;display:flex;gap:6px;pointer-events:none}
+      #hud-buffs i{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f4d470 calc(var(--left)*360deg),rgba(10,22,26,.55) 0);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+      #hud-buffs i::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#123034}
+      #hud-buffs i svg{position:relative;width:22px;height:22px}
+      #hud-buffs i.low{animation:hud-buff-low .5s ease-in-out infinite alternate}
+      @keyframes hud-buff-low{to{opacity:.45}}
       #hud-dash svg{width:34px;height:34px;transform:rotate(-90deg)}
       #hud-dash circle{fill:rgba(10,22,26,.5);stroke:rgba(244,236,212,.25);stroke-width:2.5}
       #hud-dash circle.go{fill:none;stroke:#f4d470;stroke-linecap:round;transition:stroke-dashoffset .08s linear}
@@ -313,6 +319,17 @@
     extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div><div id="hud-dash" class="off"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14"/><circle class="go" cx="17" cy="17" r="14" stroke-dasharray="88" stroke-dashoffset="0"/></svg><kbd>&#8679;</kbd></div>';
     document.body.appendChild(extra);
     foeBar = extra.querySelector('#hud-foe'); hailCard = extra.querySelector('#hud-hail'); trialChip = extra.querySelector('#hud-trial');
+  }
+  // What has been drunk, burnt or blown and is still working: a small disc for each, its rim running down.
+  let buffRow = null, buffKey = '';
+  function drawBuffs(world, hud) {
+    const list = Array.isArray(world.state.buffs) ? world.state.buffs.filter(buff => buff && buff.t > 0) : [];
+    if (!buffRow) { if (!list.length) return; buffRow = document.createElement('div'); buffRow.id = 'hud-buffs'; document.body.appendChild(buffRow); }
+    const hide = hud?.isPaused?.() || hud?.isDocked?.() || root?.classList.contains('on');
+    buffRow.style.display = hide ? 'none' : 'flex';
+    const key = list.map(buff => buff.id).join('|');
+    if (key !== buffKey) { buffKey = key; buffRow.innerHTML = list.map(buff => '<i>' + (globalThis.HushItemArt?.(buff.id) || '') + '</i>').join(''); }
+    list.forEach((buff, at) => { const node = buffRow.children[at]; if (!node) return; node.style.setProperty('--left', Math.max(0, Math.min(1, buff.t / Math.max(.01, buff.max || buff.t))).toFixed(3)); node.classList.toggle('low', buff.t < 3); });
   }
   function drawEncounters(world, hud) {
     mountExtra();
@@ -409,6 +426,7 @@
     drawTrack(world, hud);
     drawOrder(world, hud);
     drawEncounters(world, hud);
+    drawBuffs(world, hud);
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };

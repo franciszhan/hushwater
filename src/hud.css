@@ -322,6 +322,16 @@
 .hud-radial-choice:disabled { opacity: .42; cursor: default; }
 .hud-radial-choice[data-info="true"]:disabled { opacity: .85; border-style: dashed; background: #10282bb8; }
 @keyframes hud-radial-in { from { opacity: 0; transform: translate(-50%,-50%) scale(.82); } }
+.hud-radial-ring::before { inset: 92px; }
+.hud-radial-center { transform: translateY(-14px); }
+.hud-radial-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, 4px); width: 132px; text-align: center; color: #fff3ce; font: 600 12px/1.25 Georgia, serif; text-shadow: 0 1px 4px #021c25; pointer-events: none; }
+.hud-radial-label small { display: block; margin-top: 2px; color: #cfe0cf; font: 10px/1.2 var(--h-mono); opacity: .9; }
+.hud-radial-choice[data-ring="1"] { width: 56px; height: 56px; color: #f1e8c9; }
+.hud-radial-choice img { max-width: 46px; max-height: 46px; object-fit: contain; filter: drop-shadow(0 1px 2px #0009); border-radius: 50%; }
+.hud-radial-choice[data-empty="true"]:disabled { border-style: dashed; background: #10282b55; box-shadow: none; opacity: .5; }
+#hush-hud .hud-radial-choice svg.hud-item-art { width: 32px; height: 32px; stroke-width: 1.3; }
+.hud-radial-choice > small { position: absolute; right: -3px; bottom: -3px; min-width: 17px; padding: 2px 3px; border: 1px solid #d9e2c455; border-radius: 9px; background: #0c2224; text-align: center; }
+.hud-radial[data-kind="pals"] .hud-radial-choice[aria-pressed="true"] { border-color: #ffe7a8; box-shadow: 0 0 16px #ffe7a870; }
 
 /* ---------- shared pieces: buttons, chips, pips, tiles, cards ---------- */
 .hud-action {

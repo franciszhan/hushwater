@@ -1689,29 +1689,61 @@
 
     // It opens where the cursor is (held Q or the right button). Moving the cursor toward a wedge aims at it, letting
     // go picks it, and the sea carries on behind. The dot in the wheel is the cursor's pull from where it opened.
-    function quickItems(w, tool) {
-      const s = w.state, c = catalog(), out = [];
-      if (tool === "rod") {
-        for (const [id, bait] of Object.entries(c.baits || {})) out.push({ label: bait.name, detail: id === "none" ? "" : String(s.bait?.[id] || 0), icon: baitIco(id),
-          action: "selectBait", id, selected: id === s.equippedBait, disabled: id !== "none" && !s.bait?.[id] });
-      } else if (tool === "gun") {
-        // Shot to choose between, if the world ever keeps any (`HushWorld.ammo`, `state.ammo`); then what the gun is.
-        if (c.ammo && typeof c.ammo === "object" && s.ammo && typeof s.ammo === "object") {
-          for (const [id, shot] of Object.entries(c.ammo)) out.push({ label: fieldName(shot, id), detail: String(s.ammo[id] || 0), icon: icons("burst"),
-            action: "selectAmmo", id, selected: id === s.equippedAmmo, disabled: !s.ammo[id] });
-        }
-        const { tier, stats } = gunTier(s);
-        out.push({ label: "Gun tier " + tier, detail: String(tier), icon: icons("burst"), info: true, disabled: true });
-        if (stats.auto) out.push({ label: "Fires by itself", detail: "", icon: icons("auto"), info: true, disabled: true });
-        if (stats.pierce) out.push({ label: "Pierces", detail: "", icon: icons("pierce"), info: true, disabled: true });
-      }
-      // A patch at sea, only if the world says it allows one (`HushWorld.quickRepair`).
-      const cost = c.quickRepair && typeof w.getRepairCost === "function" ? w.getRepairCost() : 0;
-      if (cost > 0) out.push({ label: "Repair", detail: String(cost), icon: icons("hammer"), action: "repair", id: "", disabled: s.credits < cost });
+    // Small drawn pictures for what is carried in the item wheel, one per kind of thing, tinted by the item.
+    const ITEM_GLYPHS = {
+      flask: '<path fill="@" d="M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3z"/><path d="M9 3h6"/><path d="M8 15h8" stroke="#ffffff90"/>',
+      tar: '<path fill="@" d="M5 9h14l-1.6 11H6.6z"/><path d="M5 9c0-6 14-6 14 0"/><path d="M8 13v4" stroke="#ffffff70"/>',
+      tea: '<path fill="@" d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 12h2a2 2 0 0 1 0 5h-2M8 8c0-2 2-2 2-4M12 8c0-2 2-2 2-4"/>',
+      powder: '<path fill="@" d="M7 5h10c2 4 2 10 0 14H7C5 15 5 9 7 5z"/><path d="M6 9h12M6 15h12M12 5V2"/>',
+      oil: '<path fill="@" d="M10 3h4v4l3 3v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9l3-3z"/><path fill="#fff6c8" stroke="none" d="M12 12c-2 2-2 5 0 5s2-3 0-5z"/>',
+      charm: '<path fill="@" d="M12 8l5 6-5 7-5-7z"/><path d="M12 8V3M9 3h6"/><circle cx="12" cy="14" r="1.6" fill="#fff6c8" stroke="none"/>',
+      horn: '<path fill="@" d="M4 15c6 1 11-2 13-10l3 1c-1 10-8 15-16 13z"/><path d="M4 15v4M9 15.5l.6 3"/>',
+      bait: '<path d="M5 17c3-6 6 2 9-4s4-4 5-7" stroke="@" stroke-width="3.2"/><path d="M5 17c3-6 6 2 9-4s4-4 5-7" stroke-width=".8"/>',
+      chum: '<path fill="@" d="M3 12c3-5 9-5 13 0-4 5-10 5-13 0z"/><path fill="@" d="M16 12l5-3v6z"/><circle cx="7.5" cy="11" r=".9" fill="#1a2a2c" stroke="none"/>',
+    };
+    const itemArt = (item) => {
+      const tint = /^#[0-9a-f]{3,8}$/i.test(item?.tint || "") ? item.tint : "#e5c78a";
+      return '<svg class="hud-item-art" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#14262a" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">' +
+        (ITEM_GLYPHS[item?.glyph] || ITEM_GLYPHS.flask).replaceAll("@", tint) + '</svg>';
+    };
+    const itemList = () => { const c = catalog(); return Array.isArray(c.items) ? c.items.filter((it) => it && it.id) : c.items && typeof c.items === "object" ? Object.entries(c.items).map(([id, it]) => ({ id, ...it })) : []; };
+    globalThis.HushItemArt = (id) => { const item = itemList().find((it) => it.id === id); return item ? itemArt(item) : ""; };
+
+    // The pal wheel (right mouse): every befriended animal and tamed boss in its own place, ten places in all. Aiming at
+    // the one that is out calls it back.
+    function palChoices(w) {
+      const s = w.state, c = catalog(), slots = clamp(Number(c.PAL_SLOTS) || 10, 8, 10), now = typeof s.companion === "string" ? s.companion : "";
+      const pals = friendsOf(s).map((id) => ({ pal: id, label: c.species[id].name, sub: skillOf(id)?.name || "", icon: picture(id) }))
+        .concat((Array.isArray(s.pets) ? s.pets : []).map((pet) => {
+          const face = globalThis.HushPortrait?.(pet.boss);
+          return { pal: "pet:" + pet.id, label: pet.name || c.species[pet.boss]?.name || "Tamed", sub: skillOf("pet:" + pet.id)?.name || "Tamed", icon: face ? '<img src="' + attr(face) + '" alt="" draggable="false">' : icons("heart") };
+        })).slice(0, slots);
+      const out = pals.map((p) => ({ label: p.label, sub: p.pal === now ? "Call back" : p.sub, icon: p.icon, action: "companion", id: p.pal === now ? "" : p.pal, selected: p.pal === now }));
+      while (out.length < slots) out.push({ label: "", icon: "", empty: true, info: true, disabled: true });
       return out;
     }
+    // The item wheel (Q): what is carried to drink, burn, throw or blow (`HushWorld.items`, `state.items`, `state.quick`), then the bait.
+    function itemChoices(w) {
+      const s = w.state, c = catalog(), out = [], list = itemList(), owned = s.items && typeof s.items === "object" ? s.items : {};
+      const quick = Array.isArray(s.quick) && s.quick.length ? s.quick : list.filter((it) => owned[it.id] > 0).map((it) => it.id);
+      for (const id of quick) {
+        const item = list.find((one) => one.id === id);
+        if (!item || item.kind === "bait") continue;
+        const on = (Array.isArray(s.buffs) ? s.buffs : []).some((buff) => buff.id === id);
+        out.push({ label: fieldName(item, id), sub: item.text || "", detail: String(owned[id] || 0), icon: itemArt(item), action: "use", id, selected: on, disabled: !(owned[id] > 0) });
+      }
+      for (const [id, bait] of Object.entries(c.baits || {})) {
+        if (id !== "none" && !s.bait?.[id] && id !== s.equippedBait) continue;
+        out.push({ label: bait.name, sub: id === "none" ? "No bait" : "Bait", detail: id === "none" ? "" : String(s.bait?.[id] || 0), icon: baitIco(id), action: "selectBait", id, selected: id === s.equippedBait, disabled: id !== "none" && !s.bait?.[id] });
+      }
+      const cost = c.quickRepair && typeof w.getRepairCost === "function" ? w.getRepairCost() : 0;
+      if (cost > 0) out.push({ label: "Repair", sub: "", detail: String(cost), icon: icons("hammer"), action: "repair", id: "", disabled: s.credits < cost });
+      while (out.length < 8) out.push({ label: "", icon: "", empty: true, info: true, disabled: true });
+      return out.slice(0, 12);
+    }
 
-    function setRadial(visible, x, y) {
+    let radialHome = "";
+    function setRadial(visible, x, y, kind = "pals") {
       radial.hidden = !visible;
       if (!visible) {
         radialStart = null;
@@ -1730,21 +1762,17 @@
       radial.style.setProperty("--radial-y", clamp(radialStart.y, 175, Math.max(175, tall - 175)) + "px");
       radial.style.setProperty("--dot-x", "0px");
       radial.style.setProperty("--dot-y", "0px");
-      const tool = toolLook[s.tool] ? s.tool : "rod", need = toolNeeds();
-      radial.dataset.tool = tool;
-      el("hud-radial-icon").setAttribute("href", "#h-icon-" + toolLook[tool][0]);
-      // Inner ring: the four tools, each always in the same place (rod up, net right, harpoon down, gun left).
-      const inner = toolOrder.map((id, slot) => ({ ring: 0, label: toolLook[id][1], detail: s.level < need[id] ? "Lv " + need[id] : String(slot + 1), icon: icons(s.level < need[id] ? "lock" : toolLook[id][0]),
-        action: "setTool", id, selected: id === tool, disabled: s.level < need[id], angle: -Math.PI / 2 + slot * Math.PI / 2, reach: Math.PI / 4 }));
-      // Outer ring: spread round the circle, set between the tools so the two rings do not line up.
-      const items = quickItems(w, tool);
-      const outer = items.map((item, index) => ({ ...item, ring: 1, angle: -Math.PI / 2 + Math.PI * 2 * (index + 0.5) / Math.max(items.length, 4), reach: Math.PI / Math.max(items.length, 4) }));
-      radialChoices = inner.concat(outer);
+      radial.dataset.kind = kind;
+      el("hud-radial-icon").setAttribute("href", "#h-icon-" + (kind === "pals" ? "heart" : "wheel"));
+      const items = kind === "pals" ? palChoices(w) : itemChoices(w);
+      radialHome = kind === "pals" ? "Pals" : "Items";
+      el("hud-radial-label").textContent = radialHome;
+      radialChoices = items.map((item, index) => ({ ...item, ring: 1, angle: -Math.PI / 2 + Math.PI * 2 * index / items.length, reach: Math.PI / items.length }));
       el("hud-radial-items").innerHTML = radialChoices.map((choice, index) => {
-        const far = choice.ring ? 128 : 62;
-        return '<button class="hud-radial-choice" type="button" data-ring="' + choice.ring + '"' + (choice.action ? ' data-hud-action="' + choice.action + '" data-hud-id="' + attr(choice.id) + '"' : '') +
-          (choice.info ? ' data-info="true"' : '') + ' data-radial-index="' + index + '" style="--rx:' + Math.round(Math.cos(choice.angle) * far) +
-          'px;--ry:' + Math.round(Math.sin(choice.angle) * far) + 'px" aria-pressed="' + Boolean(choice.selected) + '" title="' + attr(choice.label) + '" aria-label="' + attr(choice.label) + '"' +
+        const far = 118;
+        return '<button class="hud-radial-choice" type="button" data-ring="1"' + (choice.action ? ' data-hud-action="' + choice.action + '" data-hud-id="' + attr(choice.id) + '"' : '') +
+          (choice.info ? ' data-info="true"' : '') + (choice.empty ? ' data-empty="true"' : '') + ' data-radial-index="' + index + '" style="--rx:' + Math.round(Math.cos(choice.angle) * far) +
+          'px;--ry:' + Math.round(Math.sin(choice.angle) * far) + 'px" aria-pressed="' + Boolean(choice.selected) + '" title="' + attr(choice.label) + '" aria-label="' + attr(choice.label || "Empty") + '"' +
           (choice.disabled ? ' disabled' : '') + '>' + choice.icon + (choice.detail ? '<small>' + attr(choice.detail) + '</small>' : '') + '</button>';
       }).join("");
     }
@@ -1768,7 +1796,7 @@
           return found;
         };
         // Past the inner ring the cursor is on the outer one; where the outer ring is empty, the tool behind it.
-        index = distance >= 96 ? nearest(1) ?? nearest(0) : nearest(0);
+        index = nearest(1);
       }
       if (index !== radialSelection) {
         radial.querySelector('[data-radial-aim="true"]')?.removeAttribute("data-radial-aim");
@@ -1776,6 +1804,8 @@
           radial.querySelector('[data-radial-index="' + index + '"]')?.setAttribute("data-radial-aim", "true");
         }
         radialSelection = index;
+        const aimed = index === null ? null : radialChoices[index];
+        el("hud-radial-label").innerHTML = aimed && aimed.label ? attr(aimed.label) + (aimed.sub ? '<small>' + attr(aimed.sub) + '</small>' : '') : attr(radialHome);
       }
       return index === null || radialChoices[index].disabled ? null : radialChoices[index];
     }
