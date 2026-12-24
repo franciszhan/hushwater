@@ -22925,7 +22925,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const zoneTexture = new T.DataTexture(zonePixels, ZN, ZN, T.RGBAFormat);
   const climeTexture = new T.DataTexture(climePixels, ZN, ZN, T.RGBAFormat);
   zoneTexture.magFilter = zoneTexture.minFilter = climeTexture.magFilter = climeTexture.minFilter = T.LinearFilter;
-  const shared = { uStorm: { value: 0 }, uTime: { value: 0 }, uWind: { value: new T.Vector3(.8, .6, .5) }, uBoat: { value: new T.Vector3() },
+  // The sun engine's two shared values: uSunTint = the sun's colour and how much of it gets through (a);
+  // uSunDown = how far sideways its light travels per unit of depth once it has bent into the water (xy), and the same strength (z).
+  const shared = { uSunTint: { value: new T.Vector4(1, .92, .78, 1) }, uSunDown: { value: new T.Vector3(.33, -.52, 1) }, uStorm: { value: 0 }, uTime: { value: 0 }, uWind: { value: new T.Vector3(.8, .6, .5) }, uBoat: { value: new T.Vector3() },
     uZones: { value: zoneTexture }, uClimes: { value: climeTexture }, uZoneBox: { value: new T.Vector4(0, 0, 1, 1) } };
 
   const noiseGLSL = `
@@ -22957,6 +22959,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       shader.uniforms.uZones = shared.uZones;
       shader.uniforms.uClimes = shared.uClimes;
       shader.uniforms.uZoneBox = shared.uZoneBox;
+      shader.uniforms.uSunTint = shared.uSunTint;
+      shader.uniforms.uSunDown = shared.uSunDown;
       shader.uniforms.uBoat = shared.uBoat;
       if (swim) { shader.uniforms.uSwim = material.userData.swim; shader.uniforms.uFlap = material.userData.flap; }
       shader.vertexShader = shader.vertexShader
@@ -23008,7 +23012,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           #endif
           vWp = (modelMatrix * aquaWorld).xyz;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform sampler2D uClimes;\nuniform vec4 uZoneBox;\n${noiseGLSL}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform sampler2D uClimes;\nuniform vec4 uZoneBox;\nuniform vec3 uSunDown;\nuniform vec4 uSunTint;\n${noiseGLSL}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           // Which of the four shaping waters this is (cinder, mire, stair, frost), and any light it gives off itself.
           vec4 zClime = texture2D(uClimes,(vWp.xz-uZoneBox.xy)/uZoneBox.zw);
@@ -23119,7 +23123,14 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             hazeNear = mix(hazeNear,vec3(.075,.028,.11),strange);
             vec3 hazeFar = mix(vec3(.002,.036,.098),vec3(.004,.026,.090),abyss);   // deep things sink into blue, never into black
             hazeFar = mix(hazeFar,hazeNear*.16,max(chl,max(tea,strange))*.7);
-            float shaft = .80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.));
+            // Where this water's sunlight came in through the surface: the bent sun is followed back up from here, so the light
+            // nets and the shafts lean the way the sun really stands, and slide over the bed as the day turns.
+            vec2 sunIn = vWp.xz + uSunDown.xy*below;
+            vec2 sunWay = normalize(uSunDown.xy + vec2(.0001,0.)), sunAcross = vec2(-sunWay.y,sunWay.x);
+            float beams = smoothstep(.46,.82, vnoise(vec2(dot(sunIn,sunAcross)*.020,dot(sunIn,sunWay)*.0042)+vec2(uTime*.045,-uTime*.02))*.72
+              + vnoise(vec2(dot(sunIn,sunAcross)*.055,dot(sunIn,sunWay)*.010)-uTime*.035)*.28);
+            beams *= uSunDown.z*smoothstep(3.,30.,below);
+            float shaft = (.80 + .40*vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.006-uTime*.04,vWp.z*.0012+3.)))*(1. + beams*.6);
             // Cinderwater is dark with ash, teal going to black. Reedmere is steeped like tea. The Sunken Stair is so clear and
             // blue that the steps can be counted on the way down, with the light standing in it in shafts. Frostmere is milky.
             float zCinder = zClime.r, zMire = zClime.g, zStair = zClime.b, zFrost = zClime.a;
@@ -23132,11 +23143,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             hazeFar = mix(hazeFar,vec3(.003,.011,.013),zCinder*.9);
             hazeFar = mix(hazeFar,vec3(.003,.046,.175),zStair*.85);
             shaft = mix(shaft,.50 + 1.0*smoothstep(.30,.74,vnoise(vec2(dot(vWp.xz,vec2(.8,.6))*.011-uTime*.05,vWp.z*.0022+3.))),zStair);
-            vec2 netAt = vWp.xz + 14.*vec2(vnoise(vWp.xz*.008),vnoise(vWp.xz*.008+19.));
+            vec2 netAt = sunIn + 14.*vec2(vnoise(sunIn*.008),vnoise(sunIn*.008+19.));
             float net = lightNet(netAt/210.,uTime*.42)*1.0 + lightNet(vec2(netAt.y,-netAt.x)/127.+.37,uTime*.58)*.5;
             if(!(net < 3.)) net = 0.;   // the ripple sum can run away to infinity on a seam; an unreadable value is no light
-            net *= exp(-below*.016) * smoothstep(0.,6.,below);
-            vec3 seen = gl_FragColor.rgb * (1. + .32*exp(-below*.035)) + gl_FragColor.rgb*vec3(1.06,1.,.84)*net*3.5;
+            net *= exp(-below*.016) * smoothstep(0.,6.,below) * (.22 + .78*uSunDown.z) * (1. + beams*.8);
+            vec3 seen = gl_FragColor.rgb * (1. + .32*exp(-below*.035)*uSunDown.z + beams*.22) + gl_FragColor.rgb*mix(vec3(1.),uSunTint.rgb*vec3(1.06,1.08,1.07),.8)*net*3.5;
             vec3 through = exp(-below*(absorb+murk));
             vec3 haze = mix(hazeNear,hazeFar,1.-exp(-below*.011)) * shaft;
             gl_FragColor.rgb = seen*through + haze*(1.-through);
@@ -23570,7 +23581,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       uniforms: {
         uTime: shared.uTime,
         uStorm: shared.uStorm,
-        uSun: { value: SUN },
+        uSun: { value: SUN }, uSunTint: shared.uSunTint,
         uWind: shared.uWind,
         uRings: { value: Array.from({ length: 24 }, () => new T.Vector4()) },
         uClimes: shared.uClimes,
@@ -23578,7 +23589,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       },
       vertexShader: `varying vec3 vWp;
         void main() { vec4 w = modelMatrix * vec4(position,1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun, uWind; uniform vec4 uRings[24];
+      fragmentShader: `uniform float uTime, uStorm; uniform vec3 uSun, uWind; uniform vec4 uSunTint; uniform vec4 uRings[24];
         uniform sampler2D uClimes; uniform vec4 uZoneBox;
         varying vec3 vWp;
         ${noiseGLSL}
@@ -23630,7 +23641,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           // Sunlight comes back off the water as sparks, crowded on the lit backs of the swells along the sun's road and thin elsewhere,
           // with a few long thin dashes of light among them.
           float crest = smoothstep(.25,.85,h);
-          float density = clamp(road*road*gather*1.5 + road*.22 + .035, 0., 1.)*mix(.25,1.,crest);
+          // The flash itself: a facet of the swell that stands just right to mirror the sun into the eye. Rough water spreads it wide.
+          float lobe = pow(max(dot(N,H),0.), mix(120.,26.,clamp(.22+uStorm*.5,0.,1.)));
+          float density = clamp((road*road*gather*1.5 + road*.22 + lobe*.9)*uSunTint.a + .012, 0., 1.)*mix(.25,1.,crest);
           float dab = max(max(sparkle(p,3.4,density,3.), sparkle(p*1.37+17.,2.6,density*.8,11.)), touches(p,vec2(11.,1.7),density*.22,5.));
           // Cat's paws: where a gust is passing the surface ruffles, goes a shade darker and breaks the light into small sparks.
           float paw = gustAt(p,uWind,uTime)*smoothstep(.30,.62,vnoise(p*.045+vec2(uTime*.4,0.)));
@@ -23651,9 +23664,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(.42,.80,.78),contour*.6);
           // Under threat the surface goes to slate and bruise, and the troughs go black.
           color = mix(color,mix(vec3(.05,.07,.13),vec3(.30,.26,.40),fresnel)*(1.-trough*.6),uStorm*.82);
-          color = mix(color,mix(vec3(.86,.97,.95),vec3(1.,.93,.76),step(ring,dab)),white*(1.-uStorm*.55));
+          // Under the sparks lies the sun's sheen: the water there takes the colour of the sun itself.
+          float sheen = pow(max(dot(N,H),0.),16.)*uSunTint.a*(1.-uStorm*.6);
+          color = mix(color,uSunTint.rgb,sheen*.30);
+          color = mix(color,mix(vec3(.86,.97,.95),mix(vec3(1.),uSunTint.rgb,.55)*1.02,step(ring,dab)),white*(1.-uStorm*.55));
           color = mix(color,vec3(.03,.20,.27),paw*.45*(1.-white));
-          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+paw*.15+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+paw*.15+sheen*.22+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
           // Low mist lies on the marsh in slow banks; ash floats on the cinder sea in grey flecks.
           float mist = smoothstep(.40,.76,fbm2(p*.0055+vec2(uTime*.012,-uTime*.008)))*clime.g;
           mist *= .75 + .25*vnoise(p*.03-uTime*.05);
@@ -24934,11 +24950,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const softA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), softB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
     let rushNow = 0, rushAt = 0;
     const rushA = new T.Vector3(), rushB = new T.Vector3();
-    const paintUniforms = { uRush: { value: new T.Vector2() }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+    const paintUniforms = { uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
         uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -24981,7 +24997,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             vec2 sea = (uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*mix(1.,1.9,sun);
             float cloud = smoothstep(mix(.50,.56,sun),mix(.80,.72,sun), vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
             // In the fine look the sun falls in pools: warm where it lands, cool and deeper in the shade between.
-            color *= mix(mix(vec3(1.035),vec3(1.32,1.23,1.05),sun), mix(vec3(.865),vec3(.80,.87,.98),sun), cloud*(1.-uNight*.7));
+            color *= mix(mix(vec3(1.035),vec3(1.32,1.23,1.05),sun*uSunAmt), mix(vec3(.865),vec3(.80,.87,.98),sun), cloud*(1.-uNight*.7));
           }
           // Drama: in the fine look the darks go deeper and the lights lighter, so sun and shade pull apart.
           if(sun > .5) { vec3 c1 = clamp(color,0.,1.); color = mix(color, c1*c1*(3.-2.*c1), .42); }
@@ -25950,6 +25966,37 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         paint.uniforms.uSpan.value = 1.15 * zoom;
         paint.uniforms.uDrift.value.set(b.x / 780 + time * .011, b.y / 780 + time * .004);
         nightNow = paint.uniforms.uNight.value;
+        {
+          // The sun engine. One sun for everything: where it stands (the hour; lower over the ice), how much of it gets through
+          // (cloud, storm, ash, fear) and what colour it is (white high up, gold going down, a pale moon at night). The light
+          // itself, every shadow, the sparks and sheen on the water, the light nets on the bed and the shafts all read it.
+          const sm = (a, c, x) => { const k = clamp((x - a) / (c - a), 0, 1); return k * k * (3 - 2 * k); };
+          const day = ((hour + .06) % 1) / .75;      // 0 at sunrise, 1 at sunset; past 1 it is night
+          const cl = climesAt(b.x, b.y) || [], sky2 = state.weather || {};
+          const wet = ['rain', 'snow', 'ash', 'mist'].includes(sky2.kind) ? (sky2.amount || 0) * .55 : 0;
+          const cover = clamp(Math.max(dread * .8, sky2.storm || 0, wet) + (cl[0] || 0) * .4, 0, 1);
+          let el, az, power, cr, cg, cb;
+          if (day <= 1) {
+            el = (16 + 40 * Math.sin(Math.PI * day)) * (1 - (cl[3] || 0) * .35) * Math.PI / 180; az = Math.PI * (.12 + .76 * day);
+            power = sm(0, .07, day) * sm(1, .93, day);
+            const high = sm(.28, .85, el);
+            cr = 1; cg = .60 + .33 * high; cb = .30 + .50 * high;
+          } else {
+            const n = (day - 1) * 3;
+            el = 50 * Math.PI / 180; az = Math.PI * (.62 + .1 * n); power = .30 * sm(0, .18, n) * sm(1, .82, n);
+            cr = .62; cg = .76; cb = 1;
+          }
+          const through = power * (1 - cover * .8);
+          SUN.set(Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el));
+          const sinT = Math.cos(el) / 1.33, tanT = sinT / Math.sqrt(1 - sinT * sinT);
+          shared.uSunDown.value.set(Math.cos(az) * tanT, -Math.sin(az) * tanT, through);
+          shared.uSunTint.value.set(cr, cg, cb, through);
+          paintUniforms.uSunAmt.value = through;
+          sun.color.setRGB(cr, .5 + cg * .5, .35 + cb * .5, T.SRGBColorSpace);
+          sun.intensity = 4.1 * (day <= 1 ? .62 + .38 * through : .8);
+          if (sun.shadow && 'intensity' in sun.shadow) sun.shadow.intensity = clamp(day <= 1 ? through * 1.6 : through * 3, 0, 1);
+          globalThis.__sunNow = { day, el, az, through, cover };
+        }
       }
       extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ, world);
       const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;

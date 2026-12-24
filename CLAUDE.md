@@ -327,20 +327,37 @@ git push -u origin 3d-rebuild
 - In progress: `src/trader3d.js` (`HushTrader`, a wading elephant with a trading post, to replace `buildEatery`), pirate crews with a
   generated name, colours, emblem and a home base per pirate sea (rules first, then flags on `ships3d.js`).
 
+- Sun engine (`render3d.js`, the block after `nightNow`): one sun for everything. `SUN` (mutated in place) moves with the hour
+  (rises at hour .94, sets at .69, 16 to 56 degrees high, lower over ice; a pale moon at night), `shared.uSunTint` (colour, and in
+  `a` how much gets through: cloud, storm, ash, `state.dread`) and `shared.uSunDown` (sideways travel per unit depth after refraction).
+  They drive the directional light, its colour and shadow strength, the sparks and sheen on the water (`lobe`, `sheen`, `sparkle()`
+  replaced the white ovals), the light nets and shafts in `aquatic()` (`sunIn`, `beams`) and the sun pools of the paint pass
+  (`uSunAmt`). `globalThis.__sunNow` shows the state; `?verify&hour=.62` is late gold light.
+- Ran pass: speed blur along the boat's way (`uRush`; from about 128 units a second, so on a dash), fights graded to dark slate
+  with reds and golds kept (the `uDread` block of the paint shader), headings roughened like brush and ink (SVG filters
+  `#hush-ink`, `#hush-rough` made in `stage.js`). The owner's Ran references: saturated primaries on a huge muted field, deep
+  blacks, tiny figures in a big landscape, huge dry-brush calligraphy with splatter, panned motion blur, fire against black smoke.
+- Pirate crews (rules): every pirate sea has a crew (`sea.crew`, `world.crewOf(id)`, `entity.crewLook` = name, captain, colors
+  [main, trim, sail], emblem, pattern, base) and one fort that is its base; sinking it routs the crew and gives its flag
+  (`state.flags`). `drawCrews` in `stage.js` shows a card on first sight; `render3d.js` and `scenery3d.js` pass `crew` to
+  `HushShips.build` (the ships do not use it yet: a helper was painting flags into `ships3d.js`, `HushShips.flag(crew, w, h)`).
+- Galley tab in the yard (`yardViews.brew` in `hud.js`): brew the nine items, add one to the Q wheel.
+
 ## Next up (asked for by the owner on 24 Dec 2026, not done yet; continue here)
 
-1. Sunlight and exposure: the owner finds the game underexposed and wants more sun, drama and cinema. Study the two underwater
-   videos they sent (youtube G52dUQLxPzg and YFmV_MRSD7M) frame by frame first: how each species swims, how the surface reflects the
-   sky, how strong sun rays look in water. Then lift exposure, add real sun rays and stronger lit and shaded water.
-2. The white oval dabs on the water (`touches()` in `waterMaterial`) look poor to the owner: research how sun glint and sky
-   reflection on water really look and replace them.
-3. Bring the broad paint strokes back by about another 20 percent (`r` in `FINE_FILTER`), keeping the detail.
-4. Wire the elephant trader when `src/trader3d.js` is finished (replace `buildEatery`; add the file to `build.cjs`).
-5. Pirate crews: when the rules give each pirate sea a crew (name, colours, emblem, pattern, base), draw its flag and colours on
-   `ships3d.js` ships and build the home base; show the crew name on first sight.
-6. A brewing page in the port yard for the twelve items (`interact('brew', id)`), and show item finds in pickups and chests.
-7. Wind on weed, trees, the hero's scarf and birds; contact shadows and sky-coloured ambient from the Tiny Glade research.
-8. Not yet played through: a boss kill to the chests under the harder rules, a full trial road, even-level difficulty.
+1. Harpoon drag fight (asked of the rules helper as "HAUL DROP": `state.haul`, strike on click, pull against, rope strain).
+   When the rules exist: rope from the bow to the animal, the boat towed, blood/spray on strikes, a haul bar, camera pulled out.
+2. Crew flags on the ships: check `src/ships3d.js` takes `opts.crew` (colours, pattern, emblem on flags and sails) and
+   `HushShips.flag`; look at it in a pirate sea. Tall vertical banners in the crew colour (Ran) would suit forts and flagships.
+3. Wire the elephant trader when `src/trader3d.js` exists (replace `buildEatery`; add the file to `build.cjs` before `render3d.js`).
+4. More of Ran: black smoke and fire when a ship or fort burns, a storm sky (black cloud, lightning) over fights, bigger brushed
+   title cards with a red seal for bosses, seas and crews, interface icons redrawn as brush strokes.
+5. Sun engine, second pass: study the two underwater films (youtube G52dUQLxPzg, YFmV_MRSD7M) further for each species' swimming;
+   shafts visible in the paint pass as screen-space rays in deep water; weather kinds changing the sun more (fog = silhouettes);
+   foam and bubbles (crest foam in wind, bubble trails from animals) as their own thing, separate from sun sparks.
+6. Show item finds in pickups and chests; wind on weed, trees, the scarf and birds; contact shadows.
+7. Not yet played through: a boss kill to the chests under the harder rules, a full trial road, even-level difficulty, the frame
+   rate of the supersampled look on a weaker GPU.
 
 ## Direction the user has asked for
 
