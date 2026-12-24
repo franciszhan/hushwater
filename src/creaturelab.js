@@ -1035,5 +1035,104 @@
   }
   kinds.turtle = { name: 'Turtle', spec: TURTLE, defaults: turtleDefaults, presets: turtlePresets, build: turtle, random: randomTurtle, view: .8 };
 
-  globalThis.HushLab = { turtle, turtleFor, randomTurtle, CRAB, SERPENT, kinds, kindOf, build, defaults, presets, crab, serpent, randomCrab, randomSerpent, mutate, crabFor, serpentFor, fishFor, fish, randomFish, paintShell, paintSkin, paintFish };
+  // =====================================================================================================================
+  // Jelly: a painted bell that pulses, frilled arms under it and trailing threads. It swims crown first (+x).
+  // =====================================================================================================================
+  const JELLY = {
+    numbers: [
+      ['bellW', 'Bell width', .6, 1.7, 1], ['bellH', 'Bell height', .4, 1.7, 1], ['crown', 'Crown knob', 0, 1.5, .3], ['beads', 'Rim beads', 0, 1.5, .8],
+      ['threads', 'Threads', 0, 1.5, .9], ['threadLen', 'Thread length', .4, 2, 1], ['arms', 'Arms', 0, 1.5, 1], ['armLen', 'Arm length', .4, 1.8, 1], ['frill', 'Frill', .3, 1.8, 1],
+      ['scale', 'Mark size', .5, 2, 1], ['density', 'Mark count', .3, 1.8, 1], ['outline', 'Outline', 0, 1, .4], ['gloss', 'Gloss', 0, 1, .7], ['glow', 'Glow', 0, 1, .5]],
+    choices: { pattern: ['rays', 'spots', 'rings', 'clover', 'stripes', 'plain'] },
+    labels: { pattern: 'Bell marks' },
+    colours: [['base', 'Bell'], ['mark', 'Marks'], ['edge', 'Rim'], ['inner', 'Arms and heart'], ['thread', 'Threads'], ['bead', 'Beads']],
+  };
+  const jellyDefaults = () => {
+    const g = { kind: 'jelly', seed: 1, pattern: 'rays', base: '#f6c6da', mark: '#e2568c', edge: '#b02a6a', inner: '#ffe9c4', thread: '#f08ab0', bead: '#fff2c0' };
+    for (const [k, , , , d] of JELLY.numbers) g[k] = d;
+    return g;
+  };
+  const jellyPresets = {
+    'Rose bell': { ...jellyDefaults(), seed: 2 },
+    'Moon clover': { ...jellyDefaults(), seed: 6, pattern: 'clover', base: '#d6ecff', mark: '#8ab8f0', edge: '#5a8ad0', inner: '#f4b8e0', thread: '#bcd8ff', bead: '#ffffff', bellH: .6, bellW: 1.4, threads: 1.3, arms: .5 },
+    'Ember lantern': { ...jellyDefaults(), seed: 12, pattern: 'spots', base: '#f08a2a', mark: '#fff0b0', edge: '#a8321a', inner: '#ffd27a', thread: '#e2542a', bead: '#fff0b0', bellH: 1.4, bellW: .8, glow: .9, threadLen: 1.6 },
+    'Deep crown': { ...jellyDefaults(), seed: 19, pattern: 'rings', base: '#1c1a3a', mark: '#56e6e0', edge: '#56e6e0', inner: '#7a4ad0', thread: '#56e6e0', bead: '#d8fff8', crown: 1.3, glow: 1, arms: 1.4, armLen: 1.5, outline: .8 },
+    'Striped sail': { ...jellyDefaults(), seed: 27, pattern: 'stripes', base: '#fff4d6', mark: '#3a2c6a', edge: '#3a2c6a', inner: '#f0a03a', thread: '#3a2c6a', bead: '#f0a03a', bellW: 1.2, threads: .6, threadLen: 1.8 },
+  };
+  // The bell from above its crown.
+  function paintBell(g, S = 256) {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d'), rnd = rng(g.seed * 5381 + 17), M = S / 2, n = v => Math.max(2, Math.round(v * g.density));
+    const gr = x.createRadialGradient(M, M, S * .05, M, M, M); gr.addColorStop(0, blend(g.base, '#ffffff', .35)); gr.addColorStop(.7, g.base); gr.addColorStop(1, blend(g.base, g.edge, .5));
+    x.fillStyle = gr; x.fillRect(0, 0, S, S);
+    if (g.pattern === 'rays') for (let i = 0, m = n(10); i < m; i++) { const a = i / m * TAU, w = .09 * g.scale; x.beginPath(); x.moveTo(M + Math.cos(a) * S * .12, M + Math.sin(a) * S * .12); x.lineTo(M + Math.cos(a - w) * M, M + Math.sin(a - w) * M); x.lineTo(M + Math.cos(a + w) * M, M + Math.sin(a + w) * M); x.closePath(); x.fillStyle = g.mark; x.fill(); }
+    else if (g.pattern === 'spots') for (let i = 0, m = n(26); i < m; i++) { const a = rnd() * TAU, r = (.15 + rnd() * .75) * M; x.beginPath(); x.arc(M + Math.cos(a) * r, M + Math.sin(a) * r, S * .028 * g.scale * (.5 + rnd()), 0, TAU); x.fillStyle = g.mark; x.fill(); }
+    else if (g.pattern === 'rings') for (let i = 1, m = n(4); i <= m; i++) { x.beginPath(); x.arc(M, M, M * i / (m + .6), 0, TAU); x.lineWidth = S * .03 * g.scale; x.strokeStyle = g.mark; x.stroke(); }
+    else if (g.pattern === 'stripes') for (let i = 0, m = n(22); i < m; i++) { const a = i / m * TAU; x.beginPath(); x.moveTo(M + Math.cos(a) * S * .1, M + Math.sin(a) * S * .1); x.lineTo(M + Math.cos(a) * M, M + Math.sin(a) * M); x.lineWidth = S * .016 * g.scale; x.strokeStyle = g.mark; x.stroke(); }
+    if (g.pattern === 'clover' || g.pattern === 'plain' || g.pattern === 'rings') for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .78; x.beginPath(); x.ellipse(M + Math.cos(a) * S * .15, M + Math.sin(a) * S * .15, S * .1 * g.scale, S * .07 * g.scale, a, 0, TAU); x.lineWidth = S * .028; x.strokeStyle = g.pattern === 'clover' ? g.mark : g.inner; x.stroke(); x.fillStyle = g.inner; x.globalAlpha = .5; x.fill(); x.globalAlpha = 1; }
+    x.beginPath(); x.arc(M, M, M * .96, 0, TAU); x.lineWidth = S * (.03 + g.outline * .05); x.strokeStyle = g.edge; x.stroke();
+    x.lineCap = 'round';
+    for (let i = 0; i < 120; i++) { const a = rnd() * TAU, r = rnd() * M, len = S * (.02 + rnd() * .05); x.beginPath(); x.moveTo(M + Math.cos(a) * r, M + Math.sin(a) * r); x.lineTo(M + Math.cos(a) * (r + len), M + Math.sin(a) * (r + len)); x.lineWidth = 1 + rnd() * 4; x.strokeStyle = rnd() < .4 ? '#1a0e0a' : '#fff8ee'; x.globalAlpha = .05 + rnd() * .12; x.stroke(); }
+    return c;
+  }
+  function jelly(T, genes, opts = {}) {
+    const g = { ...jellyDefaults(), ...genes }, k = toolkit(T, opts, g.seed), { group, mat, tex, mesh, pivot, ball, horn, plate } = k, rs = rng(g.seed * 331 + 9);
+    const bellMat = mat('bell', { map: tex(paintBell(g)), gloss: g.gloss, glow: g.glow }), innerMat = mat('inner', { color: g.inner, gloss: .4, glow: g.glow * .6 }), innerDark = mat('innerdark', { color: blend(g.inner, g.edge, .35), gloss: .4 });
+    const threadMat = mat('thread', { color: g.thread, gloss: .3, glow: g.glow * .4 }), beadMat = mat('bead', { color: g.bead, gloss: .8, glow: g.glow }), rimMat = mat('rim', { color: g.edge, gloss: .5 });
+    const R = .2 * g.bellW, Hb = .2 * g.bellH, K = 10, bell = pivot(group, .05, 0, 0);
+    const rows = [[1.0, .02], [.94, .32], [.78, .62], [.52, .86], [.2, 1], [0, .96], [-.06, .84]];
+    const shell = mesh(k.loft(rows.map(([hx, r], i) => ({ x: hx * Hb, w: r * R, top: r * R, bot: r * R, key: i ? i : undefined })), K, (s, v, p) => [.5 + p[2] / (R * 2.04), .5 + p[1] / (R * 2.04)]), bellMat, bell);
+    mesh(k.loft([[.5, .02], [.3, .5], [0, .78], [-.05, .8]].map(([hx, r], i) => ({ x: hx * Hb, w: r * R, top: r * R, bot: r * R })), 8, () => [.5, .5]), innerDark, bell);
+    if (g.crown > .08) { mesh(ball(.03 * g.crown, 1.2, 1, 1), beadMat, bell).position.x = Hb * 1.02; mesh(ball(.045 * g.crown, .5, 1, 1), rimMat, bell).position.x = Hb * .96; }
+    if (g.beads > .08) for (let i = 0; i < K * 2; i++) { const a = i / (K * 2) * TAU; mesh(ball(.012 + g.beads * .012, 1, 1, 1), i % 2 ? beadMat : rimMat, bell).position.set(-.05 * Hb, Math.cos(a) * R * .86, Math.sin(a) * R * .86); }
+    // Frilled arms: ribbons of overlapping plates that trail and curl.
+    const chains = [];
+    for (let i = 0, n = Math.round(g.arms * 4); i < n; i++) {
+      const a = i / n * TAU + .4, links = [], segL = .075 * g.armLen;
+      let parent = pivot(group, .04, Math.cos(a) * R * .22, Math.sin(a) * R * .22); parent.rotation.x = a;
+      for (let j = 0; j < 5; j++) {
+        const link = pivot(parent, j ? -segL : 0, 0, 0), w = .045 * g.frill * (1 - j * .14);
+        mesh(plate([[.01, 0], [-segL * .3, w], [-segL * .8, w * .7], [-segL * 1.05, 0], [-segL * .8, -w * .6], [-segL * .3, -w * .9]], .008), j % 2 ? innerMat : innerDark, link);
+        links.push(link); parent = link;
+      }
+      chains.push({ links, lag: .9, amp: .32, off: rs() * 6, axis: 'z' });
+    }
+    // Threads from the rim.
+    for (let i = 0, n = Math.round(g.threads * 9); i < n; i++) {
+      const a = (i + .5) / n * TAU, links = [], segL = .13 * g.threadLen;
+      let parent = pivot(group, .04, Math.cos(a) * R * .82, Math.sin(a) * R * .82); parent.rotation.x = a;
+      for (let j = 0; j < 3; j++) { const link = pivot(parent, j ? -segL : 0, 0, 0); mesh(horn([[0, 0, 0], [-segL * .5, 0, 0], [-segL * 1.02, 0, 0]], .007 * (1 - j * .25), 1, 2, 4), threadMat, link); if (j === 2) mesh(ball(.008), beadMat, link).position.x = -segL; links.push(link); parent = link; }
+      chains.push({ links, lag: 1.2, amp: .22, off: rs() * 6, axis: 'z' });
+    }
+    let phase = g.seed % 5;
+    return {
+      group, shell, materials: k.materials, genes: g,
+      update(dt, { walk = 0, time = 0 } = {}) {
+        phase += dt * (1.6 + walk * 3);
+        // Shut fast, open slowly.
+        const c = (phase / TAU) % 1, shut = c < .3 ? Math.sin(c / .3 * Math.PI * .5) : Math.cos((c - .3) / .7 * Math.PI * .5);
+        bell.scale.set(1 + shut * .22, 1 - shut * .16, 1 - shut * .16);
+        for (const ch of chains) ch.links.forEach((l, j) => { l.rotation.z = ch.amp * (j ? 1 : .4) * Math.sin(phase - j * ch.lag + ch.off) + (j === 0 ? -shut * .25 : 0); });
+      },
+      dispose() { k.dispose(); },
+    };
+  }
+  function randomJelly(seed) {
+    const r = rng(seed * 2654435769 >>> 0), g = jellyDefaults(), pick = list => list[Math.floor(r() * list.length)];
+    g.seed = seed;
+    for (const [key, , lo, hi] of JELLY.numbers) g[key] = lerp(lo, hi, r());
+    g.pattern = pick(JELLY.choices.pattern); g.glow = .3 + r() * .7;
+    const h = r(), far = h + .3 + r() * .4;
+    if (r() < .6) Object.assign(g, { base: hex(h, .7, .84), mark: hex(h + .04, .8, .58), edge: hex(h + .06, .7, .4), inner: hex(far, .8, .82), thread: hex(h, .7, .72), bead: hex(far, .6, .92) });
+    else Object.assign(g, { base: hex(h, .5, .16), mark: hex(far, .9, .6), edge: hex(far, .9, .6), inner: hex(far + .15, .7, .5), thread: hex(far, .8, .6), bead: hex(far, .5, .9), glow: 1 });
+    return g;
+  }
+  function jellyFor(id, palette) {
+    const g = randomJelly(hashOf(id) % 100000);
+    if (palette && palette.length >= 4) { const [base, dark, light, accent] = palette; Object.assign(g, { base, mark: accent, edge: dark, inner: light, thread: blend(accent, light, .4), bead: light }); }
+    return g;
+  }
+  kinds.jelly = { name: 'Jelly', spec: JELLY, defaults: jellyDefaults, presets: jellyPresets, build: jelly, random: randomJelly, view: .8 };
+
+  globalThis.HushLab = { jelly, jellyFor, randomJelly, turtle, turtleFor, randomTurtle, CRAB, SERPENT, kinds, kindOf, build, defaults, presets, crab, serpent, randomCrab, randomSerpent, mutate, crabFor, serpentFor, fishFor, fish, randomFish, paintShell, paintSkin, paintFish };
 })();

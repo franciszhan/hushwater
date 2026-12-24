@@ -875,7 +875,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // Crabs come from the creature lab: a jointed body with a painted shell, from saved genes or genes grown from the species.
     function labBody(entity, data, palette, quirks, plan) {
       const lab = globalThis.HushLab, saved = (globalThis.HushLabGenes || {})[entity.species];
-      let genes = saved || (plan === 'eel' ? lab.serpentFor(entity.species, data.palette || palette, { glow: quirks.glowspots || quirks.lure }) : plan === 'fish' ? lab.fishFor(entity.species, data.palette || palette, quirks) : plan === 'turtle' ? lab.turtleFor(entity.species, data.palette || palette, quirks) : lab.crabFor(entity.species, data.palette || palette, quirks));
+      let genes = saved || (plan === 'eel' ? lab.serpentFor(entity.species, data.palette || palette, { glow: quirks.glowspots || quirks.lure }) : plan === 'fish' ? lab.fishFor(entity.species, data.palette || palette, quirks) : plan === 'turtle' ? lab.turtleFor(entity.species, data.palette || palette, quirks) : plan === 'jelly' ? lab.jellyFor(entity.species, data.palette || palette) : lab.crabFor(entity.species, data.palette || palette, quirks));
       if (entity.shiny) genes = lab.mutate({ ...genes, glow: .8 }, .9, hashOf(entity.species) + 5);
       else if (entity.strain) genes = lab.mutate(genes, .32, entity.strain);
       const uFade = { value: 1 };
@@ -895,7 +895,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
     function make(entity, data, palette) {
       const drawn = globalThis.HushLab && design(entity.species, data);
-      if (drawn && ((drawn.plan === 'crab' && !drawn.o.helmet) || drawn.plan === 'eel' || drawn.plan === 'fish' || drawn.plan === 'turtle')) return labBody(entity, data, palette, drawn.o, drawn.plan);
+      if (drawn && ((drawn.plan === 'crab' && !drawn.o.helmet) || drawn.plan === 'eel' || drawn.plan === 'fish' || drawn.plan === 'turtle' || (drawn.plan === 'jelly' && !drawn.o.octo))) return labBody(entity, data, palette, drawn.o, drawn.plan);
       const hue = entity.shiny ? Math.floor((((entity.phase || 0) * 2.7) % 1) * 8) : undefined;
       const shape = shapeFor(entity.species, data, palette, hue, entity.strain ? entity.strain % 5 + 1 : 0);
       const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });

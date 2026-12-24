@@ -193,12 +193,33 @@ git push -u origin 3d-rebuild
   (numbers, choices, colours: `HushLab.CRAB`), a painter that draws the skin on a canvas seen from above and mirrored
   (`paintShell`, `paintLimb`), and a jointed body of nested groups (`crab`: shell, eight legs, two claws with closing
   fingers, eye stalks). `randomCrab(seed)`, `mutate(genes, amount, seed)`, `crabFor(id, palette, quirks)`, `presets` (six
-  crabs drawn from photographs). Only the crab exists so far; fish, turtles and the rest still use `creatures3d.js` plans.
+  crabs drawn from photographs). See the next bullet for the kinds that exist.
 - `CreatureStudio.html` (built by `node tools/build-studio.cjs`, offline, committed) is the editor: sliders, pattern,
   colours, random, 12 mutants, a reference picture beside the model, save by species id, download `crabs.json`.
   `lab/crabs.json` is read by `build.cjs` into `HushLabGenes`; a key that matches a species id replaces that species.
   In the game `labCrab` in `creatures3d.js` wraps a lab crab in the usual model interface; crabs without saved genes get
   genes grown from their id and palette. Helmet crabs still use the old plan. Lab crabs carry no coral growth yet.
+
+- Lab kinds (`HushLab.kinds`: `crab`, `serpent`, `fish`, `turtle`; each has `spec` (numbers, choices, colours), `defaults`,
+  `presets`, `build`, `random`; `HushLab.build(T, genes, opts)` dispatches on `genes.kind`). A gene name must not be both a
+  number and a colour (that bug happened twice). The fish is one material: its canvas holds the side-on skin plus a strip of
+  flat swatches (`SW`) that fins, eyes and teeth point their UVs at, so a school is cheap. Serpent and turtle use `toolkit()`
+  (cut planes, `horn`, `plate`, `loft`). In the game `labBody` in `creatures3d.js` builds plans `crab`, `eel`, `fish`, `turtle` from
+  the lab (`crabFor`, `serpentFor`, `fishFor`, `turtleFor` grow genes from id, palette and `design()` quirks); sharks, whales,
+  rays, jellies, squid, frogs and the rest still use the old plans. The saved-genes file is `lab/creatures.json`.
+- All old-plan bodies are faceted: `loft` in `creatures3d.js` lays the fine vertices on a few flat planes (chipped corners)
+  and `finish` de-indexes for flat normals. `entity.strain` (a mutant) turns the palette and re-rolls the body.
+- `src/lairs3d.js`: `HushLairs.build(T, kind, seed)` makes `gate` (The Pale Gate: red gate, barred doors, lamp avenue) and
+  `watchers` (a field of small stone figures with lit bowls). `render3d.js` builds one for each `state.landmarks` entry of
+  that kind; near a gate `pale` rises and the paint pass (`uPale`) turns everything but red to white fog. `HushWeather`
+  (same file) is one instanced cloud of soft cards round the boat: rain, snow, petals, leaves, ash, embers, mist, fireflies,
+  driven by `state.weather` ({ kind, amount, storm, wind }) or, without it, by the water; `flash` is lightning (`uFlash`).
+- New waters `volcano` (Cinderwater), `marsh` (Reedmere), `canyon` (The Sunken Stair) and real icebergs in `ice`. Their weights
+  ride a second blurred grid (`uClimes`, `climesAt`). `?verify&biome=volcano` forces the look of one water everywhere.
+- Fishing is a reel fight: a hook starts `state.reel` ({ keys, index, time, limit, slips, maxSlips, pull }); arrows or WASD
+  answer with `world.reel(dir)`; longer and faster the further the animal is above the rod. `HushWorld.ecology(x, y)` gives the
+  area level and what lives there (`docs/ecosystem.md`). HUD: `#hud-kit` bottom left (tool, neighbours, bait), wheel on Q or
+  right mouse, 1-4 pick tools, `#hud-reel` strip, `#hud-area` danger chip.
 
 ## Direction the user has asked for
 
