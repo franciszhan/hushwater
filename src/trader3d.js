@@ -11,6 +11,8 @@
 //   s.night 0..1; s.hail 0..1 (the dock-side claw lifts and waves, eye stalks turn toward s.faceYaw);
 //   s.faceYaw is a rotation.y in the model's own frame: toward (cos faceYaw, 0, -sin faceYaw); s.wind [x, z] in world axes.
 //   It returns the roll (radians, about the model's X axis) the caller should give the whole group for the sway of the walk.
+// It behaves by itself from the speed it is given: at rest it sits crouched, facing +X, dock on +Z; given speed it stands up,
+// turns a quarter (the yaw is inside the group) and walks sideways in bouts with dead stops; info().state names what it does.
 // Four meshes, all carrying the body's matrix: everything rigid, everything jointed (legs, claws, eyes, crane hook, smoke:
 // one buffer, each vertex tied to a part whose matrix is set each frame), the cloth, and what glows.
 (() => {
@@ -197,7 +199,7 @@
     }
 
     // Walking legs: four pairs. Each is two parts aimed every frame by a two-bone reach from the shell to a foot planted on the bed.
-    const FLOOR = -45, STRIDE = 76, DUTY = .68, SWEEP = STRIDE * DUTY, LIFT = 15;
+    const FLOOR = -45, STRIDE = 40, LIFT = 17;
     const LEGS = [];
     [[58, 108, 150], [24, 64, 170], [-24, -64, 170], [-58, -112, 150]].forEach(([rx, fx, fz], i) => { for (const s of [1, -1]) LEGS.push({ s, rx, ry: 17, rz: s * (i === 0 || i === 3 ? 92 : 106), fx, fz: s * fz, ph: (i + (s > 0 ? 0 : 1)) % 2 ? .5 : 0, k: [0, 0, 0], ud: new T.Vector3(), ld: new T.Vector3(), ur: new T.Vector3(), lr: new T.Vector3(), was: -1 }); });
     const reach = (L, fx, fy, fz) => {
@@ -413,54 +415,117 @@
     const triangles = S.triangles() + D.triangles() + G.triangles() + clothTris;
 
     // ---- the frame ----
-    const sm = { hail: 0, night: 0, moving: 0, face: 0, wx: -.5, wz: .22 };
-    let clock = 0, phase = .05 + rnd() * .1, first = true, smokeClock = rnd(), snapAt = 5, snapT = 9;
+    // How it moves, after real crabs: sideways (the body turns a quarter off the way it travels, leading legs reach out and
+    // pull, trailing legs push), two sets of four legs taking turns, the shell held level; in bouts with dead stops between;
+    // crouched with legs drawn in when it rests, standing up before it moves off, turning on the spot by small steps.
+    // The feet are kept where they were put down on the sea bed (the group's travel is taken out of them every frame), and a
+    // leg is lifted only on its set's turn, so nothing slides whatever the body does above them.
+    const SIDE = -PI / 2, TOL = 8, SWING = .4, STAND = 10;
+    const sm = { hail: 0, night: 0, face: 0, wx: -.5, wz: .22, walk: 0, gest: 0, e0: 0, e1: 0 };
+    const act = { state: 'rest', h: 0, yaw: 0, yawVel: 0, off: 0, g: 0, still: 9, phase: .02, pour: 0, pourAt: 0, claw: 0 };
+    const h2 = [0, 0], seedA = rnd() * 9, seedB = rnd() * 8;
+    const homeOf = (L, yaw, spread) => { const x = L.rx + (L.fx - L.rx) * spread, z = L.rz + (L.fz - L.rz) * spread, c = Math.cos(yaw), sn = Math.sin(yaw); h2[0] = x * c + z * sn + act.off; h2[1] = -x * sn + z * c; };
+    const plantAll = (yaw, spread) => { for (const L of LEGS) { homeOf(L, yaw, spread); L.gx = h2[0]; L.gz = h2[1]; L.up = false; L.f = 0; L.sx = L.gx; L.sz = L.gz; L.was = fract(act.phase + L.ph); } };
+    plantAll(0, .8);
+    let clock = 0, first = true, smokeClock = rnd();
     function update(dt, s) {
       s = s || {}; dt = clamp(+dt || 0, 0, .1);
-      const t = Number.isFinite(s.time) ? s.time : clock + dt;
-      if (Math.abs(t - clock) > 4) snapAt = t + 4;
-      clock = t;
+      const t = Number.isFinite(s.time) ? s.time : clock + dt; clock = t;
       const snap = first, k = r => snap ? 1 : 1 - Math.exp(-dt * r); first = false;
-      const speed = clamp(+s.speed || 0, 0, 80), sc = group.scale.x || 1;
-      phase = fract(phase + speed * dt / sc / STRIDE);
-      sm.moving += ((speed > .15 ? 1 : 0) - sm.moving) * k(1.4);
+      const speed = clamp(+s.speed || 0, 0, 80), sc = group.scale.x || 1, v = speed / sc, moving = speed > .15, onStep = typeof s.step === 'function' ? s.step : null;
       sm.hail += (clamp(+s.hail || 0, 0, 1) - sm.hail) * k(2.2); sm.night += (clamp(+s.night || 0, 0, 1) - sm.night) * k(3);
       if (Number.isFinite(s.faceYaw)) sm.face += wrap(s.faceYaw - sm.face) * k(2.5);
-      const mv = sm.moving, hail = sm.hail, c1 = Math.sin(TAU * phase), c2 = Math.sin(2 * TAU * phase), onStep = typeof s.step === 'function' ? s.step : null;
+      const hail = sm.hail;
 
-      // Wind in the model's frame, less the walk.
+      // What it is doing.
+      if (snap) { act.h = moving ? 1 : 0; act.yaw = moving ? SIDE : 0; act.yawVel = 0; act.off = 0; act.g = moving ? 1 : 0; act.still = moving ? 0 : 9; plantAll(act.yaw, moving ? 1 : .8); }
+      let yawT = act.yaw, gT = 0;
+      if (moving) {
+        act.still = 0;
+        if (act.h < 1) { if (act.state !== 'rise') { act.pour = 1.7; act.pourAt = 0; } act.state = 'rise'; act.h = Math.min(1, act.h + dt / 1.5); }
+        else {
+          yawT = SIDE;
+          const u = t / 9 + seedA, n = Math.floor(u), held = fract(u) > 1 - (2 + 1.6 * hash(n, seed, 3)) / 9 && act.off > -26;
+          act.state = held ? 'pause' : Math.abs(act.yaw - SIDE) > .2 ? 'pivot' : 'walk'; gT = held ? 0 : act.off < -1 ? 1.5 : 1; if (held) yawT = act.yaw;
+        }
+      } else {
+        act.still += dt;
+        if (act.still > 1) act.off += clamp(-act.off, -5 * dt, 5 * dt);
+        if (act.still < 3) act.state = 'pause';
+        else { yawT = 0; if (Math.abs(act.yaw) > .03) act.state = 'pivot'; else if (act.h > 0) { act.state = 'settle'; act.h = Math.max(0, act.h - dt / 2.5); } else act.state = sm.gest > .3 ? 'gesture' : 'rest'; }
+      }
+      act.g += (gT - act.g) * k(3.5);
+      act.off = Math.max(-40, act.off + v * (act.g - 1) * dt);
+      act.yawVel += (clamp(wrap(yawT - act.yaw) * 1.5, -.24, .24) - act.yawVel) * k(3); act.yaw += act.yawVel * dt;
+      const hh = ease(act.h), spread = lerp(.8, 1, hh), ground = v * act.g, walkRate = ground / STRIDE;
+      sm.walk += ((walkRate > .01 ? 1 : 0) - sm.walk) * k(2);
+
+      // Wind in the body's frame, less the walk.
       let wx = -.5, wz = .22;
       if (s.wind && Number.isFinite(s.wind[0]) && Number.isFinite(s.wind[1])) { const ry = group.rotation.y, c = Math.cos(ry), sn = Math.sin(ry); wx = s.wind[0] * c - s.wind[1] * sn; wz = s.wind[0] * sn + s.wind[1] * c; }
       sm.wx += (wx - sm.wx) * k(2); sm.wz += (wz - sm.wz) * k(2);
-      const ax = sm.wx - speed / sc / 40, az = sm.wz, mag = Math.hypot(ax, az);
-      env.time = t; env.dt = dt; env.blow = clamp(mag, 0, 1.3); env.ax = mag > 1e-3 ? ax / mag : -1; env.az = mag > 1e-3 ? az / mag : 0; env.gait = c2 * mv;
+      {
+        const gx = sm.wx - ground / 40, gz = sm.wz, c = Math.cos(act.yaw), sn = Math.sin(act.yaw), ax = gx * c - gz * sn, az = gx * sn + gz * c, mag = Math.hypot(ax, az);
+        env.time = t; env.dt = dt; env.blow = clamp(mag, 0, 1.3); env.ax = mag > 1e-3 ? ax / mag : -1; env.az = mag > 1e-3 ? az / mag : 0;
+      }
 
-      // Body: it rocks from one set of four legs to the other, dips as each set lands, breathes.
-      const roll = c1 * .012 * mv;
-      pose(body, c1 * .012 * mv + Math.sin(t * .31) * .004, c1 * .012 * mv, c2 * .008 * mv + Math.sin(t * .27 + 1) * .003, 0, -Math.abs(c1) * 1.6 * mv + Math.sin(t * .55) * .7, c1 * 1.6 * mv);
+      // Which legs need to step.
+      let need = false;
+      for (let i = 0; i < 8; i++) { const L = LEGS[i]; if (L.up) { need = true; continue; } homeOf(L, act.yaw, spread); L.err = Math.hypot(L.gx - v * dt - h2[0], L.gz - h2[1]); if (L.err > TOL) need = true; }
+      const rate = Math.max(walkRate, need ? .8 : 0), swingRate = Math.max(rate / SWING, .75);
+      act.phase += rate * dt;
+      const lead = rate > 1e-4 ? Math.max(0, .5 * ground * (1 / rate - 1 / swingRate)) : 0, yawLead = act.yaw + act.yawVel * .6;
+      const c1 = Math.sin(TAU * act.phase), mv = sm.walk;
+      env.gait = c1 * mv * .5;
+
+      // The shell: level, low, a small shift of weight onto the set that stands; breathing when it rests.
+      const roll = c1 * .006 * mv;
+      pose(body, c1 * .004 * mv + Math.sin(t * .31) * .003, act.yaw, roll + Math.sin(t * .27 + 1) * .003, act.off + Math.sin(t * .23) * 1.5 * (1 - mv), STAND * hh - Math.abs(c1) * .5 * mv + Math.sin(t * .55) * .6, Math.sin(t * .19 + 2) * 1.5 * (1 - mv));
       inv.copy(body.m).invert();
       for (let i = 0; i < 8; i++) {
-        const L = LEGS[i], p = fract(phase + L.ph); let fx, lift = 0;
-        if (p < DUTY) fx = SWEEP * (.5 - p / DUTY); else { const f = (p - DUTY) / (1 - DUTY); fx = SWEEP * (ease(f) - .5); lift = Math.sin(PI * f) * LIFT * mv; }
-        if (L.was >= DUTY && p < DUTY && mv > .25 && onStep) onStep(L.fx + SWEEP * .5, L.fz);
+        const L = LEGS[i], p = fract(act.phase + L.ph); let lift = 0;
+        if (!L.up) {
+          L.gx -= v * dt;
+          if ((p < L.was && (walkRate > .02 || L.err > TOL)) || L.err > 70) { L.up = true; L.f = 0; L.sx = L.gx; L.sz = L.gz; }
+        } else {
+          L.sx -= v * dt; L.f = Math.min(1, L.f + dt * swingRate);
+          homeOf(L, yawLead, spread);
+          const tx = h2[0] + lead, tz = h2[1], e = ease(L.f), far = Math.hypot(tx - L.sx, tz - L.sz);
+          L.gx = lerp(L.sx, tx, e); L.gz = lerp(L.sz, tz, e); lift = Math.sin(PI * L.f) * LIFT * (.45 + .55 * Math.min(1, far / 40));
+          if (L.f >= 1) { L.up = false; if (onStep && far > 4) onStep(L.gx, L.gz); }
+        }
         L.was = p;
-        vc.set(L.fx + fx, FLOOR + lift, L.fz - L.s * lift * .5).applyMatrix4(inv);
+        vc.set(L.gx, FLOOR + lift, L.gz).applyMatrix4(inv);
         reach(L, vc.x + body.px, vc.y + body.py, vc.z + body.pz);
         aim(L.upper, L.rx, L.ry, L.rz, L.ur, L.ud); aim(L.lower, L.k[0], L.k[1], L.k[2], L.lr, L.ld);
       }
-
-      // Claws: slow shifting, a snap now and then; on a hail the dock-side claw lifts and waves.
-      if (t > snapAt) { snapAt = t + 5 + rnd() * 8; snapT = 0; } snapT += dt;
-      const snapNow = snapT < .9 ? Math.sin(PI * snapT / .9) : 0;
-      for (let i = 0; i < 2; i++) {
-        const cl = claws[i], g = cl.s > 0 ? hail : hail * .25, idle = Math.sin(t * .43 + i * 2.2);
-        pose(cl.arm, 0, cl.s * (idle * .05 - g * .28) + c1 * .03 * mv, idle * .03 + g * .5 + Math.sin(t * .9 + i) * .015);
-        pose(cl.hand, cl.s * g * -.25, cl.s * (Math.sin(t * .37 + i) * .07 - g * .35 + g * Math.sin(t * 3.4) * .16), g * .18);
-        pose(cl.blade, 0, cl.s * -(.06 + (i === 0 ? snapNow * .42 : 0) + (.5 + .5 * Math.sin(t * .6 + i * 1.7)) * .12 + g * (.3 + .2 * Math.sin(t * 5))), 0);
+      // Standing up: water pours off the rim.
+      if (act.pour > 0) {
+        act.pour -= dt; act.pourAt -= dt;
+        if (act.pourAt <= 0 && onStep) { act.pourAt = .14; const a = hash(Math.floor(t * 7.1), seed, 9) * TAU, o = outline(a, 1.03), c = Math.cos(act.yaw), sn = Math.sin(act.yaw); onStep(o[0] * c + o[1] * sn + act.off, -o[0] * sn + o[1] * c); }
       }
-      const look = clamp(wrap(sm.face), -1.1, 1.1) * hail;
-      for (let i = 0; i < 2; i++) pose(eyes[i], Math.sin(t * .7 + i * 1.3) * .08 - look * .25, look * .8 + Math.sin(t * .33 + i) * .2 * (1 - hail), Math.sin(t * .5 + i * 2) * .07 - Math.abs(look) * .1);
-      pose(hook, Math.sin(t * 1.1) * .06 + c1 * .08 * mv, 0, Math.sin(t * .8 + 1) * .05 + c2 * .06 * mv);
+
+      // Claws: slow shifting and a snap now and then; when it stands still one claw comes in to the mouth and picks;
+      // on a hail the dock-side claw lifts and waves.
+      const idle = act.state === 'pause' || act.state === 'rest' || act.state === 'gesture' || act.state === 'settle';
+      const gu = t / 8 + seedB, gn = Math.floor(gu), gf = fract(gu) / .42, gNow = idle && gf < 1 && hash(gn, seed, 5) > .3 ? Math.sin(PI * gf) : 0;
+      if (sm.gest < .05) act.claw = hash(gn, seed, 6) > .5 ? 1 : 0;
+      sm.gest += (Math.min(1, gNow * 1.6) * (1 - hail) - sm.gest) * k(4);
+      const su = t / 6.3 + seedA, sf = fract(su) * 6.3, snapNow = sf < .9 && hash(Math.floor(su), seed, 7) > .4 ? Math.sin(PI * sf / .9) : 0;
+      for (let i = 0; i < 2; i++) {
+        const cl = claws[i], g = cl.s > 0 ? hail : hail * .25, drift = Math.sin(t * .43 + i * 2.2), pick = i === act.claw ? sm.gest : 0, tuck = (1 - hh) * .12;
+        pose(cl.arm, 0, cl.s * (drift * .05 - g * .28 + pick * .34 + tuck) + c1 * .02 * mv, drift * .03 + g * .5 + pick * .1 + Math.sin(t * .9 + i) * .015);
+        pose(cl.hand, cl.s * g * -.25, cl.s * (Math.sin(t * .37 + i) * .07 - g * .35 + g * Math.sin(t * 3.4) * .16 + pick * (.5 + Math.sin(t * 4.2) * .06) + tuck), g * .18 + pick * .12);
+        pose(cl.blade, 0, cl.s * -(.06 + (i !== act.claw ? snapNow * .42 : 0) + (.5 + .5 * Math.sin(t * .6 + i * 1.7)) * .12 + g * (.3 + .2 * Math.sin(t * 5)) + pick * (.22 + .2 * Math.sin(t * 6.5))), 0);
+      }
+      // Eye stalks: each looks about on its own and folds down in a flick now and then; on a hail both turn to the caller.
+      const look = clamp(wrap(sm.face - act.yaw), -1.1, 1.1) * hail;
+      for (let i = 0; i < 2; i++) {
+        const u = t / (2.7 + i * 1.3) + i * .37 + seedB, n = Math.floor(u), f = fract(u), dip = f < .1 ? Math.sin(PI * f / .1) : 0, want = (hash(n, i, 5) - .5) * 1.5 * (1 - hail) + look * .8;
+        const key = i ? 'e1' : 'e0'; sm[key] += (want - sm[key]) * k(7);
+        pose(eyes[i], -look * .25 + (hash(n, i, 8) - .5) * .25 * (1 - hail), sm[key], -dip * 1.15 - Math.abs(look) * .1 + (hash(n, i, 11) - .5) * .15);
+      }
+      pose(hook, Math.sin(t * 1.1) * .06 + c1 * .05 * mv, 0, Math.sin(t * .8 + 1) * .05 + act.yawVel * .4);
 
       smokeClock += dt * .15;
       for (let i = 0; i < NSM; i++) {
@@ -476,7 +541,7 @@
     function dispose() { for (const m of made) if (m && m.dispose) m.dispose(); made.length = 0; if (group.parent) group.parent.remove(group); }
     update(0, {});
     first = true;
-    return { group, length, dock: DOCK.slice(), update, dispose, info: () => ({ meshes: 4, triangles, length, rigid: S.triangles(), jointed: D.triangles(), glow: G.triangles(), cloth: clothTris, parts: parts.length }) };
+    return { group, length, dock: DOCK.slice(), update, dispose, info: () => ({ state: act.state, yaw: act.yaw, meshes: 4, triangles, length, rigid: S.triangles(), jointed: D.triangles(), glow: G.triangles(), cloth: clothTris, parts: parts.length }) };
   }
 
   globalThis.HushTrader = { build };
