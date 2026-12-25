@@ -8,8 +8,8 @@
     shelf: { name: "Sunwash Shelf", color: "#559f99", description: "Open blue-green water" },
     kelp: { name: "Kelpwater", color: "#668f64", description: "Green water rich in unusual life" },
     shoal: { name: "Chalk Shoals", color: "#9bbda2", gear: "draft", description: "A shallow-draft hull clears the hidden rock" },
-    current: { name: "Ravel Current", color: "#386e88", gear: "sail", description: "A sail can pull you through the fast water" },
-    trench: { name: "Blackglass Trench", color: "#273c5b", gear: "keel", description: "A braced keel is needed in the black water" },
+    current: { name: "Ravel Current", color: "#386e88", gear: "sail", description: "Fast water: a sail makes good way here" },
+    trench: { name: "Blackglass Trench", color: "#273c5b", gear: "keel", description: "Black water: take a sturdy hull" },
     reef: { name: "Coral Garden", color: "#3fb8b0", description: "Clear bright shallows over living coral" },
     mangrove: { name: "Rootwater", color: "#6b7a3a", description: "Brown, still water among drowned roots" },
     ice: { name: "Frostmere", color: "#a9c9d6", description: "Pale cold water under drifting ice" },
@@ -79,21 +79,21 @@
       ],
     },
     sail: {
-      name: "Sail", description: "Adds speed and lets the boat cross the running current.",
+      name: "Sail", description: "Adds speed everywhere.",
       levels: [
-        { name: "Windcloth Sail", level: 3, description: "Cross the Ravel Current and sail faster everywhere.", cost: { credits: 40, scale: 8 } },
+        { name: "Windcloth Sail", level: 3, description: "Sail faster everywhere.", cost: { credits: 40, scale: 8 } },
         { name: "Stormcloth Sail", level: 12, description: "Sinew-edged cloth that holds a harder wind. Faster again.", cost: { credits: 220, fiber: 22 } },
         { name: "Skysilk Sail", level: 28, description: "Woven from deep-water thread. The fastest cloth there is.", cost: { credits: 700, fiber: 46, pearl: 10 } },
       ],
     },
     draft: {
       name: "Shallow hull", description: "Ride high enough to make it over limestone shelves.",
-      levels: [{ name: "Shallow Hull", level: 4, description: "Enter Chalk Shoals and gain a little hull strength.", cost: { credits: 35, scale: 6, plate: 2 } }],
+      levels: [{ name: "Shallow Hull", level: 4, description: "A little more hull strength.", cost: { credits: 35, scale: 6, plate: 2 } }],
     },
     keel: {
       name: "Keel", description: "Braces the little boat for the darkest water.",
       levels: [
-        { name: "Braced Keel", level: 6, description: "Enter Blackglass Trench with a sturdier ship.", cost: { credits: 60, plate: 6, fiber: 3 } },
+        { name: "Braced Keel", level: 6, description: "A sturdier ship for the black water.", cost: { credits: 60, plate: 6, fiber: 3 } },
         { name: "Ironbound Keel", level: 16, description: "Shell plate over salvage iron. A much stronger hull.", cost: { credits: 300, plate: 22, salvage: 12 } },
         { name: "Leviathan Keel", level: 32, description: "Ribbed with shell and pearl. Very little breaks it.", cost: { credits: 800, plate: 40, fiber: 24, pearl: 10 } },
       ],
@@ -556,7 +556,9 @@
     [3, "Relight ten lamps", bosses, 10, "Strike their weakness."],
     [3, "Reach level 45", (s) => s.level, 45, "Almost there."],
     [4, "Reach level 50", (s) => s.level, 50, "The last hull waits."],
-    [4, "Relight fourteen lamps", bosses, 14, "Then the water is quiet again."],
+    [4, "Relight fourteen lamps", bosses, 14, "Half the dark is left."],
+    [4, "Relight twenty-two lamps", bosses, 22, "The far seas hold the last of them."],
+    [4, "Relight all thirty lamps", bosses, 30, "Then the water is quiet again."],
   ].map(([chapter, text, at, need, hint], i) => ({ chapter, text, at, need, hint, pay: { credits: 25 + i * i * 4, xp: 15 + Math.round(i * i * 1.2), scale: 2 + Math.floor(i / 2) } }));
   // Five families, eight rungs each: a weapon is built on the one below it. Four elements, and every great beast
   // gives way to one of them.
@@ -593,7 +595,7 @@
   const EGG_TIERS = [
     { id: "common", name: "Common", share: 75, minutes: 5, color: "#d9e2d2" }, { id: "rare", name: "Rare", share: 25, minutes: 20, color: "#5fb0ff" },
     { id: "epic", name: "Epic", share: 5, minutes: 60, color: "#b477ff" }, { id: "alpha", name: "Alpha", share: 1, minutes: 120, color: "#ff6a4a" },
-    { id: "legendary", name: "Legendary", share: 0.01, minutes: 240, color: "#ffc94a" }, { id: "god", name: "God", share: 0.002, minutes: 480, color: "#fff6d8" }];
+    { id: "legendary", name: "Legendary", share: 0.8, minutes: 240, color: "#ffc94a" }, { id: "god", name: "God", share: 0.2, minutes: 480, color: "#fff6d8" }];
   const EGG_HOLD = 8, EGG_SITES = 2, EGG_EVERY = [50, 110], EGG_RICH = { volcano: 4, reef: 1.6, shoal: 1.6 };
   // The ladder: the rungs a player climbs toward, so there is always a next thing in sight (level, what it brings).
   const LADDER = [[2, "Stronger arm"], [3, "Fishing net"], [4, "Second gun"], [5, "Harpoon"], [6, "Stronger arm"], [8, "Third gun"], [10, "First bosses · near seas"],
@@ -1068,7 +1070,7 @@
     });
     pool("wreckbearer", (p) => {
     p.bundle("wreckbearer-hoard", "Hoard of The Wreckbearer", { crowns: 700 }, "What The Wreckbearer had gathered, or swallowed.");
-    p.bundle("wreckbearer-remains", "Remains of The Wreckbearer", { salvage: 26, salvage: 14 }, "What was left of The Wreckbearer when the water cleared.");
+    p.bundle("wreckbearer-remains", "Remains of The Wreckbearer", { salvage: 26 }, "What was left of The Wreckbearer when the water cleared.");
     p.bundle("wreckbearer-lights", "Lights of The Wreckbearer", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
     p.relic("fine", "hat", "relic-wreckbearer-hat", "Captain's Drowned Hat", { hull: 210, armor: 0.12 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
     p.relic("rare", "robe", "relic-wreckbearer-robe", "Sailcloth Coat", { speed: 0.1, damage: 0.28 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
@@ -2370,7 +2372,7 @@
       const notes = [biomes[survey.theme].description];
       if (base.ring === 0) notes.push("Home water. Nothing here means the boat harm.");
       if (port.kind === "island") notes.push("A trader's landing stands here."); else if (port.kind === "teahouse") notes.push("The Kettle & Shell works this water.");
-      if (lair) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
+      if (lair && ["keptone", "custodian", "theveil"].includes(lair.boss)) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
       const pirate = pirateSea(base), trial = trialOf(i, j), chief = chiefOf(i, j), npc = npcOf(i, j), crew = crewOf(i, j);
       if (trial) notes.push("The way to it is held: " + trial.name + ".");
       if (chief) notes.push("A chief keeps this water: " + chief.name + ".");
@@ -2942,7 +2944,7 @@
         cells.landmarks.push({ id: lair.id, kind: lair.kind, x: lair.x, y: lair.y, angle: a, scale: lair.kind === "bones" ? 1.25 : 1, lair: true, boss: lair.boss, sea: lair.sea });
         // The Kept One lies behind its gate, the Custodian at the middle of its city with four wardens walking the streets.
         const at = lair.kind === "gate" ? [lair.x + 70 * Math.sin(a), lair.y - 70 * Math.cos(a)] : lair.kind === "metropolis" ? [lair.x + 126 * (Math.cos(a) - Math.sin(a)), lair.y + 126 * (Math.sin(a) + Math.cos(a))] : [lair.x, lair.y];
-        if (lair.boss !== "keptone" && lair.boss !== "custodian") continue;
+        if (!LAIR_HOLDS.has(lair.boss)) continue;
         const boss = entity(lair.bossId, lair.boss, at[0], at[1], a, seed);
         boss.level = lair.level;
         boss.hp = boss.maxHp = bossHealth(lair.boss, lair.level);
@@ -3564,6 +3566,7 @@
     // ---- the thirty lamps: fixed stars out from home, lit strictly in order ----------------------------------------
     // Each stands where the seed puts it, further and harder than the last, with its keeper under it. Only the next one
     // has a keeper in the water; nothing further on exists until this one burns.
+    const LAIR_HOLDS = new Set(["keptone", "custodian", "theveil"]);
     const lampKeepers = Object.keys(BOSSES).filter((id) => !["abyssworm", "custodian", "keptone"].includes(id))
       .sort((a, b) => (BOSS_TIER[a] ?? 3) - (BOSS_TIER[b] ?? 3));
     function lampSpot(i) {
@@ -4393,7 +4396,7 @@
     // The nearest thing worth marking that the chart does not have yet: a lair, a gauntlet, a chief, something on the bed.
     function chartFor(item) {
       const near = atlas.around(item.x, item.y, 4600), have = new Set(state.marks.map((pin) => pin.id)), options = [];
-      for (const lair of near.lairs) if (!state.slain[lair.bossId] && !have.has(lair.id)) options.push({ id: lair.id, kind: "lair", x: lair.x, y: lair.y, name: species[lair.boss].name });
+      for (const lair of near.lairs) if (LAIR_HOLDS.has(lair.boss) && !state.slain[lair.bossId] && !have.has(lair.id)) options.push({ id: lair.id, kind: "lair", x: lair.x, y: lair.y, name: species[lair.boss].name });
       for (const trial of near.trials) if (![0, 1].every((n) => stageDone(trial.id, n)) && !have.has(trial.id)) options.push({ id: trial.id, kind: "trial", x: trial.stages[0].x, y: trial.stages[0].y, name: trial.name });
       for (const chief of near.chiefs) if (!marks.has(chief.id) && !have.has(chief.id)) options.push({ id: chief.id, kind: "chief", x: chief.x, y: chief.y, name: chief.name });
       // (Something on the bed only when there is nothing bigger left to mark.)
@@ -4486,8 +4489,9 @@
         item.ask = null;
         item.waved = true;
         // (And a charm from the shrine's own shelf, if there is room for one.)
-        say(true, BLESSINGS[key].name + ". " + BLESSINGS[key].text, { stage: "blessed", blessing: key, seconds: BLESSING_SECONDS, items: giveItem("ward", 1) ? [["ward", 1]] : [] });
+        say(true, BLESSINGS[key].name + ". " + BLESSINGS[key].text, { stage: "blessed", blessing: key, seconds: BLESSING_SECONDS, items: !item.warded && (item.warded = true) && giveItem("ward", 1) ? [["ward", 1]] : [] });
       } else if (offer.npc === "tinker") {
+        item.waved = true;
         state.credits -= offer.cost.crowns;
         if(offer.gives.rod){
           state.rodCase.push(offer.gives.rod);
@@ -4970,7 +4974,7 @@
       // not: the atlas knows where they all are) and 600 from anything hostile. The best of forty tries is taken.
       let best = null, most = -Infinity;
       for (let attempt = 0; attempt < 40; attempt++) {
-        const angle = random() * TAU, reach = 800 + random() * 1500;
+        const home = distance(from, state.port), angle = home > 1400 ? Math.atan2(state.port.y - from.y, state.port.x - from.x) + (random() - 0.5) * 1.8 : random() * TAU, reach = 800 + random() * 1500;
         const x = from.x + Math.cos(angle) * reach, y = from.y + Math.sin(angle) * reach;
         boat.x = x;
         boat.y = y;
@@ -6047,9 +6051,9 @@
     function frogPay(frog) {
       const crowns = Math.round(frog.size * (frog.fancy ? 3.5 : 2)), scale = Math.round(frog.size / 4), fiber = Math.round(frog.size / 5);
       state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
-      if (frog.fancy && random() < 0.3) state.glimmer += 1;
+      if (frog.fancy && random() < 0.3) state.materials.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
-      gainXp(xpFor(12 + Math.round(frog.size * .7), Math.max(3, state.level)));
+      gainXp(xpFor(12 + Math.round(frog.size * .7), 8));
       signal("notice", (frog.fancy ? "A very fancy frog aboard" : "One round frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
     }
     // An iron into one: two if it is caught in the air.
@@ -6181,7 +6185,7 @@
         left: 0.7, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0,
         // (the rings: irons in so far and irons needed to haul it, when the next beat falls, how far apart and how wide,
         // and how many beats may be lost)
-        lean: 0, relief: 0, fatigue: 0, mash: 0, need: clamp(Math.ceil((3 + gap * 0.3 + under + (data.legend ? 2 : 0) + (target.age === "alpha" ? 1 : 0)) / (harpoonById[state.harpoonId] || HARPOONS[0]).pull), 3, 8),
+        lean: 0, relief: 0, fatigue: 0, mash: 0, need: clamp(Math.ceil((3 + gap * 0.3 + under + (data.legend ? 2 : 0) + (target.age === "alpha" ? 1 : 0)) / (harpoonById[state.harpoonId] || HARPOONS[0]).pull) - (target.tiredUntil > state.time ? (target.windLeft <= 0.2 ? 2 : 1) : 0), 2, 8),
         at: 1.4, interval: clamp(1.25 - gap * 0.025, 0.85, 1.25), window: clamp(0.38 - gap * 0.007, 0.24, 0.38), slips: 0, maxSlips: 3, grade: null, gradeAt: -9, done: null, chance: 0 };
       state.seen[target.species] = true;
       signal("haul", (target.name || the(data)) + " is on the iron",
@@ -7273,6 +7277,7 @@
         return true;
       }
       if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Scroll to the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
+      { const far = (target.level || data.level || 1) - state.level; if (far > 15) return refuse("Too strong for this rod · it is " + far + " levels above you", { x: target.x, y: target.y }); }
       const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
       if (bait !== "none") state.bait[bait]--;
       state.line = {
@@ -7491,7 +7496,7 @@
     function land(target, quality, quiet = false, {gift,bonus=0}={}) {
       const data = species[target.species];
       if (data.rare || data.boss) mark(target);
-      else target.restUntil = state.time + 2.6;
+      else { target.restUntil = state.time + 2.6; if (target.age === "alpha") target.age = undefined; target.strain = undefined; }
       if (!quiet) state.line = state.reel = null;
       state.catches++;
       questTick("catch", target.species);
@@ -8044,7 +8049,8 @@
         }
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
-          launch(id);
+          if (!atPort()) return refuse("Change boats at a port");
+          { const whole = state.boat.hull / state.boat.maxHull; launch(id); state.boat.hull = clamp(Math.round(state.boat.maxHull * whole), 1, state.boat.maxHull); }
           signal("purchase", boats.byId[id].name + " launched");
           return true;
         case "wearDeco":
@@ -8100,7 +8106,7 @@
         }
         case "repair": {
           const cost = getRepairCost();
-          if (!cost) return false;
+          if (state.boat.hull >= state.boat.maxHull) return false;
           if (state.favour > 0) state.favour--;
           else if (!pay({ credits: cost })) return refuse("You need more crowns");
           state.boat.hull = state.boat.maxHull;
