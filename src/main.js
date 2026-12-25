@@ -248,7 +248,7 @@
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
     // With a fish fighting on the line the hands are full: the boat is sailed against it, and nothing is cast or fired.
-    if (world.state.reel) return;
+    if (world.state.reel) { const grade = world.reel(); if (grade) playSound({type: grade === 'miss' || grade === 'stray' ? 'notice' : 'reel'}); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);

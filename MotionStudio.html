@@ -1,51 +1,59 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hushwater motion studio</title>
 <style>
   html,body{margin:0;height:100%;background:#0e181a;color:#f1e9d2;font:14px/1.42 Georgia,serif;overflow:hidden}
-  #app{display:grid;grid-template-columns:1fr 470px;height:100%}
+  #app{display:grid;grid-template-columns:1fr 480px;height:100%}
   #stage{position:relative;min-width:0;background:#16343a}
   #stage canvas{display:block;width:100%;height:100%}
   .tag{position:absolute;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f1e9d2;text-shadow:0 1px 4px #000;pointer-events:none}
-  #legend{position:absolute;left:12px;bottom:10px;font-size:12px;color:#d7ceb4;text-shadow:0 1px 4px #000;max-width:60%}
+  #verdict{position:absolute;right:14px;top:10px;font-size:17px;letter-spacing:.04em;padding:4px 12px;border-radius:6px;background:#0b1315cc;border:1px solid #26383a}
+  #verdict.ok{color:#8fe0a0} #verdict.bad{color:#ff8f7a} #verdict.idle{color:#9fc6e0} #verdict.warn{color:#f0c96a}
   #side{overflow-y:auto;background:#0b1315;border-left:1px solid #26383a;padding:12px 16px 40px}
-  h1{font-size:18px;margin:0 0 8px;letter-spacing:.06em} h2{font-size:13px;margin:18px 0 6px;letter-spacing:.1em;text-transform:uppercase;color:#e6c77a;border-bottom:1px solid #26383a;padding-bottom:3px}
+  h1{font-size:18px;margin:0 0 8px;letter-spacing:.06em} h2{font-size:13px;margin:16px 0 6px;letter-spacing:.1em;text-transform:uppercase;color:#e6c77a;border-bottom:1px solid #26383a;padding-bottom:3px}
   label{display:block;font-size:12.5px;color:#cfc6ad;margin:5px 0 1px} .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   select,input,button,textarea{font:13px Georgia,serif;background:#18282a;color:#f1e9d2;border:1px solid #3a5154;border-radius:5px;padding:4px 8px;box-sizing:border-box}
-  select,input[type=text]{width:100%} button{cursor:pointer} input[type=range]{width:100%;padding:0;accent-color:#e6c77a} input[type=checkbox]{width:auto}
-  .sl{display:grid;grid-template-columns:1fr 62px;gap:8px;align-items:center} .sl b{font-weight:normal;text-align:right;color:#f1e9d2;font-variant-numeric:tabular-nums}
-  #read{display:grid;grid-template-columns:1fr 1fr;gap:6px} #read div{background:#132124;border:1px solid #26383a;border-radius:6px;padding:6px 9px}
-  #read small{display:block;font-size:11px;color:#9fb0a6;letter-spacing:.05em;text-transform:uppercase} #read b{font-size:19px;font-weight:normal;font-variant-numeric:tabular-nums} #read i{font-size:11px;color:#9fb0a6;font-style:normal;display:block}
-  #slide{margin-top:8px;border-radius:6px;padding:8px 10px;border:1px solid #26383a;background:#132124} #slide b{display:block;font-size:15px} #slide.ok b{color:#8fe0a0} #slide.bad b{color:#ff8f7a} #slide.warn b{color:#f0c96a} #slide.idle b{color:#9fc6e0}
-  #bar{position:relative;height:10px;margin:7px 0 2px;background:#0b1315;border-radius:5px;overflow:hidden} #bar u{position:absolute;top:0;bottom:0;background:#2c6a47} #bar s{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff6dc}
+  select,input[type=text]{width:100%} button{cursor:pointer} button.on{background:#e6c77a;color:#10181a;border-color:#e6c77a} input[type=range]{width:100%;padding:0;accent-color:#e6c77a} input[type=checkbox]{width:auto;accent-color:#e6c77a}
+  .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sl{display:grid;grid-template-columns:1fr 62px;gap:8px;align-items:center} .sl b{font-weight:normal;text-align:right;font-variant-numeric:tabular-nums}
+  #modes button{flex:1}
+  .part{display:grid;grid-template-columns:22px 1fr;gap:2px 6px;padding:6px 8px;margin:4px 0;border:1px solid #26383a;border-radius:6px;background:#111e20;cursor:pointer}
+  .part:hover,.part.lit{border-color:#e6c77a;background:#1b2a26} .part.none{opacity:.45;cursor:default}
+  .part b{font-weight:normal;font-size:14px;color:#f6edd2} .part i{font-style:normal;font-size:12px;color:#9fb0a6;margin-left:6px} .part span{grid-column:2;font-size:12.5px;color:#d7ceb4}
+  .part em{font-style:normal;font-size:11px;color:#e6c77a;letter-spacing:.05em;text-transform:uppercase;margin-right:5px}
+  #ref{font-size:13px} #ref b{font-weight:normal;color:#f6edd2} #ref a{color:#9fd6e0}
+  details{margin-top:18px;border-top:1px solid #26383a;padding-top:8px} summary{cursor:pointer;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#9fb0a6}
+  #read{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px} #read div{background:#132124;border:1px solid #26383a;border-radius:6px;padding:5px 8px}
+  #read small{display:block;font-size:10.5px;color:#9fb0a6;letter-spacing:.05em;text-transform:uppercase} #read b{font-size:16px;font-weight:normal;font-variant-numeric:tabular-nums}
   #sheet p{margin:5px 0;font-size:13px} #sheet em{color:#9fb0a6;font-style:normal;font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:block}
-  #sheet table{border-collapse:collapse;width:100%;font-size:12.5px} #sheet td{border-top:1px solid #26383a;padding:4px 6px 4px 0;vertical-align:top} #sheet td:first-child{color:#e6c77a;width:26%}
-  #sheet a{color:#9fd6e0} textarea{width:100%;height:64px;font:11px Consolas,monospace}
-  .note{font-size:12px;color:#9fb0a6}
+  textarea{width:100%;height:56px;font:11px Consolas,monospace} .note{font-size:12px;color:#9fb0a6}
 </style></head><body>
 <div id="app">
   <div id="stage"><canvas id="view"></canvas>
-    <span class="tag" style="left:12px;top:10px">Game camera (53 degrees down)</span><span class="tag" id="tagSide" style="left:12px">Side</span><span class="tag" id="tagFront">Front</span>
-    <div id="legend">Grid squares are one body length. A post is planted where each stroke begins: evenly spaced posts about one stride apart mean the strokes pay for the ground. The pale line is the path of the body itself, pulses included.</div>
+    <span class="tag" style="left:12px;top:10px">Game camera</span><span class="tag" id="tagSide" style="left:12px">Side</span><span class="tag" id="tagFront">Front</span>
+    <div id="verdict" title="Posts are planted where each stroke begins. Planted: the strokes pay for the ground covered. SLIDES: the body covers more ground than its strokes can pay for.">-</div>
   </div>
   <div id="side">
     <h1>Motion studio</h1>
-    <div class="note">Pick an animal, set a speed, and watch whether its strokes pay for the ground it covers. The sliders move the real numbers the game reads.</div>
-    <h2>Animal</h2>
-    <label>Lab kind</label><select id="kind"></select>
-    <label>Preset</label><select id="preset"></select>
-    <label>or a game species (id)</label><input id="species" type="text" list="ids" placeholder="type a species id, e.g. a squid"><datalist id="ids"></datalist>
-    <div class="row" style="margin-top:6px"><button id="random">Random of this kind</button><button id="clear">Back to preset</button></div>
-    <h2>Drive</h2>
-    <div id="drive"></div>
-    <div class="row" style="margin-top:6px"><label class="row"><input id="hooked" type="checkbox"> Hooked</label><label class="row"><input id="buried" type="checkbox"> Dug in</label><label class="row"><input id="pause" type="checkbox"> Pause</label><label class="row"><input id="slow" type="checkbox"> Quarter speed</label></div>
-    <h2>Readouts</h2>
-    <div id="read"></div>
-    <div id="slide"><b id="slideText">-</b><div id="bar"><u id="barOk"></u><s id="barAt"></s></div><span class="note" id="slideNote"></span></div>
-    <h2>Gait numbers <span class="note" id="gaitName" style="text-transform:none;letter-spacing:0"></span></h2>
+    <div class="pick"><div><label>Kind</label><select id="kind"></select></div><div><label>Animal</label><select id="preset"></select></div></div>
+    <label>or a game species</label><input id="species" type="text" list="ids" placeholder="species id"><datalist id="ids"></datalist>
+    <h2>Speed</h2>
+    <div class="sl"><input id="speed" type="range" min="0" max="3" step=".01"><b id="speedOut"></b></div>
+    <div class="row" id="modes" style="margin-top:6px"><button data-mode="idle">Idle</button><button data-mode="cruise">Cruise</button><button data-mode="flee">Flee</button><button data-mode="turn">Turn</button></div>
+    <h2>What moves <span class="note" style="text-transform:none;letter-spacing:0">point at a row to light the part; tick it to hold that part still</span></h2>
+    <div id="parts"></div>
+    <h2>Look at the real animal</h2>
+    <div id="ref"></div>
+    <h2>Gait</h2>
     <div id="gait"></div>
-    <div class="row" style="margin-top:6px"><button id="reset">Reset to the code's numbers</button></div>
-    <label>These numbers, to paste back into the code (HushLab.gait)</label><textarea id="dump" readonly></textarea>
-    <h2>Motion sheet</h2>
-    <div id="sheet"></div>
+    <details id="numbers"><summary>Numbers</summary>
+      <div id="read"></div>
+      <div class="note" id="why" style="margin-top:6px"></div>
+      <div id="drive"></div>
+      <div class="row" style="margin-top:6px"><label class="row"><input id="hooked" type="checkbox"> Hooked</label><label class="row"><input id="buried" type="checkbox"> Dug in</label><label class="row"><input id="pause" type="checkbox"> Pause</label><label class="row"><input id="slow" type="checkbox"> Quarter speed</label></div>
+      <div id="gaitAll"></div>
+      <div class="row" style="margin-top:6px"><button id="reset">Reset to the code's numbers</button><button id="random">Random of this kind</button></div>
+      <label>These numbers, to paste back into the code</label><textarea id="dump" readonly></textarea>
+      <div id="sheet"></div>
+    </details>
   </div>
 </div>
 <script>globalThis.HushAssets = {}; globalThis.HushLabGenes = {"sandfiddler":{"kind":"crab","seed":11,"pattern":"spots","legMarks":"spots","base":"#f4e6cf","mark":"#d9502e","edge":"#b23a22","pale":"#fff8ea","claw":"#f3e2c4","tip":"#fffdf5","legs":"#f4e6cf","eye":"#3a4a2a","width":1.3,"front":0.5,"teeth":0.25,"spine":0,"dome":0.36,"lumps":0.1,"clawSize":1.15,"clawAsym":1,"finger":1.2,"arm":1,"leg":1,"legThick":1,"paddle":0,"eyeSize":1,"stalk":1,"scale":0.8,"density":0.95,"outline":0,"rim":0,"bands":0,"gloss":0.5,"glow":0},"mudbaron":{"kind":"crab","seed":23,"pattern":"blotch","legMarks":"bands","base":"#f6dfa0","mark":"#f09a2c","edge":"#c8501a","pale":"#fff3cc","claw":"#f6dfa0","tip":"#7a3a14","legs":"#f6dfa0","eye":"#2a1a10","width":1.42,"front":0.8,"teeth":0.1,"spine":0,"dome":0.46,"lumps":0.15,"clawSize":1.6,"clawAsym":0,"finger":0.8,"arm":1,"leg":1,"legThick":1,"paddle":0,"eyeSize":1,"stalk":1,"scale":1.25,"density":0.7,"outline":0.9,"rim":0.5,"bands":4,"gloss":0.5,"glow":0},"kelpstalker":{"kind":"crab","seed":5,"pattern":"mottle","legMarks":"bands","base":"#2a2a5a","mark":"#3a4a2a","edge":"#b04af0","pale":"#3a3a70","claw":"#34306a","tip":"#e8e0c8","legs":"#2c2c60","eye":"#0a0a12","width":1.25,"front":0.5,"teeth":0.15,"spine":0.1,"dome":0.28,"lumps":0.5,"clawSize":1.55,"clawAsym":0,"finger":1.3,"arm":1.2,"leg":1,"legThick":1,"paddle":0,"eyeSize":1,"stalk":1,"scale":0.7,"density":0.5,"outline":0.2,"rim":0.9,"bands":3,"gloss":0.5,"glow":0.5},"hermitchalk":{"kind":"crab","seed":31,"pattern":"cobble","legMarks":"plain","base":"#f6b8c8","mark":"#e0607a","edge":"#c84a60","pale":"#ffe9d6","claw":"#f2c070","tip":"#f0a030","legs":"#f0b060","eye":"#3a2020","width":1.18,"front":0.7,"teeth":0.1,"spine":0,"dome":0.4,"lumps":0.05,"clawSize":1.4,"clawAsym":0,"finger":1.25,"arm":1,"leg":1,"legThick":1,"paddle":0,"eyeSize":1,"stalk":1,"scale":0.75,"density":1,"outline":0.4,"rim":0.2,"bands":0,"gloss":0.5,"glow":0},"frostking":{"kind":"crab","seed":47,"pattern":"plates","legMarks":"bands","base":"#f2e8ea","mark":"#fbf6f4","edge":"#8a3a3a","pale":"#fffafa","claw":"#f0e0e2","tip":"#2a1a1a","legs":"#cfe0ee","eye":"#20242a","width":1.3,"front":0.5,"teeth":0.3,"spine":0.25,"dome":0.32,"lumps":0.35,"clawSize":1.05,"clawAsym":0,"finger":1.1,"arm":1,"leg":1,"legThick":1,"paddle":1,"eyeSize":1,"stalk":1,"scale":1.1,"density":0.7,"outline":1,"rim":0.6,"bands":2,"gloss":0.5,"glow":0},"chalkstrider":{"kind":"crab","seed":59,"pattern":"maze","legMarks":"spots","base":"#b8281c","mark":"#f6d8b0","edge":"#6a120c","pale":"#f8e0c0","claw":"#c84a24","tip":"#1a0c0a","legs":"#d87a34","eye":"#1a0c0a","width":1.15,"front":0.5,"teeth":0.2,"spine":0,"dome":0.3,"lumps":0.3,"clawSize":1.1,"clawAsym":0,"finger":0.9,"arm":1,"leg":1.4,"legThick":0.75,"paddle":0,"eyeSize":1,"stalk":1,"scale":0.9,"density":0.8,"outline":0.3,"rim":0.3,"bands":0,"gloss":0.5,"glow":0},"dewcoil":{"kind":"serpent","seed":4,"pattern":"koi","crestKind":"sail","base":"#f4efe6","mark":"#e2542a","mark2":"#1c1a1e","edge":"#3a1d16","belly":"#fff8ea","fin":"#f08a4a","bone":"#fff4dc","eye":"#f2c230","length":1.5,"girth":1,"taper":0.7,"head":1.15,"snout":0.9,"hood":0.9,"crest":0.7,"horn":0.5,"whisker":0.8,"fang":0.5,"fins":1,"finSize":1,"tailFan":0.8,"eyeSize":1,"coil":0.8,"scale":1,"density":1,"outline":0.6,"plates":0.7,"gloss":0.4,"glow":0},"ribbonscale":{"kind":"serpent","seed":9,"pattern":"tiger","crestKind":"spines","base":"#f09a2c","mark":"#1d1512","mark2":"#fff0d0","edge":"#1d1512","belly":"#fde9c4","fin":"#c8501c","bone":"#fff4dc","eye":"#e8f060","length":1.7,"girth":1.1,"taper":0.7,"head":1.15,"snout":0.9,"hood":0.1,"crest":1,"horn":0,"whisker":0.3,"fang":1.3,"fins":1,"finSize":1,"tailFan":0.8,"eyeSize":1,"coil":0.8,"scale":1,"density":1.2,"outline":0.6,"plates":0.7,"gloss":0.4,"glow":0},"silkwhip":{"kind":"serpent","seed":14,"pattern":"bands","crestKind":"ribbon","base":"#2a5fd0","mark":"#ffd23a","mark2":"#0e1c4a","edge":"#0e1c4a","belly":"#bfe0ff","fin":"#ffd23a","bone":"#ffffff","eye":"#ff7a3a","length":2,"girth":0.7,"taper":0.9,"head":1.15,"snout":0.9,"hood":0,"crest":1.3,"horn":0,"whisker":1.2,"fang":0,"fins":0,"finSize":1,"tailFan":1.3,"eyeSize":1,"coil":1.2,"scale":1,"density":1,"outline":0.6,"plates":0.7,"gloss":0.4,"glow":0},"emberclown":{"kind":"fish","seed":5,"pattern":"clown","finKind":"rayed","base":"#f06a1e","mark":"#1a1414","mark2":"#fffaf0","edge":"#1a1414","under":"#f8a04a","fin":"#f58a2a","finTip":"#1a1414","eye":"#20140e","depth":1.15,"width":1,"headSize":1,"snout":0.5,"jaw":0.3,"hump":0.2,"stalk":1,"eyeSize":1.1,"dorsal":0.8,"dorsalLen":0.9,"anal":0.8,"pectoral":1,"tail":0.8,"fork":0.05,"streamer":0,"whisker":0,"lure":0,"spines":0,"scale":1,"density":1,"outline":0.5,"shade":0.7,"gloss":0.4,"glow":0},"lionfin":{"kind":"fish","seed":21,"pattern":"tiger","finKind":"spiky","base":"#f4e2c8","mark":"#a8321e","mark2":"#5a1a12","edge":"#5a1a12","under":"#fff4e0","fin":"#e8c8a0","finTip":"#a8321e","eye":"#f0b030","depth":1.1,"width":1,"headSize":1,"snout":0.5,"jaw":0.3,"hump":0.2,"stalk":1,"eyeSize":1.1,"dorsal":1.7,"dorsalLen":0.9,"anal":0.8,"pectoral":1.9,"tail":1.1,"fork":0.1,"streamer":0,"whisker":0,"lure":0,"spines":1.2,"scale":1,"density":1,"outline":0.5,"shade":0.7,"gloss":0.4,"glow":0},"duskbulb":{"kind":"fish","seed":13,"pattern":"spots","finKind":"spiky","base":"#231a34","mark":"#56e6e0","mark2":"#120e1c","edge":"#56e6e0","under":"#3a2c50","fin":"#3a2c58","finTip":"#56e6e0","eye":"#d8fff8","depth":1.3,"width":1,"headSize":1.4,"snout":0.5,"jaw":1.4,"hump":0.2,"stalk":1,"eyeSize":0.8,"dorsal":0.5,"dorsalLen":0.9,"anal":0.8,"pectoral":1,"tail":0.8,"fork":0.5,"streamer":0,"whisker":0,"lure":1.2,"spines":0,"scale":1,"density":1,"outline":0.2,"shade":0.7,"gloss":0.4,"glow":0.8},"fernneedle":{"kind":"fish","seed":55,"pattern":"lines","finKind":"rayed","base":"#58c8b0","mark":"#1e5a6a","mark2":"#e8fff0","edge":"#143a44","under":"#effff6","fin":"#9ae8d0","finTip":"#1e5a6a","eye":"#f4e06a","depth":0.5,"width":0.7,"headSize":1,"snout":1.5,"jaw":0.3,"hump":0.2,"stalk":0.6,"eyeSize":1.1,"dorsal":0.5,"dorsalLen":0.4,"anal":0.8,"pectoral":1,"tail":1,"fork":1,"streamer":0,"whisker":0,"lure":0,"spines":0,"scale":1,"density":1,"outline":0.5,"shade":0.7,"gloss":0.4,"glow":0},"keptone":{"kind":"serpent","seed":88,"pattern":"koi","crestKind":"ribbon","base":"#f8f6f0","mark":"#d8241a","mark2":"#f0ece4","edge":"#b8bcc6","belly":"#ffffff","fin":"#f2e9e2","bone":"#fff8ec","eye":"#d8241a","length":2.1,"girth":1.3,"taper":0.7,"head":1.15,"snout":0.9,"hood":1.5,"crest":1.1,"horn":1.5,"whisker":1.6,"fang":1.2,"fins":2,"finSize":1,"tailFan":0.8,"eyeSize":1,"coil":0.8,"scale":1.4,"density":0.5,"outline":0.3,"plates":0.7,"gloss":0.4,"glow":0.35}};</script>
@@ -7540,7 +7548,7 @@ three/build/three.module.js:
         const reel = state.reel?.id === item.id ? state.reel : null;
         if (reel) {
           // On the line it runs the way it is pulling, slower as it tires. `maintainReel` holds it to the line's length.
-          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.45 + 0.55 * reel.stamina) * Math.min(1, 0.3 + reel.elapsed);
+          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.55 + 0.45 * (1 - reel.chance)) * Math.min(1, 0.3 + reel.elapsed);
           swim(item, Math.atan2(reel.pull[1], reel.pull[0]), run, dt, 6, 8);
         } else swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
       } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
@@ -9121,7 +9129,7 @@ three/build/three.module.js:
       }
       // A fish on the line leans on the boat a little, the way it is running.
       if (state.reel) {
-        const lean = Math.min(22, 8 + state.reel.gap * 1.5) * state.reel.stamina;
+        const lean = state.reel.strength;
         pullX += state.reel.pull[0] * lean;
         pullY += state.reel.pull[1] * lean;
       }
@@ -10961,24 +10969,39 @@ three/build/three.module.js:
       return startReel(target, quality, rod);
     }
 
-    // ---- the tug of war ------------------------------------------------------------------------------------------
-    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus or an alpha. It runs
-    // (`state.reel.pull`, a unit vector) and the boat has to be sailed the other way to tire it (`stamina` 1 to 0).
-    // Sitting still or going with it loads the line (`tension` 0 to 1), and so does hauling for too long without a
-    // moment's rest. Every second or two it turns.
-    const FIGHT_HOLD = 3;   // seconds of steady hauling before the line starts to load
+    // ---- the fight on the line --------------------------------------------------------------------------------------
+    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus, an alpha, or one
+    // that carries a mark. `state.reel` = { id, species, name, level, x, y, pull: [dx, dy] (the way it runs; it turns
+    // every few seconds, sooner the harder it is), strength (how hard it leans on the boat, units a second),
+    // against (0..1: how squarely the boat is sailing against the pull, smoothed), chance (0..1: the catch percentage),
+    // base (what chance started at), beats (timed clicks needed: 3 to 5), beat (the next one), cue: null | { at (the
+    // `state.time` it peaks), window (seconds, 0.55 easy to 0.28 hard, centred on `at`), open (0..1: the ring closes to
+    // 1 at the moment), lead }, hits: ["perfect" | "good" | "miss", ...], time, limit, gap, age, score, quality, under,
+    // and for the older interface stamina (1 - beat / beats), tension (1 - chance), elapsed, seconds }.
+    // The click that hooks is the click that answers a cue: `world.reel()`. When the last beat is answered, or time
+    // is up, there is one roll against `chance`: landed, or it bolts.
+    // Points of chance: a perfect click, a good one, a missed cue, a click with no cue up, a second of sailing dead
+    // against the pull, a second of sitting or going with it. The roll is never under REEL_LEAST or over REEL_MOST.
+    const REEL_POINTS = { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, REEL_LEAST = 0.05, REEL_MOST = 0.97;
+    // A click is perfect within this share of the window either side of the peak; seconds from one beat to the next
+    // peak (and after a miss); seconds to the first; the pause between the last beat and the roll.
+    const REEL_PERFECT = 0.15, REEL_GAP = [2.5, 6], REEL_SOON = [1.6, 3.5], REEL_FIRST = [2.5, 4], REEL_PAUSE = 0.6;
     function reelPlan(target, rod = state.equippedRod) {
       const data = species[target.species];
       const level = target.level || data.level || 1;
       const gap = Math.max(0, level - state.level);
       const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
-      // (Anything that carries a mark fights, whatever its level, and for a third longer.)
+      // (Anything that carries a mark fights, whatever its level.)
       const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark);
       const under = Math.max(0, data.requiredRod - rod);
-      // Seconds of sailing dead against it, with a plain rod and no help.
-      const seconds = clamp((4.5 + 2.6 * gap) * (alpha ? 1.5 : 1) * (legend ? 2 : data.rare ? 1.2 : 1) * (giant ? 1.3 : 1) * (target.shiny ? 1.15 : 1) * (target.mark ? 1.3 : 1) *
-        (1 + 0.5 * under) * (target.age === "baby" ? 0.6 : 1) * (inFrenzy(target) ? 0.8 : 1), 3, 75);
-      return { fight, gap, seconds: fight ? Math.round(seconds * 10) / 10 : 0, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1) };
+      // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
+      // legend, one for a rare one or a marked one, two for every rod rank short.
+      const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
+      const beats = clamp(3 + Math.floor(score / 3), 3, 5);
+      // `seconds` is about how long it lasts if every cue is answered: the first cue, the gaps, the pause.
+      const seconds = fight ? Math.round(((REEL_FIRST[0] + REEL_FIRST[1]) / 2 + (beats - 1) * (REEL_GAP[0] + REEL_GAP[1]) / 2 + REEL_PAUSE) * 10) / 10 : 0;
+      return { fight, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, window: clamp(0.55 - 0.045 * score, 0.28, 0.55), lead: clamp(1.2 - 0.05 * score, 0.9, 1.2),
+        limit: clamp(beats * 6, 10, 30), turn: clamp(4.5 - 0.35 * score, 1.6, 4.5), strength: 6 + Math.min(8, score) };
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -10988,10 +11011,7 @@ three/build/three.module.js:
       guard.ramUntil = state.time + 9;
       signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
     }
-    // How long until it next changes direction: 1.2 to 3 seconds, and nearer 1.2 the stronger it is.
-    function nextTurn(gap) {
-      return 1.2 + random() * Math.max(0.4, 1.8 - gap * 0.15);
-    }
+    const reelNote = (now, stage, more) => signal("reel", "", { stage, id: now.id, species: now.species, chance: Math.round(clamp(now.chance, 0, 1) * 1000) / 1000, beat: now.beat, beats: now.beats, x: now.x, y: now.y, ...more });
     function startReel(target, quality, rod) {
       const data = species[target.species], line = state.line, boat = state.boat;
       rouse(target);
@@ -11000,92 +11020,116 @@ three/build/three.module.js:
       line.quality = quality;
       // It bolts away from the boat, more or less.
       const away = Math.atan2(target.y - boat.y, target.x - boat.x) + (random() - 0.5) * 0.8;
-      const steep = Math.min(plan.gap, 12);
+      // Where the percentage starts: six tenths of the odds the hook had (rod, bait, luck, a hunting pal, the timing
+      // of the strike are all in that), less four points for every point of difficulty.
+      const base = clamp(hookChance(target, quality, rod, line.bait) * 0.6 - 0.04 * plan.score, 0.1, 0.6);
       state.reel = {
         id: target.id, species: target.species, name: data.name, level: target.level || data.level || 1, x: target.x, y: target.y,
-        pull: [Math.cos(away), Math.sin(away)], stamina: 1, tension: 0, gap: plan.gap, age: target.age || "adult",
-        // Rough seconds to land it, seconds on the line so far, when it next turns, how long the boat has hauled
-        // without a rest (the line starts to load at `FIGHT_HOLD`), the line's length, and what the catch card will need.
-        seconds: plan.seconds, elapsed: 0, turnIn: nextTurn(plan.gap), hauled: 0,
-        reach: Math.max(220, distance(target, boat) + 60), quality, under: plan.under,
-        // How fast the hauling tires it (rod, the right bait, a clean strike), how fast the line loads when it is
-        // given its head, how fast it loads from hauling too long, and how fast the animal gets its wind back (a second off it costs
-        // half a second of hauling against an easy one, a second and a half against a hard one).
-        power: 1 + 0.05 * (rod - 1) + (line.bait !== "none" && line.bait === data.bait ? 0.15 : 0) + (quality >= 0.8 ? 0.1 : 0),
-        rise: (0.16 + 0.02 * steep) * plan.hard, strain: 0.07 + 0.008 * steep, regen: (0.5 + 0.1 * Math.min(plan.gap, 10)) / plan.seconds,
+        pull: [Math.cos(away), Math.sin(away)], strength: plan.strength, against: 0, chance: base, base, beats: plan.beats, beat: 0, cue: null, hits: [], time: 0, limit: plan.limit,
+        gap: plan.gap, age: target.age || "adult", score: plan.score, quality, under: plan.under, window: plan.window, lead: plan.lead, turn: plan.turn,
+        // When the next cue peaks and when it next turns (both on the fight's own clock), the line's length.
+        nextCue: REEL_FIRST[0] + random() * (REEL_FIRST[1] - REEL_FIRST[0]), turnIn: plan.turn * (0.7 + random() * 0.6), doneAt: Infinity, reach: Math.max(220, distance(target, boat) + 60),
+        stamina: 1, tension: 1 - base, elapsed: 0, seconds: plan.seconds,
       };
-      signal("reel", "", { stage: "start", species: target.species, name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, pull: [...state.reel.pull], x: target.x, y: target.y });
+      reelNote(state.reel, "start", { name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, limit: plan.limit, window: plan.window, pull: [...state.reel.pull], x: target.x, y: target.y });
       return true;
     }
-    // The line parts: the animal is gone, and one that bites takes a piece of the hull with it.
-    function breakReel(message) {
-      const reel = state.reel;
-      if (!reel) return false;
-      const target = entities.get(reel.id), data = species[reel.species];
+    // It is gone: off the hook, or the line ran out. It runs and dives, and one that bites takes a piece of the hull.
+    function bolt(message, reason = "bolt") {
+      const now = state.reel;
+      if (!now) return false;
+      const target = entities.get(now.id), data = species[now.species];
       state.reel = null;
-      // It stays where the fight left it instead of swimming all the way home.
+      // It stays where the fight left it instead of swimming all the way home, and it does not come up again soon.
       if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
-      endLine(message, "break");
-      if (data.fierce && target) damage(Math.round((reel.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
+      endLine(message, reason);
+      if (target && target.visible) { scare(target, 6); target.restUntil = state.time + 8; }
+      if (data.fierce && target) damage(Math.round((now.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
       return false;
     }
-    // The arrow keys no longer answer a pull: the boat does. Kept so an old input layer can go on calling it.
+    // A cue is answered (or missed): the percentage moves, and the next cue is set.
+    function gradeReel(now, grade) {
+      now.chance = clamp(now.chance + REEL_POINTS[grade], 0, 1);
+      now.hits.push(grade);
+      now.beat++;
+      now.cue = null;
+      const [least, most] = grade === "miss" ? REEL_SOON : REEL_GAP;
+      now.nextCue = now.time + least + random() * (most - least);
+      if (now.beat >= now.beats) now.doneAt = now.time + REEL_PAUSE;
+      reelNote(now, "hit", { grade });
+      return grade;
+    }
+    // The click. With a cue up it answers it: "perfect", "good", or (outside the window) "miss". With none up it
+    // costs a little ("stray"). Returns the grade, or false when nothing is on the line.
     function reel() {
-      return false;
+      const now = state.reel;
+      if (!now || state.wrecked > 0) return false;
+      if (now.beat >= now.beats) return false;
+      const cue = now.cue;
+      if (!cue) {
+        now.chance = clamp(now.chance + REEL_POINTS.stray, 0, 1);
+        reelNote(now, "hit", { grade: "stray" });
+        return "stray";
+      }
+      const off = Math.abs(state.time - cue.at);
+      return gradeReel(now, off <= cue.window * REEL_PERFECT + 1e-9 ? "perfect" : off <= cue.window / 2 + 1e-9 ? "good" : "miss");
     }
     // It turns: somewhere on the far side of it from the boat, and at least sixty degrees off the way it was going.
     // The stronger it is, the sharper the turn can be.
     function turnReel(now, target) {
       const boat = state.boat;
       const was = Math.atan2(now.pull[1], now.pull[0]), away = Math.atan2(target.y - boat.y, target.x - boat.x);
-      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.gap * 0.12))) * (random() < 0.5 ? -1 : 1);
+      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.score * 0.12))) * (random() < 0.5 ? -1 : 1);
       let next = was + swing;
       // Never back through the boat: if the turn points within about 80 degrees of the hull, it goes the other way.
       if (Math.cos(next - away) < -0.15) next = was - swing;
       if (Math.cos(next - away) < -0.15) next = away + (Math.sin(was - away) > 0 ? -1.2 : 1.2);
       now.pull = [Math.cos(next), Math.sin(next)];
-      now.turnIn = nextTurn(now.gap);
-      signal("reel", "", { stage: "turn", pull: [...now.pull], x: target.x, y: target.y });
+      now.turnIn = now.turn * (0.7 + random() * 0.6);
+      reelNote(now, "turn", { pull: [...now.pull], x: target.x, y: target.y });
     }
     function maintainReel(dt) {
       const now = state.reel;
       if (!now) return;
       const target = entities.get(now.id), boat = state.boat;
       if (!state.line || !visible(target)) { state.reel = null; if (state.line) endLine("The shadow disappeared", "gone"); return; }
-      now.elapsed += dt;
+      now.time += dt;
+      now.elapsed = now.time;
       // The line has a length. At the end of it the animal is dragged with the boat; if even that cannot keep it in
       // reach, the line has run out.
       const dx = target.x - boat.x, dy = target.y - boat.y, range = Math.hypot(dx, dy) || 1;
       const haul = range > now.reach ? Math.min(range - now.reach, 520 * dt) : 0;
       if (haul) { target.x -= dx / range * haul; target.y -= dy / range * haul; }
-      if (range - haul > now.reach + 70) return void breakReel("You sailed beyond the line");
+      if (range - haul > now.reach + 70) return void bolt("You sailed beyond the line", "range");
       now.x = state.line.x = target.x;
       now.y = state.line.y = target.y;
       now.turnIn -= dt;
       if (now.turnIn <= 0) turnReel(now, target);
-      // The tug of war: how squarely the boat is sailing against the pull.
+      // How squarely the boat is sailing against the pull: 1 dead against it, 0 across it, with it or sitting still.
       const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
       const along = moving ? (boat.vx * now.pull[0] + boat.vy * now.pull[1]) / speed : 0;
-      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
-      // Hauling is sailing against it at better than six tenths of what the boat can make with a fish on. Only
-      // letting the boat run down eases it: half a second of that and the count of seconds hauled is gone.
-      if (speed <= fightSpeed * 0.6) now.hauled = Math.max(0, now.hauled - dt * 8);
-      else if (grip > 0) now.hauled += dt;
-      if (grip > 0) {
-        now.stamina -= dt * grip * (now.power + perks().reel) / now.seconds;
-        // A fresh haul takes the load off the line; one kept up too long puts it back on.
-        now.tension += dt * (now.hauled < FIGHT_HOLD ? -0.12 : now.strain);
-      } else {
-        now.stamina = Math.min(1, now.stamina + dt * now.regen);
-        // Still, or going its way: the line loads. Across the pull it neither loads nor eases.
-        if (!moving || along > 0.3) now.tension += dt * now.rise * (along > 0.3 ? 1.5 : 1);
+      now.against += ((moving ? clamp(-along, 0, 1) : 0) - now.against) * (1 - Math.exp(-dt * 5));
+      // Against it the percentage climbs (faster with a better rod: `perks().reel`); let it run and it falls.
+      if (now.beat < now.beats) now.chance += dt * (now.against >= 0.5 ? REEL_POINTS.against * (now.against - 0.5) / 0.5 * (1 + perks().reel) : now.against < 0.25 ? REEL_POINTS.idle : 0);
+      now.chance = clamp(now.chance, 0, 1);
+      // The cue: shown `lead` seconds before it peaks; unanswered when its window has gone by, it is a miss.
+      if (!now.cue && now.beat < now.beats && now.time >= now.nextCue - now.lead) {
+        now.cue = { at: state.time + Math.max(0, now.nextCue - now.time), window: now.window, open: 0, lead: now.lead };
+        reelNote(now, "cue", { at: now.cue.at, window: now.window, lead: now.lead, in: now.cue.at - state.time });
       }
-      now.tension = clamp(now.tension, 0, 1);
-      if (now.stamina <= 0) {
-        now.stamina = 0;
-        state.reel = null;
-        land(target, now.quality);
-      } else if (now.tension >= 1) breakReel(now.under > 0 ? "It broke the line. This one needs a higher level." : now.gap > 0 ? "The line snapped. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "The line snapped");
+      if (now.cue) {
+        now.cue.open = clamp(1 - (now.cue.at - state.time) / now.cue.lead, 0, 1);
+        if (state.time > now.cue.at + now.cue.window / 2) gradeReel(now, "miss");
+      }
+      now.stamina = 1 - now.beat / now.beats;
+      now.tension = 1 - now.chance;
+      if ((now.beat >= now.beats && now.time >= now.doneAt) || now.time >= now.limit) {
+        // One roll.
+        const odds = clamp(now.chance, REEL_LEAST, REEL_MOST), landed = random() < odds;
+        reelNote(now, "end", { landed, odds, hits: [...now.hits], seconds: Math.round(now.time * 10) / 10 });
+        if (landed) { state.reel = null; land(target, now.quality); }
+        else bolt(now.under > 0 ? "It tore free. This one needs a higher level." : now.gap > 0 ? "It tore free. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "It tore free and ran");
+      }
     }
 
     function endLine(message, reason) {
@@ -11686,7 +11730,7 @@ three/build/three.module.js:
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
-    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
+    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, reelRules: { points: { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, least: 0.05, most: 0.97, perfect: 0.15, gap: [2.5, 6], soon: [1.6, 3.5], first: [2.5, 4], pause: 0.6 }, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
@@ -11881,7 +11925,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Small lights on what lives under water: sparse points that show as the daylight goes, down deep or at night.
     vec2 hbC = floor(hbUv / 2.6), hbQ = fract(hbUv / 2.6) - .5 - (vec2(hbH(hbC + 9.), hbH(hbC + 13.)) - .5) * .56;
     float hbLit = step(.915, hbH(hbC + 5.)) * smoothstep(.17, .05, length(hbQ)) * smoothstep(3., 7., 2.6 / hbPx);
-    float hbDim = 1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)));
+    float hbDim = (1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)))) * smoothstep(-5., -22., vWp.y);   // only what is well under water
     outgoingLight += mix(vec3(.30, 1., .82), vec3(1., .78, .34), step(.7, hbH(hbC + 21.))) * hbLit * hbDim * (.75 + .25 * sin(hbH(hbC + 3.) * 40.)) * ${f(1.5 * glow)};
   }` : ''}
   #endif
@@ -11989,7 +12033,7 @@ vec3 hbDabs(vec2 p, float seed) {
     shark: { stride: .72, idle: .32, still: .45, top: 5, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
     whale: { stride: .8, idle: .22, still: .35, top: 3, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
     ray: { stride: 1.15, idle: .28, still: .4, top: 4, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
-    cephalopod: { stride: .8, idle: 1.1, still: 1, top: 3, amp: 1, lag: 1, coast: 0, sized: .5, surge: .8, squeeze: 1, cone: 1, fin: 1, finRate: 1, wrap: 1 },
+    cephalopod: { stride: .8, idle: 1.1, still: 1, top: 3, amp: 1, lag: 1, coast: 0, sized: .5, surge: .8, squeeze: 1, cone: 1, fin: 1, finRate: 1, wrap: 1, arms: 1 },
     jelly: { stride: .42, idle: .75, still: .7, top: 2.4, amp: 1, lag: 1, coast: 0, sized: .5, surge: .9 },
     croc: { stride: .55, idle: .2, still: .15, top: 4, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
     frog: { stride: 1.3, idle: .3, still: 1, top: 3.5, amp: 1, lag: 1, coast: 0, sized: .2, surge: .8 },
@@ -12001,7 +12045,7 @@ vec3 hbDabs(vec2 p, float seed) {
   // What each slider is, for the studio: [key, label, low, high].
   const GAITSPEC = [['stride', 'Stride (body lengths per stroke)', .1, 2.5], ['idle', 'Idle strokes a second', 0, 3], ['still', 'Reach left when still', 0, 1], ['top', 'Most strokes a second', 1, 12],
     ['amp', 'Reach of the stroke', .2, 2], ['lag', 'Phase lag along the body', .4, 2], ['coast', 'Glide share (burst and coast)', 0, .7], ['sized', 'Rate falls with size', 0, .8], ['surge', 'Speed pulse depth', 0, 1],
-    ['squeeze', 'Mantle squeeze', 0, 2], ['cone', 'Arm spread', 0, 3], ['fin', 'Fin wave height', 0, 2], ['finRate', 'Fin wave rate', 0, 3], ['wrap', 'Fins wrap at speed', 0, 1]];
+    ['squeeze', 'Mantle squeeze', 0, 2], ['cone', 'Arm spread', 0, 3], ['fin', 'Fin wave height', 0, 2], ['finRate', 'Fin wave rate', 0, 3], ['wrap', 'Fins wrap at speed', 0, 1], ['arms', 'Arm liveliness', 0, 2]];
   // Offset of a body that goes in pulses, as a share of the ground one pulse covers: speed jumps over the first `r` of the
   // cycle (the power stroke) and dies away over the rest. Zero mean, so the animal stays where the rules put it.
   const surgeTab = {};
@@ -12150,6 +12194,56 @@ vec3 hbDabs(vec2 p, float seed) {
       parts: [['Arms or spines', 'base', 'ripple in turn'], ['Foot', '-', 'a wave runs along the sole']], law: 'Step wave rate = speed / stride.', envelope: 'Tips move most.', duty: 'Always in contact.',
       idle: 'Still.', cruise: 'Slow glide.', flee: 'None to speak of.', turn: 'Any arm can lead.', sources: [] },
   };
+  // What moves, part by part: [key, name, where it hinges, what drives it]. The key names the same part in the `parts`
+  // map every body carries (vertex part ids or joint nodes), so MotionStudio.html can light a part up or hold it still.
+  // sliders: the gait numbers that matter most for the kind.
+  const PARTS = {
+    serpent: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['spine', 'Spine', 'a joint at every segment, neck to tail', 'stroke phase; each joint lags the one before (the wave), reach grows to the tail'],
+      ['head', 'Head', 'neck', 'stroke phase, against the wave (recoil)'], ['jaw', 'Jaw', 'hinge behind the eye', 'idle: slow gape on its own clock'],
+      ['fins', 'Fins and frills', 'along their roots on the body', 'stroke phase at 1.3 times, later toward the tail'], ['whiskers', 'Whiskers', 'snout', 'idle drift on their own clock'],
+      ['tail', 'Tail fin', 'last joint', 'stroke phase, follow-through: arrives last']] },
+    fish: { sliders: ['stride', 'amp', 'coast'], parts: [
+      ['trunk', 'Trunk', 'spine joints from the gills back', 'stroke phase; lag grows toward the tail'], ['tail', 'Tail fin', 'tail stalk', 'stroke phase, follow-through: widest and last'],
+      ['fins', 'Side fins', 'shoulder', 'idle: scull in turn on their own clock; folded back at speed'], ['jaw', 'Jaw', 'hinge', 'breathing clock']] },
+    shark: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Body and back fins', 'spine, bending from the gills back', 'stroke phase; lag grows to the tail'], ['tail', 'Tail fin', 'tail stalk', 'stroke phase, follow-through'],
+      ['pectorals', 'Side fins', 'shoulder', 'trim: tilt slowly with half the stroke, drop into a turn, flatten at speed'], ['jaw', 'Lower jaw', 'hinge under the eye', 'idle snap on its own clock; gapes when hooked'], ['lure', 'Lure', 'stalk root', 'idle sway']] },
+    whale: { sliders: ['stride', 'amp', 'idle'], parts: [
+      ['body', 'Tail stock', 'spine behind the back fin', 'stroke phase, up and down'], ['flukes', 'Flukes', 'fluke joint', 'stroke phase, follow-through: pitch late'],
+      ['flippers', 'Side flippers', 'shoulder', 'scull at half the stroke; steer in a turn'], ['jaw', 'Jaw', 'hinge', 'idle: opens now and then'], ['spout', 'Breath', 'blowhole', 'only at the surface, every few seconds']] },
+    ray: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['wings', 'Wings', 'wing root along the body, bending out the span', 'stroke phase; lag front to back along the edge and root to tip'],
+      ['tail', 'Tail', 'tail base', 'follow-through: sways at .6 of the stroke, later toward the tip; swings out in a turn'], ['ribbons', 'Tip ribbons', 'wing tips', 'follow-through: trail the wing tips']] },
+    cephalopod: { sliders: ['stride', 'arms', 'surge'], parts: [
+      ['mantle', 'Mantle and head', 'whole wall, most at mid length', 'the pulse: shuts in a quarter of the cycle, fills in three'],
+      ['fins', 'Fins', 'along the mantle sides', 'own wave from the leading tip back, about twice the pulse rate; wrapped round the mantle at speed'],
+      ['arms', 'Eight arms', 'ring round the mouth, bending all the way down', 'snap together on each shut, spread while filling; a slow wave base to tip, each arm in its own time; tips follow late; curl and reach when idle; rudder in a turn; an octopus walks on them when slow'],
+      ['tentacles', 'Two tentacles', 'same ring', 'follow-through: trail longest and whip, feeling each shut last']] },
+    jelly: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['bell', 'Bell', 'the rim bends about the shoulder', 'the pulse: shuts in a third of the cycle, opens slowly'],
+      ['arms', 'Mouth arms', 'under the bell', 'follow-through: each link .9 of a radian later; pulled in on the shut'], ['threads', 'Threads', 'rim', 'follow-through: each link 1.2 radians later']] },
+    croc: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Tail and trunk', 'spine, bending from the hips back', 'stroke phase; lag grows down the tail'], ['frontLegs', 'Front legs', 'shoulder, elbow', 'paddle in diagonal pairs at half the stroke when slow; folded back at speed'],
+      ['hindLegs', 'Hind legs', 'hip, knee', 'as the front legs, half a cycle apart'], ['jaw', 'Jaw', 'hinge behind the eye', 'idle snap; gapes when hooked'], ['tongue', 'Tongue', 'mouth', 'idle flick']] },
+    frog: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['hindLegs', 'Hind legs and feet', 'hip, knee, ankle', 'the kick: straight in a sixth of the cycle, held for the glide, folded slowly; the foot opens late'],
+      ['frontLegs', 'Front legs', 'shoulder', 'pressed back in the kick, reach as it slows'], ['throat', 'Throat', '-', 'idle: pumps on its own clock']] },
+    newt: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Trunk and tail', 'spine joints', 'stroke phase; lag grows to the tail'], ['frontLegs', 'Front legs', 'shoulder, elbow', 'walk in diagonal pairs at half the stroke when slow; folded back at speed'],
+      ['hindLegs', 'Hind legs', 'hip, knee', 'as the front legs, half a cycle apart'], ['gills', 'Feather gills', 'behind the head', 'idle sway; streamed back at speed'], ['throat', 'Throat', '-', 'idle: pumps']] },
+    shrimp: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['swimmerets', 'Swimmerets', 'under each tail segment', 'stroke phase; each pair about a fifth of a cycle after the one behind'], ['legs', 'Walking legs', 'hip, under the head shield', 'step at half the stroke, neighbours out of step'],
+      ['feelers', 'Feelers', 'base, bending all the way', 'idle sweep; streamed back at speed; follow the turn'], ['claws', 'Claws', 'shoulder', 'idle: open and close on their own clock'], ['body', 'Abdomen and fan', 'every segment', 'tail flick now and then; often when hooked']] },
+    turtle: { sliders: ['stride', 'amp', 'idle'], parts: [
+      ['frontFlippers', 'Front flippers', 'shoulder (sweep, lift, twist)', 'stroke phase: quick downstroke, slower feathered upstroke; tips lag the roots'],
+      ['hindFlippers', 'Hind flippers', 'hip', 'half the stroke, small: rudders; swing into a turn'], ['head', 'Neck and head', 'neck', 'idle reach on its own clock; looks into the turn; nods with the stroke'], ['shell', 'Shell', '-', 'pitches a little with each stroke']] },
+    nautilus: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['shell', 'Shell', 'rocks about its middle', 'the pulse: pitches back on each one and settles'], ['tentacles', 'Tentacles', 'base, bending', 'idle sway; trail with speed; follow the turn']] },
+  };
+  PARTS.crab = { sliders: [], parts: [['legs', 'Eight walking legs', 'shell edge: hip, knee, tip', 'step cycle from ground covered; two sets of four, half a cycle apart'], ['claws', 'Claws', 'shoulder, elbow, finger', 'idle: open, shift and pinch on their own clock'], ['eyes', 'Eye stalks', 'base', 'idle: flick and fold'], ['shell', 'Shell', '-', 'small bob per step']] };
+  PARTS.star = { sliders: ['stride', 'idle'], parts: [['arms', 'Arms, spines or foot', 'base', 'step wave from ground covered'], ['body', 'Body', '-', 'glides']] };
+  for (const k in PARTS) Object.assign(MOTION[k], PARTS[k]);
 
   // ---- the crab's genes ----
   const CRAB = {
@@ -12763,7 +12857,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7;
     const MV = strider('serpent', g.seed);
     return {
-      motion: MV, group, shell: first, materials: k.materials, genes: g,
+      motion: MV, parts: { spine: { nodes: joints }, head: { nodes: [head] }, jaw: { nodes: [jaw] }, fins: { nodes: fins.map(f => f.fp) }, whiskers: { nodes: whiskers.map(w => w.w) }, tail: { nodes: tail ? [tail] : [] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: first, materials: k.materials, genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         // Eel swimming (anguilliform): the whole body carries the wave, more than one wavelength of it, and the swing
@@ -12977,7 +13071,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7;
     const MV = strider('fish', g.seed);
     return {
-      motion: MV, group, shell, materials: [material], genes: g,
+      motion: MV, parts: { trunk: { nodes: joints }, tail: { nodes: [tail] }, fins: { nodes: oars.map(o => o.o) }, jaw: { nodes: [jaw] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell, materials: [material], genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         // Body and tail fin swimming of the usual kind (carangiform): the head and shoulders are held nearly still, the bend
@@ -13104,7 +13198,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 5;
     const MV = strider('jelly', g.seed);
     return {
-      motion: MV, group, shell, materials: k.materials, genes: g,
+      motion: MV, parts: { bell: { nodes: [bell] }, arms: { nodes: chains.filter(c => c.lag < 1).flatMap(c => c.links) }, threads: { nodes: chains.filter(c => c.lag >= 1).flatMap(c => c.links) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell, materials: k.materials, genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         phase += MV.step(dt, inp);
@@ -13433,7 +13527,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, bank = 0;
     const MV = strider('ray', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { wings: { ids: [1] }, tail: { ids: [2] }, ribbons: { ids: [3] }, body: { ids: [0] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
         const rush = hooked ? 1.7 : 1;
@@ -13653,7 +13747,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0;
     const MV = strider('shark', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, pectorals: { ids: [2] }, tail: { ids: [4] }, lure: { ids: [5] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
         phase += MV.step(dt, inp, hooked ? 1.6 : 1); const lag = 5.6 * GAIT.shark.lag;
@@ -13664,11 +13758,11 @@ vec3 hbDabs(vec2 p, float seed) {
         // The jaw hangs a little open, snaps now and then, and gapes when hooked.
         const snap = Math.max(0, Math.sin(time * .9 + g.seed)) ** 10, want = hooked ? .55 : .05 + g.jaw * .09 + snap * .3 * Math.min(1, g.jaw);
         gape += (want - gape) * (1 - Math.exp(-dt * 9));
-        const cg = Math.cos(-gape), sg = Math.sin(-gape), tail = Math.tan(clamp(amp * 5.5 * Math.sin(phase - lag - .9), -.6, .6)), pec = Math.sin(.1 * Math.sin(phase * .5) - .06 * walk), wag = .25 * Math.sin(time * 2.1 + g.seed);
+        const cg = Math.cos(-gape), sg = Math.sin(-gape), tail = Math.tan(clamp(amp * 5.5 * Math.sin(phase - lag - .9), -.6, .6)), pec = Math.sin(.17 * Math.sin(phase * .5) - .06 * walk), wag = .25 * Math.sin(time * 2.1 + g.seed);
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px = rest[i], py = rest[i + 1], pz = rest[i + 2]; const kind = part[v];
           if (kind === 1) { const dx = px - jx, dy = py - jy; px = jx + dx * cg - dy * sg; py = jy + dx * sg + dy * cg; }
-          else if (kind === 2) py += (Math.abs(pz) - pecZ) * pec;
+          else if (kind === 2) py += (Math.abs(pz) - pecZ) * (pec - (pz > 0 ? 1 : -1) * curl * 1.6);
           else if (kind === 4) pz += (xP - px) * tail;
           else if (kind === 5) pz += (px - lx) * wag;
           const tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, Z = tab.Z[i0] + (tab.Z[i0 + 1] - tab.Z[i0]) * f, S = tab.S[i0] + (tab.S[i0 + 1] - tab.S[i0]) * f;
@@ -13863,7 +13957,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0, breath = 2, wait = 1.5 + (g.seed % 5);
     const MV = strider('whale', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, flippers: { ids: [2] }, flukes: { ids: [4] }, spout: { ids: [6] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       // up: how far it has come up (0..1); depth: how far its middle is under the surface, in its own units.
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, up = 1, depth = 0 } = inp;
@@ -13876,7 +13970,7 @@ vec3 hbDabs(vec2 p, float seed) {
         // A breath every so often, only when the back is at the surface.
         if (!bp) breath = 1; else if (breath >= 1) { wait -= dt; if (wait <= 0 && up > .8 && depth - bp[1] < .075) { breath = 0; wait = 5 + ((g.seed * 7 + Math.floor(time)) % 5); } } else breath = Math.min(1, breath + dt / 1.7);
         const bh = sstep(0, .22, breath), bw = 1 - sstep(.55, 1, breath), cg = Math.cos(-gape), sn = Math.sin(-gape);
-        const tail = Math.tan(clamp(amp * 5 * Math.sin(phase - k - 1), -.6, .6)), scull = Math.sin(.16 * Math.sin(phase * .5) + (g.form === 'humpback' ? .12 * Math.sin(phase * .25) : 0));
+        const tail = Math.tan(clamp(amp * 5 * Math.sin(phase - k - 1), -.6, .6)), scull = Math.sin(.27 * Math.sin(phase * .5) + (g.form === 'humpback' ? .12 * Math.sin(phase * .25) : 0));
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px = rest[i], py = rest[i + 1], pz = rest[i + 2]; const kind = part[v];
           if (kind === 6) { if (breath >= 1) { px = bp[0]; py = bp[1] - .03; pz = bp[2]; } else { px = bp[0] + (px - bp[0]) * bw; pz = bp[2] + (pz - bp[2]) * bw; py = bp[1] + (py - bp[1]) * bh * Math.sqrt(bw) + breath * .03; } }
@@ -14142,7 +14236,7 @@ vec3 hbDabs(vec2 p, float seed) {
       B.blade([p(.3, 0, 0, 0), p(.62, .16, .45, .5), p(.5, .3, .95, .9), p(0, .36, 1.2, 1), p(-.5, .3, .95, .9), p(-.62, .16, .45, .5), p(-.3, 0, 0, 0)], p(0, .2, .6, .5), vunit([0, 1, -.3 * sg]), .01, finUV(.5, .3), finUV(.5, .9), .28);
     } });
     // Arms: four a side round the mouth, each built straight back; then the two long feeding tentacles with their clubs.
-    const limbs = [], rc = HW * .5, K = octo ? 7 : 4, r0 = HW * (octo ? .62 : .5) * Math.pow(g.armThick, .8), order = [];
+    const limbs = [], rc = HW * .5, K = octo ? 7 : 6, r0 = HW * (octo ? .62 : .5) * Math.pow(g.armThick, .8), order = [];
     const spec = [[.3, .55, .16, .5, 1, .12], [.78, .22, .5, .2, .94, .04], [.85, -.2, .9, -.1, 1, -.04], [.45, -.5, 1.3, -.35, .86, -.1]];
     for (const sg of [1, -1]) spec.forEach(([rz, ry, fan, beta, ln, lift], j) => {
       const id = 10 + limbs.length, root = [xE + HL * .1, rc * ry * (octo ? .6 : 1), rc * rz * sg], len = AL * ln * (.92 + rs() * .16);
@@ -14171,12 +14265,12 @@ vec3 hbDabs(vec2 p, float seed) {
     const soft = B.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(); group.add(soft.mesh);
     for (let v = 0; v < n; v++) if (part[v] === 9) part[v] = 10 + (wa[v] - 100);
     const rig = rigOf(soft, limbs), who = rig.who;
-    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0, finPh = g.seed % 5, jetNow = 0, fastNow = 0;
+    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0, finPh = g.seed % 5, jetNow = 0, fastNow = 0, crawl = 0, crawlPh = 0, face = 0, bendLag = 0, cLate = 0;
     // Where each fin vertex is rooted on the mantle, so the fin can be wrapped round it at speed.
     const finRoot = new Float32Array(n); if (!ears) { const arrow = g.fin === 'arrow', t0 = arrow ? 0 : .05, t1 = arrow ? clamp(g.finLen, .25, 1) * .94 : .95; for (let v = 0; v < n; v++) if (part[v] === 2) finRoot[v] = W * prof(lerp(t0, t1, wa[v])) * .9; }
     const MV = strider('cephalopod', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { mantle: { ids: [1] }, fins: { ids: [2] }, arms: { ids: limbs.filter(l => !l.tent).map(l => l.part) }, tentacles: { ids: limbs.filter(l => l.tent).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const G = GAIT.cephalopod, rush = hooked ? 2 : 1, reach = cuttle ? .45 : octo ? .8 : 1;
@@ -14187,27 +14281,49 @@ vec3 hbDabs(vec2 p, float seed) {
         const cyc = MV.step(dt, inp, rush, cuttle ? .3 / Math.max(.05, G.stride) : reach) / TAU;
         if (cuttle) { finPh += cyc * TAU; beat = (beat + dt * G.idle * MV.k * .6 * rush) % 1; } else beat = (beat + cyc) % 1;
         const U = MV.U, f = Math.max(.08, MV.freq / rush);
+        // An octopus going slowly in deep water does not swim at all: it turns round and walks on its arms.
+        const crawlWant = octo && !hooked ? sstep(.02, .08, U) * (1 - sstep(.3, .5, U)) * sstep(.6, 1.6, inp.depth ?? 2) * (1 - buried) : 0;
+        crawl += (crawlWant - crawl) * (1 - Math.exp(-dt * 2.5)); crawlPh += TAU * U / .5 * dt;
+        face += ((crawl > .5 ? 1 : 0) - face) * (1 - Math.exp(-dt * 3.5)); group.rotation.y = face * Math.PI;
         // How hard the jet works: the ground gained per pulse against the most a pulse can give. A cuttlefish, and any
         // squid going slowly, is carried by its fins; the jet then only breathes.
-        const jetWant = hooked ? 1 : cuttle ? .2 : clamp(U / f / Math.max(.05, G.stride * reach), 0, 1), fastWant = hooked ? 1 : sstep(.3, 1.1, U);
+        const jetWant = (hooked ? 1 : cuttle ? .2 : clamp(U / f / Math.max(.05, G.stride * reach), 0, 1)) * (1 - crawl), fastWant = hooked ? 1 : sstep(.3, 1.1, U);
         jetNow += (jetWant - jetNow) * (1 - Math.exp(-dt * 4)); fastNow += (fastWant - fastNow) * (1 - Math.exp(-dt * 3));
-        const jet = jetNow, fast = fastNow, still = 1 - sstep(.02, .3, U);
+        const jet = jetNow, fast = fastNow, still = 1 - sstep(.02, .3, U), flee = hooked ? 0 : sstep(.9, 1.6, U);
         // The stroke: the mantle shuts fast (a quarter of the cycle) and fills slowly.
         const c = beat < .24 ? Math.sin(beat / .24 * Math.PI / 2) : Math.pow(Math.cos((beat - .24) / .76 * Math.PI / 2), 1.6), squeeze = (.035 + .17 * jet) * G.squeeze * (hooked ? 1.3 : 1) * c;
-        bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4));
+        bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4)); bendLag += (bend - bendLag) * (1 - Math.exp(-dt * 1.5));
+        // cLate: the shut as the arm tips feel it, a moment after the mantle.
+        cLate += (c - cLate) * (1 - Math.exp(-dt * 4.5 * Math.max(.7, f)));
         // Fins: a wave from the leading tip back, all the time. A squid's fins beat at about twice its pulse rate and fold away at speed.
         const finHz = clamp(cuttle ? 0 : ears ? Math.max(.5 * MV.k, U / .5) : 1.6 * MV.k + U * .7, 0, 5) * G.finRate;
-        finPh += dt * TAU * finHz * rush; phase += dt * (1 + Math.min(1.2, U) * 2.2) * rush;
+        finPh += dt * TAU * finHz * rush; phase += dt * (1.1 + Math.min(1.5, U) * 2.6) * Math.sqrt(MV.k) * rush;
         const wrap = cuttle || ears ? 0 : fast * G.wrap;
-        // Arms: pressed together into a cone behind the head. They tighten on every shut and at speed, bend as a rudder in
-        // a turn, and only an octopus that is not going anywhere lets them spread and curl.
-        const open = (lerp(.1, octo ? 1 : .3, still) * (1 - c * (.2 + .5 * jet)) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
+        // Arms. What moves them, in this order:
+        //  1 the jet: on every shut they snap together and stream; while the mantle fills they let go and spread a little;
+        //  2 a slow wave from base to tip along each arm, every arm in its own time, biggest while the mantle fills;
+        //  3 follow-through: the tips feel the shut and the turn later than the bases, the two long tentacles last of all;
+        //  4 idle drift: hanging still, tips curl and uncurl and now and then one arm reaches out;
+        //  5 the turn: all of them sweep to one side as a rudder;   6 flight: clamped to a spike, only the tips flutter.
+        const live = G.arms ?? 1, loose = (1 - flee) * live, relax = 1 - c, spread = octo ? lerp(.22, 1.25, still) : lerp(.2, .46, still);
+        const open = (spread * (.4 + .8 * relax) * (1 - .65 * flee) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
         for (const l of limbs) {
-          const wav = (l.tent ? .05 : octo ? .08 + .18 * still : .06) * (hooked ? 3 : 1) * (.5 + still * .5), cu = l.twist * g.curl * (l.tent ? .3 : octo ? .25 + 2.55 * still : .16 + .34 * still);
-          for (let k = 0; k <= l.K; k++) {
-            const t = k / l.K;
-            l.yaw[k] = l.fan * open * (1 - fast * .6 * t) + l.side * bend * t * 1.6 + wav * t * Math.sin(phase * (hooked ? 2.2 : 1) - t * 4.2 + l.ph) + cu * t * t;
-            l.pitch[k] = l.up * (l.lift * open * 2.4 + wav * .7 * t * Math.sin(phase * .7 - t * 3 + l.ph * 1.7) - buried * .2 * t);
+          const tent = l.tent, own = l.ph, K = l.K, late = 1 - cLate;
+          const wavA = (tent ? .08 + .26 * late : octo ? .14 + .22 * still + .1 * relax : .1 + .22 * relax + .14 * still) * loose * (hooked ? 2.5 : 1) + .035 * flee;
+          const curlA = l.twist * g.curl * (tent ? .3 : octo ? .3 + 2.6 * still : .22) + loose * still * (octo ? .7 : .6) * Math.sin(time * .43 + own * 2.1);
+          const reachOut = loose * still * Math.pow(Math.max(0, Math.sin(time * .27 + own * 3.3)), 6) * (octo ? .7 : .4);
+          const lagK = tent ? 6.4 : 4.6, pw = tent ? 1.7 : 1.1, rate = tent ? .8 : 1, step = Math.sin(crawlPh + (l.part % 2 ? Math.PI : 0) + (l.side > 0 ? 0 : 1.2));
+          for (let k = 0; k <= K; k++) {
+            const t = k / K, sw = lerp(bend, bendLag, t), grip = t < .5 ? c : lerp(c, cLate, (t - .5) * 2);
+            let yaw = l.fan * open * (1 - .55 * grip * (1 - still * .6)) * (1 - flee * .6 * t) + reachOut * (1 - t * .5) + l.side * sw * t * 2.2
+              + wavA * Math.pow(t, pw) * Math.sin(phase * rate * (hooked ? 2.2 : flee > .5 ? 3 : 1) - t * lagK + own) + curlA * t * t;
+            let pitch = l.up * (l.lift * open * 2.4 - buried * .2 * t) + wavA * .8 * Math.pow(t, 1.2) * Math.sin(phase * .73 * rate - t * 3.4 + own * 1.7);
+            if (crawl > .01 && !tent) {
+              // Walking: the arm is thrown forward nearly straight, takes hold, and curls as it hauls the body up to it.
+              const haul = Math.max(0, -step), wyaw = l.fan * 1.45 + .2 - .34 * step * (1 - t * .4) + haul * 1.5 * t * t * Math.sign(l.twist || 1) + .12 * t * Math.sin(phase + own);
+              yaw = lerp(yaw, wyaw, crawl); pitch = lerp(pitch, l.up * (l.lift * 1.2 - .1 * Math.max(0, step) * (1 - t)), crawl);
+            }
+            l.yaw[k] = yaw; l.pitch[k] = pitch;
           }
           rig.pose(l);
         }
@@ -14223,7 +14339,7 @@ vec3 hbDabs(vec2 p, float seed) {
             const w = wb[v];
             py += fa * w * Math.sin(finPh - wa[v] * fk + (ears ? 0 : pz > 0 ? 0 : 1.1));
             // Wrapped: the fin is rolled down round the side of the mantle, the edge furthest.
-            if (wrap > .01 && w > 0) { const sg = pz < 0 ? -1 : 1, r0 = finRoot[v], ext = Math.abs(pz) - r0, an = wrap * (1.1 + .8 * w); const e2 = ext * (1 - .5 * wrap); pz = sg * (r0 * (1 - squeeze * .6) + e2 * Math.cos(an)); py -= e2 * Math.sin(an); }
+            if (wrap > .01 && w > 0) { const sg = pz < 0 ? -1 : 1, r0 = finRoot[v], ext = Math.abs(pz) - r0, an = wrap * (1.1 + .8 * w), e2 = ext * (1 - .5 * wrap); pz = sg * (r0 * (1 - squeeze * .6) + e2 * Math.cos(an)); py -= e2 * Math.sin(an); }
           }
           P[i] = px; P[i + 1] = py * flat; P[i + 2] = pz;
         }
@@ -14407,7 +14523,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0, roll = 0, tuck = 0;
     const MV = strider('croc', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, tongue: { ids: [6] }, frontLegs: { ids: limbs.filter(l => !l.hind).map(l => l.part) }, hindLegs: { ids: limbs.filter(l => l.hind).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 1.7 : 1);
@@ -14420,9 +14536,9 @@ vec3 hbDabs(vec2 p, float seed) {
         gape += (want - gape) * (1 - Math.exp(-dt * 10));
         // Hooked, it rolls; let go, it comes level again the short way round.
         if (hooked) roll += dt * 7 * (.55 + .45 * Math.sin(time * 2.1)); else { roll = ((roll + Math.PI) % TAU + TAU) % TAU - Math.PI; roll *= Math.exp(-dt * 5); }
-        tuck += (sstep(.08, .45, walk) - tuck) * (1 - Math.exp(-dt * 5));
+        tuck += (sstep(.25, .6, walk) - tuck) * (1 - Math.exp(-dt * 5));
         for (const l of limbs) {
-          const s = Math.sin(phase * .5 + l.ph), pad = (1 - tuck) * (.1 + walk * 1.6) + (hooked ? .5 : 0), fl = hooked ? Math.sin(time * 13 + l.ph) * .4 : 0, low = (1 - tuck) * (1 - buried * .6);
+          const s = Math.sin(phase * .5 + l.ph), pad = (1 - tuck) * (.4 + walk * 1.6) + (hooked ? .5 : 0), fl = hooked ? Math.sin(time * 13 + l.ph) * .4 : 0, low = (1 - tuck) * (1 - buried * .6);
           l.yaw[0] = lerp(l.hind ? .5 : .2, 1.32, tuck) + pad * s * .5 + fl; l.yaw[1] = l.yaw[2] = lerp(l.hind ? 1.05 : .75, 1.5, tuck) + pad * .5 * Math.sin(phase * .5 + l.ph - .9) + fl;
           l.pitch[0] = l.up * (-.04 * low - .03); l.pitch[1] = l.pitch[2] = l.up * (-.22 * low - .05);
           rig.pose(l);
@@ -14624,14 +14740,14 @@ vec3 hbDabs(vec2 p, float seed) {
     let beat = (g.seed % 10) / 10, phase = g.seed % 7, curl = 0, tuck = 0, live = 0;
     const MV = strider(kick ? 'frog' : 'newt', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, hindLegs: { ids: limbs.filter(l => l.kicker || l.hind).map(l => l.part) }, frontLegs: { ids: limbs.filter(l => !l.kicker && !l.hind).map(l => l.part) }, gills: { ids: [3] }, throat: { ids: [4] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const rush = hooked ? 2.2 : 1;
         const adv = MV.step(dt, inp, rush); phase += kick ? adv * .6 : adv;
         curl += (clamp(turn * .12, -.3, .3) - curl) * (1 - Math.exp(-dt * 4));
         live += ((hooked ? 1 : sstep(.03, .2, walk)) - live) * (1 - Math.exp(-dt * 6));
-        tuck += (sstep(.1, .5, walk) - tuck) * (1 - Math.exp(-dt * 5));
+        tuck += (sstep(.25, .6, walk) - tuck) * (1 - Math.exp(-dt * 5));
         if (kick) beat = (beat + adv / TAU) % 1;
         // The kick: snap straight, glide, fold slowly.
         const cyc = beat < .15 ? 1 - ease(beat / .15) : beat < .55 ? 0 : ease((beat - .55) / .45), late = beat < .2 ? 1 - ease(beat / .2) : beat < .6 ? 0 : ease((beat - .6) / .4);
@@ -14646,7 +14762,7 @@ vec3 hbDabs(vec2 p, float seed) {
             const out = lerp(.5, live ? Math.min(1, fold * 1.3) : .5, live);
             l.yaw[0] = lerp(1.3, .2, out); l.yaw[1] = l.yaw[2] = lerp(1.5, .9, out); l.pitch[0] = l.up * -.1; l.pitch[1] = l.pitch[2] = l.up * -.3 * out;
           } else {
-            const s = Math.sin(phase * .5 + l.ph), pad = (1 - tuck) * (.1 + walk * 1.6) + (hooked ? .5 : 0), fl = hooked ? Math.sin(time * 13 + l.ph) * .4 : 0, low = (1 - tuck) * (1 - buried * .6);
+            const s = Math.sin(phase * .5 + l.ph), pad = (1 - tuck) * (.4 + walk * 1.6) + (hooked ? .5 : 0), fl = hooked ? Math.sin(time * 13 + l.ph) * .4 : 0, low = (1 - tuck) * (1 - buried * .6);
             l.yaw[0] = lerp(l.hind ? .45 : .15, 1.3, tuck) + pad * s * .5 + fl; l.yaw[1] = l.yaw[2] = lerp(l.hind ? 1 : .7, 1.5, tuck) + pad * .5 * Math.sin(phase * .5 + l.ph - .9) + fl;
             l.pitch[0] = l.up * (-.1 * low - .04); l.pitch[1] = l.pitch[2] = l.up * (-.4 * low - .04);
           }
@@ -14804,7 +14920,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Head paddles (a mantis shrimp's antennal scales), spines, walking legs.
     if (g.flaps > .1) for (const sg of [1, -1]) { const l = .085 * g.flaps, o = [xF - .02, H * .15, W * .7 * sg], d = [.75, 0, .66 * sg], s = [d[2], 0, -d[0]], p = (a, b) => [o[0] + d[0] * l * a + s[0] * l * .34 * b, o[1], o[2] + d[2] * l * a + s[2] * l * .34 * b]; B.blade([p(0, .4), p(.5, 1), p(.95, .6), p(.95, -.6), p(.5, -1), p(0, -.4)], p(.5, 0), [0, 1, 0], .005, fanTone, fanTip, .3); }
     if (g.spines > .15) for (let k = 0, m = Math.round(4 + g.spines * 6); k < m; k++) { const t = tC * (.12 + .8 * rs()), zf = (rs() - .5) * 1.5, y = H * Math.sqrt(Math.max(0, 1 - zf * zf)) * .95, hh = .02 * g.spines; B.spike([xAt(t) - .008, y - .003, W * zf], [xAt(t) + .012, y + hh, W * zf * 1.15], .007, U.seam, 3); }
-    { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); } }
+    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
     // Swimmerets: a paddle a side under each segment, hinged at the root (part 20 and up).
     const hinge = [];
     if (!iso) for (let i = 0; i < 5; i++) { const t = tC + (i + .5) * seg, hx = xAt(t), hy = -D * lerp(1, .62, i / nSeg) * .7, wz = W * girthAt(i / nSeg) * .55, f = g.feet; hinge.push([hx, hy]); B.as(20 + i, () => { for (const sg of [1, -1]) B.blade([[hx + .012, hy, wz * sg], [hx - .012 * f, hy - .05 * f, (wz + .034 * f) * sg], [hx - .03 * f, hy - .03 * f, (wz + .02 * f) * sg], [hx - .012, hy, wz * sg]], [hx - .008, hy - .02 * f, (wz + .012 * f) * sg], [0, .5, sg], .003, U.limb, U.tailTip, .3); }); }
@@ -14831,7 +14947,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, flick = 0, bend = 0, cool = 0;
     const MV = strider('shrimp', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, swimmerets: { ids: hinge.map((h, i) => 20 + i) }, legs: { ids: legRoot.map((r, i) => 40 + i) }, feelers: { ids: limbs.filter(l => l.whip).map(l => l.part) }, claws: { ids: limbs.filter(l => !l.whip).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 1.6 : 1);
@@ -14852,14 +14968,15 @@ vec3 hbDabs(vec2 p, float seed) {
           rig.pose(l);
         }
         rig.apply();
-        const beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
+        const legA = (.16 + .2 * MV.go) * (1 - buried), beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
         for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05 * GAIT.shrimp.lag); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz;
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
           else {
             px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; const kind = part[v];
-            if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
+            if (kind >= 40) { const r = legRoot[kind - 40], a = legA * Math.sin(phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI)), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; }
+            else if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
           }
           const over = Math.max(0, -.5 - px), tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, sn = SN[i0] + (SN[i0 + 1] - SN[i0]) * f, cs = CS[i0] + (CS[i0 + 1] - CS[i0]) * f, t1 = tt / 32;
           P[i] = CX[i0] + (CX[i0 + 1] - CX[i0]) * f - py * sn - over * cs + Math.max(0, px - .5); P[i + 1] = (CY[i0] + (CY[i0 + 1] - CY[i0]) * f + py * cs - over * sn) * flat; P[i + 2] = pz + bend * t1 * t1 * .5;
@@ -15124,7 +15241,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 5, bank = 0, tuck = 0, look = 0;
     const MV = strider('turtle', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { shell: { ids: [0] }, head: { ids: [1] }, frontFlippers: { ids: fins.filter(w => w.front).map(w => w.part) }, hindFlippers: { ids: fins.filter(w => !w.front).map(w => w.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const adv = MV.step(dt, inp, hooked ? 1.5 : 1, legs ? .5 : 1), fast = hooked ? 1 : clamp(MV.amp, 0, 1.25), ease = 1 - Math.exp(-dt * 4);
@@ -15320,7 +15437,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, draw = 0;
     const MV = strider('nautilus', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { shell: { ids: [0] }, tentacles: { ids: limbs.map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 2 : 1, whelk ? .5 : 1); draw += (Math.max(buried, hooked ? .35 : 0) - draw) * (1 - Math.exp(-dt * 5));
@@ -16364,7 +16481,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const wrap = new T.Group();
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
       // motion: the body's stroke clock (HushLab.strider): cycles, freq, U, amp. The crab keeps its own.
-      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab, motion: body.motion || null, labKind: genes.kind,
+      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab, motion: body.motion || null, labKind: genes.kind, parts: body.parts || null, soft: body.soft || null,
         // The big soft bodies are moved vertex by vertex, so one that is out of sight is left alone.
         update(dt, { pace, turn = 0, size, time, buried = 0, hooked = false }) { if (big && !wrap.visible) return; body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time, turn, hooked, buried, pace, size, up: shownNow, depth: -wrap.position.y / Math.max(.001, wrap.scale.y) });
           // A crab's update sets its own height every frame (the bob of its walk), which used to throw away the lift given
@@ -16439,12 +16556,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
 (() => {
   'use strict';
   const T = THREE, L = globalThis.HushLab, q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const species = (globalThis.HushWorld && globalThis.HushWorld.species) || {};
   const kit = { aquatic(material, opt) { if (opt && opt.extra) { material.onBeforeCompile = shader => opt.extra.apply(shader); material.customProgramCacheKey = () => opt.extra.key; } return material; } };
   const zoo = globalThis.HushCreatures.create(T, kit), GAITS = globalThis.HushCreatures.GAITS;
   const gaitHome = JSON.parse(JSON.stringify(L.gait)), oldHome = JSON.parse(JSON.stringify(GAITS));
-  // Which motion sheet an old plan or a lab kind reads.
+  // Which motion sheet an old plan reads.
   const SHEET = { eel: 'serpent', squid: 'cephalopod', urchin: 'star', slug: 'star', clam: 'star', robot: 'crab', pad: 'star' };
 
   // ---- the picture ----
@@ -16468,22 +16585,24 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   const pathLine = new T.Line(pathGeo, new T.LineBasicMaterial({ color: '#f4f0dc', transparent: true, opacity: .75 })); pathLine.frustumCulled = false; scene.add(pathLine);
   const shadow = new T.Mesh(new T.CircleGeometry(.5, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0b2226', transparent: true, opacity: .35 })); scene.add(shadow);
   const cams = [0, 1, 2].map(() => new T.OrthographicCamera(-1, 1, 1, -1, -60, 60));
+  // The light a part is shown in: the part's own triangles drawn again, bright, over the body.
+  const litMat = new T.MeshBasicMaterial({ color: '#ffe35a', transparent: true, opacity: .7, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   // ---- state ----
-  const drive = { speed: +(q.get('speed') ?? .8), size: +(q.get('size') ?? 40), turn: +(q.get('turn') ?? 0), zoom: +(q.get('zoom') ?? 1) };
-  const DRIVE = [['speed', 'Speed (body lengths a second)', 0, 4, .01], ['size', 'Size (world units; sets pulse rates)', 8, 400, 1], ['turn', 'Turn (radians a second)', -1.5, 1.5, .01], ['zoom', 'Zoom', .4, 2.5, .01]];
-  let animal = null, wrap = null, heading = 0, pos = new T.Vector3(), time = 0, travelled = 0, postAt = 0, pathAt = 0, pathCount = 0, lastCycle = 0, lastPostDist = 0, lastPostTime = 0;
-  const marks = [];
-  const stat = { perStroke: 0, freq: 0, A: 0, lo: 0, hi: 0, strokes: 0, probe: null, min: Infinity, max: -Infinity, surgeLo: 0, surgeHi: 0, surge: 0 };
+  const drive = { speed: +(q.get('speed') ?? .8), size: +(q.get('size') ?? 0), turn: +(q.get('turn') ?? 0), zoom: +(q.get('zoom') ?? 1) };
+  const MODES = { idle: [0, 0], cruise: [.8, 0], flee: [2.2, 0], turn: [.8, .9] };
+  let animal = null, wrap = null, heading = 0, pos = new T.Vector3(), time = 0, travelled = 0, postAt = 0, pathAt = 0, pathCount = 0, lastCycle = 0;
+  const marks = [], stat = { perStroke: 0, freq: 0, A: 0, strokes: 0, probe: null, min: Infinity, max: -Infinity, lo: 0, hi: 0, surgeLo: 0, surgeHi: 0 };
+  let lit = null, sticky = null, overlays = [], frozen = {};
 
   function build() {
-    if (wrap) { scene.remove(wrap); try { animal.dispose(); } catch (e) {} }
+    if (wrap) { clearLight(); scene.remove(wrap); try { animal.dispose(); } catch (e) {} }
     const id = $('species').value.trim(), kindName = $('kind').value, K = L.kinds[kindName];
-    wrap = new T.Group(); scene.add(wrap);
+    wrap = new T.Group(); scene.add(wrap); frozen = {}; sticky = null; lit = null;
     if (id && species[id]) {
       // The body exactly as the game makes it for this species.
       const data = species[id], m = zoo.make({ species: id, phase: .3 }, data, data.palette || ['#7aa0a8', '#28404a', '#e8e6d2', '#d86a48']);
-      animal = { game: true, id, name: data.name || id, plan: m.plan, sheet: m.labKind || SHEET[m.plan] || m.plan, motion: m.motion, model: m, dispose: () => m.dispose(),
+      animal = { game: true, name: data.name || id, plan: m.plan, sheet: m.labKind || SHEET[m.plan] || m.plan, motion: m.motion, parts: m.parts || null, soft: m.soft || null, size: data.size || 40, dispose: () => m.dispose(),
         update: (dt, o) => m.update(dt, { pace: o.pace, turn: o.turn, size: o.size, time: o.time, buried: o.buried, hooked: o.hooked }) };
       m.fade(1); wrap.add(m.group);
     } else {
@@ -16492,21 +16611,61 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const long = genes.kind === 'serpent', swims = genes.kind !== 'crab';
       b.group.scale.setScalar(long ? 1.05 / b.genes.length : swims ? 1 : 1.1); b.group.position.y = swims ? 0 : .1; wrap.add(b.group);
       // The same inputs labBody in creatures3d.js gives a lab body.
-      animal = { game: false, jelly: kindName === 'jelly', name: pick, plan: kindName, sheet: kindName === 'frog' && b.motion && b.motion.kind === 'newt' ? 'newt' : kindName, motion: b.motion || null, dispose: () => b.dispose(),
+      animal = { game: false, jelly: kindName === 'jelly', name: pick, plan: kindName, sheet: kindName, motion: b.motion || null, parts: b.parts || null, soft: b.soft || null, size: /giant|colossal|whale|manta/i.test(pick) ? 220 : 40, dispose: () => b.dispose(),
         update: (dt, o) => { b.update(dt, { walk: clamp(o.pace / Math.max(8, o.size) * (long ? .8 : 1.4), 0, 1) * (1 - o.buried), time: o.time, turn: o.turn, hooked: o.hooked, buried: o.buried, pace: o.pace, size: o.size, up: 1, depth: 2 }); if (!swims) b.group.position.y += .04 * (1 - o.buried); } };
     }
     wrap.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     if (animal.sheet === 'frog' && animal.motion && animal.motion.kind === 'newt') animal.sheet = 'newt';
-    heading = 0; pos.set(0, 0, 0); travelled = 0; lastCycle = animal.motion ? animal.motion.cycles : 0; lastPostDist = 0; lastPostTime = time; pathCount = 0; pathAt = 0;
-    for (const p of posts) p.visible = false; marks.length = 0;
-    Object.assign(stat, { perStroke: 0, freq: 0, A: 0, strokes: 0, probe: null, min: Infinity, max: -Infinity, surgeLo: 0, surgeHi: 0, surge: 0 });
-    tick(1 / 60, true); tick(1 / 60, true); probeSetup(); gaitPanel(); sheetPanel();
+    if (!sizeSet) drive.size = animal.size;
+    heading = 0; pos.set(0, 0, 0); travelled = 0; lastCycle = animal.motion ? Math.floor(animal.motion.cycles) : 0; pathCount = 0; pathAt = 0; marks.length = 0;
+    for (const p of posts) p.visible = false;
+    Object.assign(stat, { perStroke: 0, freq: 0, A: 0, strokes: 0, probe: null, min: Infinity, max: -Infinity, lo: 0, hi: 0, surgeLo: 0, surgeHi: 0 });
+    tick(1 / 60, true); tick(1 / 60, true); probeSetup(); partsPanel(); refPanel(); gaitPanel(); sheetPanel(); drivePanel();
   }
-  // The vertices whose travel is the stroke's reach: the tail end (sideways for fish, up and down for whales) or the wing
-  // tips of a ray. Read back from the posed mesh every frame; bodies moved in the vertex shader cannot be read.
+
+  // ---- parts: light one up, hold one still ----
+  const partOf = key => animal.parts && animal.parts[key] && ((animal.parts[key].ids && animal.parts[key].ids.length && animal.soft) || (animal.parts[key].nodes && animal.parts[key].nodes.length)) ? animal.parts[key] : null;
+  function clearLight() { for (const o of overlays) { if (o.parent) o.parent.remove(o); if (o.userData.own) o.geometry.dispose(); } overlays = []; }
+  function light(key) {
+    if (lit === key) return; clearLight(); lit = key; const p = key && partOf(key); if (!p) return;
+    if (p.ids) {
+      const mesh = animal.soft.mesh, part = animal.soft.part, want = new Set(p.ids), index = [];
+      for (let v = 0; v + 2 < part.length; v += 3) if (want.has(part[v]) || want.has(part[v + 1]) || want.has(part[v + 2])) index.push(v, v + 1, v + 2);
+      const g = new T.BufferGeometry(); g.setAttribute('position', mesh.geometry.attributes.position); g.setIndex(index);
+      const o = new T.Mesh(g, litMat); o.frustumCulled = false; o.userData.own = true; o.userData.src = mesh; mesh.add(o); overlays.push(o);
+    } else for (const node of p.nodes) for (const child of node.children.slice()) if (child.isMesh && child.material !== litMat) { const o = new T.Mesh(child.geometry, litMat); o.frustumCulled = false; o.position.copy(child.position); o.quaternion.copy(child.quaternion); o.scale.copy(child.scale); node.add(o); overlays.push(o); }
+  }
+  // Holding a part still: its vertices (or its joints) are put back, every frame, where they were when the box was ticked.
+  function freeze(key, on) {
+    const p = partOf(key); if (!on || !p) { delete frozen[key]; return; }
+    if (p.ids) { const P = animal.soft.mesh.geometry.attributes.position.array, part = animal.soft.part, want = new Set(p.ids), vs = []; for (let v = 0; v < part.length; v++) if (want.has(part[v])) vs.push(v); frozen[key] = { vs, snap: vs.map(v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]) }; }
+    else frozen[key] = { nodes: p.nodes, snap: p.nodes.map(n => [n.rotation.x, n.rotation.y, n.rotation.z, n.scale.x, n.scale.y, n.scale.z, n.position.x]) };
+  }
+  function hold() {
+    for (const key in frozen) { const f = frozen[key];
+      if (f.vs) { const at = animal.soft.mesh.geometry.attributes.position, P = at.array; f.vs.forEach((v, j) => { const s = f.snap[j]; P[v * 3] = s[0]; P[v * 3 + 1] = s[1]; P[v * 3 + 2] = s[2]; }); at.needsUpdate = true; }
+      else f.nodes.forEach((n, j) => { const s = f.snap[j]; n.rotation.set(s[0], s[1], s[2]); n.scale.set(s[3], s[4], s[5]); n.position.x = s[6]; }); }
+  }
+  function partsPanel() {
+    const S = L.motion[animal.sheet], host = $('parts'); host.innerHTML = '';
+    if (!S || !S.parts) { host.innerHTML = '<div class="note">No parts list for this plan yet.</div>'; return; }
+    for (const [key, name, joint, drives] of S.parts) {
+      const has = !!partOf(key), row = document.createElement('div'); row.className = 'part' + (has ? '' : ' none'); row.dataset.key = key;
+      row.innerHTML = '<input type="checkbox" title="Hold this part still"' + (has ? '' : ' disabled') + '><div><b>' + esc(name) + '</b><i>hinge: ' + esc(joint) + '</i></div><span><em>driven by</em>' + esc(drives) + (has ? '' : animal.parts ? ' <i>(this animal has none)</i>' : ' <i>(this body cannot show its parts)</i>') + '</span>';
+      if (has) {
+        row.addEventListener('mouseenter', () => { light(key); mark(); }); row.addEventListener('mouseleave', () => { light(sticky); mark(); });
+        row.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; sticky = sticky === key ? null : key; light(sticky || key); mark(); });
+        row.querySelector('input').addEventListener('change', e => freeze(key, e.target.checked));
+      }
+      host.appendChild(row);
+    }
+  }
+  const mark = () => { for (const r of $('parts').children) r.classList.toggle('lit', r.dataset.key === lit); };
+
+  // The vertices whose travel is the stroke's reach (tail end, or a ray's wing tips), for the Numbers section.
   function probeSetup() {
     const sheet = L.motion[animal.sheet] || {}, axis = sheet.axis; stat.probe = null;
-    if (!axis || (animal.motion && animal.motion.old) || !animal.motion) return;
+    if (!axis || !animal.motion || animal.motion.old) return;
     wrap.updateMatrixWorld(true);
     const inv = new T.Matrix4().copy(wrap.matrixWorld).invert(), v = new T.Vector3(), all = [];
     wrap.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), stepBy = Math.max(1, Math.floor(p.count / 1500));
@@ -16532,11 +16691,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     pos.x += Math.cos(heading) * U * dt; pos.z += Math.sin(heading) * U * dt; travelled += U * dt;
     wrap.position.copy(pos); wrap.rotation.y = -heading;
     animal.update(dt, { pace, turn: drive.turn, size: drive.size, time, buried, hooked: $('hooked').checked });
+    hold();
     if (quiet) return;
     probeRead();
     const body = wrap.children[0], off = body ? body.position.x + (body.children[0] && !animal.jelly ? body.children[0].position.x : 0) : 0;
-    stat.surge = off; stat.surgeLo = Math.min(stat.surgeLo, off); stat.surgeHi = Math.max(stat.surgeHi, off);
-    // The path of the body itself (its mean place plus its own surge).
+    stat.surgeLo = Math.min(stat.surgeLo, off); stat.surgeHi = Math.max(stat.surgeHi, off);
     pathAt += dt; if (pathAt > .03) { pathAt = 0; if (pathCount >= PATH) { pathPos.copyWithin(0, PATH / 2 * 3); pathCount = PATH / 2; } const k = pathCount; pathPos[k * 3] = pos.x + Math.cos(heading) * off; pathPos[k * 3 + 1] = FLOOR + .01; pathPos[k * 3 + 2] = pos.z + Math.sin(heading) * off; pathCount++; }
     const M = animal.motion;
     if (M) {
@@ -16545,23 +16704,23 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         const p = posts[postAt++ % POSTS]; p.position.set(pos.x, FLOOR, pos.z); p.visible = true;
         // Averaged over the last six strokes, so a burst-and-coast fish is judged on the whole burst and glide.
         marks.push([travelled, time, whole]); if (marks.length > 7) marks.shift();
-        if (stat.strokes === 0) marks[0] = [travelled, time, whole];
-        if (stat.strokes > 0) { const old = marks[0]; stat.perStroke = (travelled - old[0]) / Math.max(1, whole - old[2]); stat.freq = (whole - old[2]) / Math.max(1e-4, time - old[1]); if (stat.max > stat.min) stat.A = stat.max - stat.min; stat.lo = stat.surgeLo; stat.hi = stat.surgeHi; }
-        stat.strokes++; stat.min = Infinity; stat.max = -Infinity; stat.surgeLo = off; stat.surgeHi = off; lastCycle = whole; lastPostDist = travelled; lastPostTime = time;
+        if (marks.length > 1) { const old = marks[0]; stat.perStroke = (travelled - old[0]) / Math.max(1, whole - old[2]); stat.freq = (whole - old[2]) / Math.max(1e-4, time - old[1]); if (stat.max > stat.min) stat.A = stat.max - stat.min; stat.lo = stat.surgeLo; stat.hi = stat.surgeHi; }
+        stat.strokes++; stat.min = Infinity; stat.max = -Infinity; stat.surgeLo = off; stat.surgeHi = off; lastCycle = whole;
       }
     }
   }
 
-  function draw() {
+  function draw(now) {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     grid.position.set(Math.round(pos.x / 5) * 5, FLOOR, Math.round(pos.z / 5) * 5); shadow.position.set(pos.x, FLOOR + .005, pos.z);
-    // Draw the path oldest to newest.
     pathGeo.setDrawRange(0, pathCount); pathGeo.attributes.position.needsUpdate = true;
+    litMat.opacity = .5 + .3 * Math.sin((now || 0) / 160);
+    for (const o of overlays) if (o.userData.src && o.geometry.attributes.position !== o.userData.src.geometry.attributes.position) o.geometry.setAttribute('position', o.userData.src.geometry.attributes.position);
     const topH = Math.round(h * .56), botH = h - topH, halfW = Math.round(w / 2), views = [[0, botH, w, topH], [0, 0, halfW, botH], [halfW, 0, w - halfW, botH]];
     $('tagSide').style.top = (topH + 8) + 'px'; $('tagFront').style.top = (topH + 8) + 'px'; $('tagFront').style.left = (halfW + 12) + 'px';
     const fwd = new T.Vector3(Math.cos(heading), 0, Math.sin(heading)), right = new T.Vector3(-Math.sin(heading), 0, Math.cos(heading));
-    // Game camera: 53 degrees down, standing a little to one side, fixed to the world. Side and front turn with the animal.
-    const dirs = [new T.Vector3(Math.cos(.925) * Math.sin(.6), Math.sin(.925), Math.cos(.925) * Math.cos(.6)), right, fwd], spans = [1.15, .8, .62];
+    // Game camera: 53 degrees down, fixed to the world. Side and front turn with the animal.
+    const dirs = [new T.Vector3(Math.cos(.925) * Math.sin(.6), Math.sin(.925), Math.cos(.925) * Math.cos(.6)), right, fwd], spans = [.95, .72, .62];
     renderer.setScissorTest(true);
     views.forEach(([x, y, vw, vh], i) => {
       const cam = cams[i], R = spans[i] / drive.zoom, asp = vw / vh; cam.left = -R * asp; cam.right = R * asp; cam.top = R; cam.bottom = -R; cam.updateProjectionMatrix();
@@ -16572,56 +16731,60 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   }
 
   // ---- panels ----
-  const slider = (host, key, label, lo, hi, step, get, set) => {
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const slider = (host, label, lo, hi, step, get, set) => {
     const box = document.createElement('div'); box.innerHTML = '<label>' + label + '</label><div class="sl"><input type="range" min="' + lo + '" max="' + hi + '" step="' + step + '"><b></b></div>';
     const input = box.querySelector('input'), out = box.querySelector('b'), show = () => { out.textContent = (+get()).toFixed(step >= 1 ? 0 : 2); };
     input.value = get(); show(); input.addEventListener('input', () => { set(+input.value); show(); dump(); }); host.appendChild(box); return input;
   };
-  DRIVE.forEach(([key, label, lo, hi, step]) => slider($('drive'), key, label, lo, hi, step, () => drive[key], v => { drive[key] = v; }));
-  let gaitOf = null;
+  let sizeSet = q.has('size'), gaitOf = null;
+  const speedIn = $('speed'), showSpeed = () => { speedIn.value = drive.speed; $('speedOut').textContent = drive.speed.toFixed(2) + ' L/s'; let on = ''; for (const k in MODES) if (Math.abs(MODES[k][0] - drive.speed) < .005 && Math.abs(MODES[k][1] - drive.turn) < .005) on = k; for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === on); };
+  speedIn.addEventListener('input', () => { drive.speed = +speedIn.value; showSpeed(); });
+  for (const b of $('modes').children) b.onclick = () => { [drive.speed, drive.turn] = MODES[b.dataset.mode]; showSpeed(); drivePanel(); };
+  function drivePanel() {
+    const host = $('drive'); host.innerHTML = '';
+    slider(host, 'Size (world units; sets pulse rates)', 8, 600, 1, () => drive.size, v => { drive.size = v; sizeSet = true; });
+    slider(host, 'Turn (radians a second)', -1.5, 1.5, .01, () => drive.turn, v => { drive.turn = v; showSpeed(); });
+    slider(host, 'Zoom', .4, 2.5, .01, () => drive.zoom, v => { drive.zoom = v; });
+  }
   function gaitPanel() {
-    const host = $('gait'); host.innerHTML = ''; const M = animal.motion;
-    if (!M) { gaitOf = null; $('gaitName').textContent = ''; host.innerHTML = '<div class="note">This kind keeps its own clock (the crab walk, accepted as it is).</div>'; dump(); return; }
-    if (M.old) { gaitOf = GAITS[animal.plan] || GAITS.fish; $('gaitName').textContent = '(old plan: HushCreatures.GAITS.' + animal.plan + ')';
-      slider(host, 'stride', 'Stride (body lengths per stroke)', .1, 2.5, .01, () => gaitOf.stride, v => { gaitOf.stride = v; }); slider(host, 'idle', 'Idle strokes a second', 0, 3, .01, () => gaitOf.idle, v => { gaitOf.idle = v; }); dump(); return; }
-    gaitOf = L.gait[M.kind]; $('gaitName').textContent = '(HushLab.gait.' + M.kind + ')';
-    for (const [key, label, lo, hi] of L.gaitSpec) if (gaitOf[key] !== undefined) slider(host, key, label, lo, hi, .01, () => gaitOf[key], v => { gaitOf[key] = v; });
+    const host = $('gait'), rest = $('gaitAll'), M = animal.motion, S = L.motion[animal.sheet] || {}; host.innerHTML = ''; rest.innerHTML = '';
+    if (!M) { gaitOf = null; host.innerHTML = '<div class="note">This kind keeps its own clock (the crab walk, accepted as it is).</div>'; dump(); return; }
+    if (M.old) { gaitOf = GAITS[animal.plan] || GAITS.fish;
+      slider(host, 'Stride (body lengths per stroke)', .1, 2.5, .01, () => gaitOf.stride, v => { gaitOf.stride = v; }); slider(host, 'Idle strokes a second', 0, 3, .01, () => gaitOf.idle, v => { gaitOf.idle = v; }); dump(); return; }
+    gaitOf = L.gait[M.kind]; const first = S.sliders || ['stride', 'amp', 'idle'];
+    for (const [key, label, lo, hi] of L.gaitSpec) if (gaitOf[key] !== undefined) slider(first.includes(key) ? host : rest, label, lo, hi, .01, () => gaitOf[key], v => { gaitOf[key] = v; });
     dump();
   }
   function dump() { $('dump').value = gaitOf ? (animal.motion.old ? animal.plan : animal.motion.kind) + ': ' + JSON.stringify(gaitOf).replace(/"/g, '') : ''; }
   $('reset').onclick = () => { for (const k in gaitHome) Object.assign(L.gait[k], gaitHome[k]); for (const k in oldHome) Object.assign(GAITS[k], oldHome[k]); gaitPanel(); };
-  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const find = text => '<a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(text.replace(/\(.*?\)/g, '').trim() + ' swimming underwater') + '">' + esc(text) + '</a>';
+  function refPanel() {
+    const S = L.motion[animal.sheet], host = $('ref');
+    host.innerHTML = S ? '<b>' + S.refs.map(find).join(' &middot; ') + '</b><br>' + esc(S.footage) : '<span class="note">No reference yet.</span>';
+  }
   function sheetPanel() {
     const S = L.motion[animal.sheet], host = $('sheet');
-    if (!S) { host.innerHTML = '<div class="note">No motion sheet for this plan yet.</div>'; return; }
-    const find = text => '<a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(text.replace(/\(.*?\)/g, '').trim() + ' swimming underwater') + '">' + esc(text) + '</a>';
-    host.innerHTML = '<p><em>' + esc(S.name) + '</em><b>' + esc(S.mode) + '</b></p>'
-      + '<p><em>Living reference (the links search for footage)</em>' + S.refs.map(find).join('<br>') + '</p>'
-      + '<p><em>What to look for in the footage</em>' + esc(S.footage) + '</p>'
-      + '<p><em>What moves, and where it hinges</em></p><table>' + S.parts.map(p => '<tr><td>' + esc(p[0]) + '</td><td><i class="note">joint: ' + esc(p[1]) + '</i><br>' + esc(p[2]) + '</td></tr>').join('') + '</table>'
-      + '<p><em>Stroke rate against speed</em>' + esc(S.law) + '</p><p><em>Reach along the body</em>' + esc(S.envelope) + '</p><p><em>Duty cycle</em>' + esc(S.duty) + '</p>'
-      + '<table><tr><td>Idle</td><td>' + esc(S.idle) + '</td></tr><tr><td>Cruise</td><td>' + esc(S.cruise) + '</td></tr><tr><td>Flee</td><td>' + esc(S.flee) + '</td></tr><tr><td>Turn</td><td>' + esc(S.turn) + '</td></tr>'
-      + '<tr><td>Healthy range</td><td>' + S.stride[0] + ' to ' + S.stride[1] + ' body lengths per stroke' + (S.strouhal ? '; Strouhal ' + S.strouhal[0] + ' to ' + S.strouhal[1] : '; Strouhal does not apply (pulse or paddle)') + '</td></tr></table>'
-      + '<p class="note">Sources are listed by number above MOTION in src/creaturelab.js' + (S.sources && S.sources.length ? ' (this sheet: ' + S.sources.join(', ') + ')' : '') + '.</p>';
+    if (!S) { host.innerHTML = ''; return; }
+    host.innerHTML = '<p><em>' + esc(S.name) + '</em>' + esc(S.mode) + '</p><p><em>Stroke rate against speed</em>' + esc(S.law) + '</p><p><em>Reach along the body</em>' + esc(S.envelope) + '</p><p><em>Duty cycle</em>' + esc(S.duty) + '</p>'
+      + '<p><em>Idle</em>' + esc(S.idle) + '</p><p><em>Cruise</em>' + esc(S.cruise) + '</p><p><em>Flee</em>' + esc(S.flee) + '</p><p><em>Turn</em>' + esc(S.turn) + '</p>'
+      + '<p><em>Healthy range</em>' + S.stride[0] + ' to ' + S.stride[1] + ' body lengths per stroke' + (S.strouhal ? '; Strouhal ' + S.strouhal[0] + ' to ' + S.strouhal[1] : '') + '</p><p class="note">Sources are listed by number above MOTION in src/creaturelab.js' + (S.sources && S.sources.length ? ' (this sheet: ' + S.sources.join(', ') + ')' : '') + '.</p>';
   }
   function readouts() {
     const M = animal.motion, S = L.motion[animal.sheet] || {}, U = drive.speed, f = M ? (stat.freq || M.freq) : 0, per = stat.perStroke || (f > 0 ? U / f : 0), A = stat.A, St = A > 0 && U > .02 && f > 0 ? f * A / U : 0;
-    const cell = (name, value, note) => '<div><small>' + name + '</small><b>' + value + '</b><i>' + (note || '&nbsp;') + '</i></div>';
-    $('read').innerHTML = cell('Speed', U.toFixed(2) + ' L/s', (U * drive.size).toFixed(0) + ' world units a second')
-      + cell('Stroke rate', M ? f.toFixed(2) + ' Hz' : '-', M ? (M.gliding ? 'gliding' : 'period ' + (f > 0 ? (1 / f).toFixed(2) : '-') + ' s') : 'own clock')
-      + cell('Ground per stroke', M && per ? per.toFixed(2) + ' L' : '-', S.stride ? 'healthy ' + S.stride[0] + ' to ' + S.stride[1] : '')
-      + cell('Strouhal f A / U', St ? St.toFixed(2) : '-', S.strouhal ? (A ? 'reach ' + A.toFixed(3) + ' L; healthy ' + S.strouhal[0] + ' to ' + S.strouhal[1] : 'healthy ' + S.strouhal[0] + ' to ' + S.strouhal[1]) : 'pulse or paddle: not used')
-      + cell('Speed pulse', (stat.hi - stat.lo > .002 ? '\u00b1' + ((stat.hi - stat.lo) / 2).toFixed(3) + ' L' : 'none'), 'surge of the body within a stroke')
-      + cell('Reach in use', M ? (M.amp !== undefined ? (M.amp * 100).toFixed(0) + ' %' : '-') : '-', 'share of the full stroke');
-    const box = $('slide'), text = $('slideText'), note = $('slideNote'); let cls = 'idle', say = '', why = '';
-    if (!M) { say = 'Not measured'; why = 'This body does not report its stroke.'; }
-    else if (U < .03) { cls = f > 1.2 * (gaitOf && gaitOf.idle !== undefined ? Math.max(.3, gaitOf.idle * (M.k || 1)) : 1) ? 'bad' : 'idle'; say = cls === 'bad' ? 'Paddles on the spot' : 'Holding station'; why = cls === 'bad' ? 'It strokes at ' + f.toFixed(2) + ' a second while going nowhere.' : 'Not moving: only the idle scull at ' + f.toFixed(2) + ' a second.'; }
-    else if (!stat.perStroke) { say = 'Measuring...'; why = 'Waiting for two strokes.'; }
-    else if (S.stride && per > S.stride[1] * 1.12) { cls = 'bad'; say = 'SLIDES: ' + per.toFixed(2) + ' lengths per stroke'; why = 'The body covers more ground than a stroke can pay for (at most about ' + S.stride[1] + '). Raise the stroke rate (lower the stride, raise the top rate) or it will look towed.'; }
-    else if (S.stride && per < S.stride[0] * .88) { cls = U < .3 ? 'idle' : 'warn'; say = (U < .3 ? 'Slow drift: ' : 'Treads water: ') + per.toFixed(2) + ' lengths per stroke'; why = U < .3 ? 'Small quick strokes at a drift are normal.' : 'It strokes more often than the ground covered needs (at least about ' + S.stride[0] + ' per stroke is usual).'; }
-    else { cls = 'ok'; say = 'Planted: ' + per.toFixed(2) + ' lengths per stroke'; why = 'Strokes pay for the ground covered' + (St && S.strouhal ? (St >= S.strouhal[0] * .85 && St <= S.strouhal[1] * 1.15 ? ', and the Strouhal number is in the healthy band.' : ', but the Strouhal number is outside ' + S.strouhal[0] + ' to ' + S.strouhal[1] + ': change the reach.') : '.'); }
-    box.className = cls; text.textContent = say; note.textContent = why;
-    if (S.stride) { const top = S.stride[1] * 1.8; $('barOk').style.left = (S.stride[0] / top * 100) + '%'; $('barOk').style.width = ((S.stride[1] - S.stride[0]) / top * 100) + '%'; $('barAt').style.left = clamp(per / top * 100, 0, 99) + '%'; }
+    let cls = 'idle', say = '', why = '';
+    if (!M) { say = 'Own clock'; why = 'This body does not report its stroke.'; }
+    else if (U < .03) { const fast = f > 1.2 * Math.max(.3, (gaitOf && gaitOf.idle !== undefined ? gaitOf.idle : 1) * (M.k || 1)); cls = fast ? 'bad' : 'idle'; say = fast ? 'Paddles on the spot' : 'Holding station'; why = 'Not moving: ' + f.toFixed(2) + ' strokes a second.'; }
+    else if (!stat.perStroke) { say = 'Measuring'; why = 'Waiting for two strokes.'; }
+    else if (S.stride && per > S.stride[1] * 1.12) { cls = 'bad'; say = 'SLIDES'; why = 'It covers ' + per.toFixed(2) + ' lengths per stroke; a stroke of this kind pays for at most about ' + S.stride[1] + '. Lower the stride or raise the top rate.'; }
+    else if (S.stride && per < S.stride[0] * .88 && U >= .3) { cls = 'warn'; say = 'Treads water'; why = 'It strokes more often than the ground needs: ' + per.toFixed(2) + ' lengths per stroke, at least about ' + S.stride[0] + ' is usual.'; }
+    else { cls = 'ok'; say = 'Planted'; why = 'Strokes pay for the ground covered (' + per.toFixed(2) + ' lengths per stroke).'; }
+    const v = $('verdict'); v.className = cls; v.textContent = say;
+    if (!$('numbers').open) return;
+    const cell = (name, value) => '<div><small>' + name + '</small><b>' + value + '</b></div>';
+    $('read').innerHTML = cell('Stroke rate', M ? f.toFixed(2) + ' Hz' : '-') + cell('Ground per stroke', M && per ? per.toFixed(2) + ' L' : '-') + cell('Strouhal', St ? St.toFixed(2) : '-')
+      + cell('Tail reach', A ? A.toFixed(3) + ' L' : '-') + cell('Speed pulse', stat.hi - stat.lo > .002 ? '\u00b1' + ((stat.hi - stat.lo) / 2).toFixed(3) + ' L' : 'none') + cell('Reach in use', M && M.amp !== undefined ? (M.amp * 100).toFixed(0) + ' %' : '-');
+    $('why').textContent = why;
   }
 
   // ---- choosing ----
@@ -16633,26 +16796,28 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   if (q.get('preset')) { const names = Object.keys(L.kinds[kindSel.value].presets), want = q.get('preset'); presetSel.value = names.includes(want) ? want : names[+want || 0]; }
   else if (kindSel.value === 'cephalopod') presetSel.value = 'Giant squid';
   if (q.get('species')) $('species').value = q.get('species');
-  if (q.get('hooked')) $('hooked').checked = true; if (q.get('buried')) $('buried').checked = true;
+  if (q.get('hooked')) $('hooked').checked = true; if (q.get('buried')) $('buried').checked = true; if (q.get('numbers')) $('numbers').open = true;
   for (const [k, v] of q) if (k.startsWith('g.')) { const [, kind, key] = k.split('.'); if (L.gait[kind]) L.gait[kind][key] = +v; }
-  kindSel.onchange = () => { $('species').value = ''; fillPresets(); build(); };
-  presetSel.onchange = () => { $('species').value = ''; build(); };
-  $('species').onchange = build;
+  if (q.get('mode') && MODES[q.get('mode')]) [drive.speed, drive.turn] = MODES[q.get('mode')];
+  kindSel.onchange = () => { $('species').value = ''; sizeSet = false; fillPresets(); build(); };
+  presetSel.onchange = () => { $('species').value = ''; sizeSet = false; build(); };
+  $('species').onchange = () => { sizeSet = false; build(); };
   $('random').onclick = () => { $('species').value = ''; const seed = Math.floor(Math.random() * 99999), o = document.createElement('option'); o.value = 'random:' + seed; o.textContent = 'Random ' + seed; presetSel.appendChild(o); presetSel.value = o.value; build(); };
-  $('clear').onclick = () => { $('species').value = ''; fillPresets(); build(); };
 
-  build();
-  // ?t=seconds runs ahead before the first picture (for screenshots); ?pause=1 then holds that frame.
+  build(); showSpeed();
+  // For screenshots: ?t=seconds runs ahead, ?pause=1 holds that frame, ?lit=key lights a part, ?hold=key holds one still.
+  if (q.get('hold')) for (const key of q.get('hold').split(',')) { freeze(key, true); const r = [...$('parts').children].find(r => r.dataset.key === key); if (r) r.querySelector('input').checked = true; }
   const ahead = +(q.get('t') || 0); for (let i = 0, n = Math.round(ahead * 60); i < n; i++) tick(1 / 60);
+  if (q.get('lit')) { sticky = q.get('lit'); light(sticky); mark(); }
   if (q.get('pause')) $('pause').checked = true;
   let last = performance.now(), shown = 0;
   function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000) * ($('slow').checked ? .25 : 1); last = now;
     if (!$('pause').checked && dt > 0) tick(dt);
-    draw(); if (now - shown > 120) { shown = now; readouts(); }
+    draw(now); if (now - shown > 120) { shown = now; readouts(); }
     requestAnimationFrame(frame);
   }
-  draw(); readouts(); globalThis.__motion = { animal: () => animal, stat, drive, tick, draw, readouts }; globalThis.__done = true;
+  draw(0); readouts(); globalThis.__motion = { animal: () => animal, stat, drive, tick, draw, readouts, light, freeze }; globalThis.__done = true;
   requestAnimationFrame(frame);
 })();
 </script>

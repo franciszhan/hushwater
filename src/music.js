@@ -100,6 +100,44 @@
       lilyking: { step: .22, drums: 'X.k.x.k.X.kkx.k.', root: 43, scale: [0, 2, 4, 7, 9], riff: [0, 2, 4, 2, 3, 4, 2, 0], voice: 'triangle' },
       palewalker: { step: .31, drums: 'X...k...x...k.X.', root: 39, scale: [0, 2, 3, 7, 10], riff: [0, 3, 0, 3, 2, 3, 0, -1], voice: 'sine' },
       frostwing: { step: .2, drums: 'X.kkX.kkx.kkXkkk', root: 42, scale: [0, 2, 3, 7, 8], riff: [0, 4, 2, 4, 3, 4, 0, 2], voice: 'triangle' },
+      // The Fathomless: very slow and very low, a chromatic crawl with long gaps between the drums.
+      abyssworm: { step: .38, drums: 'X.......x...X..x', root: 29, scale: [0, 1, 3, 4, 6, 7], riff: [0, 1, 0, 2, 1, 3, 2, 0], voice: 'sawtooth' },
+      // Kun: a broad major swell, the drum like a slow heart, the riff rising and falling as a back does.
+      kunwhale: { step: .37, drums: 'X...x...X...x.x.', root: 31, scale: [0, 2, 4, 7, 9], riff: [0, 1, 2, 3, 4, 3, 2, 1], voice: 'sine' },
+      // The Hungering Face: bronze and blunt, one note hammered, a tritone in the scale.
+      taotiemaw: { step: .26, drums: 'XxXkXxXkXxXkXXxk', root: 34, scale: [0, 1, 4, 6, 7, 10], riff: [0, 0, 0, 3, 0, 0, 0, 4], voice: 'square' },
+      // The Lantern Widow: a slow lure, two notes rocking, then the snap at the end of the bar.
+      lanternwidow: { step: .3, drums: 'X..k..x..k..XxXk', root: 35, scale: [0, 1, 3, 7, 8], riff: [0, 3, 0, 3, 0, 3, 4, -1], voice: 'triangle' },
+      // The Drowned Bell: tolling fifths and octaves, wide apart, nothing between the strokes.
+      bellmother: { step: .34, drums: 'X.......X...k...', root: 36, scale: [0, 7, 12, 14, 19], riff: [0, 1, 2, 1, 0, 1, 2, 3], voice: 'sine' },
+      // The Shoal With One Mind: quick, even, whole-tone, every step filled like fish turning together.
+      thousandeyes: { step: .19, drums: 'XkxkxkxkXkxkxkkk', root: 41, scale: [0, 2, 4, 6, 8, 10], riff: [0, 2, 4, 2, 0, 2, 4, 5], voice: 'triangle' },
+      // Peng of the Squall: fast gallop, leaps of a fifth, thunder on the off-beats.
+      stormroc: { step: .2, drums: 'X.xxX.xxX.xxXXxk', root: 40, scale: [0, 2, 3, 7, 9], riff: [0, 3, 0, 3, 4, 3, 5, 3], voice: 'sawtooth' },
+      // The Bone Ferry: a funeral march counted in three (3+3+3+3, then a turn of four), minor, hollow.
+      boneferry: { step: .35, drums: 'X..x..X..x..X.k.', root: 33, scale: [0, 2, 3, 5, 7, 8], riff: [0, 2, 1, 0, 2, 1, 0, -1], voice: 'square' },
+      // The Ink Empress: courtly and sly, a Phrygian dominant line that winds back on itself.
+      inkempress: { step: .25, drums: 'X.k.x.kkX.k.xkxk', root: 37, scale: [0, 1, 4, 5, 7, 8, 10], riff: [0, 2, 1, 3, 2, 4, 1, 0], voice: 'triangle' },
+      // The Mirror Koi: pentatonic and quick, light drums, a tune that darts up and comes back mirrored.
+      mirrorkoi: { step: .18, drums: 'X.k.k.x.k.k.X.kk', root: 45, scale: [0, 2, 4, 7, 9], riff: [0, 2, 4, 5, 5, 4, 2, 0], voice: 'triangle' },
+      // The Walking Reef: heavy steps in pairs, bright major-sixth colour over them.
+      reefcolossus: { step: .3, drums: 'XX..x...XX..x.k.', root: 36, scale: [0, 2, 4, 5, 9], riff: [0, 0, 2, 0, 0, 3, 4, 2], voice: 'sawtooth' },
+      // Rimefang: sparse and high, long silences, a cold tritone at the top.
+      rimefang: { step: .29, drums: 'X.....k.....x.k.', root: 50, scale: [0, 3, 6, 7, 11], riff: [0, 4, 0, 3, 0, 4, 2, 0], voice: 'sine' },
+      // Xuanwu of the Vents: two animals, two figures: a slow tortoise drum under a winding snake of semitones.
+      xuanwu: { step: .28, drums: 'X.x.X.xkX.x.XkXk', root: 32, scale: [0, 1, 5, 6, 7, 10], riff: [0, 1, 0, 2, 3, 2, 1, 0], voice: 'sawtooth' },
+      // The Drowned King: a ruined processional, stately, harmonic minor, every beat stamped.
+      drownedking: { step: .32, drums: 'X.x.X.x.X.x.XxXx', root: 30, scale: [0, 2, 3, 7, 8, 11], riff: [0, 0, 2, 3, 4, 3, 2, -1], voice: 'square' },
+      // The Choir of Teeth: organ pipes, a ground bass stepping down, rims rattling like teeth.
+      teethchoir: { step: .24, drums: 'XkkkxkkkXkkkxkXk', root: 38, scale: [0, 2, 3, 5, 7, 8, 11], riff: [4, 3, 2, 1, 0, 1, 2, -1], voice: 'square' },
+      // The Hermit Cathedral: Dorian, a plainchant line over a scuttling drum.
+      hermitcathedral: { step: .23, drums: 'X.kxk.kxX.kxkxk.', root: 38, scale: [0, 2, 3, 5, 7, 9, 10], riff: [0, 1, 2, 1, 3, 2, 1, 0], voice: 'triangle' },
+      // The Veil: slow and wide, bare fourths, almost no drum: a thing passing overhead.
+      theveil: { step: .33, drums: 'X.....x.....k...', root: 34, scale: [0, 5, 7, 10, 12], riff: [0, 2, 1, 3, 2, 1, 0, -1], voice: 'sine' },
+      // The Mangrove Mother: a creaking walk, swung low drums, flat second and flat fifth like bent wood.
+      rootmother: { step: .29, drums: 'X..xX..xX..xXx.k', root: 33, scale: [0, 1, 3, 5, 6, 10], riff: [0, 2, 0, 3, 0, 2, 4, 3], voice: 'sawtooth' },
+      // The Moon Eel: a nocturne in a bright mode, the line slides up by step and falls back like a tide.
+      mooneel: { step: .27, drums: 'X...k.x...k.X.k.', root: 44, scale: [0, 2, 4, 6, 7, 11], riff: [0, 1, 2, 3, 4, 5, 3, 1], voice: 'sine' },
     };
     function battle(at) {
       const theme = THEMES[mood.boss] || THEMES._, phase = mood.phase || 1, step = pulse % 16, bar = Math.floor(pulse / 16);

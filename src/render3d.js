@@ -2743,6 +2743,7 @@
       spiralking: '#7d52c8', knotmother: '#e2bd48', lilyking: '#e86a8a', palewalker: '#e8843a', frostwing: '#3a4f96' };
     const portraits = new Map();
     function portrait(id) {
+      if (globalThis.HushBossIcons?.has(id)) return globalThis.HushBossIcons.url(id, 160);   // the drawn flat icon
       if (portraits.has(id)) return portraits.get(id);
       let url = null;
       try {
@@ -2796,6 +2797,53 @@
       return url;
     }
     globalThis.HushPortrait = portrait;
+
+  // The rod fight, drawn on the water round the boat: a faint ring; chevrons where the animal is running; a bright arc on
+  // the far side, which is where to sail; a second ring that closes on the first, and the click is due as they meet; the
+  // odds of landing it as a number; one pip a beat. All in plain white, the way a hunting game marks the ground.
+  const reelSeen = { id: '', hits: 0, grade: '', at: -9, end: -9, landed: false };
+  function drawReelRing(state) {
+    const r = state.reel, b = state.boat, F = '"Century Gothic", "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif';
+    if (!r || typeof r !== 'object' || !Array.isArray(r.pull)) { reelSeen.id = ''; return; }
+    if (reelSeen.id !== r.id) { reelSeen.id = r.id; reelSeen.hits = 0; reelSeen.grade = ''; }
+    const hits = Array.isArray(r.hits) ? r.hits : [];
+    if (hits.length > reelSeen.hits) { reelSeen.hits = hits.length; reelSeen.grade = hits[hits.length - 1]; reelSeen.at = time; }
+    const R = 104, at = (a, k) => { projector.set(b.x + Math.cos(a) * R * k, 1, b.y + Math.sin(a) * R * k).project(camera); return [(projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height]; };
+    const ring = (k, from, to) => { overlay.beginPath(); for (let i = 0; i <= 48; i++) { const p = at(from + (to - from) * i / 48, k); if (i) overlay.lineTo(p[0], p[1]); else overlay.moveTo(p[0], p[1]); } overlay.stroke(); };
+    const way = Math.atan2(r.pull[1], r.pull[0]), back = way + Math.PI, against = clamp(Number(r.against) || 0, 0, 1);
+    const cue = r.cue, win = cue ? Math.abs(state.time - cue.at) <= cue.window / 2 : false;
+    overlay.save(); overlay.lineCap = 'round'; overlay.lineJoin = 'round';
+    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = win ? .95 : .26; overlay.lineWidth = win ? 4 : 1.5; ring(1, 0, TAU);
+    // Where it runs: three chevrons riding outward.
+    for (let i = 0; i < 3; i++) {
+      const k = 1.08 + i * .13 + (time * .5 % .13), a = [at(way - .11, k - .05), at(way, k + .03), at(way + .11, k - .05)];
+      overlay.globalAlpha = (.95 - i * .22) * (1 - against * .3); overlay.lineWidth = 3.4; overlay.strokeStyle = '#ffb49a';
+      overlay.beginPath(); overlay.moveTo(a[0][0], a[0][1]); overlay.lineTo(a[1][0], a[1][1]); overlay.lineTo(a[2][0], a[2][1]); overlay.stroke();
+    }
+    // Where to sail: the arc on the other side, brighter the truer the heading.
+    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .45 + against * .5; overlay.lineWidth = 3 + against * 3; ring(1, back - .5, back + .5);
+    const tip = [at(back - .13, 1.12), at(back, 1.24), at(back + .13, 1.12)];
+    overlay.lineWidth = 2.6; overlay.beginPath(); overlay.moveTo(tip[0][0], tip[0][1]); overlay.lineTo(tip[1][0], tip[1][1]); overlay.lineTo(tip[2][0], tip[2][1]); overlay.stroke();
+    const text = (copy, x, y, size, alpha, weight) => { overlay.globalAlpha = alpha; overlay.font = (weight || 400) + ' ' + size + 'px ' + F; overlay.textAlign = 'center'; overlay.textBaseline = 'middle'; overlay.shadowColor = 'rgba(0,0,0,.6)'; overlay.shadowBlur = 6; overlay.fillStyle = '#ffffff'; overlay.fillText(copy, x, y); overlay.shadowBlur = 0; };
+    if (against < .5) { const p = at(back, 1.5); text('P U L L   T H I S   W A Y', p[0], p[1], 13, .8 + Math.sin(time * 5) * .2, 600); }
+    // The cue: a ring closing on the first.
+    if (cue) {
+      const open = clamp(Number(cue.open) || 0, 0, 1), left = cue.at - state.time, k = left > 0 ? 1 + clamp(left / Math.max(.2, cue.lead || 1), 0, 1) * .9 : 1;
+      overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .35 + open * .6; overlay.lineWidth = 2 + open * 2.5; ring(k, 0, TAU);
+      const c = at(0, 0); text(win ? 'C L I C K' : 'R E A D Y', c[0], c[1] + 150, win ? 18 : 12, win ? 1 : .7, 600);
+    }
+    // The odds and the beats, over the boat.
+    const c = at(0, 0), odds = Math.round(clamp(Number(r.chance) || 0, 0, 1) * 100);
+    text(odds + '%', c[0], c[1] + 96, 34, .98, 400);
+    const beats = Math.max(1, r.beats | 0), gap = 13, x0 = c[0] - (beats - 1) * gap / 2;
+    for (let i = 0; i < beats; i++) {
+      const g = hits[i]; overlay.globalAlpha = g ? 1 : .5; overlay.beginPath(); overlay.arc(x0 + i * gap, c[1] + 124, 4, 0, TAU);
+      if (g) { overlay.fillStyle = g === 'perfect' ? '#ffe27a' : g === 'good' ? '#ffffff' : '#ff6a55'; overlay.fill(); } else { overlay.strokeStyle = '#ffffff'; overlay.lineWidth = 1.2; overlay.stroke(); }
+    }
+    const since = time - reelSeen.at;
+    if (reelSeen.grade && since < .8) text(reelSeen.grade === 'perfect' ? 'P E R F E C T' : reelSeen.grade === 'good' ? 'G O O D' : 'M I S S', c[0], c[1] + 64 - since * 14, 13, 1 - since / .8, 600);
+    overlay.restore();
+  }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
     const shots = new Map(), shotQueue = [];
@@ -4053,6 +4101,7 @@
           if (name) labels.push([target.x, 30, target.y - Math.min(60, target.size * .2), name, '#eae4c5']);
         }
       }
+      drawReelRing(state);
       projector.set(state.port.x, 8, state.port.y).project(camera);
       if (!yardOn && (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02 || projector.z > 1)) {
         const hdx = state.port.x - anchorX, hdz = state.port.y - anchorZ, hd = Math.hypot(hdx, hdz) || 1, ux = hdx / hd, uy = hdz / hd;

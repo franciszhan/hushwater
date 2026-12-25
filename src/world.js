@@ -304,6 +304,43 @@
       "It stands in the shallows on legs like masts, bone-white, and turns its small head to follow the sail.");
     lord("frostwing", "The Frostwing", 42, 330, "ray", "pearl", ["#bfe8f4", "#3a6a8a", "#ffffff", "#8fe8ff"], "A nest of ice under the floes",
       "Wings of ice a ship's length each. It flies under the water the way a hawk flies over a field.");
+    // Eighteen more (see `BOSSES`), which brings the lair bosses to twenty-nine and, with the worm, the great ones to thirty.
+    lord("kunwhale", "Kun, the Sea That Swims", 44, 420, "whale", "pearl", ["#27405e","#0d1826","#9fc4e0","#f4e9c8"], "Leviathan bones in the open current",
+      "So large that the current bends round it. When it turns, the horizon turns.");
+    lord("taotiemaw", "The Hungering Face", 38, 330, "fish", "plate", ["#6a5a3a","#241c10","#c8b078","#e84a2a"], "A face cut into the wall of the Stair",
+      "A bronze face with no body behind it. It has eaten everything else and is working on the sea.");
+    lord("lanternwidow", "The Lantern Widow", 40, 300, "fish", "pearl", ["#1a1420","#07050a","#5a4a6a","#ffd86a"], "A dark nest lit by one swinging light",
+      "One light in the dark, held out on a stalk. What holds it out has outlived everything that came to look.");
+    lord("bellmother", "The Drowned Bell", 24, 320, "jelly", "fiber", ["#3a6a6a","#12282a","#a8e0d8","#f0c060"], "A bell tower drowned among the weed",
+      "A bell of living glass that still tolls. Every toll goes through the hull.");
+    lord("thousandeyes", "The Shoal With One Mind", 22, 300, "fish", "scale", ["#c8d8e8","#4a6a8a","#ffffff","#ffe04a"], "The drop at the edge of the reef",
+      "Ten thousand small fish that have decided to be one large one, and have decided it about you.");
+    lord("stormroc", "Peng of the Squall", 42, 380, "ray", "pearl", ["#3a4654","#12161c","#aab8c8","#f2f6ff"], "Under a storm that does not move on",
+      "Kun leaves the water and becomes this. Its wings are the squall and it brings the squall with it.");
+    lord("boneferry", "The Bone Ferry", 36, 340, "eel", "salvage", ["#d8d0b8","#5a5244","#f4eede","#7ad0c0"], "Wrecks over deep water",
+      "A ferry built of what the sea kept, rowed by what it kept. It still takes passengers.");
+    lord("inkempress", "The Ink Empress", 34, 330, "squid", "fiber", ["#2a1a3a","#0a0612","#8a6ab0","#f0d8ff"], "A court of weed in black water",
+      "She writes in the water with eight arms, and what she writes is the end of whoever reads it.");
+    lord("mirrorkoi", "The Mirror Koi", 30, 290, "fish", "scale", ["#e8eef4","#8a98a8","#ffffff","#ff9a3a"], "Still water far from any shore",
+      "Every scale shows the boat, and none of them shows it sinking yet.");
+    lord("reefcolossus", "The Walking Reef", 24, 360, "crab", "plate", ["#e06a5a","#5a2a3a","#ffd0b0","#4ae0d0"], "A reef that was somewhere else yesterday",
+      "A reef got up. Everything that lived on it came along, and all of it is angry.");
+    lord("rimefang", "Rimefang", 40, 340, "shark", "plate", ["#dfeef6","#4a7a9a","#ffffff","#6ad8ff"], "Under the floes, where the ice is blue",
+      "A shark the colour of the ice it hunts under. The floes crack ahead of it.");
+    lord("xuanwu", "Xuanwu of the Vents", 42, 380, "turtle", "plate", ["#2a2a2e","#0c0c0e","#6a6a74","#ff6a2a"], "A black island among the vents",
+      "A black tortoise with a serpent wound round it. The vents are where the two of them breathe.");
+    lord("drownedking", "The Drowned King", 44, 330, "robot", "pearl", ["#3a5a5a","#101c1c","#9ac8c0","#f2d24a"], "A throne room with the sea for a roof",
+      "He went down with his city and did not notice. He is still holding court.");
+    lord("teethchoir", "The Choir of Teeth", 38, 310, "eel", "plate", ["#4a1a22","#14060a","#c86a78","#fff0e0"], "A pit that sings",
+      "Many mouths on one body, and they sing. The song is the last thing a sailor hears, and it is not unkind.");
+    lord("hermitcathedral", "The Hermit Cathedral", 36, 380, "crab", "plate", ["#8a8478","#2c2a26","#d8d2c4","#ffcf6a"], "Ruins on the Stair that have moved",
+      "A crab that outgrew every shell and moved into a cathedral. The bells ring when it walks.");
+    lord("theveil", "The Veil", 46, 400, "jelly", "fiber", ["#e8e4f0","#8a84a0","#ffffff","#c8a0ff"], "White water over the deepest trench",
+      "It hangs in the water like a curtain a mile long. Nobody has seen the other side of it and said so.");
+    lord("rootmother", "The Mangrove Mother", 22, 340, "squid", "fiber", ["#4a5a2a","#1a200e","#a8b878","#f078a0"], "The oldest tree in the Rootwater",
+      "The first mangrove. Every root in the Rootwater is hers, and she can feel the keel on them.");
+    lord("mooneel", "The Moon Eel", 32, 320, "eel", "pearl", ["#c8d4e8","#3a4a6a","#ffffff","#fff6c8"], "A pit that is bright at night",
+      "It comes up when the moon does, and it is the same colour, and it is longer than the moon is wide.");
     legacySpecies.drowncoil.retired = legacySpecies.palechoir.retired = true;
   }
   for (const id of ["drowncoil", "knotmother", "palechoir", "custodian"]) legacySpecies[id].hp = Math.round(legacySpecies[id].hp * 1.5);
@@ -777,6 +814,187 @@
       p.gun("epic", "gun-custodianeye", "Custodian's Eye", { reload: 0.2, damage: 0.15 }, "Its one eye, mounted over the breech. It lays the gun before the crew can.");
       p.relic("epic", "hat", "relic-shoulderhelm", "Shoulder-plate Helm", { hull: 400, armor: 0.24 }, ["#8a9aa6", "#232c36"], "One shoulder plate, beaten round. It is a little too big for anyone.");
       p.boat("mythic", "lastengine");
+    });
+    // The eighteen: three bundles, a relic of each rarity (one for each place it can be worn), and something for the gun.
+    pool("kunwhale", (p) => {
+      p.bundle("kunwhale-hoard", "Hoard of Kun", { crowns: 820 }, "What Kun had gathered, or swallowed.");
+      p.bundle("kunwhale-remains", "Remains of Kun", { plate:33, salvage: 17 }, "What was left of Kun when the water cleared.");
+      p.bundle("kunwhale-lights", "Lights of Kun", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-kunwhale-rod", "Baleen Rod", { reel: 0.4, luck: 0.08 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("rare", "hat", "relic-kunwhale-hat", "Brow of Kun", { hull: 280, armor: 0.17 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("epic", "robe", "relic-kunwhale-robe", "Mantle of the Northern Deep", { speed: 0.13, damage: 0.36 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("mythic", "mask", "relic-kunwhale-mask", "The Eye That Saw the Sky", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.gun("fine", "gun-kunwhale", "Kun's Breath", { damage: 0.14 }, "Shot made from what Kun left.");
+    });
+    pool("taotiemaw", (p) => {
+      p.bundle("taotiemaw-hoard", "Hoard of The Face", { crowns: 760 }, "What the Face had gathered, or swallowed.");
+      p.bundle("taotiemaw-remains", "Remains of The Face", { plate:31, salvage: 16 }, "What was left of the Face when the water cleared.");
+      p.bundle("taotiemaw-lights", "Lights of The Face", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-taotiemaw-mask", "Bronze Jaw Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("rare", "robe", "relic-taotiemaw-robe", "Glutton's Sash", { speed: 0.1, damage: 0.28 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("epic", "rod", "relic-taotiemaw-rod", "Tusk-hook Rod", { reel: 0.72, luck: 0.14 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("mythic", "hat", "relic-taotiemaw-hat", "The Face That Eats", { hull: 480, armor: 0.29 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.gun("fine", "gun-taotiemaw", "Hungering Bore", { reload: 0.15 }, "Shot made from what the Face left.");
+    });
+    pool("lanternwidow", (p) => {
+      p.bundle("lanternwidow-hoard", "Hoard of The Widow", { crowns: 780 }, "What the Widow had gathered, or swallowed.");
+      p.bundle("lanternwidow-remains", "Remains of The Widow", { plate:31, salvage: 16 }, "What was left of the Widow when the water cleared.");
+      p.bundle("lanternwidow-lights", "Lights of The Widow", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-lanternwidow-hat", "Widow's Veil Hat", { hull: 200, armor: 0.12 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("rare", "rod", "relic-lanternwidow-rod", "Lure-stalk Rod", { reel: 0.56, luck: 0.11 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("epic", "robe", "relic-lanternwidow-robe", "Mourning Robe", { speed: 0.13, damage: 0.36 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("mythic", "mask", "relic-lanternwidow-mask", "The Widow's Lantern", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.gun("fine", "gun-lanternwidow", "Lantern Shot", { range: 0.2 }, "Shot made from what the Widow left.");
+    });
+    pool("bellmother", (p) => {
+      p.bundle("bellmother-hoard", "Hoard of The Bell", { crowns: 620 }, "What the Bell had gathered, or swallowed.");
+      p.bundle("bellmother-remains", "Remains of The Bell", { fiber:26, salvage: 13 }, "What was left of the Bell when the water cleared.");
+      p.bundle("bellmother-lights", "Lights of The Bell", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-bellmother-rod", "Bell-rope Rod", { reel: 0.4, luck: 0.08 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("rare", "hat", "relic-bellmother-hat", "Clapper Helm", { hull: 280, armor: 0.17 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("epic", "mask", "relic-bellmother-mask", "Verdigris Mask", { xp: 0.27, sight: 0.72, quiet: 0.36 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("mythic", "robe", "relic-bellmother-robe", "The Toll", { speed: 0.17, damage: 0.48 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.gun("fine", "gun-bellmother", "Bell-metal Shot", { blast: 0.25 }, "Shot made from what the Bell left.");
+    });
+    pool("thousandeyes", (p) => {
+      p.bundle("thousandeyes-hoard", "Hoard of The Shoal", { crowns: 600 }, "What the Shoal had gathered, or swallowed.");
+      p.bundle("thousandeyes-remains", "Remains of The Shoal", { scale:25, salvage: 12 }, "What was left of the Shoal when the water cleared.");
+      p.bundle("thousandeyes-lights", "Lights of The Shoal", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "robe", "relic-thousandeyes-robe", "Silverside Robe", { speed: 0.07, damage: 0.2 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("rare", "mask", "relic-thousandeyes-mask", "Mask of Many Eyes", { xp: 0.21, sight: 0.56, quiet: 0.28 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("epic", "rod", "relic-thousandeyes-rod", "Shoal-line Rod", { reel: 0.72, luck: 0.14 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("mythic", "hat", "relic-thousandeyes-hat", "The One Mind", { hull: 480, armor: 0.29 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.gun("fine", "gun-thousandeyes", "Scattershot of Scales", { damage: 0.14 }, "Shot made from what the Shoal left.");
+    });
+    pool("stormroc", (p) => {
+      p.bundle("stormroc-hoard", "Hoard of Peng", { crowns: 800 }, "What Peng had gathered, or swallowed.");
+      p.bundle("stormroc-remains", "Remains of Peng", { plate:32, salvage: 16 }, "What was left of Peng when the water cleared.");
+      p.bundle("stormroc-lights", "Lights of Peng", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-stormroc-hat", "Pinion Hat", { hull: 200, armor: 0.12 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("rare", "robe", "relic-stormroc-robe", "Squall Cloak", { speed: 0.1, damage: 0.28 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("epic", "rod", "relic-stormroc-rod", "Thunder-quill Rod", { reel: 0.72, luck: 0.14 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("mythic", "mask", "relic-stormroc-mask", "The Ninety Thousand Li", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.gun("fine", "gun-stormroc", "Peng's Thunder", { reload: 0.15 }, "Shot made from what Peng left.");
+    });
+    pool("boneferry", (p) => {
+      p.bundle("boneferry-hoard", "Hoard of The Ferry", { crowns: 740 }, "What the Ferry had gathered, or swallowed.");
+      p.bundle("boneferry-remains", "Remains of The Ferry", { plate:30, salvage: 15 }, "What was left of the Ferry when the water cleared.");
+      p.bundle("boneferry-lights", "Lights of The Ferry", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-boneferry-hat", "Ferryman's Cowl", { hull: 200, armor: 0.12 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("rare", "rod", "relic-boneferry-rod", "Rib-oar Rod", { reel: 0.56, luck: 0.11 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("epic", "robe", "relic-boneferry-robe", "Shroud of Passage", { speed: 0.13, damage: 0.36 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("mythic", "mask", "relic-boneferry-mask", "The Last Fare", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.gun("fine", "gun-boneferry", "Knucklebone Shot", { range: 0.2 }, "Shot made from what the Ferry left.");
+    });
+    pool("inkempress", (p) => {
+      p.bundle("inkempress-hoard", "Hoard of The Empress", { crowns: 720 }, "What the Empress had gathered, or swallowed.");
+      p.bundle("inkempress-remains", "Remains of The Empress", { fiber:29, salvage: 15 }, "What was left of the Empress when the water cleared.");
+      p.bundle("inkempress-lights", "Lights of The Empress", { pearl: 10, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-inkempress-rod", "Brush-arm Rod", { reel: 0.4, luck: 0.08 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("rare", "mask", "relic-inkempress-mask", "Inkstone Mask", { xp: 0.21, sight: 0.56, quiet: 0.28 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("epic", "robe", "relic-inkempress-robe", "Robe of Eight Sleeves", { speed: 0.13, damage: 0.36 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("mythic", "hat", "relic-inkempress-hat", "The Empress's Seal", { hull: 480, armor: 0.29 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.gun("fine", "gun-inkempress", "Ink Shot", { blast: 0.25 }, "Shot made from what the Empress left.");
+    });
+    pool("mirrorkoi", (p) => {
+      p.bundle("mirrorkoi-hoard", "Hoard of The Koi", { crowns: 680 }, "What the Koi had gathered, or swallowed.");
+      p.bundle("mirrorkoi-remains", "Remains of The Koi", { scale:28, salvage: 14 }, "What was left of the Koi when the water cleared.");
+      p.bundle("mirrorkoi-lights", "Lights of The Koi", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-mirrorkoi-mask", "Mirror-scale Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("rare", "rod", "relic-mirrorkoi-rod", "Koi-whisker Rod", { reel: 0.56, luck: 0.11 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("epic", "robe", "relic-mirrorkoi-robe", "Robe of Still Water", { speed: 0.13, damage: 0.36 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("mythic", "hat", "relic-mirrorkoi-hat", "The Unbroken Mirror", { hull: 480, armor: 0.29 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.gun("fine", "gun-mirrorkoi", "Mirror Shot", { damage: 0.14 }, "Shot made from what the Koi left.");
+    });
+    pool("reefcolossus", (p) => {
+      p.bundle("reefcolossus-hoard", "Hoard of The Reef", { crowns: 620 }, "What the Reef had gathered, or swallowed.");
+      p.bundle("reefcolossus-remains", "Remains of The Reef", { plate:26, salvage: 13 }, "What was left of the Reef when the water cleared.");
+      p.bundle("reefcolossus-lights", "Lights of The Reef", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-reefcolossus-hat", "Brain-coral Helm", { hull: 200, armor: 0.12 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("rare", "robe", "relic-reefcolossus-robe", "Fan-coral Robe", { speed: 0.1, damage: 0.28 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("epic", "rod", "relic-reefcolossus-rod", "Staghorn Rod", { reel: 0.72, luck: 0.14 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("mythic", "mask", "relic-reefcolossus-mask", "The Living Crown", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.gun("fine", "gun-reefcolossus", "Coral Shot", { reload: 0.15 }, "Shot made from what the Reef left.");
+    });
+    pool("rimefang", (p) => {
+      p.bundle("rimefang-hoard", "Hoard of Rimefang", { crowns: 780 }, "What Rimefang had gathered, or swallowed.");
+      p.bundle("rimefang-remains", "Remains of Rimefang", { plate:31, salvage: 16 }, "What was left of Rimefang when the water cleared.");
+      p.bundle("rimefang-lights", "Lights of Rimefang", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-rimefang-rod", "Ice-tooth Rod", { reel: 0.4, luck: 0.08 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("rare", "hat", "relic-rimefang-hat", "Rime Hood", { hull: 280, armor: 0.17 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("epic", "robe", "relic-rimefang-robe", "Sharkskin Coat", { speed: 0.13, damage: 0.36 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("mythic", "mask", "relic-rimefang-mask", "The Winter Jaw", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.gun("fine", "gun-rimefang", "Icicle Shot", { range: 0.2 }, "Shot made from what Rimefang left.");
+    });
+    pool("xuanwu", (p) => {
+      p.bundle("xuanwu-hoard", "Hoard of Xuanwu", { crowns: 800 }, "What Xuanwu had gathered, or swallowed.");
+      p.bundle("xuanwu-remains", "Remains of Xuanwu", { plate:32, salvage: 16 }, "What was left of Xuanwu when the water cleared.");
+      p.bundle("xuanwu-lights", "Lights of Xuanwu", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-xuanwu-hat", "Black Scute Helm", { hull: 200, armor: 0.12 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("rare", "rod", "relic-xuanwu-rod", "Serpent-coil Rod", { reel: 0.56, luck: 0.11 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("epic", "robe", "relic-xuanwu-robe", "Cinder Robe", { speed: 0.13, damage: 0.36 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("mythic", "mask", "relic-xuanwu-mask", "The Dark Warrior's Face", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.gun("fine", "gun-xuanwu", "Vent-fire Shot", { blast: 0.25 }, "Shot made from what Xuanwu left.");
+    });
+    pool("drownedking", (p) => {
+      p.bundle("drownedking-hoard", "Hoard of The King", { crowns: 820 }, "What the King had gathered, or swallowed.");
+      p.bundle("drownedking-remains", "Remains of The King", { plate:33, salvage: 17 }, "What was left of the King when the water cleared.");
+      p.bundle("drownedking-lights", "Lights of The King", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-drownedking-hat", "Drowned Crown", { hull: 200, armor: 0.12 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("rare", "rod", "relic-drownedking-rod", "Sceptre Rod", { reel: 0.56, luck: 0.11 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("epic", "robe", "relic-drownedking-robe", "Robe of State", { speed: 0.13, damage: 0.36 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("mythic", "mask", "relic-drownedking-mask", "The King's Death Mask", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.gun("fine", "gun-drownedking", "Royal Salute", { damage: 0.14 }, "Shot made from what the King left.");
+    });
+    pool("teethchoir", (p) => {
+      p.bundle("teethchoir-hoard", "Hoard of The Choir", { crowns: 760 }, "What the Choir had gathered, or swallowed.");
+      p.bundle("teethchoir-remains", "Remains of The Choir", { plate:31, salvage: 16 }, "What was left of the Choir when the water cleared.");
+      p.bundle("teethchoir-lights", "Lights of The Choir", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-teethchoir-mask", "Chorister's Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("rare", "rod", "relic-teethchoir-rod", "Fang-row Rod", { reel: 0.56, luck: 0.11 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("epic", "robe", "relic-teethchoir-robe", "Cassock of Scales", { speed: 0.13, damage: 0.36 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("mythic", "hat", "relic-teethchoir-hat", "The Last Hymn", { hull: 480, armor: 0.29 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.gun("fine", "gun-teethchoir", "Tooth Shot", { reload: 0.15 }, "Shot made from what the Choir left.");
+    });
+    pool("hermitcathedral", (p) => {
+      p.bundle("hermitcathedral-hoard", "Hoard of The Cathedral", { crowns: 740 }, "What the Cathedral had gathered, or swallowed.");
+      p.bundle("hermitcathedral-remains", "Remains of The Cathedral", { plate:30, salvage: 15 }, "What was left of the Cathedral when the water cleared.");
+      p.bundle("hermitcathedral-lights", "Lights of The Cathedral", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-hermitcathedral-hat", "Spire Hat", { hull: 200, armor: 0.12 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("rare", "robe", "relic-hermitcathedral-robe", "Buttress Robe", { speed: 0.1, damage: 0.28 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("epic", "rod", "relic-hermitcathedral-rod", "Bell-pull Rod", { reel: 0.72, luck: 0.14 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("mythic", "mask", "relic-hermitcathedral-mask", "The Rose Window", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.gun("fine", "gun-hermitcathedral", "Cathedral Stone", { range: 0.2 }, "Shot made from what the Cathedral left.");
+    });
+    pool("theveil", (p) => {
+      p.bundle("theveil-hoard", "Hoard of The Veil", { crowns: 840 }, "What the Veil had gathered, or swallowed.");
+      p.bundle("theveil-remains", "Remains of The Veil", { fiber:33, salvage: 17 }, "What was left of the Veil when the water cleared.");
+      p.bundle("theveil-lights", "Lights of The Veil", { pearl: 12, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-theveil-rod", "Veil-thread Rod", { reel: 0.4, luck: 0.08 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("rare", "hat", "relic-theveil-hat", "Hood of Mist", { hull: 280, armor: 0.17 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("epic", "robe", "relic-theveil-robe", "Mantle of the Far Side", { speed: 0.13, damage: 0.36 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("mythic", "mask", "relic-theveil-mask", "The Other Side", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.gun("fine", "gun-theveil", "Mist Shot", { blast: 0.25 }, "Shot made from what the Veil left.");
+    });
+    pool("rootmother", (p) => {
+      p.bundle("rootmother-hoard", "Hoard of The Mother", { crowns: 600 }, "What the Mother had gathered, or swallowed.");
+      p.bundle("rootmother-remains", "Remains of The Mother", { fiber:25, salvage: 12 }, "What was left of the Mother when the water cleared.");
+      p.bundle("rootmother-lights", "Lights of The Mother", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-rootmother-rod", "Prop-root Rod", { reel: 0.4, luck: 0.08 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("rare", "hat", "relic-rootmother-hat", "Seed-pod Hat", { hull: 280, armor: 0.17 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("epic", "robe", "relic-rootmother-robe", "Bark Robe", { speed: 0.13, damage: 0.36 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("mythic", "mask", "relic-rootmother-mask", "The First Root", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.gun("fine", "gun-rootmother", "Seed-pod Shot", { damage: 0.14 }, "Shot made from what the Mother left.");
+    });
+    pool("mooneel", (p) => {
+      p.bundle("mooneel-hoard", "Hoard of The Eel", { crowns: 700 }, "What the Eel had gathered, or swallowed.");
+      p.bundle("mooneel-remains", "Remains of The Eel", { plate:29, salvage: 14 }, "What was left of the Eel when the water cleared.");
+      p.bundle("mooneel-lights", "Lights of The Eel", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-mooneel-mask", "Moonlit Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("rare", "robe", "relic-mooneel-robe", "Tide Robe", { speed: 0.1, damage: 0.28 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("epic", "rod", "relic-mooneel-rod", "Crescent Rod", { reel: 0.72, luck: 0.14 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("mythic", "hat", "relic-mooneel-hat", "The Full Moon", { hull: 480, armor: 0.29 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.gun("fine", "gun-mooneel", "Moonshot", { reload: 0.15 }, "Shot made from what the Eel left.");
     });
   }
   // What the ship's gun gains from everything fitted to it: damage, range and blast are shares added to 1, reload a
@@ -1274,6 +1492,61 @@
     frostwing: { lair: "frostnest", water: ["ice"], ring: 2, secs: 100, pace: 110, keep: 300, far: "charge",
       moves: { charge: { width: 120, warn: 1.3, reach: 700 }, beam: { sweep: 0.45, live: 2, length: 680, warn: 1.3, harm: 0.3 }, rain: { count: 9, radius: 46, warn: 1.2 } },
       combos: [[["charge"], ["rain"]], [["charge", "rain"], ["beam"], ["charge", "charge"]], [["beam", "charge"], ["rain", "charge", "rain"], ["charge", "beam"]]] },
+    // ---- eighteen more. Each has its own timings: read the warn of each move. `weather` is what the sky does over its lair.
+    kunwhale: { lair: "bones", water: ["current"], ring: 2, secs: 110, pace: 60, keep: 300, far: "charge",
+      moves: { charge: { width: 140, warn: 1.6, reach: 720, harm: 0.36 }, ring: { radius: 420, width: 54, warn: 1.5, live: 1.8 }, slam: { radius: 120, warn: 1.7, harm: 0.34 }, whirl: { radius: 380, core: 100, warn: 1.4 } },
+      combos: [[["charge"], ["ring"]], [["charge", "ring"], ["slam"], ["whirl"]], [["charge", "whirl", "ring"], ["slam", "whirl"], ["ring", "slam", "charge"]]] },
+    taotiemaw: { lair: "spiralpit", water: ["canyon"], ring: 2, secs: 95, pace: 24, keep: 240, far: "spit",
+      moves: { whirl: { radius: 400, core: 110, pull: 150, warn: 1.2, live: 3.6 }, sweep: { spread: 1.4, radius: 360, warn: 1.2, harm: 0.31 }, spit: { count: 4, radius: 70, warn: 1.1 } },
+      combos: [[["whirl"], ["sweep"]], [["whirl", "sweep"], ["spit"], ["whirl", "whirl"]], [["whirl", "spit", "sweep"], ["spit", "whirl"], ["sweep", "spit", "whirl"]]] },
+    lanternwidow: { lair: "hydranest", water: ["trench"], ring: 2, secs: 100, pace: 48, keep: 250, far: "beam",
+      moves: { beam: { sweep: 0.5, live: 2.1, length: 660, width: 50, warn: 1.2 }, spit: { count: 3, radius: 60, warn: 1.0 }, charge: { width: 90, warn: 1.15, reach: 560 } },
+      combos: [[["beam"], ["spit"]], [["beam", "spit"], ["charge"], ["beam", "beam"]], [["beam", "charge", "spit"], ["charge", "beam"], ["spit", "charge", "beam"]]] },
+    bellmother: { lair: "bones", water: ["kelp","current"], ring: 1, secs: 85, pace: 22, keep: 210, far: "rain",
+      moves: { ring: { radius: 400, width: 50, warn: 1.55, live: 1.9 }, rain: { count: 7, radius: 48, warn: 1.35 }, slam: { radius: 96, warn: 1.5 } },
+      combos: [[["ring"], ["rain"]], [["ring", "rain"], ["slam"], ["ring", "ring"]], [["ring", "slam", "rain"], ["slam", "ring"], ["rain", "slam", "ring"]]] },
+    thousandeyes: { lair: "reefthrone", water: ["reef","shoal"], ring: 1, secs: 80, pace: 90, keep: 220, far: "charge",
+      moves: { charge: { width: 110, warn: 1.25, reach: 640, harm: 0.3 }, rain: { count: 9, radius: 44, warn: 1.2, gap: 0.16 }, whirl: { radius: 330, core: 90, pull: 125, warn: 1.3, live: 3 } },
+      combos: [[["charge"], ["rain"]], [["charge", "rain"], ["whirl"], ["charge", "charge"]], [["charge", "whirl", "rain"], ["whirl", "charge"], ["rain", "whirl", "charge"]]] },
+    stormroc: { lair: "walkerfield", water: ["current","shelf","shoal"], ring: 2, secs: 105, pace: 120, keep: 320, far: "charge", weather: "storm",
+      moves: { charge: { width: 130, warn: 1.2, reach: 760, harm: 0.35 }, rain: { count: 8, radius: 50, warn: 1.05 }, beam: { length: 700, width: 60, warn: 1.15 }, ring: { radius: 400, width: 48, warn: 1.3, live: 1.5 } },
+      combos: [[["charge"], ["rain"]], [["charge", "rain"], ["beam"], ["ring"]], [["charge", "ring", "rain"], ["beam", "ring"], ["rain", "beam", "charge"]]] },
+    boneferry: { lair: "bones", water: ["trench","current"], ring: 2, secs: 100, pace: 46, keep: 260, far: "beam",
+      moves: { beam: { length: 620, width: 70, warn: 1.4 }, rain: { count: 6, radius: 54, warn: 1.4 }, charge: { width: 124, warn: 1.5, reach: 600, harm: 0.36 } },
+      combos: [[["beam"], ["rain"]], [["beam", "rain"], ["charge"], ["beam", "beam"]], [["beam", "charge", "rain"], ["charge", "beam"], ["rain", "charge", "beam"]]] },
+    inkempress: { lair: "hydranest", water: ["kelp","current"], ring: 2, secs: 95, pace: 50, keep: 250, far: "spit",
+      moves: { spit: { count: 4, radius: 72, warn: 1.1 }, sweep: { spread: 2.5, radius: 310, warn: 1.3 }, ring: { radius: 360, width: 60, warn: 1.3, live: 1.6 }, whirl: { radius: 340, core: 94, warn: 1.25, live: 3.2 } },
+      combos: [[["spit"], ["sweep"]], [["spit", "sweep"], ["ring"], ["whirl"]], [["spit", "whirl", "sweep"], ["ring", "whirl"], ["sweep", "ring", "spit"]]] },
+    mirrorkoi: { lair: "lilycourt", water: ["marsh","shelf"], ring: 2, secs: 90, pace: 104, keep: 240, far: "charge",
+      moves: { charge: { width: 84, warn: 1.1, reach: 620, harm: 0.3 }, beam: { length: 640, width: 46, warn: 1.05, harm: 0.29 }, ring: { closing: true, radius: 260, width: 46, warn: 1.4, live: 1.5 } },
+      combos: [[["charge"], ["beam"]], [["charge", "beam"], ["ring"], ["charge", "charge"]], [["charge", "ring", "beam"], ["ring", "charge"], ["beam", "ring", "charge"]]] },
+    reefcolossus: { lair: "reefthrone", water: ["reef"], ring: 1, secs: 90, pace: 20, keep: 190, far: "slam",
+      moves: { slam: { radius: 110, warn: 1.65, harm: 0.35 }, sweep: { spread: 2.2, radius: 300, warn: 1.5 }, rain: { count: 6, radius: 56, warn: 1.45 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "rain", "sweep"], ["rain", "slam"], ["sweep", "rain", "slam"]]] },
+    rimefang: { lair: "frostnest", water: ["ice"], ring: 2, secs: 95, pace: 124, keep: 290, far: "charge",
+      moves: { charge: { width: 100, warn: 1.15, reach: 680, harm: 0.36 }, sweep: { spread: 1.6, radius: 300, warn: 1.2, harm: 0.31 }, rain: { count: 7, radius: 46, warn: 1.25 } },
+      combos: [[["charge"], ["sweep"]], [["charge", "sweep"], ["rain"], ["charge", "charge"]], [["charge", "rain", "sweep"], ["rain", "charge"], ["sweep", "rain", "charge"]]] },
+    xuanwu: { lair: "hearthisle", water: ["volcano"], ring: 2, secs: 110, pace: 24, keep: 230, far: "slam",
+      moves: { slam: { radius: 108, warn: 1.55, harm: 0.34 }, beam: { sweep: 0.4, live: 2.2, length: 660, width: 56, warn: 1.35 }, ring: { radius: 400, width: 52, warn: 1.5, live: 1.8 }, rain: { count: 7, radius: 52, warn: 1.3 } },
+      combos: [[["slam"], ["beam"]], [["slam", "beam"], ["ring"], ["rain"]], [["slam", "rain", "beam"], ["ring", "rain"], ["beam", "ring", "slam"]]] },
+    drownedking: { lair: "watchers", water: ["trench"], ring: 2, secs: 110, pace: 28, keep: 240, far: "beam",
+      moves: { slam: { radius: 100, warn: 1.4, harm: 0.35 }, sweep: { spread: 2.1, radius: 320, warn: 1.3, harm: 0.3 }, beam: { length: 680, width: 60, warn: 1.3 }, rain: { count: 6, radius: 50, warn: 1.3 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["beam"], ["rain"]], [["slam", "rain", "sweep"], ["beam", "rain"], ["sweep", "beam", "slam"]]] },
+    teethchoir: { lair: "hydranest", water: ["trench"], ring: 2, secs: 95, pace: 56, keep: 230, far: "spit",
+      moves: { spit: { count: 5, radius: 60, warn: 1.0, gap: 0.14 }, sweep: { spread: 2.8, radius: 300, warn: 1.2 }, charge: { width: 86, warn: 1.1, reach: 540 } },
+      combos: [[["spit"], ["sweep"]], [["spit", "sweep"], ["charge"], ["spit", "spit"]], [["spit", "charge", "sweep"], ["charge", "spit"], ["sweep", "charge", "spit"]]] },
+    hermitcathedral: { lair: "spiralpit", water: ["canyon", "shelf"], ring: 2, secs: 105, pace: 26, keep: 200, far: "slam",
+      moves: { slam: { radius: 116, warn: 1.7, harm: 0.36 }, charge: { width: 130, warn: 1.5, harm: 0.36, side: true }, ring: { radius: 420, width: 56, warn: 1.6, live: 1.9 } },
+      combos: [[["slam"], ["charge"]], [["slam", "charge"], ["ring"], ["slam", "slam"]], [["slam", "ring", "charge"], ["ring", "slam"], ["charge", "ring", "slam"]]] },
+    theveil: { lair: "gate", water: ["trench"], ring: 2, secs: 110, pace: 30, keep: 270, far: "beam",
+      moves: { ring: { closing: true, radius: 280, width: 54, warn: 1.45, live: 1.6 }, whirl: { radius: 380, core: 104, pull: 145, warn: 1.2, live: 3.6 }, beam: { length: 700, width: 52, warn: 1.2 }, rain: { count: 8, radius: 46, warn: 1.2 } },
+      combos: [[["ring"], ["whirl"]], [["ring", "whirl"], ["beam"], ["rain"]], [["ring", "rain", "whirl"], ["beam", "rain"], ["whirl", "beam", "ring"]]] },
+    rootmother: { lair: "lilycourt", water: ["mangrove"], ring: 1, secs: 85, pace: 18, keep: 200, far: "slam",
+      moves: { sweep: { spread: 2.4, radius: 320, warn: 1.45 }, slam: { radius: 92, warn: 1.45, harm: 0.3 }, rain: { count: 8, radius: 46, warn: 1.35 } },
+      combos: [[["sweep"], ["slam"]], [["sweep", "slam"], ["rain"], ["sweep", "sweep"]], [["sweep", "rain", "slam"], ["rain", "sweep"], ["slam", "rain", "sweep"]]] },
+    mooneel: { lair: "spiralpit", water: ["kelp","current"], ring: 2, secs: 90, pace: 100, keep: 270, far: "beam",
+      moves: { beam: { sweep: 0.55, live: 2, length: 720, width: 50, warn: 1.25 }, charge: { width: 82, warn: 1.2, reach: 660 }, ring: { radius: 380, width: 44, warn: 1.3, live: 1.5 } },
+      combos: [[["beam"], ["charge"]], [["beam", "charge"], ["ring"], ["beam", "beam"]], [["beam", "ring", "charge"], ["ring", "beam"], ["charge", "ring", "beam"]]] },
   };
   const bossIds = Object.keys(BOSSES);
   for (const id of bossIds) {
@@ -1348,7 +1621,7 @@
   const bossHealth = (id, level) => Math.max(60, Math.round(kitAt(level).dps * (BOSSES[id]?.secs ?? 85) * BOSS_TOUGH / 10) * 10);
   // The table the interface and the tests read: for each boss its lair, waters, moves and combos.
   const bossTable = Object.fromEntries(bossIds.map((id) => [id, { id, lair: BOSSES[id].lair, water: BOSSES[id].water, ring: BOSSES[id].ring, kinds: BOSSES[id].kinds,
-    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos }]));
+    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos, weather: BOSSES[id].weather || null, name: legacySpecies[id].name, level: legacySpecies[id].level, secs: BOSSES[id].secs }]));
 
   // ---- how hard a thing is: levels -------------------------------------------------------------------------------
   // Level matters in every fight. For each level a boss, a chief or a pirate is above the player its blows do 6% more
@@ -2695,7 +2968,7 @@
         const reel = state.reel?.id === item.id ? state.reel : null;
         if (reel) {
           // On the line it runs the way it is pulling, slower as it tires. `maintainReel` holds it to the line's length.
-          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.45 + 0.55 * reel.stamina) * Math.min(1, 0.3 + reel.elapsed);
+          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.55 + 0.45 * (1 - reel.chance)) * Math.min(1, 0.3 + reel.elapsed);
           swim(item, Math.atan2(reel.pull[1], reel.pull[0]), run, dt, 6, 8);
         } else swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
       } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
@@ -4042,7 +4315,7 @@
       state.boss = foe && { id: foe.id, species: foe.species, name: foe.name || data.name, level: foe.level || data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
         health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake", x: foe.x, y: foe.y, threat: threatOf(foe.level || data.level || 1, state.level),
         part: data.boss ? foe.stagePhase || 1 : 1, stagger: data.boss ? foe.stagger || 0 : 0, attack: data.boss && foe.attack ? foe.attack.kind : null,
-        enraged: Boolean(data.boss && foe.enraged), mark: foe.mark || null };
+        enraged: Boolean(data.boss && foe.enraged), mark: foe.mark || null, weather: (data.boss && BOSSES[foe.species] && BOSSES[foe.species].weather) || null };
     }
 
     // `hooked`: a cast woke it. Otherwise the boat stayed over it too long.
@@ -4276,7 +4549,7 @@
       }
       // A fish on the line leans on the boat a little, the way it is running.
       if (state.reel) {
-        const lean = Math.min(22, 8 + state.reel.gap * 1.5) * state.reel.stamina;
+        const lean = state.reel.strength;
         pullX += state.reel.pull[0] * lean;
         pullY += state.reel.pull[1] * lean;
       }
@@ -6116,24 +6389,39 @@
       return startReel(target, quality, rod);
     }
 
-    // ---- the tug of war ------------------------------------------------------------------------------------------
-    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus or an alpha. It runs
-    // (`state.reel.pull`, a unit vector) and the boat has to be sailed the other way to tire it (`stamina` 1 to 0).
-    // Sitting still or going with it loads the line (`tension` 0 to 1), and so does hauling for too long without a
-    // moment's rest. Every second or two it turns.
-    const FIGHT_HOLD = 3;   // seconds of steady hauling before the line starts to load
+    // ---- the fight on the line --------------------------------------------------------------------------------------
+    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus, an alpha, or one
+    // that carries a mark. `state.reel` = { id, species, name, level, x, y, pull: [dx, dy] (the way it runs; it turns
+    // every few seconds, sooner the harder it is), strength (how hard it leans on the boat, units a second),
+    // against (0..1: how squarely the boat is sailing against the pull, smoothed), chance (0..1: the catch percentage),
+    // base (what chance started at), beats (timed clicks needed: 3 to 5), beat (the next one), cue: null | { at (the
+    // `state.time` it peaks), window (seconds, 0.55 easy to 0.28 hard, centred on `at`), open (0..1: the ring closes to
+    // 1 at the moment), lead }, hits: ["perfect" | "good" | "miss", ...], time, limit, gap, age, score, quality, under,
+    // and for the older interface stamina (1 - beat / beats), tension (1 - chance), elapsed, seconds }.
+    // The click that hooks is the click that answers a cue: `world.reel()`. When the last beat is answered, or time
+    // is up, there is one roll against `chance`: landed, or it bolts.
+    // Points of chance: a perfect click, a good one, a missed cue, a click with no cue up, a second of sailing dead
+    // against the pull, a second of sitting or going with it. The roll is never under REEL_LEAST or over REEL_MOST.
+    const REEL_POINTS = { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, REEL_LEAST = 0.05, REEL_MOST = 0.97;
+    // A click is perfect within this share of the window either side of the peak; seconds from one beat to the next
+    // peak (and after a miss); seconds to the first; the pause between the last beat and the roll.
+    const REEL_PERFECT = 0.15, REEL_GAP = [2.5, 6], REEL_SOON = [1.6, 3.5], REEL_FIRST = [2.5, 4], REEL_PAUSE = 0.6;
     function reelPlan(target, rod = state.equippedRod) {
       const data = species[target.species];
       const level = target.level || data.level || 1;
       const gap = Math.max(0, level - state.level);
       const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
-      // (Anything that carries a mark fights, whatever its level, and for a third longer.)
+      // (Anything that carries a mark fights, whatever its level.)
       const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark);
       const under = Math.max(0, data.requiredRod - rod);
-      // Seconds of sailing dead against it, with a plain rod and no help.
-      const seconds = clamp((4.5 + 2.6 * gap) * (alpha ? 1.5 : 1) * (legend ? 2 : data.rare ? 1.2 : 1) * (giant ? 1.3 : 1) * (target.shiny ? 1.15 : 1) * (target.mark ? 1.3 : 1) *
-        (1 + 0.5 * under) * (target.age === "baby" ? 0.6 : 1) * (inFrenzy(target) ? 0.8 : 1), 3, 75);
-      return { fight, gap, seconds: fight ? Math.round(seconds * 10) / 10 : 0, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1) };
+      // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
+      // legend, one for a rare one or a marked one, two for every rod rank short.
+      const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
+      const beats = clamp(3 + Math.floor(score / 3), 3, 5);
+      // `seconds` is about how long it lasts if every cue is answered: the first cue, the gaps, the pause.
+      const seconds = fight ? Math.round(((REEL_FIRST[0] + REEL_FIRST[1]) / 2 + (beats - 1) * (REEL_GAP[0] + REEL_GAP[1]) / 2 + REEL_PAUSE) * 10) / 10 : 0;
+      return { fight, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, window: clamp(0.55 - 0.045 * score, 0.28, 0.55), lead: clamp(1.2 - 0.05 * score, 0.9, 1.2),
+        limit: clamp(beats * 6, 10, 30), turn: clamp(4.5 - 0.35 * score, 1.6, 4.5), strength: 6 + Math.min(8, score) };
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -6143,10 +6431,7 @@
       guard.ramUntil = state.time + 9;
       signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
     }
-    // How long until it next changes direction: 1.2 to 3 seconds, and nearer 1.2 the stronger it is.
-    function nextTurn(gap) {
-      return 1.2 + random() * Math.max(0.4, 1.8 - gap * 0.15);
-    }
+    const reelNote = (now, stage, more) => signal("reel", "", { stage, id: now.id, species: now.species, chance: Math.round(clamp(now.chance, 0, 1) * 1000) / 1000, beat: now.beat, beats: now.beats, x: now.x, y: now.y, ...more });
     function startReel(target, quality, rod) {
       const data = species[target.species], line = state.line, boat = state.boat;
       rouse(target);
@@ -6155,92 +6440,116 @@
       line.quality = quality;
       // It bolts away from the boat, more or less.
       const away = Math.atan2(target.y - boat.y, target.x - boat.x) + (random() - 0.5) * 0.8;
-      const steep = Math.min(plan.gap, 12);
+      // Where the percentage starts: six tenths of the odds the hook had (rod, bait, luck, a hunting pal, the timing
+      // of the strike are all in that), less four points for every point of difficulty.
+      const base = clamp(hookChance(target, quality, rod, line.bait) * 0.6 - 0.04 * plan.score, 0.1, 0.6);
       state.reel = {
         id: target.id, species: target.species, name: data.name, level: target.level || data.level || 1, x: target.x, y: target.y,
-        pull: [Math.cos(away), Math.sin(away)], stamina: 1, tension: 0, gap: plan.gap, age: target.age || "adult",
-        // Rough seconds to land it, seconds on the line so far, when it next turns, how long the boat has hauled
-        // without a rest (the line starts to load at `FIGHT_HOLD`), the line's length, and what the catch card will need.
-        seconds: plan.seconds, elapsed: 0, turnIn: nextTurn(plan.gap), hauled: 0,
-        reach: Math.max(220, distance(target, boat) + 60), quality, under: plan.under,
-        // How fast the hauling tires it (rod, the right bait, a clean strike), how fast the line loads when it is
-        // given its head, how fast it loads from hauling too long, and how fast the animal gets its wind back (a second off it costs
-        // half a second of hauling against an easy one, a second and a half against a hard one).
-        power: 1 + 0.05 * (rod - 1) + (line.bait !== "none" && line.bait === data.bait ? 0.15 : 0) + (quality >= 0.8 ? 0.1 : 0),
-        rise: (0.16 + 0.02 * steep) * plan.hard, strain: 0.07 + 0.008 * steep, regen: (0.5 + 0.1 * Math.min(plan.gap, 10)) / plan.seconds,
+        pull: [Math.cos(away), Math.sin(away)], strength: plan.strength, against: 0, chance: base, base, beats: plan.beats, beat: 0, cue: null, hits: [], time: 0, limit: plan.limit,
+        gap: plan.gap, age: target.age || "adult", score: plan.score, quality, under: plan.under, window: plan.window, lead: plan.lead, turn: plan.turn,
+        // When the next cue peaks and when it next turns (both on the fight's own clock), the line's length.
+        nextCue: REEL_FIRST[0] + random() * (REEL_FIRST[1] - REEL_FIRST[0]), turnIn: plan.turn * (0.7 + random() * 0.6), doneAt: Infinity, reach: Math.max(220, distance(target, boat) + 60),
+        stamina: 1, tension: 1 - base, elapsed: 0, seconds: plan.seconds,
       };
-      signal("reel", "", { stage: "start", species: target.species, name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, pull: [...state.reel.pull], x: target.x, y: target.y });
+      reelNote(state.reel, "start", { name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, limit: plan.limit, window: plan.window, pull: [...state.reel.pull], x: target.x, y: target.y });
       return true;
     }
-    // The line parts: the animal is gone, and one that bites takes a piece of the hull with it.
-    function breakReel(message) {
-      const reel = state.reel;
-      if (!reel) return false;
-      const target = entities.get(reel.id), data = species[reel.species];
+    // It is gone: off the hook, or the line ran out. It runs and dives, and one that bites takes a piece of the hull.
+    function bolt(message, reason = "bolt") {
+      const now = state.reel;
+      if (!now) return false;
+      const target = entities.get(now.id), data = species[now.species];
       state.reel = null;
-      // It stays where the fight left it instead of swimming all the way home.
+      // It stays where the fight left it instead of swimming all the way home, and it does not come up again soon.
       if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
-      endLine(message, "break");
-      if (data.fierce && target) damage(Math.round((reel.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
+      endLine(message, reason);
+      if (target && target.visible) { scare(target, 6); target.restUntil = state.time + 8; }
+      if (data.fierce && target) damage(Math.round((now.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
       return false;
     }
-    // The arrow keys no longer answer a pull: the boat does. Kept so an old input layer can go on calling it.
+    // A cue is answered (or missed): the percentage moves, and the next cue is set.
+    function gradeReel(now, grade) {
+      now.chance = clamp(now.chance + REEL_POINTS[grade], 0, 1);
+      now.hits.push(grade);
+      now.beat++;
+      now.cue = null;
+      const [least, most] = grade === "miss" ? REEL_SOON : REEL_GAP;
+      now.nextCue = now.time + least + random() * (most - least);
+      if (now.beat >= now.beats) now.doneAt = Math.max(now.time + REEL_PAUSE, 10);
+      reelNote(now, "hit", { grade });
+      return grade;
+    }
+    // The click. With a cue up it answers it: "perfect", "good", or (outside the window) "miss". With none up it
+    // costs a little ("stray"). Returns the grade, or false when nothing is on the line.
     function reel() {
-      return false;
+      const now = state.reel;
+      if (!now || state.wrecked > 0) return false;
+      if (now.beat >= now.beats) return false;
+      const cue = now.cue;
+      if (!cue) {
+        now.chance = clamp(now.chance + REEL_POINTS.stray, 0, 1);
+        reelNote(now, "hit", { grade: "stray" });
+        return "stray";
+      }
+      const off = Math.abs(state.time - cue.at);
+      return gradeReel(now, off <= cue.window * REEL_PERFECT + 1e-9 ? "perfect" : off <= cue.window / 2 + 1e-9 ? "good" : "miss");
     }
     // It turns: somewhere on the far side of it from the boat, and at least sixty degrees off the way it was going.
     // The stronger it is, the sharper the turn can be.
     function turnReel(now, target) {
       const boat = state.boat;
       const was = Math.atan2(now.pull[1], now.pull[0]), away = Math.atan2(target.y - boat.y, target.x - boat.x);
-      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.gap * 0.12))) * (random() < 0.5 ? -1 : 1);
+      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.score * 0.12))) * (random() < 0.5 ? -1 : 1);
       let next = was + swing;
       // Never back through the boat: if the turn points within about 80 degrees of the hull, it goes the other way.
       if (Math.cos(next - away) < -0.15) next = was - swing;
       if (Math.cos(next - away) < -0.15) next = away + (Math.sin(was - away) > 0 ? -1.2 : 1.2);
       now.pull = [Math.cos(next), Math.sin(next)];
-      now.turnIn = nextTurn(now.gap);
-      signal("reel", "", { stage: "turn", pull: [...now.pull], x: target.x, y: target.y });
+      now.turnIn = now.turn * (0.7 + random() * 0.6);
+      reelNote(now, "turn", { pull: [...now.pull], x: target.x, y: target.y });
     }
     function maintainReel(dt) {
       const now = state.reel;
       if (!now) return;
       const target = entities.get(now.id), boat = state.boat;
       if (!state.line || !visible(target)) { state.reel = null; if (state.line) endLine("The shadow disappeared", "gone"); return; }
-      now.elapsed += dt;
+      now.time += dt;
+      now.elapsed = now.time;
       // The line has a length. At the end of it the animal is dragged with the boat; if even that cannot keep it in
       // reach, the line has run out.
       const dx = target.x - boat.x, dy = target.y - boat.y, range = Math.hypot(dx, dy) || 1;
       const haul = range > now.reach ? Math.min(range - now.reach, 520 * dt) : 0;
       if (haul) { target.x -= dx / range * haul; target.y -= dy / range * haul; }
-      if (range - haul > now.reach + 70) return void breakReel("You sailed beyond the line");
+      if (range - haul > now.reach + 70) return void bolt("You sailed beyond the line", "range");
       now.x = state.line.x = target.x;
       now.y = state.line.y = target.y;
       now.turnIn -= dt;
       if (now.turnIn <= 0) turnReel(now, target);
-      // The tug of war: how squarely the boat is sailing against the pull.
+      // How squarely the boat is sailing against the pull: 1 dead against it, 0 across it, with it or sitting still.
       const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
       const along = moving ? (boat.vx * now.pull[0] + boat.vy * now.pull[1]) / speed : 0;
-      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
-      // Hauling is sailing against it at better than six tenths of what the boat can make with a fish on. Only
-      // letting the boat run down eases it: half a second of that and the count of seconds hauled is gone.
-      if (speed <= fightSpeed * 0.6) now.hauled = Math.max(0, now.hauled - dt * 8);
-      else if (grip > 0) now.hauled += dt;
-      if (grip > 0) {
-        now.stamina -= dt * grip * (now.power + perks().reel) / now.seconds;
-        // A fresh haul takes the load off the line; one kept up too long puts it back on.
-        now.tension += dt * (now.hauled < FIGHT_HOLD ? -0.12 : now.strain);
-      } else {
-        now.stamina = Math.min(1, now.stamina + dt * now.regen);
-        // Still, or going its way: the line loads. Across the pull it neither loads nor eases.
-        if (!moving || along > 0.3) now.tension += dt * now.rise * (along > 0.3 ? 1.5 : 1);
+      now.against += ((moving ? clamp(-along, 0, 1) : 0) - now.against) * (1 - Math.exp(-dt * 5));
+      // Against it the percentage climbs (faster with a better rod: `perks().reel`); let it run and it falls.
+      if (now.beat < now.beats) now.chance += dt * (now.against >= 0.5 ? REEL_POINTS.against * (now.against - 0.5) / 0.5 * (1 + perks().reel) : now.against < 0.25 ? REEL_POINTS.idle : 0);
+      now.chance = clamp(now.chance, 0, 1);
+      // The cue: shown `lead` seconds before it peaks; unanswered when its window has gone by, it is a miss.
+      if (!now.cue && now.beat < now.beats && now.time >= now.nextCue - now.lead) {
+        now.cue = { at: state.time + Math.max(0, now.nextCue - now.time), window: now.window, open: 0, lead: now.lead };
+        reelNote(now, "cue", { at: now.cue.at, window: now.window, lead: now.lead, in: now.cue.at - state.time });
       }
-      now.tension = clamp(now.tension, 0, 1);
-      if (now.stamina <= 0) {
-        now.stamina = 0;
-        state.reel = null;
-        land(target, now.quality);
-      } else if (now.tension >= 1) breakReel(now.under > 0 ? "It broke the line. This one needs a higher level." : now.gap > 0 ? "The line snapped. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "The line snapped");
+      if (now.cue) {
+        now.cue.open = clamp(1 - (now.cue.at - state.time) / now.cue.lead, 0, 1);
+        if (state.time > now.cue.at + now.cue.window / 2) gradeReel(now, "miss");
+      }
+      now.stamina = 1 - now.beat / now.beats;
+      now.tension = 1 - now.chance;
+      if ((now.beat >= now.beats && now.time >= now.doneAt) || now.time >= now.limit) {
+        // One roll.
+        const odds = clamp(now.chance, REEL_LEAST, REEL_MOST), landed = random() < odds;
+        reelNote(now, "end", { landed, odds, hits: [...now.hits], seconds: Math.round(now.time * 10) / 10 });
+        if (landed) { state.reel = null; land(target, now.quality); }
+        else bolt(now.under > 0 ? "It tore free. This one needs a higher level." : now.gap > 0 ? "It tore free. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "It tore free and ran");
+      }
     }
 
     function endLine(message, reason) {
@@ -6841,7 +7150,7 @@
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
-    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
+    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, reelRules: { points: { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, least: 0.05, most: 0.97, perfect: 0.15, gap: [2.5, 6], soon: [1.6, 3.5], first: [2.5, 4], pause: 0.6 }, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,

@@ -988,7 +988,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const wrap = new T.Group();
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
       // motion: the body's stroke clock (HushLab.strider): cycles, freq, U, amp. The crab keeps its own.
-      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab, motion: body.motion || null, labKind: genes.kind,
+      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab, motion: body.motion || null, labKind: genes.kind, parts: body.parts || null, soft: body.soft || null,
         // The big soft bodies are moved vertex by vertex, so one that is out of sight is left alone.
         update(dt, { pace, turn = 0, size, time, buried = 0, hooked = false }) { if (big && !wrap.visible) return; body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time, turn, hooked, buried, pace, size, up: shownNow, depth: -wrap.position.y / Math.max(.001, wrap.scale.y) });
           // A crab's update sets its own height every frame (the bob of its walk), which used to throw away the lift given
