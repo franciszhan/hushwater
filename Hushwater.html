@@ -8984,9 +8984,9 @@ three/build/three.module.js:
     function moveEntity(item, dt) {
       const data = species[item.species];
       if (item.species === "merchant" && !(state.event?.kind === "merchantInTrouble")) {
-        // It sleeps in its shell where it stands. A boat inside 620 wakes it; it gets up and walks slowly to the
+        // It sleeps in its shell where it stands. A boat inside 340 wakes it (and keeps it up out to 520); it gets up and walks slowly to the
         // boat, stops alongside and never turns on the spot; left alone for a while it walks home and sleeps again.
-        const boat = state.boat, d = distance(item, boat), wake = d < 620 && !(state.wrecked > 0);
+        const boat = state.boat, d = distance(item, boat), wake = d < (item.roused ? 520 : 340) && !(state.wrecked > 0);
         item.calm = wake ? 0 : (item.calm || 0) + dt;
         if (wake) item.roused = true; else if (item.calm > 14) item.roused = false;
         item.wakeT = clamp((item.wakeT || 0) + (item.roused ? dt / 3 : -dt / 5), 0, 1);
@@ -12373,7 +12373,7 @@ three/build/three.module.js:
     function radiantFit(item) {
       const data = species[item.species];
       return item.visible && !item.spent && !item.chief && !item.npc && !item.mark && !item.leaving && !data.boss && !data.hostile && !data.machine && !data.vessel && !data.legend && !heavy(data) &&
-        data.requiredRod <= state.equippedRod && state.line?.targetId !== item.id;
+        data.requiredRod <= state.equippedRod && (item.level || data.level || 1) - state.level <= 8 && state.line?.targetId !== item.id;
     }
     function makeRadiant(item) {
       item.radiant = true;
@@ -36774,7 +36774,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       // The orbit is counted from the moment of docking and wrapped to half a turn either way, so coming in or out of
       // the yard is at most one smooth part-turn however long the game has run.
       if (yardOn && !yardWas) yardAt = time; yardWas = yardOn;
-      const yardTurn = .6 + (time - yardAt) * .05, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
+      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
         let want = 1, tx2 = 0, tz2 = 0;
@@ -37515,7 +37515,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             craft.rotation.order = 'YXZ';
             craft.position.set(e.x, 0, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
-            const roll = tr.update(dt, { time, speed: pace, asleep: e.asleep ? 1 : 0, night: nightNow, hail: clamp(1 - (near - 280) / 320, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
+            const roll = tr.update(dt, { time, speed: pace, asleep: e.asleep ? 1 : 0, night: nightNow, hail: e.asleep ? 0 : clamp(1 - (near - 260) / 160, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
               step: (lx, lz) => { const fx = e.x + (ca * lx - sa * lz) * S, fz = e.y + (sa * lx + ca * lz) * S; ripple(fx, fz, 46 * S, 2, .8); spray(fx, fz, 9, 1.1, 18, 0); } });
             craft.rotation.set(roll || 0, -(e.angle || 0), 0);
             continue;

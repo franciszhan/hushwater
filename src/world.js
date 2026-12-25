@@ -3230,9 +3230,9 @@
     function moveEntity(item, dt) {
       const data = species[item.species];
       if (item.species === "merchant" && !(state.event?.kind === "merchantInTrouble")) {
-        // It sleeps in its shell where it stands. A boat inside 620 wakes it; it gets up and walks slowly to the
+        // It sleeps in its shell where it stands. A boat inside 340 wakes it (and keeps it up out to 520); it gets up and walks slowly to the
         // boat, stops alongside and never turns on the spot; left alone for a while it walks home and sleeps again.
-        const boat = state.boat, d = distance(item, boat), wake = d < 620 && !(state.wrecked > 0);
+        const boat = state.boat, d = distance(item, boat), wake = d < (item.roused ? 520 : 340) && !(state.wrecked > 0);
         item.calm = wake ? 0 : (item.calm || 0) + dt;
         if (wake) item.roused = true; else if (item.calm > 14) item.roused = false;
         item.wakeT = clamp((item.wakeT || 0) + (item.roused ? dt / 3 : -dt / 5), 0, 1);
@@ -6619,7 +6619,7 @@
     function radiantFit(item) {
       const data = species[item.species];
       return item.visible && !item.spent && !item.chief && !item.npc && !item.mark && !item.leaving && !data.boss && !data.hostile && !data.machine && !data.vessel && !data.legend && !heavy(data) &&
-        data.requiredRod <= state.equippedRod && state.line?.targetId !== item.id;
+        data.requiredRod <= state.equippedRod && (item.level || data.level || 1) - state.level <= 8 && state.line?.targetId !== item.id;
     }
     function makeRadiant(item) {
       item.radiant = true;

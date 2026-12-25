@@ -3524,7 +3524,7 @@
       // The orbit is counted from the moment of docking and wrapped to half a turn either way, so coming in or out of
       // the yard is at most one smooth part-turn however long the game has run.
       if (yardOn && !yardWas) yardAt = time; yardWas = yardOn;
-      const yardTurn = .6 + (time - yardAt) * .05, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
+      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
         let want = 1, tx2 = 0, tz2 = 0;
@@ -4265,7 +4265,7 @@
             craft.rotation.order = 'YXZ';
             craft.position.set(e.x, 0, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
-            const roll = tr.update(dt, { time, speed: pace, asleep: e.asleep ? 1 : 0, night: nightNow, hail: clamp(1 - (near - 280) / 320, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
+            const roll = tr.update(dt, { time, speed: pace, asleep: e.asleep ? 1 : 0, night: nightNow, hail: e.asleep ? 0 : clamp(1 - (near - 260) / 160, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
               step: (lx, lz) => { const fx = e.x + (ca * lx - sa * lz) * S, fz = e.y + (sa * lx + ca * lz) * S; ripple(fx, fz, 46 * S, 2, .8); spray(fx, fz, 9, 1.1, 18, 0); } });
             craft.rotation.set(roll || 0, -(e.angle || 0), 0);
             continue;
