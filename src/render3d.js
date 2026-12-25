@@ -2952,6 +2952,26 @@
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
   }
   let glintMap = null;
+  // The great frogs, their pads, and a red ring on the water where one means to come down.
+  const frogBodies = new Map();
+  function drawFrogs(state, dt) {
+    const live = new Set();
+    for (const frog of state.frogs || []) {
+      live.add(frog.id);
+      let b = frogBodies.get(frog.id);
+      if (!b) {
+        const model = globalThis.HushFrogs.build(T, frog);
+        const ring = new T.Mesh(new T.RingGeometry(.78, 1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#e8402c', transparent: true, depthWrite: false, depthTest: false, fog: false }));
+        ring.renderOrder = 11; ring.visible = false;
+        scene.add(model.group, model.pad, ring); b = { model, ring }; frogBodies.set(frog.id, b);
+      }
+      b.model.update(dt, frog, time);
+      const aimed = frog.threat && (frog.mood === 'crouch' || frog.mood === 'leap');
+      b.ring.visible = aimed;
+      if (aimed) { b.ring.position.set(frog.to[0], 3, frog.to[1]); b.ring.scale.setScalar((frog.size * .45 + 28) * (1 + .06 * Math.sin(time * 16))); b.ring.material.opacity = .45 + .3 * Math.sin(time * 16); }
+    }
+    for (const [id, b] of frogBodies) if (!live.has(id)) { scene.remove(b.model.group, b.model.pad, b.ring); b.model.dispose(); b.ring.geometry.dispose(); b.ring.material.dispose(); frogBodies.delete(id); }
+  }
   function drawRadiant(state, dt) {
     const who = [];
     for (const e of state.creatures || []) if (e.radiant) who.push(e);
@@ -3445,6 +3465,11 @@
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
         armModelNow.fire(); armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt);
         armBurst('reedpop', 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle || 0), Math.sin(e.angle || 0));
+      }
+      if (e.type === 'frog') {
+        const big = (e.size || 60) / 60;
+        if (e.stage === 'land') { spray(e.x, e.y, Math.round(34 * big), 1.5, 30 * big, 0); ripple(e.x, e.y, 70 * big, 2, 1); ripple(e.x, e.y, 130 * big, 2.6, .6); }
+        else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
       }
       if (e.type === 'armfire') {
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
@@ -4089,6 +4114,7 @@
         if (time > haulAt) { haulAt = time + (h.phase === 'surge' ? .12 : .3); spray(h.x, h.y, h.phase === 'surge' ? 5 : 2, .8, 14, 0); if (h.phase !== 'dive') ripple(h.x, h.y, 26, 1, .7); }
       }
       harpoonStrand.visible = false;
+      { const hauled = (state.frogs || []).find(f => f.mood === 'caught'); if (hauled) { towStrand.visible = true; hang(towStrand, b.x + cos * 26, 10, b.y + sin * 26, hauled.x, 6 + hauled.z, hauled.y, 3); } }
       runTackleFx(dt);
       for (const m of flyers.values()) m.group.visible = false;
       {
@@ -4656,6 +4682,7 @@
       drawPyre(dt);
       drawRadiant(state, dt);
       drawEggs(state, dt, bedAt, aquatic);
+      drawFrogs(state, dt);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {

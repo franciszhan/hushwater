@@ -2569,7 +2569,7 @@
       story: { step: Math.max(0, Math.min(STORY.length, Math.floor(save?.story?.step) || 0)), haul: save?.story?.haul ? 1 : 0, chapter: Math.floor(save?.story?.chapter ?? -1), now: null },
       arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
       armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
-      eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
+      eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [], frogs: [], frogsCaught: Math.max(0, Math.floor(save?.frogsCaught) || 0),
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
@@ -4814,6 +4814,7 @@
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainEggs(dt);
+      maintainFrogs(dt);
       maintainSightings();
       maintainRadiant(dt);
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
@@ -5980,6 +5981,126 @@
       return (data.requiredRod === 1 && item.size < 70) || ((item.level || data.level || 1) <= state.level - 3 && item.size < 120 && !heavy(data));
     }
 
+    // ---- the great frogs ----------------------------------------------------------------------------------------
+    // Frogs as big as a boat sit on pads in the lily waters. They hop; the bold ones leap over the boat or come down
+    // on it, and some lash with the tongue. Irons wear one down; a small or spent one goes in the net.
+    const FROG_WATERS = { marsh: 1, mangrove: 1, kelp: 0.7, shelf: 0.3 };
+    let frogAt_ = 4, frogId = 0, frogMet = false;
+    const frogNetable = (frog) => frog.size < 62 || frog.hp <= 1;
+    const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
+    const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
+    function frogSpawn(x, y) {
+      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), creepy = random() < 0.35;
+      const r = random(), temper = r < 0.3 ? "shy" : r < 0.62 ? "hopper" : "hunter";
+      const maxHp = clamp(Math.round(size / 24), 2, 5);
+      const frog = { id: "frog" + ++frogId, seed, size, creepy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
+      state.frogs.push(frog);
+      if (!frogMet) { frogMet = true; signal("notice", "Something far too big is sitting on the lily pads", { x, y }); }
+      return frog;
+    }
+    function frogCrouch(frog, tx, ty, threat, arc) {
+      frog.mood = "crouch"; frog.t = frog.dur = threat ? 0.8 : 0.45;
+      frog.from = [frog.x, frog.y]; frog.to = [tx, ty]; frog.threat = threat; frog.arc = arc;
+      frog.heading = Math.atan2(ty - frog.y, tx - frog.x);
+    }
+    function frogChoose(frog) {
+      const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
+      if (far < 430 && frog.temper !== "shy" && !state.sinking) {
+        if (far < 210 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
+        if (frog.temper === "hunter") return frogCrouch(frog, boat.x + boat.vx * 0.6, boat.y + boat.vy * 0.6, true, 90 + frog.size);
+        // Clean over the boat, to the other side of it.
+        return frogCrouch(frog, boat.x + dx / far * 150, boat.y + dy / far * 150, true, 150 + frog.size);
+      }
+      const away = far < 330 ? Math.atan2(-dy, -dx) : null;
+      for (let k = 0; k < 8; k++) {
+        const a = away === null ? random() * TAU : away + (random() - 0.5) * (0.8 + k * 0.4), d = 90 + random() * 130;
+        const x = frog.x + Math.cos(a) * d, y = frog.y + Math.sin(a) * d;
+        if (frogRoom(x, y)) return frogCrouch(frog, x, y, false, 45 + frog.size * 0.6);
+      }
+      frog.t = 1;
+    }
+    function frogLand(frog) {
+      const boat = state.boat;
+      signal("frog", "", { stage: "land", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+      if (frog.threat && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 28) {
+        damage(Math.max(2, Math.round(boat.maxHull * (0.05 + frog.size / 1500))), null, "A frog came down on the boat", "ram");
+        const off = Math.atan2(boat.y - frog.y, boat.x - frog.x);
+        boat.vx += Math.cos(off) * 150; boat.vy += Math.sin(off) * 150;
+      }
+      frog.mood = "sit"; frog.threat = false; frog.t = 1.4 + random() * (frog.temper === "shy" ? 3 : 1.8);
+    }
+    function frogCatch(frog, how) {
+      frog.mood = "caught"; frog.t = frog.dur = 1.5; frog.from = [frog.x, frog.y]; frog.threat = false; frog.how = how;
+      signal("frog", "", { stage: "caught", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+    }
+    function frogPay(frog) {
+      const crowns = Math.round(frog.size * (frog.creepy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
+      state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
+      if (frog.creepy && random() < 0.3) state.glimmer += 1;
+      state.frogsCaught = (state.frogsCaught || 0) + 1;
+      gainXp(xpFor(12 + Math.round(frog.size / 3), Math.max(3, state.level)));
+      signal("notice", (frog.creepy ? "A warty horror aboard" : "Frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
+    }
+    // An iron into one: two if it is caught in the air.
+    function frogIron(frog) {
+      const air = frog.mood === "leap" && frog.z > 18;
+      frog.hp = Math.max(0, frog.hp - (air ? 2 : 1));
+      frog.struck = state.time;
+      signal("strike", "", { kind: "iron", shape: "iron", x: frog.x, y: frog.y, fromX: state.boat.x, fromY: state.boat.y, damage: 1, hp: frog.hp, crit: air, against: false, miss: false });
+      if (air) signal("notice", "Out of the air!", { x: frog.x, y: frog.y });
+      if (frog.hp <= 0) return frogCatch(frog, "iron");
+      // It takes that badly.
+      if (frog.mood !== "leap") { frog.temper = frog.temper === "shy" ? "shy" : "hunter"; frog.mood = "sit"; frog.t = 0.35; }
+    }
+    function frogsNetted(cast) {
+      for (const frog of state.frogs) {
+        if (frog.mood === "caught" || frog.z > 30 || Math.hypot(frog.x - cast.x, frog.y - cast.y) > cast.radius + frog.size * 0.4) continue;
+        if (frogNetable(frog)) frogCatch(frog, "net");
+        else { signal("notice", "It tore through the net · wear it down with irons first", { x: frog.x, y: frog.y }); frog.temper = "hunter"; frog.mood = "sit"; frog.t = 0.3; }
+      }
+    }
+    function maintainFrogs(dt) {
+      const boat = state.boat;
+      frogAt_ -= dt;
+      if (frogAt_ <= 0) {
+        frogAt_ = 5 + random() * 7;
+        if (state.level >= NET_LEVEL && state.frogs.length < 3 && !state.boss && !state.haul && !state.sinking && distance(boat, state.port) > 420) {
+          for (let k = 0; k < 8; k++) {
+            const a = random() * TAU, r = 340 + random() * 260, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
+            if (!frogRoom(x, y) || random() > FROG_WATERS[eggWater(x, y)]) continue;
+            frogSpawn(x, y);
+            break;
+          }
+        }
+      }
+      for (const frog of [...state.frogs]) {
+        frog.t -= dt;
+        if (frog.hp < frog.maxHp && frog.mood !== "caught" && state.time - frog.struck > 14) { frog.hp = frog.maxHp; signal("notice", "It shook the irons out", { x: frog.x, y: frog.y }); }
+        if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
+        else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
+        else if (frog.mood === "leap") {
+          const k = clamp(1 - frog.t / frog.dur, 0, 1);
+          frog.x = frog.from[0] + (frog.to[0] - frog.from[0]) * k; frog.y = frog.from[1] + (frog.to[1] - frog.from[1]) * k;
+          frog.z = Math.sin(Math.PI * k) * frog.arc;
+          if (k >= 1) { frog.z = 0; frogLand(frog); }
+        } else if (frog.mood === "gape") {
+          if (frog.t <= 0) {
+            frog.mood = "lash"; frog.t = frog.dur = 0.3;
+            const dx = boat.x - frog.x, dy = boat.y - frog.y, off = Math.atan2(dy, dx) - frog.heading;
+            frog.reach = Math.min(230, Math.hypot(dx, dy));
+            if (Math.hypot(dx, dy) < 230 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) damage(Math.max(1, Math.round(boat.maxHull * 0.04)), null, "A tongue like wet rope struck the boat", "ram");
+          }
+        } else if (frog.mood === "lash") { if (frog.t <= 0) { frog.mood = "sit"; frog.threat = false; frog.t = 1.6; } }
+        else if (frog.mood === "caught") {
+          const k = clamp(1 - frog.t / frog.dur, 0, 1), e = k * k;
+          frog.x = frog.from[0] + (boat.x - frog.from[0]) * e; frog.y = frog.from[1] + (boat.y - frog.from[1]) * e;
+          frog.z = Math.sin(Math.PI * k) * 40;
+          if (k >= 1) { state.frogs.splice(state.frogs.indexOf(frog), 1); frogPay(frog); continue; }
+        }
+        if (frog.mood !== "caught" && distance(frog, boat) > 1100) state.frogs.splice(state.frogs.indexOf(frog), 1);
+      }
+    }
+
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
     function harpoon(x, y) {
       // With something already on the iron, another throw is another iron in it.
@@ -5990,6 +6111,12 @@
       const boat = state.boat, dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1, reach = Math.min(range, (harpoonById[state.harpoonId] || HARPOONS[0]).reach);
       const px = boat.x + dx / range * reach, py = boat.y + dy / range * reach;
       harpoonAt = state.time + HARPOON_COOLDOWN;
+      const frog = frogNear(px, py, 34);
+      if (frog) {
+        signal("harpoon", "", { x: frog.x, y: frog.y, fromX: boat.x, fromY: boat.y, hit: true });
+        frogIron(frog);
+        return true;
+      }
       let best = null, score = Infinity;
       for (const item of entities.values()) {
         const data = species[item.species];
@@ -6157,6 +6284,8 @@
       if (state.level < NET_LEVEL || state.line || state.reel || state.haul || state.net || state.time < netAt) return false;
       const at = { x, y };
       if (distance(state.boat, at) > NET_REACH + NET_RADIUS * 0.5) return false;
+      const frog = frogNear(x, y, 30);
+      if (frog && frogNetable(frog)) return true;
       let fry = 0;
       for (const item of entities.values()) {
         const data = species[item.species];
@@ -6172,6 +6301,7 @@
       cast.age += dt;
       if (cast.age < cast.life) return;
       state.net = null;
+      frogsNetted(cast);
       const caught = [], torn = [];
       let count = 0, xp = 0;
       for (const item of [...entities.values()]) {
@@ -7084,6 +7214,7 @@
       if (state.salvage) { state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       if (hookEgg(x, y, 40)) return true;
+      if (frogNear(x, y, 20)) return refuse(state.level >= HARPOON_LEVEL ? "Too much frog for a line · harpoon it" : "Too much frog for a line · net the small ones", { x, y });
       const target = chooseTarget(x, y);
       const maxRange = tackle().reach;
       const point = { x, y };
@@ -7943,6 +8074,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
+        frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
