@@ -2934,14 +2934,14 @@
     // Head paddles (a mantis shrimp's antennal scales), spines, walking legs.
     if (g.flaps > .1) for (const sg of [1, -1]) { const l = .085 * g.flaps, o = [xF - .02, H * .15, W * .7 * sg], d = [.75, 0, .66 * sg], s = [d[2], 0, -d[0]], p = (a, b) => [o[0] + d[0] * l * a + s[0] * l * .34 * b, o[1], o[2] + d[2] * l * a + s[2] * l * .34 * b]; B.blade([p(0, .4), p(.5, 1), p(.95, .6), p(.95, -.6), p(.5, -1), p(0, -.4)], p(.5, 0), [0, 1, 0], .005, fanTone, fanTip, .3); }
     if (g.spines > .15) for (let k = 0, m = Math.round(4 + g.spines * 6); k < m; k++) { const t = tC * (.12 + .8 * rs()), zf = (rs() - .5) * 1.5, y = H * Math.sqrt(Math.max(0, 1 - zf * zf)) * .95, hh = .02 * g.spines; B.spike([xAt(t) - .008, y - .003, W * zf], [xAt(t) + .012, y + hh, W * zf * 1.15], .007, U.seam, 3); }
-    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
+    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .13 : .06), knee = [root[0] + (iso ? .02 : .006), root[1] - ll * (iso ? -.1 : .25), root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, iso ? .014 : .0065, U.limb, 3); B.spike(knee, foot, iso ? .011 : .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
     // Swimmerets: a paddle a side under each segment, hinged at the root (part 20 and up).
     const hinge = [];
     if (!iso) for (let i = 0; i < 5; i++) { const t = tC + (i + .5) * seg, hx = xAt(t), hy = -D * lerp(1, .62, i / nSeg) * .7, wz = W * girthAt(i / nSeg) * .55, f = g.feet; hinge.push([hx, hy]); B.as(20 + i, () => { for (const sg of [1, -1]) B.blade([[hx + .012, hy, wz * sg], [hx - .012 * f, hy - .05 * f, (wz + .034 * f) * sg], [hx - .03 * f, hy - .03 * f, (wz + .02 * f) * sg], [hx - .012, hy, wz * sg]], [hx - .008, hy - .02 * f, (wz + .012 * f) * sg], [0, .5, sg], .003, U.limb, U.tailTip, .3); }); }
     // Feelers: two long whips (limbs 0 and 1) and two short ones.
     const limbs = [];
     for (const sg of [1, -1]) {
-      const root = [xF - .012, H * .2, W * .45 * sg], id = 10 + limbs.length, len = (iso ? .16 : man ? .2 : .42) * g.antennae, r0 = (lob ? .012 : .0075) * (1 + g.spines * .5);
+      const root = [xF - .012, H * .2, W * .45 * sg], id = 10 + limbs.length, len = (iso ? .34 : man ? .2 : .42) * g.antennae, r0 = (lob ? .012 : .0075) * (1 + g.spines * .5);
       B.as(id, () => limbTube(B, root, [1, 0, 0], len, 5, q => r0 * (1 - q * .8), feelUV, U.limb, 1));
       limbs.push({ part: id, root, d: [1, 0, 0], n: [0, 0, sg], len, K: 5, side: sg, ph: rs() * TAU, whip: true });
       if (!iso) B.spike([xF - .005, H * .35, W * .2 * sg], [xF + .07 + .03 * g.antennae, H * .6, W * .5 * sg], .0045, U.limb, 3);
@@ -2964,7 +2964,7 @@
       motion: MV, parts: { body: { ids: [0] }, swimmerets: { ids: hinge.map((h, i) => 20 + i) }, legs: { ids: legRoot.map((r, i) => 40 + i) }, feelers: { ids: limbs.filter(l => l.whip).map(l => l.part) }, claws: { ids: limbs.filter(l => !l.whip).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
-        phase += MV.step(dt, inp, hooked ? 1.6 : 1);
+        phase += MV.step(dt, inp, hooked ? 1.6 : 1) + (iso ? dt * 1.5 : 0);   // (an isopod never quite stops creeping)
         bend += (clamp(turn * .1, -.4, .4) - bend) * (1 - Math.exp(-dt * 4));
         // The tail flick: the abdomen snaps under and opens again. Often when it is hooked or bolting, seldom otherwise.
         cool -= dt; if (cool <= 0) { flick = 1; cool = hooked ? .28 : walk > .7 ? .5 : 3 + ((g.seed + Math.floor(time)) % 5); }
@@ -2989,11 +2989,17 @@
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
           else {
             px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; const kind = part[v];
-            if (kind >= 40) { const r = legRoot[kind - 40], a = legA * Math.sin(phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI)), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; }
+            if (kind >= 40) { const r = legRoot[kind - 40], beat = iso ? phase * 1.25 - r[3] * .95 + (r[2] > 0 ? 0 : Math.PI * .7) : phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI), a = legA * (iso ? 1.25 : 1) * Math.sin(beat), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; if (iso) py += Math.max(0, Math.cos(beat)) * Math.abs(dz) * .55; }   // a wave of feet, each picked up as it comes forward
             else if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
           }
           const over = Math.max(0, -.5 - px), tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, sn = SN[i0] + (SN[i0 + 1] - SN[i0]) * f, cs = CS[i0] + (CS[i0 + 1] - CS[i0]) * f, t1 = tt / 32;
           P[i] = CX[i0] + (CX[i0 + 1] - CX[i0]) * f - py * sn - over * cs + Math.max(0, px - .5); P[i + 1] = (CY[i0] + (CY[i0 + 1] - CY[i0]) * f + py * cs - over * sn) * flat; P[i + 2] = pz + bend * t1 * t1 * .5;
+          if (iso) {
+            // It rolls and snakes along its length, and the plates lift one after another from head to tail.
+            const roll = .42 * Math.sin(phase * .42 - t1 * 4.6), cr = Math.cos(roll), sr = Math.sin(roll), yy = P[i + 1], zz = P[i + 2];
+            P[i + 1] = yy * cr - zz * sr + .014 * Math.pow(Math.max(0, Math.sin(phase * .9 - t1 * 17)), 2) * (py > 0 ? 1 : 0);
+            P[i + 2] = yy * sr + zz * cr + .085 * Math.sin(phase * .42 - t1 * 5.2) * (.25 + t1);
+          }
         }
         soft.cut();
       },

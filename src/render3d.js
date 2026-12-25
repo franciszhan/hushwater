@@ -3493,6 +3493,8 @@
       if (speciesInfo()[entity.species]?.boss) { hidden = 205; shallow = 30; }
       // The old machines stand upright: up close their heads come to just under the surface.
       if (speciesInfo()[entity.species]?.machine) { hidden = 60 + size * .42; shallow = 22 + size * .33; }
+      // (The great louse walks high, so its legs are seen.)
+      if (entity.species === 'trenchlouse') { shallow = 6; hidden = 34; up = Math.max(up, .55); }
       hidden = Math.max(shallow + 4, hidden);
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }

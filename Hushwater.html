@@ -5618,7 +5618,7 @@ three/build/three.module.js:
     ['luremother', 'Lure Mother', 'fish', 'trench', 162, 'R', 'ink', 3, 76, ['#2a2030', '#100a16', '#4a3a54', '#3a2a40'], { half: 70, x0: 120, lure: '#7affd8', fierce: 2, eye: '#e8f6f0' }, 'A small light in the dark. Do not think about what is holding the light.'],
     ['gulper', 'Gulper', 'eel', 'trench', 222, 'R', 'ink', 4, 90, ['#1a1420', '#08060c', '#3a2a44', '#d83a5a'], { mouth: true, fat: 22, glow: '#ff5a7a' }, 'Mostly mouth, then a long thin afterthought with a red lamp on the end.'],
     ['cloaksquid', 'Cloak Squid', 'squid', 'trench', 142, 'U', 'ink', 2, 34, ['#7a1a2a', '#3a0810', '#b83a4a', '#4a6ad0'], { round: true, eye: '#5a8af0' }, 'It turns itself inside out when alarmed and becomes a ball of spines.'],
-    ['trenchlouse', 'Trench Louse', 'shrimp', 'trench', 122, 'U', 'chitin', 2, 30, ['#b8a8b0', '#6a5a64', '#e6dce0', '#8a7a84'], {}, 'A woodlouse the length of your arm. It can go five years between meals.'],
+    ['trenchlouse', 'Trench Louse', 'shrimp', 'trench', 430, 'R', 'chitin', 9, 30, ['#b8a8b0', '#6a5a64', '#e6dce0', '#8a7a84'], {}, 'A woodlouse longer than your boat, older than the lamps. It walks the trench floor on fourteen legs and never hurries.'],
     ['ribbonking', 'Ribbon King', 'eel', 'trench', 600, 'X', 'scale', 5, 190, ['#c8d0d8', '#7a8a98', '#f6f8fa', '#e03a3a'], { fat: 17, amp: 54, frills: true, glow: '#ff6a5a' }, 'Sailors who saw one at the surface went home and drew sea serpents.'],
     ['soundingwhale', 'Sounding Whale', 'whale', 'trench', 820, 'X', 'hide', 5, 240, ['#4a4e58', '#22252c', '#8a909c', '#c8ccd4'], { half: 78, mark: 'spots' }, 'It goes down for an hour to fight things you have not met yet, and comes up scarred.'],
     ['deeparm', 'Deep Arm', 'squid', 'trench', 520, 'X', 'ink', 5, 210, ['#a02a2a', '#4a0c10', '#e07a6a', '#f6d8c8'], { fierce: 4, eye: '#f6f0c0' }, 'Its eye is the size of a dinner plate, and it is looking at the lantern.'],
@@ -18811,14 +18811,14 @@ vec3 hbDabs(vec2 p, float seed) {
     // Head paddles (a mantis shrimp's antennal scales), spines, walking legs.
     if (g.flaps > .1) for (const sg of [1, -1]) { const l = .085 * g.flaps, o = [xF - .02, H * .15, W * .7 * sg], d = [.75, 0, .66 * sg], s = [d[2], 0, -d[0]], p = (a, b) => [o[0] + d[0] * l * a + s[0] * l * .34 * b, o[1], o[2] + d[2] * l * a + s[2] * l * .34 * b]; B.blade([p(0, .4), p(.5, 1), p(.95, .6), p(.95, -.6), p(.5, -1), p(0, -.4)], p(.5, 0), [0, 1, 0], .005, fanTone, fanTip, .3); }
     if (g.spines > .15) for (let k = 0, m = Math.round(4 + g.spines * 6); k < m; k++) { const t = tC * (.12 + .8 * rs()), zf = (rs() - .5) * 1.5, y = H * Math.sqrt(Math.max(0, 1 - zf * zf)) * .95, hh = .02 * g.spines; B.spike([xAt(t) - .008, y - .003, W * zf], [xAt(t) + .012, y + hh, W * zf * 1.15], .007, U.seam, 3); }
-    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
+    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .13 : .06), knee = [root[0] + (iso ? .02 : .006), root[1] - ll * (iso ? -.1 : .25), root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, iso ? .014 : .0065, U.limb, 3); B.spike(knee, foot, iso ? .011 : .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
     // Swimmerets: a paddle a side under each segment, hinged at the root (part 20 and up).
     const hinge = [];
     if (!iso) for (let i = 0; i < 5; i++) { const t = tC + (i + .5) * seg, hx = xAt(t), hy = -D * lerp(1, .62, i / nSeg) * .7, wz = W * girthAt(i / nSeg) * .55, f = g.feet; hinge.push([hx, hy]); B.as(20 + i, () => { for (const sg of [1, -1]) B.blade([[hx + .012, hy, wz * sg], [hx - .012 * f, hy - .05 * f, (wz + .034 * f) * sg], [hx - .03 * f, hy - .03 * f, (wz + .02 * f) * sg], [hx - .012, hy, wz * sg]], [hx - .008, hy - .02 * f, (wz + .012 * f) * sg], [0, .5, sg], .003, U.limb, U.tailTip, .3); }); }
     // Feelers: two long whips (limbs 0 and 1) and two short ones.
     const limbs = [];
     for (const sg of [1, -1]) {
-      const root = [xF - .012, H * .2, W * .45 * sg], id = 10 + limbs.length, len = (iso ? .16 : man ? .2 : .42) * g.antennae, r0 = (lob ? .012 : .0075) * (1 + g.spines * .5);
+      const root = [xF - .012, H * .2, W * .45 * sg], id = 10 + limbs.length, len = (iso ? .34 : man ? .2 : .42) * g.antennae, r0 = (lob ? .012 : .0075) * (1 + g.spines * .5);
       B.as(id, () => limbTube(B, root, [1, 0, 0], len, 5, q => r0 * (1 - q * .8), feelUV, U.limb, 1));
       limbs.push({ part: id, root, d: [1, 0, 0], n: [0, 0, sg], len, K: 5, side: sg, ph: rs() * TAU, whip: true });
       if (!iso) B.spike([xF - .005, H * .35, W * .2 * sg], [xF + .07 + .03 * g.antennae, H * .6, W * .5 * sg], .0045, U.limb, 3);
@@ -18841,7 +18841,7 @@ vec3 hbDabs(vec2 p, float seed) {
       motion: MV, parts: { body: { ids: [0] }, swimmerets: { ids: hinge.map((h, i) => 20 + i) }, legs: { ids: legRoot.map((r, i) => 40 + i) }, feelers: { ids: limbs.filter(l => l.whip).map(l => l.part) }, claws: { ids: limbs.filter(l => !l.whip).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
-        phase += MV.step(dt, inp, hooked ? 1.6 : 1);
+        phase += MV.step(dt, inp, hooked ? 1.6 : 1) + (iso ? dt * 1.5 : 0);   // (an isopod never quite stops creeping)
         bend += (clamp(turn * .1, -.4, .4) - bend) * (1 - Math.exp(-dt * 4));
         // The tail flick: the abdomen snaps under and opens again. Often when it is hooked or bolting, seldom otherwise.
         cool -= dt; if (cool <= 0) { flick = 1; cool = hooked ? .28 : walk > .7 ? .5 : 3 + ((g.seed + Math.floor(time)) % 5); }
@@ -18866,11 +18866,17 @@ vec3 hbDabs(vec2 p, float seed) {
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
           else {
             px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; const kind = part[v];
-            if (kind >= 40) { const r = legRoot[kind - 40], a = legA * Math.sin(phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI)), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; }
+            if (kind >= 40) { const r = legRoot[kind - 40], beat = iso ? phase * 1.25 - r[3] * .95 + (r[2] > 0 ? 0 : Math.PI * .7) : phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI), a = legA * (iso ? 1.25 : 1) * Math.sin(beat), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; if (iso) py += Math.max(0, Math.cos(beat)) * Math.abs(dz) * .55; }   // a wave of feet, each picked up as it comes forward
             else if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
           }
           const over = Math.max(0, -.5 - px), tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, sn = SN[i0] + (SN[i0 + 1] - SN[i0]) * f, cs = CS[i0] + (CS[i0 + 1] - CS[i0]) * f, t1 = tt / 32;
           P[i] = CX[i0] + (CX[i0 + 1] - CX[i0]) * f - py * sn - over * cs + Math.max(0, px - .5); P[i + 1] = (CY[i0] + (CY[i0 + 1] - CY[i0]) * f + py * cs - over * sn) * flat; P[i + 2] = pz + bend * t1 * t1 * .5;
+          if (iso) {
+            // It rolls and snakes along its length, and the plates lift one after another from head to tail.
+            const roll = .42 * Math.sin(phase * .42 - t1 * 4.6), cr = Math.cos(roll), sr = Math.sin(roll), yy = P[i + 1], zz = P[i + 2];
+            P[i + 1] = yy * cr - zz * sr + .014 * Math.pow(Math.max(0, Math.sin(phase * .9 - t1 * 17)), 2) * (py > 0 ? 1 : 0);
+            P[i + 2] = yy * sr + zz * cr + .085 * Math.sin(phase * .42 - t1 * 5.2) * (.25 + t1);
+          }
         }
         soft.cut();
       },
@@ -19478,7 +19484,7 @@ vec3 hbDabs(vec2 p, float seed) {
     ranyi: { form: 'newt', pattern: 'bands', tailLen: 1.3, crest: 1.2, girth: 1.1, snout: .9, eyeSize: .7, gills: 0, warts: 0 },
     dagonet: { form: 'frog', pattern: 'blotch', eyeSize: 2, tailLen: .5, crest: .8, girth: 1.2, legs: 1.2, web: 1.5, glow: .3, warts: .4, sac: 0, gills: 0 },
     thumper: { form: 'mantis', pattern: 'blotch', claws: 1.3, flaps: 1.3, antennae: .7, eyeSize: 1.7, stalk: 1.5, fan: 1.2, curl: .15, rostrum: .3, spines: 0, lopsided: 0, scale: .7, density: 1.2, glow: 0 },
-    trenchlouse: { form: 'isopod', pattern: 'plain', claws: 0, antennae: .9, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
+    trenchlouse: { form: 'isopod', pattern: 'bands', claws: 0, antennae: 1.1, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
     frostkrill: { form: 'shrimp', pattern: 'spots', girth: .8, claws: 0, antennae: 1.1, rostrum: .5, feet: 1.5, legs: 1.2, eyeSize: 1.8, curl: .3, flaps: 0, spines: 0, lopsided: 0, glow: .35, density: .7 },
     mossback: { form: 'green', pattern: 'moss', growthKind: 'moss', growth: .9, rimPale: .4, ridge: .3 },
     cairnback: { form: 'loggerhead', pattern: 'plates', growthKind: 'stones', growth: 1.3, dome: 1, headSize: 1.2, rimPale: .3, glow: .35 },
@@ -36710,6 +36716,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (speciesInfo()[entity.species]?.boss) { hidden = 205; shallow = 30; }
       // The old machines stand upright: up close their heads come to just under the surface.
       if (speciesInfo()[entity.species]?.machine) { hidden = 60 + size * .42; shallow = 22 + size * .33; }
+      // (The great louse walks high, so its legs are seen.)
+      if (entity.species === 'trenchlouse') { shallow = 6; hidden = 34; up = Math.max(up, .55); }
       hidden = Math.max(shallow + 4, hidden);
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }

@@ -96,7 +96,7 @@
     ranyi: { form: 'newt', pattern: 'bands', tailLen: 1.3, crest: 1.2, girth: 1.1, snout: .9, eyeSize: .7, gills: 0, warts: 0 },
     dagonet: { form: 'frog', pattern: 'blotch', eyeSize: 2, tailLen: .5, crest: .8, girth: 1.2, legs: 1.2, web: 1.5, glow: .3, warts: .4, sac: 0, gills: 0 },
     thumper: { form: 'mantis', pattern: 'blotch', claws: 1.3, flaps: 1.3, antennae: .7, eyeSize: 1.7, stalk: 1.5, fan: 1.2, curl: .15, rostrum: .3, spines: 0, lopsided: 0, scale: .7, density: 1.2, glow: 0 },
-    trenchlouse: { form: 'isopod', pattern: 'plain', claws: 0, antennae: .9, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
+    trenchlouse: { form: 'isopod', pattern: 'bands', claws: 0, antennae: 1.1, rostrum: 0, girth: 1.1, eyeSize: 1.5, curl: .1, legs: 1, flaps: 0, spines: 0, lopsided: 0, glow: .25 },
     frostkrill: { form: 'shrimp', pattern: 'spots', girth: .8, claws: 0, antennae: 1.1, rostrum: .5, feet: 1.5, legs: 1.2, eyeSize: 1.8, curl: .3, flaps: 0, spines: 0, lopsided: 0, glow: .35, density: .7 },
     mossback: { form: 'green', pattern: 'moss', growthKind: 'moss', growth: .9, rimPale: .4, ridge: .3 },
     cairnback: { form: 'loggerhead', pattern: 'plates', growthKind: 'stones', growth: 1.3, dome: 1, headSize: 1.2, rimPale: .3, glow: .35 },
