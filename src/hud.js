@@ -22,7 +22,7 @@
   };
   // [id, icon, name]
   const bookTabs = [["bag", "bag", "Bag"], ["pals", "heart", "Companion"], ["journal", "book", "Journal"], ["quests", "scroll", "Tasks"], ["curios", "urn", "Curios"], ["options", "settings", "Options"]];
-  const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
+  const yardTabs = [["hull", "hull", "Shipwright"], ["forge", "anvil", "Forge"], ["gun", "cannon", "Gunsmith"], ["arms", "spark", "Hunter's weapons"], ["rod", "rod", "Rod & tackle"], ["rig", "sail", "Sail & keel"],
     ["pals", "heart", "Companion"], ["deco", "flag", "Decorations"], ["look", "hat", "Lamplighter"], ["brew", "urn", "Galley"], ["trade", "coin", "Trade"], ["repair", "hammer", "Repair"]];
   // A companion's skill names its icon (`HushWorld.companionSkill(id).icon`); anything unknown gets the heart.
   const skillIcon = { hull: "hull", dig: "winch", rod: "rod", luck: "clover", sail: "sail", eye: "eye", gun: "cannon", shield: "shield", xp: "up", pearl: "pearl" };
@@ -1240,6 +1240,20 @@
           (at >= 0 ? button("On the wheel", "quick", at + "=", {}) : free >= 0 ? button("Add to wheel", "quick", free + "=" + id) : ""),
           (it.text || "") + " Q opens the item wheel at sea.", "hud-art-icon");
       }
+      if (kind === "arm") {
+        const W = globalThis.HushWorld, a = W.arms.find((entry) => entry.id === id);
+        if (!a) return "";
+        const owned = (s.arms || []).includes(id), current = s.armId === id, animal = species[a.from];
+        const locked = s.level < a.level, parent = a.parent && !(s.arms || []).includes(a.parent) ? W.arms.find((e) => e.id === a.parent) : null;
+        const caught = s.caught?.[a.from] > 0, short = Object.entries(a.cost).some(([m, n]) => have(s, m) < n);
+        const needs = owned ? "" : '<div class="hud-chips">' + (locked ? lv(a.level, true) : "") + Object.entries(a.cost).map(([m, n]) => chip(m === "credits" ? "crowns" : m, n, { short: have(s, m === "credits" ? "crowns" : m) < n, have: have(s, m === "credits" ? "crowns" : m) })).join("") + '</div>' +
+          '<p class="hud-arm-need">' + attr((caught ? "✓ " : "Hunt: ") + (animal ? animal.name : a.from)) + (parent ? " · first build the " + attr(parent.name) : "") + '</p>';
+        const text = { blaster: "Heavy kick, wide burst.", launcher: "Slow, arcing, the biggest blast.", bow: "Quick and far.", knuckle: "Fast blows, up close.", rifle: "Very long, goes through what it hits." }[a.cls];
+        return card(armArt(a), "", "", a.name, needs,
+          owned ? button(current ? "In hand" : "Take in hand", "arm", id, { primary: !current, disabled: current }) :
+            docked ? button("Build", "forgeArm", id, { primary: true, disabled: locked || short || !caught || Boolean(parent) }) : "",
+          text + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 4).", "hud-art-icon");
+      }
       if (kind === "pal" && id) {
         const item = species[id];
         if (!item) return "";
@@ -1421,6 +1435,11 @@
       return held.length ? held.map(([id, count]) => add("sell:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>';
     }
 
+    // A small drawn mark for each family, in the colour of what it throws.
+    const armShape = { blaster: "M6 19h20l8-5v18l-8-5H6z M10 27h6v7h-6z", launcher: "M5 17h28v10H5z M33 14l8 8-8 8z M13 27h6v8h-6z", bow: "M14 5c18 6 18 28 0 34l-2-3c13-6 13-22 0-28z M12 6h2v32h-2z M4 21h30v2H4z",
+      knuckle: "M7 12h11l5 6-5 14H9l-4-8z M27 10h11l5 6-5 14h-9l-4-8z", rifle: "M2 22h30l4-4h9v6h-9l-6 3H16l-5 8H5l4-9H2z" };
+    const armArt = (a) => '<svg viewBox="0 0 46 44" class="hud-arm-art" aria-hidden="true"><path d="' + armShape[a.cls] + '" fill="' + a.color + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><circle cx="38" cy="9" r="5" fill="' + a.shot + '"/></svg>';
+
     const yardViews = {
       hull(w, add) {
         const s = w.state;
@@ -1433,6 +1452,15 @@
       forge: forgeView,
       pals: (w, add) => palTiles(w.state, add),
       gun: (w, add) => button("Inspect cannon & swap parts","bench","gun",{primary:true,icon:"cannon"})+gearTrack("cannon", w.state, add),
+      // Five families side by side, each a ladder climbed from the bottom rung: what you hold, what is next, what is far off.
+      arms(w, add) {
+        const s = w.state, W = globalThis.HushWorld, owned = new Set(s.arms || []);
+        return '<div class="hud-arms">' + Object.entries(W.armClasses).map(([cls, c]) => '<div class="hud-arms-line"><h4>' + attr(c.label) + '</h4>' + W.arms.filter((a) => a.cls === cls).sort((a, b) => a.tier - b.tier).map((a) => {
+          const have_ = owned.has(a.id), current = s.armId === a.id, open = (!a.parent || owned.has(a.parent)) && s.level >= a.level;
+          return add("arm:" + a.id, armArt(a), { state: current ? "current" : have_ ? "owned" : open ? "next" : "locked", title: a.name,
+            badge: have_ ? "" : "Lv " + a.level, mark: current ? icons("anchor") : have_ ? icons("tick") : open ? "" : icons("lock"), cls: "hud-tile-item" });
+        }).join("") + '</div>').join("") + '</div>';
+      },
       rod(w, add) {
         const s = w.state;
         return button("Rod case · crafts & sets","bench","rod",{primary:true,icon:"rod"}) + rodBlock(s) + section("hook", "Bait", baitTiles(s, add)) + gearTrack("sounder", s, add);
@@ -1478,7 +1506,7 @@
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.work, s.installed, s.hardware, s.items, s.quick]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.work, s.installed, s.hardware, s.items, s.quick, s.arms, s.armId, s.caught]);
     }
 
     function renderYard(keepScroll = true) {
@@ -1664,6 +1692,8 @@
           return;
         }
         case "forge":
+        case "forgeArm":
+        case "arm":
         case "wear": {
           // Build a rung, put it on, or (slot + "=") take it off. The card stays on the rung.
           try { w.interact(name, id); } catch { /* a world from before the forge */ }

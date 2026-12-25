@@ -716,3 +716,12 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 
 /* The fight is read off the ring round the fish; this plate only says what is on the line. */
 #hud-reel span { display: none; }
+
+.hud-arm-art { width: 46px; height: 44px; }
+.hud-arm-need { margin: 6px 0 0; font-size: 12px; opacity: .85; }
+.hud-arms { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: start; }
+.hud-arms-line { display: grid; gap: 14px; justify-items: stretch; position: relative; }
+.hud-arms-line h4 { margin: 0; font: 600 10px var(--h-sans); letter-spacing: .12em; text-transform: uppercase; text-align: center; min-height: 2.4em; opacity: .8; }
+.hud-arms-line .hud-tile { width: 100%; min-width: 0; position: relative; }
+/* the branch from each rung to the next */
+.hud-arms-line .hud-tile + .hud-tile::before { content: ""; position: absolute; left: 50%; top: -14px; height: 14px; width: 2px; background: #f1e2b055; }

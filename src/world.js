@@ -503,6 +503,15 @@
     return { id, name, cls, level, from, color, shot, effect, cost };
   });
   const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
+  // Five families, eight rungs each: a weapon is built on the one below it. Four elements, and every great beast
+  // gives way to one of them.
+  const ELEMENTS = ["fire", "frost", "shock", "void"];
+  const ELEMENT_OF = { fire: "fire", frost: "frost", shock: "shock", spark: "shock", void: "void", ink: "void" };
+  for (const cls of Object.keys(ARM_CLASS)) {
+    const line = ARMS.filter((a) => a.cls === cls).sort((a, b) => a.level - b.level);
+    line.forEach((a, i) => { a.tier = i + 1; a.parent = i ? line[i - 1].id : ""; a.element = ELEMENT_OF[a.effect] || ""; });
+  }
+  const weaknessOf = (id) => ELEMENTS[[...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % ELEMENTS.length];
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
@@ -3874,6 +3883,8 @@
         }
         // The level rule, and half as much again on one winded after a combo or dazed by a trickster's dart.
         amount *= levelEdge(item.level || data.level || 1, state.level).gun;
+        const element = shot?.arm ? armById[shot.arm]?.element : "";
+        if (element && big && element === weaknessOf(item.species)) amount *= 1.6;
         if (big && (item.stagger > 0 || state.time < (item.dazed || 0))) amount *= STAGGER_HURT;
       }
       if (big) {
@@ -7615,6 +7626,7 @@
           const animal = species[arm.from];
           if (!state.dockAt) return refuse("Build it at a port");
           if (state.level < arm.level) return refuse(arm.name + " comes at level " + arm.level);
+          if (arm.parent && !state.arms.includes(arm.parent)) return refuse("Build the " + armById[arm.parent].name + " first");
           if (!(state.caught?.[arm.from] > 0)) return refuse("Catch " + (animal ? "a " + animal.name : "the animal") + " first");
           if (!pay(arm.cost)) return refuse("Not enough for the " + arm.name);
           state.arms.push(id);
@@ -7794,7 +7806,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { arms: ARMS, armClasses: ARM_CLASS, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
