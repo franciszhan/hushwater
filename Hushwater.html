@@ -13992,6 +13992,24 @@ vec3 hbDabs(vec2 p, float seed) {
   if (amount > 0) T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
 })();
 
+// Smoke and silt are soft ragged cards built from many faint dabs: never a solid ball. Made once, on first use.
+globalThis.HushPuffMap ||= (() => {
+  let map = null;
+  return (T) => {
+    if (map) return map;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    let seed = 23; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) {
+      const a = rnd() * 6.2832, r = Math.pow(rnd(), .8) * 38, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 8 + rnd() * 16;
+      const soft = g.createRadialGradient(x, y, 0, x, y, s);
+      soft.addColorStop(0, 'rgba(255,255,255,' + (.14 + rnd() * .2).toFixed(2) + ')'); soft.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = soft; g.fillRect(x - s, y - s, s * 2, s * 2);
+    }
+    map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+    return map;
+  };
+})();
 // PROTOTYPE - NOT FOR PRODUCTION
 // Things the 3D renderer shows that are not water, boat or fish: ruins on the sea floor, birds overhead,
 // shot and shell, the arms of whatever is under the boat, and the planks left when something sinks.
@@ -14404,22 +14422,8 @@ vec3 hbDabs(vec2 p, float seed) {
     }
 
     // ---- shot, shell and the arms from below -------------------------------------------------------------------------
-    // Smoke and silt are soft ragged cards built from many faint dabs, leaning back to face the eye: never a solid ball.
-    const puffMap = globalThis.HushPuffMap ||= (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 128;
-      const g = c.getContext('2d');
-      let seed = 23; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-      for (let i = 0; i < 90; i++) {
-        const a = rnd() * 6.2832, r = Math.pow(rnd(), .8) * 38, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 8 + rnd() * 16;
-        const soft = g.createRadialGradient(x, y, 0, x, y, s);
-        soft.addColorStop(0, 'rgba(255,255,255,' + (.14 + rnd() * .2).toFixed(2) + ')'); soft.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = soft; g.fillRect(x - s, y - s, s * 2, s * 2);
-      }
-      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
-      return () => map;
-    })();
     const softCard = new T.PlaneGeometry(1.6, 1.6);
-    const card = (color) => { const m = new T.Mesh(softCard, new T.MeshBasicMaterial({ color, map: puffMap(), transparent: true, opacity: 0, depthWrite: false })); m.rotation.set(-.95, 0, Math.random() * 6.3); return m; };
+    const card = (color) => { const m = new T.Mesh(softCard, new T.MeshBasicMaterial({ color, map: globalThis.HushPuffMap(T), transparent: true, opacity: 0, depthWrite: false })); m.rotation.set(-.95, 0, Math.random() * 6.3); return m; };
     const pool = (n, make) => Array.from({ length: n }, () => { const mesh = make(); mesh.visible = false; scene.add(mesh); return mesh; });
     const iron = new T.MeshLambertMaterial({ color: '#23282c' });
     const balls = pool(14, () => { const m = new T.Mesh(unit.ball, iron); m.scale.setScalar(6); m.castShadow = true; return m; });
@@ -34875,7 +34879,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const kit3 = { box: new T.BoxGeometry(1, 1, 1), rod: new T.CylinderGeometry(.5, .5, 1, 10), ball: new T.SphereGeometry(.5, 12, 9),
       cone: new T.ConeGeometry(.5, 1, 4), arc: new T.TorusGeometry(1, .09, 6, 14, Math.PI), sheet: new T.PlaneGeometry(1, 1) };
     const smoke = Array.from({ length: 12 }, () => {
-      const mesh = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: '#e8e4dc', map: globalThis.HushPuffMap?.() || null, transparent: true, opacity: 0, depthWrite: false }));
+      const mesh = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: '#e8e4dc', map: globalThis.HushPuffMap(T), transparent: true, opacity: 0, depthWrite: false }));
       mesh.rotation.set(-.95, 0, Math.random() * 6.3);
       mesh.visible = false;
       scene.add(mesh);
@@ -35682,7 +35686,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const PUFFS = 70;
     const puffs = Array.from({ length: PUFFS }, () => ({ life: 0, age: 9 }));
     let puffCursor = 0;
-    const puffMesh = new T.InstancedMesh(new T.PlaneGeometry(3, 3), aquatic(new T.MeshLambertMaterial({ color: '#e2d8b0', map: globalThis.HushPuffMap?.() || null, transparent: true, opacity: .8, depthWrite: false })), PUFFS);
+    const puffMesh = new T.InstancedMesh(new T.PlaneGeometry(3, 3), aquatic(new T.MeshLambertMaterial({ color: '#e2d8b0', map: globalThis.HushPuffMap(T), transparent: true, opacity: .8, depthWrite: false })), PUFFS);
     puffMesh.frustumCulled = false;
     puffMesh.count = 0;
     scene.add(puffMesh);

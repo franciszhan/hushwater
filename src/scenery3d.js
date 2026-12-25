@@ -1,3 +1,21 @@
+// Smoke and silt are soft ragged cards built from many faint dabs: never a solid ball. Made once, on first use.
+globalThis.HushPuffMap ||= (() => {
+  let map = null;
+  return (T) => {
+    if (map) return map;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    let seed = 23; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) {
+      const a = rnd() * 6.2832, r = Math.pow(rnd(), .8) * 38, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 8 + rnd() * 16;
+      const soft = g.createRadialGradient(x, y, 0, x, y, s);
+      soft.addColorStop(0, 'rgba(255,255,255,' + (.14 + rnd() * .2).toFixed(2) + ')'); soft.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = soft; g.fillRect(x - s, y - s, s * 2, s * 2);
+    }
+    map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+    return map;
+  };
+})();
 // PROTOTYPE - NOT FOR PRODUCTION
 // Things the 3D renderer shows that are not water, boat or fish: ruins on the sea floor, birds overhead,
 // shot and shell, the arms of whatever is under the boat, and the planks left when something sinks.
@@ -410,22 +428,8 @@
     }
 
     // ---- shot, shell and the arms from below -------------------------------------------------------------------------
-    // Smoke and silt are soft ragged cards built from many faint dabs, leaning back to face the eye: never a solid ball.
-    const puffMap = globalThis.HushPuffMap ||= (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 128;
-      const g = c.getContext('2d');
-      let seed = 23; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-      for (let i = 0; i < 90; i++) {
-        const a = rnd() * 6.2832, r = Math.pow(rnd(), .8) * 38, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 8 + rnd() * 16;
-        const soft = g.createRadialGradient(x, y, 0, x, y, s);
-        soft.addColorStop(0, 'rgba(255,255,255,' + (.14 + rnd() * .2).toFixed(2) + ')'); soft.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = soft; g.fillRect(x - s, y - s, s * 2, s * 2);
-      }
-      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
-      return () => map;
-    })();
     const softCard = new T.PlaneGeometry(1.6, 1.6);
-    const card = (color) => { const m = new T.Mesh(softCard, new T.MeshBasicMaterial({ color, map: puffMap(), transparent: true, opacity: 0, depthWrite: false })); m.rotation.set(-.95, 0, Math.random() * 6.3); return m; };
+    const card = (color) => { const m = new T.Mesh(softCard, new T.MeshBasicMaterial({ color, map: globalThis.HushPuffMap(T), transparent: true, opacity: 0, depthWrite: false })); m.rotation.set(-.95, 0, Math.random() * 6.3); return m; };
     const pool = (n, make) => Array.from({ length: n }, () => { const mesh = make(); mesh.visible = false; scene.add(mesh); return mesh; });
     const iron = new T.MeshLambertMaterial({ color: '#23282c' });
     const balls = pool(14, () => { const m = new T.Mesh(unit.ball, iron); m.scale.setScalar(6); m.castShadow = true; return m; });

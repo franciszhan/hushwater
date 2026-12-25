@@ -1604,7 +1604,7 @@
     const kit3 = { box: new T.BoxGeometry(1, 1, 1), rod: new T.CylinderGeometry(.5, .5, 1, 10), ball: new T.SphereGeometry(.5, 12, 9),
       cone: new T.ConeGeometry(.5, 1, 4), arc: new T.TorusGeometry(1, .09, 6, 14, Math.PI), sheet: new T.PlaneGeometry(1, 1) };
     const smoke = Array.from({ length: 12 }, () => {
-      const mesh = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: '#e8e4dc', map: globalThis.HushPuffMap?.() || null, transparent: true, opacity: 0, depthWrite: false }));
+      const mesh = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: '#e8e4dc', map: globalThis.HushPuffMap(T), transparent: true, opacity: 0, depthWrite: false }));
       mesh.rotation.set(-.95, 0, Math.random() * 6.3);
       mesh.visible = false;
       scene.add(mesh);
@@ -2411,7 +2411,7 @@
     const PUFFS = 70;
     const puffs = Array.from({ length: PUFFS }, () => ({ life: 0, age: 9 }));
     let puffCursor = 0;
-    const puffMesh = new T.InstancedMesh(new T.PlaneGeometry(3, 3), aquatic(new T.MeshLambertMaterial({ color: '#e2d8b0', map: globalThis.HushPuffMap?.() || null, transparent: true, opacity: .8, depthWrite: false })), PUFFS);
+    const puffMesh = new T.InstancedMesh(new T.PlaneGeometry(3, 3), aquatic(new T.MeshLambertMaterial({ color: '#e2d8b0', map: globalThis.HushPuffMap(T), transparent: true, opacity: .8, depthWrite: false })), PUFFS);
     puffMesh.frustumCulled = false;
     puffMesh.count = 0;
     scene.add(puffMesh);
