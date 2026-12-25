@@ -3621,7 +3621,7 @@
       if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100) {
         keeper = guest("lamp" + n, spot.boss, spot.x, spot.y, 0);
-        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.45 + n * 0.11, 0.45, 1));  // (the first few are short fights)
+        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.14, 0.28, 1));  // (the first few are short fights)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
         guests.creatures.push(keeper);
         syncGuests();
