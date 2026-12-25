@@ -563,6 +563,7 @@
       text: "Fights with its whole body: its darts at a boss hit half as hard again, and the gun crew take heart (+12% shot damage)." },
     warden: { name: "Warden", icon: "shield", stats: { armor: 0.08, hullPct: 0.08 }, guards: 1,
       text: "Puts itself between the boat and harm: one blow more taken for the boat in every boss fight, +8% hull, 8% off every blow." },
+    radiant: { name: "Radiant", icon: "luck", stats: { luck: 0.04 }, text: "It still glows. A little luck goes wherever it does (+4% catch luck)." },
     trickster: { name: "Trickster", icon: "luck", stats: { luck: 0.08 }, daze: 0.3,
       text: "Never where it was a moment ago: +8% that a hook sets, and three darts in ten leave a boss dazed, open to the gun for a second and a half." },
     hunter: { name: "Hunter", icon: "rod", stats: { reel: 0.3, luck: 0.05 },
@@ -610,7 +611,27 @@
       size: Math.round((0.6 + roll(1) * 0.8) * 100) / 100,
       nature: pickOf(Object.keys(PET_NATURES), roll(2)),
       traits: [first, pickOf(traits.filter((key) => key !== first), roll(5))],
-      style: pickOf(Object.keys(PET_STYLES), roll(3)),
+      style: pickOf(Object.keys(PET_STYLES).filter((key) => key !== "radiant"), roll(3)),
+    };
+  }
+  // A radiant animal that was landed (see `maintainRadiant`): that one individual, kept as a pal. It lives with the
+  // tamed bosses in `state.pets` (so "pet:<id>" works everywhere), with `radiant: true`, its `species` (also in
+  // `boss`, which is where the rest of the code looks for what to draw), a `level`, and the species' own companion
+  // skill at RADIANT_SKILL times its strength on top of a nature and two traits.
+  const RADIANT_SKILL = 1.5;
+  const RADIANT_EVERY = [540, 840], RADIANT_FIRST = 180, RADIANT_RING = [380, 620], RADIANT_SECONDS = 100, RADIANT_NEAR = 300, RADIANT_UP = 0.42,
+  RADIANT_WARY = 60, RADIANT_PACE = 0.45, RADIANT_BEATS = 4, RADIANT_PAY = 5, RADIANT_XP = 60, RADIANT_GLIMMER = 3;
+  function radiantPet(id, seed, level, key) {
+    const data = Object.hasOwn(species, id) ? species[id] : null;
+    if (!data || data.boss || data.hostile || data.vessel || data.machine || !Number.isFinite(seed)) return null;
+    seed = seed >>> 0;
+    const roll = (n) => hash(n * 17 + 3, n * 29 - 11, seed);
+    const pickOf = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+    const traits = Object.keys(PET_TRAITS), first = pickOf(traits, roll(4));
+    return {
+      id: typeof key === "string" && key ? key : "radiant-" + id + "-" + seed.toString(36), boss: id, species: id, radiant: true,
+      name: pickOf(PET_NAME_A, roll(6)) + pickOf(PET_NAME_B, roll(7)), seed, level: clamp(Math.round(Number(level) || data.level || 1), 1, 60),
+      size: 1, nature: pickOf(Object.keys(PET_NATURES), roll(2)), traits: [first, pickOf(traits.filter((one) => one !== first), roll(5))], style: "radiant",
     };
   }
   // What a pet is good for, with everything it has added up. A big one's style counts for more (x0.8 at size 0.6,
@@ -622,9 +643,19 @@
     const stats = {};
     parts.forEach((part, at) => { for (const [stat, value] of Object.entries(part.stats || {})) stats[stat] = Math.round(((stats[stat] || 0) + value * (at === 0 ? grown : 1)) * 1000) / 1000; });
     const times = (key) => parts.reduce((all, part) => all * (part[key] ?? 1), 1);
+    // A radiant keeps what its kind is good at, half as strong again.
+    let own = "";
+    if (pet.radiant) {
+      const base = companionSkill(pet.species);
+      if (base) {
+        const value = base.stat === "ward" ? Math.round(base.value * RADIANT_SKILL) : Math.round(base.value * RADIANT_SKILL * 1000) / 1000;
+        stats[base.stat] = Math.round(((stats[base.stat] || 0) + value) * 1000) / 1000;
+        own = skills[base.key].name + ": " + skills[base.key].text(value) + ". ";
+      }
+    }
     return {
-      key: pet.style, name: style.name, icon: style.icon, pet: true, stat: null, value: 0, stats,
-      text: style.text + " " + nature.name + ": " + nature.text + " " + pet.traits.map((key) => PET_TRAITS[key].name + " (" + PET_TRAITS[key].text + ")").join(", ") + ".",
+      key: pet.style, name: style.name, icon: style.icon, pet: true, radiant: Boolean(pet.radiant), stat: null, value: 0, stats,
+      text: own + style.text + " " + nature.name + ": " + nature.text + " " + pet.traits.map((key) => PET_TRAITS[key].name + " (" + PET_TRAITS[key].text + ")").join(", ") + ".",
       assist: Math.round(Math.min(PET_ASSIST_MOST, times("assist") * grown) * 100) / 100, pace: Math.round(times("pace") * 100) / 100,
       guards: parts.reduce((all, part) => all + (part.guards || 0), 0), daze: style.daze || 0, swing: nature.swing || 0, hang: nature.hang || 10,
     };
@@ -2185,7 +2216,7 @@
     const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
       .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
     // Tamed bosses (see `petOf`): each is grown again from its seed, so only { id, boss, seed } has to be right.
-    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? petOf(one.boss, Number(one.seed), one.id) : null))
+    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? (one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
       .filter((one, i, list) => one && list.findIndex((other) => other && other.id === one.id) === i);
     const savedPet = typeof save?.companion === "string" && save.companion.startsWith("pet:") ? pets.find((one) => "pet:" + one.id === save.companion) || null : null;
     const companion = savedPet ? save.companion : Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
@@ -2251,6 +2282,7 @@
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
       caught: save?.caught && typeof save.caught === "object" ? Object.fromEntries(Object.entries(save.caught).filter(([id, n]) => species[id] && Number.isFinite(n))) : {},
+      radiant: null, offer: null,
       line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
@@ -2914,9 +2946,11 @@
         item.hide = item.nap = item.alarm = 0;
       }
       const profile = swimProfiles[data.motion];
-      const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
+      const cruise = (14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62) * (item.radiant ? RADIANT_PACE : 1);
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
+      // (A radiant does not bury itself or lie up: it is there to be seen.)
+      if (item.radiant) item.hide = item.nap = 0;
       // On the iron: it swims for its place at the end of the rope, the way it is dragging (see `maintainHaul`).
       if (state.haul?.id === item.id) {
         const haul = state.haul, px = boat.x + haul.pull[0] * haul.length, py = boat.y + haul.pull[1] * haul.length, off = Math.hypot(px - item.x, py - item.y);
@@ -2929,8 +2963,8 @@
         return;
       }
       if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
-        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
-        if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
+        const wary = item.radiant ? RADIANT_WARY : (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
+        if (distance(item, boat) < wary) scare(item, item.radiant ? 1 : item.temper === "elusive" ? 3.2 : 1.4);
       }
       // An alpha whose young has been hooked comes for the hull, once.
       if (item.ram) {
@@ -4167,7 +4201,8 @@
         // A storm brings the rare ones up, and a bloom brings everything up to feed.
         const ev = state.event;
         const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
-        goal = (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+        // (A radiant comes up about every twelve seconds, and is up a little over half the time.)
+        goal = item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
       }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
@@ -4201,7 +4236,7 @@
         }
         surface(item, data, dt);
         const range = distance(item, state.boat);
-        if (data.rare && item.species !== "cairnback" && !item.chief) {
+        if (data.rare && item.species !== "cairnback" && !item.chief && !item.radiant) {
           if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 75);
           if (state.time >= (rareClock.get(item.id) ?? Infinity) && state.line?.targetId !== item.id) {
             // Its time is up: it turns away and dives, and is gone only once it is out of sight.
@@ -4228,6 +4263,7 @@
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainSightings();
+      maintainRadiant(dt);
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
       if (city && !marks.has("seen:" + city.id)) {
         marks.add("seen:" + city.id);
@@ -5756,10 +5792,10 @@
       let mate = state.escort[0];
       if (!mate) {
         const far = towFresh ? 0 : 480;
-        mate = { id: "fleet-" + key, key, species: id, size: pet ? Math.round(64 * pet.size) : Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
-          depth: pet ? 0.3 : Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
+        mate = { id: "fleet-" + key, key, species: id, size: pet && !pet.radiant ? Math.round(64 * pet.size) : Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+          depth: pet && !pet.radiant ? 0.3 : Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
         // A tamed boss is drawn as a small one of its kind, grown from its own seed.
-        if (pet) { mate.pet = pet; mate.seed = pet.seed; }
+        if (pet) { mate.pet = pet; mate.seed = pet.seed; if (pet.radiant) mate.radiant = true; }
         state.escort.push(mate);
       }
       // In a boss fight it darts at the boss every four to six seconds, wounds it, and comes back to its station.
@@ -5938,10 +5974,11 @@
       const boat = state.boat;
       for (const item of state.creatures) {
         const data = species[item.species];
-        if (!item.visible || item.spent || !(data.rare || data.legend || item.shiny) || data.boss) continue;
+        // (Only a legend is called out, and each legend once a voyage. A rare or a shiny one is not: see the radiant.)
+        if (!item.visible || item.spent || !data.legend || data.boss) continue;
         const up = item.shown > 0.4 && distance(item, boat) < 430 * (1 + perks().sight);
-        if (up && !item.spotted && state.time > (item.spotAgain || 0)) {
-          item.spotAgain = state.time + 25;
+        if (up && !item.spotted && !marks.has("spotted:" + item.species)) {
+          marks.add("spotted:" + item.species);
           signal("spot", "", { x: item.x, y: item.y, species: item.species, legend: Boolean(data.legend), shiny: Boolean(item.shiny) });
         }
         item.spotted = up;
@@ -5960,6 +5997,80 @@
         signal("hunt", "", { x: prey.x, y: prey.y, species: hunter.species });
         break;
       }
+    }
+
+    // ---- the radiant ------------------------------------------------------------------------------------------------
+    // One animal at a time that glows under the water. No words: it is seen, or it is missed.
+    //   RADIANT_EVERY  seconds at sea between one and the next;  RADIANT_FIRST  never before this many seconds of a save
+    //   RADIANT_RING   how far from the boat it is chosen;  RADIANT_SECONDS  how long it stays
+    //   RADIANT_NEAR   the `near` event;  RADIANT_UP  the share of the time it is up where a hook reaches
+    //   RADIANT_WARY   how close the boat may come before it shies (a third of an ordinary wary animal's)
+    //   RADIANT_PACE   its speed as a share of its usual;  RADIANT_BEATS  the fewest beats of its fight
+    //   RADIANT_PAY    crowns: this many times what the catch sells for;  RADIANT_XP  bonus experience;  RADIANT_GLIMMER
+    let radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]);
+    const radiantNote = (stage, item, more) => signal("radiant", "", { stage, id: item.id, species: item.species, x: item.x, y: item.y, ...more });
+    const radiantBusy = () => Boolean(state.reel || state.haul || state.foe || state.wrecked > 0 || state.sinking || state.boss || state.nearPort);
+    function radiantFit(item) {
+      const data = species[item.species];
+      return item.visible && !item.spent && !item.chief && !item.npc && !item.mark && !item.leaving && !data.boss && !data.hostile && !data.machine && !data.vessel && !data.legend && !heavy(data) &&
+        data.requiredRod <= state.equippedRod && state.line?.targetId !== item.id;
+    }
+    function makeRadiant(item) {
+      item.radiant = true;
+      item.wasTemper = item.temper;
+      // (An elusive one would dive at the first alarm: this one only shies.)
+      if (item.temper === "elusive") item.temper = "skittish";
+      item.leaving = false;
+      rareClock.delete(item.id);
+      state.radiant = { id: item.id, species: item.species, x: item.x, y: item.y, left: RADIANT_SECONDS, seen: false };
+      radiantNote("appear", item, { left: RADIANT_SECONDS });
+      return true;
+    }
+    // It is an ordinary animal again (or gone under, when its time ran out).
+    function endRadiant(stage, sink) {
+      const now = state.radiant;
+      if (!now) return;
+      const item = entities.get(now.id);
+      state.radiant = null;
+      radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]);
+      if (item) {
+        item.radiant = false;
+        if (item.wasTemper) item.temper = item.wasTemper;
+        if (sink) { scare(item, 5); item.restUntil = state.time + 20; item.shown = Math.min(item.shown, 0.2); }
+      }
+      if (stage) signal("radiant", "", { stage, id: now.id, species: now.species, x: item ? item.x : now.x, y: item ? item.y : now.y });
+    }
+    function callRadiant(force) {
+      const boat = state.boat;
+      let best = null, bestOff = Infinity;
+      for (const item of state.creatures) {
+        if (!radiantFit(item)) continue;
+        const off = distance(item, boat);
+        if (force ? off < 120 || off > 900 : off < RADIANT_RING[0] || off > RADIANT_RING[1]) continue;
+        // (Forced, the nearest; otherwise any in the ring, the middle of it first.)
+        const score = force ? off : Math.abs(off - (RADIANT_RING[0] + RADIANT_RING[1]) / 2) + random() * 80;
+        if (score < bestOff) { best = item; bestOff = score; }
+      }
+      return best ? makeRadiant(best) : false;
+    }
+    function maintainRadiant(dt) {
+      const now = state.radiant;
+      if (!now) {
+        if (radiantBusy()) return;
+        radiantIn -= dt;
+        if (radiantIn > 0 || state.time < RADIANT_FIRST) return;
+        // Nothing fit in the ring just now: look again in a few seconds.
+        if (!callRadiant(false)) radiantIn = 4;
+        return;
+      }
+      const item = entities.get(now.id);
+      if (!item || !item.visible || item.spent) { endRadiant("gone", false); return; }
+      now.x = item.x; now.y = item.y;
+      const off = distance(item, state.boat);
+      if (!now.seen && off < RADIANT_NEAR) { now.seen = true; radiantNote("near", item, { left: Math.round(now.left) }); }
+      // (Its time does not run while it is on the line.)
+      if (state.line?.targetId !== item.id && state.reel?.id !== item.id) now.left = Math.max(0, now.left - dt);
+      if (now.left <= 0 || off > 1500) endRadiant("gone", true);
     }
 
     // ---- chance events ---------------------------------------------------------------------------------------------
@@ -6380,11 +6491,12 @@
       // (A barnacled one, hooked from ahead of its bow, mostly shrugs the hook off.)
       const probability = hookChance(target, quality, rod, line.bait) * (bowOn(target) ? 0.25 : 1);
       const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
-      if (!firstCatch && random() >= probability) {
+      if (!firstCatch && !target.radiant && random() >= probability) {
         if (under > 0 && data.fierce) damage(Math.round((5 + data.fierce * 5) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
         return endLine(bowOn(target) ? "The hook skated off its armour. Try from abeam or astern." : under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
       }
       spill(target);
+      if (target.radiant) radiantNote("hooked", target);
       if (!reelPlan(target, rod).fight) { rouse(target); return land(target, quality); }
       return startReel(target, quality, rod);
     }
@@ -6412,12 +6524,12 @@
       const gap = Math.max(0, level - state.level);
       const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
       // (Anything that carries a mark fights, whatever its level.)
-      const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark);
+      const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark) || Boolean(target.radiant);
       const under = Math.max(0, data.requiredRod - rod);
       // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
       // legend, one for a rare one or a marked one, two for every rod rank short.
       const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
-      const beats = clamp(3 + Math.floor(score / 3), 3, 5);
+      const beats = clamp(3 + Math.floor(score / 3), target.radiant ? RADIANT_BEATS : 3, 5);
       // `seconds` is about how long it lasts if every cue is answered: the first cue, the gaps, the pause.
       const seconds = fight ? Math.round(((REEL_FIRST[0] + REEL_FIRST[1]) / 2 + (beats - 1) * (REEL_GAP[0] + REEL_GAP[1]) / 2 + REEL_PAUSE) * 10) / 10 : 0;
       return { fight, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, window: clamp(0.55 - 0.045 * score, 0.28, 0.55), lead: clamp(1.2 - 0.05 * score, 0.9, 1.2),
@@ -6460,6 +6572,7 @@
       if (!now) return false;
       const target = entities.get(now.id), data = species[now.species];
       state.reel = null;
+      if (target && target.radiant) endRadiant("lost", false);
       // It stays where the fight left it instead of swimming all the way home, and it does not come up again soon.
       if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
       endLine(message, reason);
@@ -6628,7 +6741,32 @@
       }
       if (state.wager && !quiet) state.wager.mine++;
       if (!quiet) errandCatch(target);
-      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
+      // A radiant: glimmer, crowns, experience, one thing for the wheel, and that very animal as a pal.
+      let reward;
+      if (target.radiant) {
+        const pay = Math.max(40, Math.round((data.value || 8) * RADIANT_PAY));
+        state.credits += pay;
+        state.materials.glimmer += RADIANT_GLIMMER;
+        gained.push(["glimmer", RADIANT_GLIMMER]);
+        const bonus = gainXp(xpFor(RADIANT_XP, level));
+        const things = Object.keys(itemById).filter((key) => itemById[key].kind !== "bait"), thing = things[Math.floor(random() * things.length)];
+        const got = thing && giveItem(thing, 1) ? thing : null;
+        let pet = null;
+        if (state.friends.length + state.pets.length < PAL_SLOTS) {
+          do pet = radiantPet(target.species, Math.floor(random() * 4294967296), level); while (pet && state.pets.some((one) => one.id === pet.id));
+          if (pet) state.pets.push(pet);
+        }
+        reward = { crowns: pay, glimmer: RADIANT_GLIMMER, xp: bonus, item: got, pet };
+        state.offer = pet ? { kind: "radiant", pet, name: pet.name, species: target.species } : null;
+        const was = state.radiant;
+        if (was && was.id === target.id) { state.radiant = null; radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]); }
+        target.radiant = false;
+        if (target.wasTemper) target.temper = target.wasTemper;
+        signal("radiant", "", { stage: "caught", id: target.id, species: target.species, x: target.x, y: target.y, reward, pet, full: !pet });
+        // (That one is with the boat now, or gone: it is not seen again where it was.)
+        mark(target);
+      }
+      const result = { radiant: Boolean(reward), reward, x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
         mark: branded, name: called, crowns };
       if (quiet) return result;
       signal("catch", data.name + " caught", result);
@@ -6853,6 +6991,21 @@
           return true;
         // With the chests up and no id, `tame` is the one try at talking the fallen boss round; with a species id it
         // is the old word for `befriend`.
+        // The radiant: "now" calls one up near the boat (for testing); "keep" takes the one just landed as the
+        // swimming companion, "later" leaves it in the roster.
+        case "radiant": {
+          if (id === "now") { if (state.radiant) endRadiant(null, false); return callRadiant(true); }
+          const offer = state.offer;
+          if (!offer || offer.kind !== "radiant" || (id !== "keep" && id !== "later")) return false;
+          state.offer = null;
+          if (id === "keep") {
+            state.companion = "pet:" + offer.pet.id;
+            state.escort = [];
+            syncHull();
+            signal("companion", "", { species: offer.species, pet: offer.pet, id: state.companion, x: state.boat.x, y: state.boat.y });
+          }
+          return true;
+        }
         case "tame":
           if (id === undefined || id === null || id === "") {
             const loot = state.spoils;
@@ -7147,6 +7300,7 @@
     return pool[0];
   }
   globalThis.HushWorld = { create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+    radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.

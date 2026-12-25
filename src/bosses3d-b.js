@@ -750,6 +750,159 @@
     };
   };
 
+  // ---- The Shoal With One Mind: no body at all. Hundreds of small fish hold the shape of one: a banded ball that turns
+  //      against itself, then two, then a ring round the lit thing that thinks for them. To strike it becomes a face with
+  //      a mouth, an arrow lying on the water, a wheel. Every fish it loses is gone from the shape ----
+  builders.thousandeyes = (K, group) => {
+    const { T, box, cyl, orb, wedge, rnd } = K, N = 340, A = 30, GOLD = 2.39996;
+    const S = stage(K, group, -.85, 0, { color: '#9fe0ff', r: 1.6, beam: '#cfeaff', whirl: '#cfeaff', rage: '#ff4a30' }, '#bfe8ff', '#ff5a3a'), on = (p, x, y, z) => S.part(p, x, y, z);
+    const fishG = K.bag().add(new T.OctahedronGeometry(1, 0), '#ffffff', 0, 0, 0, 0, 0, 0, [.085, .034, .02], .12).add(wedge(.07, .075, .005, .012, .005), '#ffffff', -.105, 0, 0, 0, 0, 0, 1, .12).mesh(null).geometry;
+    const fish = new T.InstancedMesh(fishG, K.flat, N), eyes = new T.InstancedMesh(K.keep(new T.TetrahedronGeometry(.02)), K.glow('#fff2c8'), N); fish.frustumCulled = eyes.frustumCulled = false; fish.castShadow = true; S.body.add(fish, eyes);
+    const SILVER = new T.Color('#c9dde6'), NAVY = new T.Color('#1c3558'), TEALC = new T.Color('#3f8fa8'), ACC = new T.Color('#ff6a3a'), HOT = new T.Color('#d8301c'), c = new T.Color(), tone = new Float32Array(N * 3);
+    // where each fish belongs in every shape
+    const start = Math.floor(N / 2 - A / 2), slot = i => i < A ? start + i : (i - A < start ? i - A : i);
+    const ball = new Float32Array(N * 3), dirOf = new Float32Array(N), twinOf = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const k = slot(i), y = 1 - 2 * (k + .5) / N, r = Math.sqrt(1 - y * y), ph = k * GOLD, inner = i >= A && hash(i, 3) < .2 ? .6 : 1, band = Math.floor((y + 1) * 3.5);
+      ball[i * 3] = Math.cos(ph) * r * inner; ball[i * 3 + 1] = y * inner; ball[i * 3 + 2] = Math.sin(ph) * r * inner; dirOf[i] = (band % 2 ? 1 : -1) * (inner < 1 ? 1.7 : 1);
+      c.copy(i < A ? ACC : inner < 1 ? TEALC : band % 2 ? NAVY : SILVER); tone[i * 3] = c.r; tone[i * 3 + 1] = c.g; tone[i * 3 + 2] = c.b; fish.setColorAt(i, c);
+      const y2 = 1 - 2 * ((i >> 1) + .5) / (N / 2), r2 = Math.sqrt(1 - y2 * y2), p2 = (i >> 1) * GOLD; twinOf[i * 3] = Math.cos(p2) * r2; twinOf[i * 3 + 1] = y2; twinOf[i * 3 + 2] = Math.sin(p2) * r2; }
+    const faces = [0, 1].map(open => { const a = new Float32Array(N * 2); let n = A, tries = 0;
+      for (let i = 0; i < A; i++) { const sd = i % 2 ? 1 : -1, an = i * 1.3; a[i * 2] = sd * .4 + Math.cos(an) * .07 * (i % 3 ? 1 : .3); a[i * 2 + 1] = .22 + Math.sin(an) * .07 * (i % 3 ? 1 : .3); }
+      while (n < N && tries++ < 60000) { const u = rnd() * 2 - 1, v = rnd() * 2 - 1, jaw = v < -.2 ? 1 - (-.2 - v) * .55 : 1;
+        if (u * u + v * v > 1 || Math.abs(u) > jaw * Math.sqrt(1 - v * v)) continue;
+        if (Math.hypot(Math.abs(u) - .4, (v - .22) * 1.15) < .25 || (Math.abs(u) < .08 && v < .08 && v > -.14)) continue;
+        if (Math.abs(u) < .58 && Math.abs(v + .5) < (.045 + .3 * open) * (1 - (u / .58) ** 2) + (open ? 0 : .0)) continue;
+        if (!open && Math.abs(u) < .5 && Math.abs(v + .5) < .14 && Math.floor((u + 1) * 9) % 2) continue;   // shut, it shows its teeth
+        a[n * 2] = u; a[n * 2 + 1] = v; n++; }
+      return a; });
+    const arrow = new Float32Array(N * 2), wheel = new Float32Array(N * 2), away = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      if (i < A) { const q = rnd(); arrow[i * 2] = 1.0 - q * .22; arrow[i * 2 + 1] = (rnd() - .5) * q * .3; } else if (rnd() < .5) { arrow[i * 2] = -1.1 + rnd() * 1.3; arrow[i * 2 + 1] = (rnd() - .5) * .3; } else { const q = Math.sqrt(rnd()); arrow[i * 2] = 1.0 - q * .8; arrow[i * 2 + 1] = (rnd() - .5) * 1.25 * q; }
+      wheel[i * 2] = i < A ? .12 + rnd() * .15 : .3 + 1.05 * Math.sqrt(rnd()); wheel[i * 2 + 1] = Math.floor(rnd() * 3) * TAU / 3 + (rnd() - .5) * .5;
+      const an = rnd() * TAU, r = 1.3 + 1.3 * rnd(); away[i * 3] = Math.cos(an) * r; away[i * 3 + 1] = (rnd() - .6) * .5; away[i * 3 + 2] = Math.sin(an) * r; }
+    // the mind: a lit core; and what it has taken: a skiff, an oar, a cask, turning inside the ball
+    const core = on(S.body, 0, .25, 0); core.add(orb(.075, 6, 4), '#0a1220', .1, 0, 0, 0, 0, 0, [.7, 1.5, .6]).add(K.ring(.15, .02, 12), '#0f1c30', 0, 0, 0, 0, PI / 2, 0); lampOn(K, S, core, orb(.14, 8, 6), '#ffffff', 0, 0, 0, .15, 1.4);
+    const junk = on(S.body, 0, .25, 0); junk.add(wedge(.36, .08, .12, .06, .03), '#7a5a3c', .3, .05, .1, .4, .5, .3).add(box(.3, .012, .1), '#9a7a54', .3, .09, .1, .4, .5, .3).add(box(.4, .016, .016), '#6a4a32', -.2, -.2, .25, .2, 1, .6).add(box(.05, .016, .1), '#6a4a32', -.36, -.25, .12, .2, 1, .6)
+      .add(cyl(.05, .05, .1, 7), '#8a6644', -.1, .28, -.3, .7, 0, .4).add(box(.012, .3, .012), '#20242c', .05, -.3, -.2, .3, 0, .5);
+    lampOn(K, S, junk, box(.05, .06, .05), '#ffffff', .0, -.44, -.26, .04, .7);
+    const c3 = on(core.p); S.layer(3); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c3.add(wedge(.3, .03, .03, .008, .008), '#ffffff', Math.cos(a) * .3, 0, Math.sin(a) * .3, 0, -a, 0).add(wedge(.2, .025, .025, .008, .008), '#ffffff', Math.cos(a + .4) * .22, Math.sin(a * 3) * .2, Math.sin(a + .4) * .22, 0, -a - .4, Math.sin(a * 3)); }
+    S.layer(0); S.R.build(S.mats);
+    const SC = 1.5; S.body.scale.setScalar(SC);
+    const pos = new Float32Array(N * 3), dir = new Float32Array(N * 3), tg = [0, 0, 0], M = fish.instanceMatrix.array, E = eyes.instanceMatrix.array;
+    for (let i = 0; i < N; i++) { pos[i * 3] = away[i * 3]; pos[i * 3 + 1] = away[i * 3 + 1] - .3; pos[i * 3 + 2] = away[i * 3 + 2]; dir[i * 3] = 1; }
+    let lastPh = 1, burst = 9, heat = -1, first = true;
+    return (dt, s) => {
+      const f = S.begin(dt, s), { t, w, h, a, k, on: act } = f, hp = s.hp === undefined ? 1 : clamp(s.hp), ph = f.ph;
+      if (ph > lastPh) burst = 0; lastPh = ph; burst += dt;
+      const mix = smooth(act * 1.5), out = Math.max(f.tuck, f.dead, burst < .9 ? Math.sin(burst / .9 * PI) : 0), form = !k ? 0 : k === 'charge' ? 2 : k === 'whirl' ? 3 : 1, open = k === 'beam' ? smooth(w * 1.3 - .3) : .25 * h;
+      const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw), tdx = a.dx / SC, tdz = a.dz / SC, TL = .5, ct = Math.cos(TL), st = Math.sin(TL), shift = -.35 * w + .95 * h, alive = Math.floor(N * (.5 + .5 * hp) * (1 - f.dead * .5)), breathe = 1 + .05 * Math.sin(t * 1.3), fa = faces[0], fb = faces[1];
+      const mx = cy * (.1 + ct * .47), my = .62 - st * .47, mz = sy * (.1 + ct * .47), pair = t * .4, sizeUp = .72 * breathe;
+      for (let i = 0; i < N; i++) {
+        const o = i * 3, hi = hash(i, 5);
+        // the shape it keeps: one ball, two, or a ring round the mind
+        let bx, by, bz;
+        if (ph <= 1) { const an = t * .5 * dirOf[i], ca = Math.cos(an), sa = Math.sin(an); bx = (ball[o] * ca + ball[o + 2] * sa) * sizeUp; by = .25 + ball[o + 1] * sizeUp; bz = (-ball[o] * sa + ball[o + 2] * ca) * sizeUp; }
+        else if (ph === 2) { const sd = i % 2 ? 1 : -1, an = t * .8 * sd, ca = Math.cos(an), sa = Math.sin(an), R = .5 * breathe; bx = Math.cos(pair) * .66 * sd + (twinOf[o] * ca + twinOf[o + 2] * sa) * R; by = .22 + twinOf[o + 1] * R; bz = Math.sin(pair) * .66 * sd + (-twinOf[o] * sa + twinOf[o + 2] * ca) * R; }
+        else { const an = i * GOLD + t * (.9 + .4 * hi), mn = i * 1.7 + t * 2, R = (i % 5 ? .92 : .34) + Math.cos(mn) * .16; bx = Math.cos(an) * R; by = .25 + Math.sin(mn) * .16 + Math.sin(an + t * .3) * .14; bz = Math.sin(an) * R; }
+        // the shape it strikes with
+        let x = bx, y = by, z = bz;
+        if (form === 1) { const u = lerp(fa[i * 2], fb[i * 2], open) * .95, v = lerp(fa[i * 2 + 1], fb[i * 2 + 1], open) * .95, lx = .1 - ct * v, lz = u; x = lerp(bx, lx * cy - lz * sy, mix); y = lerp(by, .62 + st * v, mix); z = lerp(bz, lx * sy + lz * cy, mix);
+          if (k === 'beam' && h > .05 && hi < .5) { const q = (hi * 2 + t * 1.7) % 1, j = .07 * (1 - q * .5); x = lerp(x, lerp(mx, tdx, q) + Math.sin(i * 7.1) * j, h); y = lerp(y, lerp(my, .1, q) + Math.cos(i * 5.3) * j, h); z = lerp(z, lerp(mz, tdz, q) + Math.sin(i * 3.7) * j, h); } }
+        else if (form === 2) { const lx = arrow[i * 2] + shift, lz = arrow[i * 2 + 1]; x = lerp(bx, lx * cy - lz * sy, mix); y = lerp(by, .1 + .08 * hi, mix); z = lerp(bz, lx * sy + lz * cy, mix); }
+        else if (form === 3) { const r = wheel[i * 2], an = wheel[i * 2 + 1] + r * 2.4 - t * (2.5 + 2 * h) / (.35 + r); x = lerp(bx, Math.cos(an) * r, mix); y = lerp(by, .08 + .1 * hi + (1.35 - r) * .12 * h, mix); z = lerp(bz, Math.sin(an) * r, mix); }
+        if (out > .01) { const far = 1 + f.dead * 1.5; x = lerp(x, away[o] * far + Math.sin(t * .3 + i) * .1, out); y = lerp(y, away[o + 1] - f.dead * .8, out); z = lerp(z, away[o + 2] * far + Math.cos(t * .27 + i) * .1, out); }
+        const rate = first ? 1 : 1 - Math.exp(-dt * (2.5 + 4 * hi) * (1 + 2.5 * h)), px = pos[o], py = pos[o + 1], pz = pos[o + 2];
+        const nx = px + (x - px) * rate, ny = py + (y - py) * rate, nz = pz + (z - pz) * rate; pos[o] = nx; pos[o + 1] = ny; pos[o + 2] = nz;
+        // each fish looks where it is going
+        let dx = nx - px, dy = ny - py, dz = nz - pz, l = Math.hypot(dx, dy, dz);
+        if (l > 1e-5) { const q = Math.min(1, .25 + l * 30); dir[o] += (dx / l - dir[o]) * q; dir[o + 1] += (dy / l - dir[o + 1]) * q; dir[o + 2] += (dz / l - dir[o + 2]) * q; }
+        dx = dir[o]; dy = dir[o + 1] * .6; dz = dir[o + 2]; l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+        let sx = -dz, sz = dx, sl = Math.hypot(sx, sz); if (sl < 1e-4) { sx = 0; sz = 1; sl = 1; } sx /= sl; sz /= sl;
+        const ux = -sz * dy, uy = sz * dx - sx * dz, uz = sx * dy, sc = i < alive ? (.75 + .9 * hash(i, 8)) * (i < A ? 1.25 : 1) : 0, m = i * 16;
+        M[m] = dx * sc; M[m + 1] = dy * sc; M[m + 2] = dz * sc; M[m + 4] = ux * sc; M[m + 5] = uy * sc; M[m + 6] = uz * sc; M[m + 8] = sx * sc; M[m + 9] = 0; M[m + 10] = sz * sc; M[m + 12] = nx; M[m + 13] = ny; M[m + 14] = nz; M[m + 15] = 1;
+        E[m] = sc; E[m + 5] = sc; E[m + 10] = sc; E[m + 12] = nx + dx * .05 * sc + ux * .012 * sc; E[m + 13] = ny + dy * .05 * sc + uy * .012 * sc; E[m + 14] = nz + dz * .05 * sc + uz * .012 * sc; E[m + 15] = 1;
+      }
+      first = false; fish.instanceMatrix.needsUpdate = true; eyes.instanceMatrix.needsUpdate = true;
+      const hq = Math.round(f.p3 * 8) / 8; if (hq !== heat) { heat = hq; for (let i = 0; i < N; i++) { c.setRGB(tone[i * 3], tone[i * 3 + 1], tone[i * 3 + 2]); if (i % 3 !== 1) c.lerp(i < A ? SILVER : HOT, hq * (i < A ? .8 : .75)); fish.setColorAt(i, c); } fish.instanceColor.needsUpdate = true; }
+      S.body.position.y = -f.dead * .5;
+      // the mind sits in the middle; in a face it is the eye in the brow
+      const fm = form === 1 ? mix : 0; core.p.position.set(lerp(0, cy * (.1 - ct * .62), fm), lerp(.25, .62 + st * .62, fm), lerp(0, sy * (.1 - ct * .62), fm)); core.p.scale.setScalar((1 + .6 * f.p3 + .25 * act + .08 * Math.sin(t * 3)) * (1 - f.dead * .7)); core.p.rotation.y = -a.yaw * clamp(act * 2);
+      junk.p.rotation.set(t * .21, t * .33, t * .17); junk.p.scale.setScalar(ph >= 3 ? Math.max(.001, 1 - f.p3) : 1); c3.p.visible = ph >= 3; S.R.update();
+      const g = (.7 + .3 * Math.sin(t * (2.4 + f.mad * 6)) + .6 * act) * (1 - f.dead) * (.3 + .7 * f.up);
+      K.tint(S.lampMat, g * lerp(.75, 1, f.p3), g * lerp(.91, .3, f.p3), g * lerp(1, .18, f.p3)); K.tint(S.haloMat, g * lerp(.6, 1, f.p3), g * lerp(.8, .25, f.p3), g * lerp(1, .12, f.p3)); K.tint(S.woundMat, 1, .3 + .2 * Math.sin(t * 7), .16);
+      eyes.material.color.setRGB(1, lerp(.95, .3, f.p3), lerp(.78, .15, f.p3));
+      S.fx(dt, s, a, f.up, { mouth: [mx * SC, my * SC, mz * SC], beamW: .09 });
+    };
+  };
+
+  // ---- Peng of the Squall: the fish that becomes a bird. A ray's body, a hawk's head, wings edged with barred
+  //      feathers, an eye-spot on each, lightning in the wing bones. It leaves the water altogether to come down on you ----
+  builders.stormroc = (K, group) => {
+    const { T, pivot, wedge, box, cyl, cone, orb, rock, rnd } = K;
+    const SL = '#25345a', SL2 = '#40589a', WHITE = '#eef3f7', GOLD = '#e8b23a', DARK = '#141c30', WOOD = '#6a4a32';
+    const S = stage(K, group, -.85, .05, { color: '#aef2ff', r: 1.8, rage: '#ff7a2a' }, '#aef2ff', '#ffe27a'), drop = K.shed(), on = (p, x, y, z) => S.part(p, x, y, z);
+    const top = (a, b = WHITE) => n => n.y < -.25 ? b : a, core = S.part();
+    core.add(rock(.5, 3, .1, 2), (n, m) => n.y < -.2 ? WHITE : Math.abs(m.z) < .07 + .05 * Math.sin(m.x * 14) ? WHITE : (Math.floor((m.x + 9) / .13) % 3 === 0 ? SL2 : SL), .05, 0, 0, 0, 0, 0, [1.25, .36, .62])
+      .add(wedge(.5, .2, .34, .16, .2), top(SL), .72, .05, 0).add(cyl(.2, .22, .06, 9), GOLD, .5, .05, 0, 0, 0, PI / 2, [1, 1, 1.5]);
+    // the head: hooked beak, brow, crest
+    const head = on(core.p, .95, .09, 0); head.add(rock(.17, 5, .08), top(WHITE, WHITE), .05, 0, 0, 0, 0, 0, [1.25, .9, 1]).add(wedge(.3, .15, .15, .05, .04, -.07), GOLD, .3, -.01, 0).add(cone(.045, .13, 4), GOLD, .44, -.1, 0, 0, 0, PI + .3)
+      .add(wedge(.3, .04, .3, .03, .12), SL, .04, .12, 0);
+    for (let i = 0; i < 5; i++) head.add(wedge(.36 - Math.abs(i - 2) * .05, .02, .07, .012, .02), i % 2 ? SL2 : WHITE, -.22, .13 + (2 - Math.abs(i - 2)) * .03, (i - 2) * .07, 0, PI + (i - 2) * .22, -.35);
+    for (const sd of [1, -1]) { head.add(orb(.05, 6, 4), DARK, .12, .05, sd * .13); lampOn(K, S, head, orb(.03, 5, 3), '#ffffff', .135, .06, sd * .16, .035, .9); }
+    // wings: three lengths each, a barred feather edge, and the eye
+    const feather = (o, x, sd, len, wid, ang) => { const th = -sd * PI / 2 + ang * sd, dx = Math.cos(th), dz = -Math.sin(th), put = (g, col, at) => o.add(g, col, x + dx * at, -.012, sd * 0 + dz * at + o.zoff, 0, th, 0);
+      put(wedge(len * .5, .022, wid, .018, wid * .9), SL2, len * .25); put(wedge(len * .34, .018, wid * .9, .014, wid * .7), WHITE, len * .67); put(wedge(len * .18, .014, wid * .7, .008, wid * .2), DARK, len * .93); };
+    const wings = [1, -1].map(sd => {
+      const rootP = pivot(core.p, .12, .03, sd * .2); rootP.rotation.y = -sd * PI / 2;
+      const segs = [], spec = [[.52, 1.0, .82], [.52, .82, .5], [.48, .5, .12]]; let par = rootP, eye = null;
+      spec.forEach(([len, c0, c1], i) => {
+        const o = on(par, i ? spec[i - 1][0] : 0, 0, 0), bk = sd; o.zoff = 0;
+        o.add(wedge(len, .1 - i * .025, c0, .075 - i * .025, c1), (n, m) => n.y < -.25 ? WHITE : m.z * bk < -c1 * .22 ? DARK : (Math.floor((m.x + 9) / .13) % 2 ? SL : '#2c3e6c'), len / 2, 0, bk * (c0 - c1) * .12 * 0 + bk * .1 * (1 - i * .3));
+        o.add(box(len, .05, .06), GOLD, len / 2, .04 - i * .01, bk * (.1 * (1 - i * .3) - (c0 + c1) * .25 + .04));
+        S.layer(1); o.add(box(len * .5, .03, .03), '#ffffff', len * .26, .06 - i * .012, bk * (.1 * (1 - i * .3) - (c0 + c1) * .25 + .12), 0, .3 * bk, 0).add(box(len * .5, .03, .03), '#ffffff', len * .72, .06 - i * .012, bk * (.1 * (1 - i * .3) - (c0 + c1) * .25 + .12), 0, -.3 * bk, 0); S.layer(0);
+        const nf = i === 2 ? 5 : 4, loose = i < 2 ? on(drop.add(pivot(o.p, len * .7, 0, 0), i === 0 ? 3 : 2, 0, .5, 0, 2)) : null;
+        for (let q = 0; q < nf; q++) { const x = (q + .5) / nf * len, cz = lerp(c0, c1, (q + .5) / nf), t = loose && q >= 2 ? loose : o; t.zoff = bk * (.1 * (1 - i * .3) + cz * .5 - .04);
+          feather(t, t === o ? x : x - len * .7, bk, (i === 2 ? .5 : .42) * (1 + .15 * (q % 2)), .13, i === 2 ? .25 + q * .2 : .1 * (q - 1.5)); }
+        if (i === 1) { o.add(cyl(.17, .17, .03, 12), GOLD, len * .3, .05, bk * .1).add(cyl(.12, .12, .045, 10), DARK, len * .3, .05, bk * .1).add(cyl(.06, .06, .06, 8), WHITE, len * .3, .05, bk * .1); eye = on(o.p, len * .3, .09, bk * .1); S.layer(3); eye.add(orb(.085, 7, 4), '#ffffff', 0, 0, 0, 0, 0, 0, [1, .5, 1]); S.layer(0); }
+        segs.push(o.p); par = o.p;
+      });
+      return { segs, sd, eye: eye.p };
+    });
+    // the tail: a whip, with a fan of feathers that goes at phase 2
+    const tails = []; let tp = core.p; for (let i = 0; i < 4; i++) { const o = on(tp, i ? -.36 : -.5, 0, 0); o.add(wedge(.38, .04 - i * .007, .04 - i * .007, .06 - i * .01, .08 - i * .012), i % 2 ? SL2 : SL, -.18, 0, 0); tails.push(o.p); tp = o.p; }
+    const fan = on(drop.add(pivot(tp, -.36, 0, 0), 2, -.6, .5, 0, 2)); fan.zoff = 0; for (let q = -2; q <= 2; q++) { const th = PI + q * .3, len = .5 - Math.abs(q) * .05; fan.add(wedge(len * .5, .02, .12, .016, .1), SL2, Math.cos(th) * len * .25, 0, -Math.sin(th) * len * .25, 0, th, 0).add(wedge(len * .5, .016, .1, .01, .03), WHITE, Math.cos(th) * len * .75, 0, -Math.sin(th) * len * .75, 0, th, 0); }
+    // what it carries: a mast top with its lamp, harpoons with their lines
+    core.add(cyl(.016, .022, .5, 5), WOOD, -.1, .34, .12, .2, 0, .15).add(box(.3, .02, .02), WOOD, -.15, .5, .14, .2, .4, .15).add(box(.012, .14, .16), WHITE, -.17, .42, .2, .2, .4, .15);
+    lampOn(K, S, core, box(.05, .06, .05), '#ffffff', -.17, .62, .17, .04, .7);
+    for (const q of [[.25, .12, -.2, .5], [-.3, .1, -.16, -.4], [.3, .1, .22, .9]]) core.add(cyl(.01, .01, .44, 4), DARK, q[0], q[1] + .2, q[2], q[3], 0, .3).add(K.tube(K.arc([q[0] - .06, q[1] + .4, q[2] + Math.sin(q[3]) * .2], [q[0] - .5, .08, q[2] * 2.4], .1, 4), .006, 3), WHITE);
+    // wounds
+    const c2 = on(core.p); S.layer(3); for (const g of [[.3, .2, .12, .5], [-.15, .2, -.14, -.6], [.05, .2, .0, 1.4], [-.4, .17, .1, .2]]) c2.add(box(.3, .03, .045), '#ffffff', g[0], g[1], g[2], 0, g[3], 0); S.layer(0);
+    S.R.build(S.mats);
+    const sparkMat = K.glow('#f4fbff', { transparent: true, opacity: .95 }), sparks = K.motes(S.body, 14, new T.OctahedronGeometry(.03), sparkMat); sparks.mesh.renderOrder = 6;
+    let flap = 0;
+    return (dt, s) => {
+      const f = S.begin(dt, s), { t, w, h, a, k, on: act } = f;
+      flap += dt * (1.1 + f.pace * 3 + f.mad * .8);
+      let pitch = .03 * Math.sin(flap * .5), roll = 0, yaw = 0, lift = .03 * Math.sin(flap), lunge = 0, amp = .22, bias = .08, tipBias = .1, power = .7 + .3 * Math.sin(t * 3.1) * Math.sin(t * 1.3), fold = 0, charge = 0;
+      if (k === 'slam') { lift += 1.0 * w - .12 * h; pitch += .55 * Math.sin(w * PI) - .75 * w * w - .2 * h; bias = lerp(bias, .75, w) - 1.1 * h; tipBias = .3 * w - .5 * h; amp *= 1 - act; yaw = -a.yaw * act; lunge = -.2 * w + .55 * h; }
+      else if (k === 'sweep') { roll = f.side * (.85 * w - .5 * h); lift += .35 * w - .05 * h; yaw = f.side * (.55 * w - 1.7 * h); bias = .15 * act; amp *= 1 - act; lunge = .15 * h; }
+      else if (k === 'rain') { pitch += 1.05 * w - .2 * h; lift += .55 * w + .2 * h; bias = lerp(bias, .12, w) - .7 * h; amp *= 1 - .6 * act; charge = w + 2 * h; yaw = -a.yaw * .4 * act; }
+      else if (k) { pitch += .5 * w - .2 * h; lift += .3 * w; bias = .4 * w - .5 * h; lunge = -.1 * w + .25 * h; charge = act; }
+      S.body.position.set(Math.cos(a.yaw) * lunge, lift - f.dead * .9, Math.sin(a.yaw) * lunge); S.body.rotation.set(roll + f.dead * 1.2, yaw, pitch);
+      for (const wg of wings) { const sd = wg.sd, own = sd > 0 ? 0 : .4, dying = f.dead * (sd > 0 ? 1.6 : -.4), sl = k === 'sweep' ? sd * f.side : 0;
+        wg.segs[0].rotation.z = lerp(bias + amp * Math.sin(flap + own) + sl * .35 * act, -.28, f.tuck) - dying; wg.segs[1].rotation.z = lerp(bias * .6 + amp * 1.2 * Math.sin(flap - .9 + own) + tipBias * .5, -.15, f.tuck) - dying * .5; wg.segs[2].rotation.z = lerp(tipBias + amp * 1.5 * Math.sin(flap - 1.8 + own), .1, f.tuck);
+        wg.segs[0].rotation.y = -sd * (k === 'slam' ? .5 * h : 0); wg.eye.visible = f.ph >= 3; wg.eye.scale.set(1, 1, .2 + .8 * f.p3); }
+      tails.forEach((p, i) => { p.rotation.set(0, .22 * Math.sin(t * 1.3 - i * .8), .12 * Math.sin(flap - 2 - i * .6) + (i ? 0 : -pitch * .5)); });
+      head.p.rotation.set(0, clamp(-a.yaw - yaw, -.7, .7) * act + .12 * Math.sin(t * .7), -pitch * .55 - .12 * (k === 'slam' ? w : 0));
+      c2.p.visible = f.ph >= 2; drop.update(dt, f.ph); S.R.update();
+      const g = (power + charge) * (1 - f.dead) * (.25 + .75 * f.up) * (.7 + .3 * f.mad);
+      K.tint(S.lampMat, g * lerp(.68, 1, f.p3), g * lerp(.95, .75, f.p3), g * lerp(1, .3, f.p3)); K.tint(S.haloMat, g * .5, g * .7, g * .8); K.tint(S.woundMat, 1, lerp(.89, .5, .5 + .5 * Math.sin(t * 9)), .3);
+      const tick = Math.floor(t * 18), ch = clamp(charge + f.p3 * .35);
+      for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1, r = .3 + 1.3 * hash(i, tick), x = (hash(i + 5, tick) - .5) * .9, on2 = hash(i + 9, tick) < ch ? 1 : 0; sparks.set(i, x, .15 + hash(i + 3, tick) * (.3 + .5 * ch), sd * r, on2 * (.6 + 1.6 * hash(i + 2, tick))); }
+      sparks.done(); S.fx(dt, s, a, f.up);
+    };
+  };
+
   const INFO = {
     kunwhale: { name: 'Kun', title: 'The Sea That Swims', attacks: ['slam', 'sweep', 'rain'] },
     taotiemaw: { name: 'The Hungering Face', title: 'Taotie of the Drowned Bronze', attacks: ['charge', 'beam', 'ring'] },

@@ -272,59 +272,81 @@ rests, and hurry to catch up if left behind (this is the old wander-about-a-patc
 leader, not a second system). **Catch the leader and the group scatters.** **Hook or harpoon a baby whose leader is an
 alpha and the alpha rams the hull once** (8 to 24 damage by its level; a `charge` event says so).
 
-## 6. The line: a tug of war, and only with the strong
+## 6. The line: a ring, a beat, and a percentage
 
-The arrow-key reel is gone. When a hook sets (or a harpoon holds):
+The tug of war on stamina and tension is gone (the owner: "you cannot just have it pull the boat and that is it").
+When a hook sets:
 
-- **An animal whose level is no higher than the player's comes straight in**: the `catch` event, as before. This is
-  nearly everything in water the player has outgrown.
-- **Anything stronger fights**: a higher level, any legend, any alpha, any colossal animal.
-  `state.reel = { id, species, name, level, x, y, pull: [dx, dy], stamina: 1, tension: 0, gap, age, seconds, elapsed, hauled, reach, ... }`.
-  `pull` is a unit vector in world axes: the way the animal is running. `stamina` is the animal's (1 to 0), `tension` the
-  line's (0 to 1), `gap` its levels above the player, `age` 'baby', 'adult' or 'alpha', `seconds` roughly how long it
-  takes, `x, y` where it is now. Never saved.
+- **An animal whose level is no higher than the player's comes straight in**: the `catch` event, as before.
+- **Anything stronger fights**: a higher level, any legend, any alpha, any colossal animal. The fight is a short
+  rhythm game with one roll at the end. `state.reel` (never saved):
 
-The boat is sailed as usual, at 0.7 of its speed (it was 0.3 and the keys were taken away). What counts is which way it
-is going compared with `pull`:
+```
+{ id, species, name, level, x, y,
+  pull: [dx, dy],      // unit, world axes: the way it runs. Draw it; the player sails the other way
+  strength,            // 6..14 units a second: how hard it leans on the boat (it never carries it far)
+  against,             // 0..1 smoothed: 1 = the boat is sailing dead against pull
+  chance, base,        // 0..1: the catch percentage now, and what it started at
+  beats, beat,         // timed clicks needed (3..5) and the index of the next
+  cue,                 // null | { at, window, open, lead }: at = state.time of the peak, window = seconds
+                       // (centred on at), open = 0..1 (1 at the peak: draw the ring closing), lead = seconds shown ahead
+  hits,                // ['perfect' | 'good' | 'miss', ...]
+  time, limit,         // seconds so far, and when it is rolled whatever has happened
+  gap, age, score, quality, under,
+  stamina, tension, elapsed, seconds }   // kept for old readers: 1 - beat/beats, 1 - chance, time, expected length
+```
 
-| The boat | Stamina | Tension |
+**Difficulty** is one number, `score` = levels over the player (to 12) + 2 for an alpha + 3 for a legend (2 colossal,
+1 other rare) + 1 marked + 2 for each rod rank short.
+
+| | from score |
+|---|---|
+| beats | 3 + floor(score / 3), at most 5 |
+| window | 0.55 - 0.045 x score seconds, never under 0.28 |
+| shown ahead (`lead`) | 1.2 s easy down to 0.9 s |
+| limit | 6 s a beat: 18, 24 or 30 s |
+| it turns | every 4.5 s easy down to 1.6 s (event `reel` stage `turn`) |
+| strength | 6 + score, at most 14 |
+| starting chance | 0.6 x the hook odds - 0.04 x score, between 10% and 60% |
+
+The hook odds are the old ones (species, strike timing, right bait, boat and rod luck, a hunting pal, -0.1 a rod rank
+short), so bait, rod and companion still feed the percentage.
+
+**The beat.** The first cue peaks 2.5 to 4 s after the hook; each later one 2.5 to 6 s after the last was answered,
+1.6 to 3.5 s after a miss. `world.reel()` is the click (the same button that casts):
+
+| the click | grade | chance |
 |---|---|---|
-| sails against the pull (dot under -0.3; full effect from -0.8) | drains: `1 / seconds` a second, times the helps below | falls 0.12 a second for the first 3 s of a haul, then **rises** 0.07 + 0.008 x gap a second |
-| sails across it | comes back slowly | holds |
-| sits still (under 30 units a second) | comes back | rises 0.16 + 0.02 x gap a second (x1.25 alpha, x1.4 legend) |
-| sails with it (dot over 0.3) | comes back | rises half as fast again |
+| within 15% of the window either side of the peak | `perfect` | +18 points |
+| inside the window | `good` | +9 |
+| while the cue is shown but outside the window, or no click by the end of it | `miss` | -12 (the beat is spent) |
+| with no cue up | `stray` | -4 (no beat spent) |
 
-- **Ease off**: a haul kept up past 3 s loads the line. Letting the boat run down under six tenths of its speed for about
-  half a second wipes the count. A hard turn of the animal does it by accident, which is why short fights never need it.
-- **Seconds** (of sailing dead against it with a plain rod): `4.5 + 2.6 x gap`, x1.5 alpha, x2 legend (x1.2 other rare),
-  x1.3 colossal, x1.15 shiny, half as long again for each rod level short of the one it needs, x0.6 baby, x0.8 in a frenzy; between 3 and 75.
-  Gap 1 is 7 s, gap 2 is 10 s, gap 8 is 25 s, a legend at the player's own level 9 s, an alpha at it 7 s.
-- **Helps** (added together, multiply the drain): 1, +0.05 for each rod rank past the first, +0.15 for the animal's own
-  bait, +0.1 for a hook set on the splash, + the worn rod's `reel` (0.1 to 0.75), + a Line biter companion (0.25).
-- **Its wind**: off the haul it gets back `(0.5 + 0.1 x gap) / seconds` a second: a second lost costs half a second
-  against an easy one and a second and a half against one ten levels up.
-- **It turns** every 1.2 to 3 s (1.2 to 1.6 from gap 9 up), by 60 to 90 degrees at gap 0 and up to 150 at gap 9+,
-  never back through the boat: `{type:'reel', stage:'turn', pull, x, y}`.
-- **It really swims**: along `pull` at 40 to 120 units a second (slower as it tires), out to the line's length (`reach`:
-  220, or 60 past where it was hooked); there the boat drags it along. It leans on the boat a little (8 to 22 units a second).
-- **Stamina 0**: landed, `catch`. **Tension 1**, or the animal more than 70 past the line's length (only a boat thrown
-  somewhere else manages that): `escape` with reason `break`. A fierce animal hits the hull as it goes (5 + 5 x ferocity
-  if the rod was too light, 3 + 3 x ferocity otherwise).
+**Steering.** With `against` over 0.5 the chance climbs up to 3 points a second (more with a rod that has `reel`);
+under 0.25 (across, with it, or still) it falls 2 a second.
 
-Measured with a simulated player who steers against the pull 0.25 s late and eases off when the line is half loaded
-(12 fights each, player level 20, fourth rod): gap 1 lands in 6 s, gap 2 in 9 s, gap 4 in 17 s, gap 8 in 34 s, gap 12
-in 58 s, all 12 of 12. The same player reacting 0.6 s late lands gap 4 in 23 s and **loses every gap 8 and gap 12**.
-One who never eases off lands gap 8 but loses every gap 12. Sitting still loses a gap-2 fish in 5 s, sailing with it in 3.5 s.
+**The end.** 0.6 s after the last beat (never before 10 s), or at `limit`, one roll against `chance` clamped to
+5%..97%. Landed: the usual `catch`. Otherwise `escape` with reason `bolt`: the animal runs, dives and stays down 8 s;
+a fierce one bites the hull as it goes. Sailing off the end of the line is `escape` with reason `range`.
 
-- Whether the hook sets at all is still a small roll: 0.5 + half the species' own chance + 0.4 x timing + bait, boat,
-  rod and companion luck, -0.1 for each rod level short, between 0.2 and 0.98.
-- The harpoon no longer follows this rule: what it holds is hauled (section 24).
-- `world.reelPlan(entity)` gives `{ fight, gap, seconds }`. `world.reel()` still exists, does nothing and returns false.
-- A `catch` carries `size` (the individual's), `big` (an alpha, or 140 and over: the camera pulls back for it) and
-  `trophy` (section 12).
+Events: `{ type: 'reel', stage: 'start' | 'cue' | 'hit' | 'turn' | 'end', id, species, chance, beat, beats, x, y }`;
+`start` adds name, level, gap, age, seconds, limit, window, pull; `cue` adds at, window, lead; `hit` adds grade;
+`end` adds landed, odds, hits, seconds. `world.reelPlan(entity)` gives `{ fight, gap, score, beats, window, lead,
+limit, turn, strength, seconds }`; `HushWorld.reelRules` holds the numbers.
 
-Events: `{type:'reel', stage:'start', species, name, level, gap, age, seconds, pull, x, y}`, `{type:'reel', stage:'turn', pull, x, y}`,
-then `catch` or `escape`. There is no 'hit' or 'miss' any more.
+Measured (level 14 boat, 60 fights each; *perfect* clicks on the peak and sails dead against; *average* answers 60%
+of cues off-centre and takes a second to answer each turn; *passive* does nothing):
+
+| gap | beats, window | perfect | average | passive |
+|---|---|---|---|---|
+| +0 (an alpha) | 3, 0.46 s | 51% to 97%, 58/60, 12 s | to 65%, 38/60, 11 s | to 5%, 1/60, 10 s |
+| +3 | 4, 0.42 s | 47% to 97%, 60/60, 17 s | to 68%, 45/60, 15 s | to 5%, 5/60, 12.5 s |
+| +6 | 5, 0.28 s | 35% to 97%, 60/60, 20 s | to 45%, 32/60, 18 s | to 5%, 7/60, 15 s |
+
+A perfect player always reaches the cap, even at +6: five perfect clicks are 90 points.
+
+- The harpoon does not follow this rule: what it holds is hauled (section 24).
+- A `catch` carries `size`, `big` (an alpha, or 140 and over) and `trophy` (section 12).
 
 ## 7. Spacing: how often things come round
 
@@ -1128,7 +1150,45 @@ figures above were only measured for a boat that never stops. Island chests are 
 ten minutes) and that was not changed; a dig comes within 350 about three times in ten minutes. Bird parcels are sent
 by the renderer and were not counted.
 
-## 29. Not done, and not checked
+## 29. Eighteen more bosses
+
+Twenty-nine bosses now sleep in lairs, and the worm (section 26) makes thirty. The eighteen new ones follow every rule
+of section 13 (dread, stalk, fight; three phases; rage; three chests; one taming roll) and are dealt by the atlas like
+the first eleven: one lair to a sea, in water the boss fits, never the same as a neighbour if it can be helped.
+Each has its own name, moves and warning times. `state.boss` carries `species`, `name` and `weather`.
+
+| id | name | level | health at it | water | lair kind | ring | moves and warning (s) |
+|---|---|---|---|---|---|---|---|
+| `kunwhale` | Kun, the Sea That Swims | 44 | 22180 | current | bones | 2 | charge 1.6, ring 1.5, slam 1.7, whirl 1.4 |
+| `taotiemaw` | The Hungering Face | 38 | 21040 | canyon | spiralpit | 2 | whirl 1.2, sweep 1.2, spit 1.1 |
+| `lanternwidow` | The Lantern Widow | 40 | 20160 | trench | hydranest | 2 | beam 1.2 (sweeping), spit 1.0, charge 1.15 |
+| `bellmother` | The Drowned Bell | 24 | 6410 | kelp, current | bones | 1 | ring 1.55, rain 1.35, slam 1.5 |
+| `thousandeyes` | The Shoal With One Mind | 22 | 3830 | reef, shoal | reefthrone | 1 | charge 1.25, rain 1.2, whirl 1.3 |
+| `stormroc` | Peng of the Squall | 42 | 21170 | current, shelf, shoal | walkerfield | 2 | charge 1.2, rain 1.05, beam 1.15, ring 1.3; `weather: storm` |
+| `boneferry` | The Bone Ferry | 36 | 24210 | trench, current | bones | 2 | beam 1.4, rain 1.4, charge 1.5 |
+| `inkempress` | The Ink Empress | 34 | 16710 | kelp, current | hydranest | 2 | spit 1.1, sweep 1.3, ring 1.3, whirl 1.25 |
+| `mirrorkoi` | The Mirror Koi | 30 | 12360 | marsh, shelf | lilycourt | 2 | charge 1.1, beam 1.05, ring 1.4 (closing) |
+| `reefcolossus` | The Walking Reef | 24 | 6790 | reef | reefthrone | 1 | slam 1.65, sweep 1.5, rain 1.45 |
+| `rimefang` | Rimefang | 40 | 19150 | ice | frostnest | 2 | charge 1.15, sweep 1.2, rain 1.25 |
+| `xuanwu` | Xuanwu of the Vents | 42 | 22180 | volcano | hearthisle | 2 | slam 1.55, beam 1.35 (sweeping), ring 1.5, rain 1.3 |
+| `drownedking` | The Drowned King | 44 | 22180 | trench | watchers | 2 | slam 1.4, sweep 1.3, beam 1.3, rain 1.3 |
+| `teethchoir` | The Choir of Teeth | 38 | 21040 | trench | hydranest | 2 | spit 1.0 (five), sweep 1.2, charge 1.1 |
+| `hermitcathedral` | The Hermit Cathedral | 36 | 25420 | canyon, shelf | spiralpit | 2 | slam 1.7, charge 1.5 (sideways), ring 1.6 |
+| `theveil` | The Veil | 46 | 33460 | trench | gate | 2 | ring 1.45 (closing), whirl 1.2, beam 1.2, rain 1.2 |
+| `rootmother` | The Mangrove Mother | 22 | 4060 | mangrove | lilycourt | 1 | sweep 1.45, slam 1.45, rain 1.35 |
+| `mooneel` | The Moon Eel | 32 | 10630 | kelp, current | spiralpit | 2 | beam 1.25 (sweeping), charge 1.2, ring 1.3 |
+
+- **Lairs are borrowed**: the lair kind is one of the set pieces that already exist, so The Drowned King sleeps among
+  watchers and The Veil behind a gate. No new landmark kinds were made.
+- **Spoils**: three bundles (crowns; material and salvage; pearls and glimmer), four relics (fine, rare, epic, mythic,
+  one for each place a relic is worn, ids `relic-<boss>-<slot>`) and a fine gun fitting (`gun-<boss>`). Relic stats
+  are one formula by slot and rarity. No hulls, and the forge has no rungs for the new trophies.
+- **Trophy**: `state.trophies[<boss id>]`. **Taming**: the shared odds (8%, +3% for each level the player is over it,
+  between 3% and 60%).
+- Over ten seeds every one of the 29 is dealt within 24000 of the mooring at least twice (Xuanwu least: volcano water
+  is rare).
+
+## 30. Not done, and not checked
 
 - The two set-piece curiosities from the design study (a whale fall, a lantern run) are not built.
 - Chiefs are not hauled: they are fought with the gun and landed with one hook or harpoon.
@@ -1137,4 +1197,5 @@ by the renderer and were not counted.
 - Prices, recipes and wanderers' offers have had no play-test.
 - The worm has not been fought at even level, and its humps are not tied to its moves (the ring comes from the head).
 - Allies have no collision with anything but islands. A scout's marks reach as far as a bought chart.
+- None of the eighteen new bosses has been killed at even level by a simulated player, and none was seen on screen.
 - Ships are only ever sunk by the boat, its companion or its allies: nothing else in the rules sinks a ship.

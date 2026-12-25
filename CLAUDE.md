@@ -422,6 +422,8 @@ git push -u origin 3d-rebuild
      whether to move to Godot or Unity: answered that almost everything here is generated in code, so a port buys little unless a Steam
      release or a frame-rate wall forces it; a fuller comparison was offered.
   `src/world.js` in the folder may be ahead of the commit (helper mid-edit): `node --check` it before taking it.
+- 25 Dec, owner decisions: stay in the browser for now; once the open asks above are wrapped up, push the lighting toward Tiny Glade (order: stable soft shadows + frame blending, occlusion and contact shadows, sky and sun keyed by hour with sea bounce, fog with shafts, halo glow, one wind, water reflections/foam/caustics), with a performance pass first, and TRY three's WebGPU renderer in Chrome to see what gap it closes (untested: r170 bundle here is the WebGL build). Whether to keep brush strokes at full strength or soften them was asked and not answered. Squid/octopus arms were fixed in the lab (strips from the game camera) and pushed; not yet watched in the running game.
+
 ## Owner's asks of 24 Dec night, NOT done yet (do these next, in this order)
 
 1. Icons and notices: "Hunter near" is not understood. Every bubble/notice must say at a glance: danger, treasure, rare sighting,
