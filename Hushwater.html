@@ -730,6 +730,9 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .sea-chart canvas{display:block;margin:12px auto;object-fit:contain;width:100%;max-height:44vh;cursor:crosshair}
 .sea-chart small{color:#bbd4c7}
 
+/* The fight is read off the ring round the fish; this plate only says what is on the line. */
+#hud-reel span { display: none; }
+
 </style>
 </head>
 <body>
@@ -6225,6 +6228,26 @@ three/build/three.module.js:
     ["h12", "Leviathan Trident", 46, 520, 1.8, { credits: 2300, fiber: 60, pearl: 22 }],
   ].map(([id, name, level, reach, pull, cost], tier) => ({ id, name, level, reach, pull, cost, tier: tier + 1 }));
   const harpoonById = Object.fromEntries(HARPOONS.map((h) => [h.id, h]));
+  // ---- hand weapons ----------------------------------------------------------------------------------------------
+  // Forty things the angler carries, each built from one animal (it has to have been caught) and the usual materials.
+  // With one in hand, the gun tool fires it; a boat that has been up-gunned fires its own cannon along with it.
+  // The class sets how it shoots: reload seconds, range, blast, shots at once, spread, speed, share of a boat's fire.
+  const ARM_CLASS = {
+    blaster:  { label: "Arm cannon", reload: 1.5, range: 300, blast: 38, shots: 1, spread: 0, speed: 330, share: 0.85, recoil: 1 },
+    launcher: { label: "Launcher",   reload: 2.1, range: 420, blast: 54, shots: 1, spread: 0, speed: 260, share: 0.95, recoil: 0.9 },
+    bow:      { label: "Bow",        reload: 0.9, range: 390, blast: 12, shots: 1, spread: 0, speed: 560, share: 0.7,  recoil: 0.3 },
+    knuckle:  { label: "Gauntlets",  reload: 0.55, range: 190, blast: 24, shots: 1, spread: 0.12, speed: 420, share: 0.95, recoil: 0.6 },
+    rifle:    { label: "Long gun",   reload: 1.15, range: 500, blast: 8, shots: 1, spread: 0, speed: 700, share: 0.75, recoil: 0.7, pierce: 1 },
+  };
+  const ARMS = [["reedpop","Reed Popper","launcher","2","reeffry","#9ab86a","#e8ffb0","pop"],["silverneedle","Silver Needle","rifle","3","silversprig","#c8d4dc","#f4faff","spark"],["bellbow","Bellmidge Bow","bow","3","bellmidge","#8ab8d8","#bfe8ff","bubble"],["pebblefist","Pebble Knuckles","knuckle","4","pebbleback","#9a9284","#ffd890","quake"],["chalkcannon","Chalk Mortar","blaster","4","chalkstar","#e8e0d0","#fff6e0","dust"],["shellsling","Crown Clam Slinger","launcher","5","crownclam","#e6b8a0","#ffe0d0","pop"],["flintrifle","Flintjaw Longrifle","rifle","5","flintjaw","#8a7a68","#ffb060","spark"],["copperbow","Copper Kite Bow","bow","6","copperkite","#c87840","#ffa850","spark"],["crabfist","Sandfiddler Gauntlets","knuckle","6","sandfiddler","#d8603a","#ff8a4a","quake"],["rootblaster","Rootshoe Blaster","blaster","7","rootshoe","#6a8a4a","#c8ff80","spore"],["thumperpipe","Thumper Pipe","launcher","7","thumper","#e86a5a","#ff9a80","shock"],["needlegun","Needle-eel Repeater","rifle","8","needleeel","#4a8a8a","#80ffe8","spark"],["lanternbow","Lantern Frog Bow","bow","8","lanternfrog","#4a9a5a","#d8ff6a","glow"],["snapfist","Snapjaw Maulers","knuckle","11","snapjaw","#5a6a3a","#e0ff90","quake"],["inkblaster","Inkveil Hose","blaster","11","inkveil","#3a2a5a","#b080ff","ink"],["urchinlauncher","Urchin Thrower","launcher","12","drifturchin","#5a3a6a","#e070ff","spines"],["spearrifle","Sailspear Lance-Gun","rifle","12","sailspear","#2a5aa8","#70b8ff","water"],["whiskerbow","Whisker King Greatbow","bow","13","whiskerking","#a8884a","#ffe070","water"],["stiltfist","Stiltcrab Pistons","knuckle","13","stiltcrab","#b84a6a","#ff80a0","shock"],["tombblaster","Tombshell Cannon","blaster","14","tombshell","#7a7468","#a8ffe0","quake"],["moonlauncher","Moonmason Launcher","launcher","14","moonmason","#6a78a8","#cfe0ff","frost"],["emberrifle","Emberclown Carbine","rifle","16","emberclown","#e86a20","#ff7a20","fire"],["ashbow","Ash Ray Recurve","bow","16","ashray","#4a4448","#ff6a30","fire"],["ventfist","Vent Crab Furnace Fists","knuckle","17","ventcrab","#8a2a1a","#ffa020","fire"],["kilnblaster","Kilnbell Furnace Cannon","blaster","18","kilnbell","#c84a1a","#ffc040","fire"],["gulperlauncher","Gulper Maw Launcher","launcher","22","gulper","#2a2a44","#9a6aff","void"],["hammerrifle","Hammerhead Breacher","rifle","23","hammerhead","#7a7a6a","#e0f0ff","shock"],["narwhalbow","Narwhal Tusk Bow","bow","23","narwhal","#e8e0cc","#a8e8ff","frost"],["crocfist","Rootcroc Jaws","knuckle","24","rootcroc","#3a5a2a","#b8ff60","spore"],["frostblaster","Frost King Carapace Cannon","blaster","25","frostking","#8ac8e8","#dff6ff","frost"],["whalelauncher","Snow Whale Bombard","launcher","28","snowwhale","#dfe8f0","#c0e8ff","frost"],["glowrifle","Glow Shark Rail","rifle","30","glowshark","#1a3a44","#60ffd8","glow"],["deepbow","Deep Arm Bow","bow","34","deeparm","#6a2a4a","#ff60b0","ink"],["sleeperfist","Sleeper Shark Breakers","knuckle","38","sleepershark","#5a5a50","#c8ffe8","quake"],["obsidianblaster","Obsidian Maw Cannon","blaster","38","obsidianshark","#1a1a22","#ff5a2a","fire"],["ribbonlauncher","Ribbon King Serpent Launcher","launcher","40","ribbonking","#1a6a6a","#50ffc0","void"],["slagrifle","Slag Eel Lance","rifle","40","slageel","#3a1e1a","#ffb030","fire"],["kunbow","Kun Greatbow","bow","42","kun","#3a5a9a","#90c0ff","water"],["soundingfist","Sounding Fists","knuckle","44","soundingwhale","#2a4a6a","#a0f0ff","shock"],["leviathancannon","Leviathan Heart Cannon","blaster","46","velvetmaw","#5a1a3a","#ff4a7a","void"]].map(([id, name, cls, level, from, color, shot, effect]) => {
+    level = Number(level);
+    const cost = { credits: 30 + level * level * 2, scale: 4 + level };
+    if (level >= 7) cost.fiber = Math.round(level * 0.8);
+    if (level >= 11) cost.plate = Math.round(level * 0.6);
+    if (level >= 16) cost.pearl = Math.round(level / 4);
+    return { id, name, cls, level, from, color, shot, effect, cost };
+  });
+  const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
@@ -8222,6 +8245,8 @@ three/build/three.module.js:
       salvage: null,
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
+      arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
+      armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
       eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
@@ -10187,6 +10212,8 @@ three/build/three.module.js:
     }
     function fire(x, y, auto = false) {
       if (state.reel && !auto) return false;
+      const handed = armInHand() ? fireArm(x, y, auto) : false;
+      if (armInHand() && !boatArmed()) return handed;
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
       const stats = gunNow();
       const boat = state.boat;
@@ -10208,6 +10235,29 @@ three/build/three.module.js:
       return true;
     }
 
+    // The weapon in the angler's hands, on its own clock.
+    let armAt = 0;
+    const armInHand = () => (state.tool === "gun" ? armById[state.armId] || null : null);
+    const boatArmed = () => state.gear.cannon > 1 || rig().guns > 1;
+    function armStats(arm) {
+      const c = ARM_CLASS[arm.cls];
+      return { ...c, damage: Math.max(1, Math.round(kitAt(arm.level).dps * c.reload * c.share * 10) / 10) };
+    }
+    function fireArm(x, y, auto = false) {
+      const arm = armInHand();
+      if (!arm || (state.reel && !auto) || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < armAt) return false;
+      const stats = armStats(arm), boat = state.boat, angle = Math.atan2(y - boat.y, x - boat.x);
+      armAt = state.time + stats.reload;
+      const fromX = boat.x + Math.cos(angle) * 16, fromY = boat.y + Math.sin(angle) * 16;
+      for (let k = 0; k < stats.shots; k++) {
+        const a = angle + (random() - 0.5) * stats.spread, dx = Math.cos(a), dy = Math.sin(a);
+        lob({ kind: "ball", flat: true, enemy: false, arm: arm.id, fromX, fromY, x: fromX, y: fromY, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
+          radius: stats.blast, damage: Math.round(stats.damage * (1 + perks().damage) * 100) / 100, pierce: stats.pierce || false, life: stats.range / stats.speed, age: 0 });
+      }
+      signal("armfire", "", { arm: arm.id, x: fromX, y: fromY, toX: fromX + Math.cos(angle) * stats.range, toY: fromY + Math.sin(angle) * stats.range, angle, auto });
+      return true;
+    }
+
     function maintainWeapon() {
       const stats=gunNow();
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
@@ -10215,8 +10265,9 @@ three/build/three.module.js:
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
       // With the gun in hand it aims and fires by itself in the chosen mode (the late tiers do so whatever is in hand).
       state.gunTarget = null;
-      if (!(stats.auto || state.tool === "gun") || state.time < fireAt || state.wrecked > 0 || state.reel) return;
-      let best = null, nearest = stats.range;
+      const arm = armInHand(), armReady = Boolean(arm) && state.time >= armAt, gunReady = state.time >= fireAt && (!arm || boatArmed());
+      if (!(stats.auto || state.tool === "gun") || !(armReady || gunReady) || state.wrecked > 0 || state.reel) return;
+      let best = null, nearest = arm ? Math.max(ARM_CLASS[arm.cls].range, boatArmed() ? stats.range : 0) : stats.range;
       for (const item of state.creatures) {
         const data = species[item.species];
         if (!item.visible || !(data.hostile ? item.alert : item.stalker || fighting(item))) continue;
@@ -10230,7 +10281,10 @@ three/build/three.module.js:
       if (best) {
         state.gunTarget = best.id;
         const lead = nearest / stats.speed * (best.v || 0);
-        fire(best.x + Math.cos(best.angle) * lead, best.y + Math.sin(best.angle) * lead, true);
+        const tx = best.x + Math.cos(best.angle) * lead, ty = best.y + Math.sin(best.angle) * lead;
+        // (Each fires only as far as it carries; `fire` takes the hand weapon with it.)
+        if (gunReady && (!arm || nearest < stats.range)) fire(tx, ty, true);
+        else if (armReady && nearest < ARM_CLASS[arm.cls].range) fireArm(tx, ty, true);
       }
     }
     function visible(item) {
@@ -12695,7 +12749,7 @@ three/build/three.module.js:
       stopSprint();
       b.vx=b.vy=0;
       line.phase="towing"; line.quality=quality;
-      const duration=times[times.length-1]+window/2+.52;
+      const duration=times[times.length-1]+window/2+1.5;
       state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
         x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,window,quality,duration,beat:0,hits:[],
         clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
@@ -12726,7 +12780,7 @@ three/build/three.module.js:
         }
       }
       r.armed=false;
-      reelNote(r,"hit",{grade});
+      reelNote(r,"hit",{grade,clean:r.clean,need:r.need});
       return grade;
     }
     function reel() {
@@ -13287,6 +13341,26 @@ three/build/three.module.js:
           if (id === "off") { dropStalker(""); return true; }
           return !stalkOne && startStalker();
         }
+        case "arm": {
+          if (id === "" || id == null) { state.armId = ""; return true; }
+          if (!state.arms.includes(id)) return false;
+          state.armId = id;
+          signal("armSwap", "", { arm: id, x: state.boat.x, y: state.boat.y });
+          return true;
+        }
+        case "forgeArm": {
+          const arm = armById[id];
+          if (!arm || state.arms.includes(id)) return false;
+          const animal = species[arm.from];
+          if (!state.dockAt) return refuse("Build it at a port");
+          if (state.level < arm.level) return refuse(arm.name + " comes at level " + arm.level);
+          if (!(state.caught?.[arm.from] > 0)) return refuse("Catch " + (animal ? "a " + animal.name : "the animal") + " first");
+          if (!pay(arm.cost)) return refuse("Not enough for the " + arm.name);
+          state.arms.push(id);
+          state.armId = id;
+          signal("craft", arm.name + " is built", { x: state.boat.x, y: state.boat.y, kind: "arm", id });
+          return true;
+        }
         case "forgeHarpoon": {
           // The next iron on the ladder, at any port.
           const at = HARPOONS.findIndex((h) => h.id === state.harpoonId), next = HARPOONS[at + 1];
@@ -13382,7 +13456,7 @@ three/build/three.module.js:
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, harpoonId: state.harpoonId, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -13459,7 +13533,7 @@ three/build/three.module.js:
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { arms: ARMS, armClasses: ARM_CLASS, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
@@ -14271,6 +14345,7 @@ vec3 hbDabs(vec2 p, float seed) {
       gunTier = clamp(state.gear?.cannon || 1, 1, GUNS.length);
       let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
       for (const shot of state.shots || []) {
+        if (shot.arm && globalThis.HushArms) continue;
         if (shot.flat) {
           // Straight and low. The streak behind it is as long as the ground it has covered, up to a point.
           const tracer = shot.age > 0 && tracers[nTracer++];
@@ -27686,7 +27761,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     }
     function update(dt, s) {
       s = s || {}; dt = clamp(dt || 0, 0, .05); clock = s.time === undefined ? clock + dt : s.time;
-      const bend = clamp(s.bend || 0, -1, 1), strain = clamp(s.strain || 0, 0, 1), rate = dt > 0 ? (bend - lastBend) / dt : 0; lastBend = bend;
+      const bend = clamp(s.bend || 0, -1.9, 1.9), strain = clamp(s.strain || 0, 0, 1), rate = dt > 0 ? (bend - lastBend) / dt : 0; lastBend = bend;
       table((bend + strain * Math.sin(clock * 37) * .03 + strain * .08 * Math.sign(bend || 1)) * flex);
       // which way is down for the hanging things, in the model's own frame
       if (s.down) down.set(s.down[0], s.down[1], s.down[2]); else { group.getWorldQuaternion(q).invert(); down.set(0, -1, 0).applyQuaternion(q); }
@@ -28792,11 +28867,18 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     // The fight: he sits back against the line with his feet braced along it, the rod up and bowed over toward the fish.
     fight(P, s) {
       fishing(P, s); const k = s.strain, tm = s.time, pump = Math.sin(tm * 2.2), tr = Math.sin(tm * 31) * .035 * k, lat = s.lateral;
+      // near: how close the fish's move is. yank: a pull that bit (he heaves the rod up and back). slip: a pull missed.
+      const near = s.near || 0, yank = s.yank || 0, slip = s.slip || 0, move = s.move || '';
+      // He gives to the fish as it moves (bows to a leap, is dragged down by a dive, lays the rod over against a run).
+      const give = (move === 'dive' ? .62 : move === 'leap' ? .46 : move === 'run' ? .34 : 0) * near * (1 - yank);
       P.flx = 2.5; P.flz = -1.5; P.flyaw = .05; P.frx = -2.0; P.frz = 1.9; P.fryaw = -.65;
       P.px = -.8 - .5 * k + .15 * pump; P.py = -1.15 - .2 * k; P.pz = .3 * Math.sin(tm * .9); P.plean = -(.2 + .2 * k) - .06 * pump; P.slean = -(.1 + .1 * k); P.clean = -.06; P.pyaw = -.2;
-      aimRod(P, 1.08 + .14 * pump + tr, -lat * .5); P.rbx = P.px + 1.9; P.rby = 10.6 + P.py * .6; P.rbz = 1.0;
-      const amt = .75 + 1.15 * k + .1 * pump, l = Math.hypot(.8, .6, lat * .6); P.bnx = .8 / l * amt; P.bny = -.6 / l * amt; P.bnz = -lat * .6 / l * amt;
-      P.Rgr = 3.9; P.Lr = 0; P.Lw = 1; P.hyaw = .2; P.hpitch = -(.25 + .2 * k) * .8;
+      P.px += -1.1 * yank + .9 * slip + (move === 'dive' ? .5 * near : 0); P.py += -.5 * yank - (move === 'dive' ? .45 * near : 0);
+      P.plean += -.2 * yank + .12 * slip; P.slean += -.24 * yank + .34 * slip + (move === 'dive' ? .14 * near : 0);
+      aimRod(P, 1.2 + .1 * pump * (1 - near) + tr - give * .7 + .3 * yank - .4 * slip, -lat * .5 - (move === 'run' ? lat >= 0 ? .75 : -.75 : 0) * near);
+      P.rbx = P.px + 1.9; P.rby = 10.6 + P.py * .6; P.rbz = 1.0;
+      const amt = .45 + .4 * k + .08 * pump + .3 * near + .5 * yank - .35 * slip, l = Math.hypot(.8, .6, lat * .6); P.bnx = .8 / l * amt; P.bny = -.6 / l * amt; P.bnz = -lat * .6 / l * amt;
+      P.Rgr = 3.9; P.Lr = 0; P.Lw = 1; P.hyaw = .2; P.hpitch = -(.25 + .2 * k) * .8 - .2 * yank;
     },
     net(P, s, t) {
       const wind = step(0, .3, t), thr = step(.3, .55, t), aft = step(.6, 1.2, t), back = wind * (1 - thr);
@@ -29129,10 +29211,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         fillTube(oRod, RN, RS, f => tkRod ? 0 : lerp(.27, .075, f) * gear);
         rodTip.position.set(pts[(RN - 1) * 3], pts[(RN - 1) * 3 + 1], pts[(RN - 1) * 3 + 2]);
         if (tkRod) {
-          const sc = rodLong * gear / tkRod.length * 1.3;
+          const sc = rodLong * gear / tkRod.length * (pose === 'fight' ? 1.75 : 1.3);
           tkP.copy(B.rod.rp).addScaledVector(rodX, 3.4 * sc);
           place(tkRod, tkP, rodX, amt > 1e-4 ? bn : tkNone, sc);
-          tkRod.update(dt, { time: s.time, bend: clamp(amt * .9, 0, 1), strain: s.strain || 0, glow: 1 });
+          tkRod.update(dt, { time: s.time, bend: clamp(amt * .9, 0, 1.9), strain: s.strain || 0, glow: 1 });
           tkRod.tip.getWorldPosition(tkP); group.worldToLocal(tkP); rodTip.position.copy(tkP);
         }
       }
@@ -34644,45 +34726,93 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       group.position.set(pose.x-ox,pose.y-oy,pose.z-oz);
       group.rotation.set(pose.bank,-pose.angle-(crab?Math.PI/2:0),pose.tilt,'YZX');
     }
+    // What the fight feels like this instant: how close the fish's move is, and the echo of the last pull (bit or missed).
+    function reelFeel(r) {
+      const ts = r.times || [r.first], at = ts[Math.min(r.beat, ts.length - 1)] ?? 0;
+      const answered = r.hits.length > r.beat;
+      const near = answered ? 0 : clamp(1 - Math.abs(r.time - at) / .6, 0, 1);
+      const since = r.time - r.feedbackAt, grade = r.hits.at(-1), echo = since >= 0 && since < .7 ? Math.sin(Math.min(1, since / .09) * Math.PI / 2) * (1 - since / .7) : 0;
+      return { near, since, grade, yank: grade && grade !== 'miss' ? echo : 0, slip: grade === 'miss' ? echo : 0 };
+    }
+
+    // The focus round a fight, shared by the catch and the harpoon: the sea falls dark, one ring fills, nothing is counted.
+    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, prompt, pulse 0..1,
+    //    approach 0..1 (a second ring closing on the first: press as they meet), hot (press now), done ('won' | 'lost' | null), burst 0..1
+    function drawFocus(o) {
+      const g = overlay, R = o.radius * (1 + .12 * (o.pop || 0)), x = o.x + (o.shudder ? Math.sin(time * 61) * o.shudder : 0), y = o.y;
+      g.save();
+      const shade = g.createRadialGradient(x, y, R * 1.25, x, y, Math.max(view.width, view.height) * .72);
+      shade.addColorStop(0, 'rgba(4,20,26,0)'); shade.addColorStop(1, 'rgba(4,20,26,' + (.62 * (o.dark ?? 1)).toFixed(3) + ')');
+      g.fillStyle = shade; g.fillRect(0, 0, view.width, view.height);
+      g.lineCap = 'round';
+      g.lineWidth = 9; g.strokeStyle = 'rgba(6,26,32,.55)'; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke();
+      g.lineWidth = 2; g.strokeStyle = 'rgba(246,252,240,.35)'; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke();
+      const fill = clamp(o.fill, 0, 1);
+      if (fill > .001) {
+        g.lineWidth = 7 + 3 * (o.pop || 0); g.strokeStyle = o.color || '#ffd66b'; g.shadowColor = o.color || '#ffd66b'; g.shadowBlur = 8 + 18 * (o.pop || 0);
+        g.beginPath(); g.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * fill); g.stroke();
+        const end = -Math.PI / 2 + TAU * fill; g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x + Math.cos(end) * R, y + Math.sin(end) * R, 4.5 + 2 * (o.pop || 0), 0, TAU); g.fill();
+        g.shadowBlur = 0;
+      }
+      if (o.approach !== undefined && o.approach !== null) {
+        g.lineWidth = o.hot ? 4 : 2; g.strokeStyle = o.hot ? '#fff3bd' : 'rgba(246,252,240,' + (.25 + .6 * o.approach) + ')';
+        g.beginPath(); g.arc(x, y, R + 6 + (1 - o.approach) * R * 1.3, 0, TAU); g.stroke();
+      }
+      // Sparks fly off the ring when it gains.
+      if (o.pop > .02) {
+        g.strokeStyle = 'rgba(255,235,170,' + o.pop.toFixed(2) + ')'; g.lineWidth = 2.5;
+        for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + .3, r0 = R + 8 + (1 - o.pop) * 38, r1 = r0 + 6 + 12 * o.pop; g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
+      }
+      if (o.done) {
+        const k = o.burst || 0;
+        g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = o.done === 'won' ? '#fff0b0' : '#ff9a80';
+        g.beginPath(); g.arc(x, y, R * (o.done === 'won' ? 1 + k * 1.6 : 1 - k * .5), 0, TAU); g.stroke(); g.globalAlpha = 1;
+      }
+      if (o.prompt) {
+        const s = 1 + .08 * (o.pulse || 0), w = (g.measureText(o.prompt).width, 0);
+        g.font = '600 ' + Math.round(15 * s) + 'px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34;
+        g.fillStyle = o.hot ? '#ffd66b' : 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(x - half, py - 15 * s, half * 2, 30 * s, 15 * s); g.fill();
+        g.fillStyle = o.hot ? '#1c2b22' : '#f4f8ec'; g.fillText(o.prompt, x, py + 1);
+      }
+      g.restore();
+    }
+
+    let reelShown = 0, reelKey = null, reelHits = 0;
     function drawReelRing(state) {
       const r=state.reel;
       if(!r||!breach)return;
-      const p=breach, radius=clamp(r.size*.55+20,33,90);
-      const project=(x,y,z)=>{
-        projector.set(x,y,z).project(camera);
-        return [(projector.x*.5+.5)*view.width,(-projector.y*.5+.5)*view.height];
-      };
-      overlay.save();overlay.beginPath();
-      for(let i=0;i<=60;i++){
-        const a=TAU*i/60,xy=project(p.x+radius*Math.cos(a),1,p.z+radius*Math.sin(a));
-        if(i)overlay.lineTo(...xy);else overlay.moveTo(...xy);
+      const p=breach, f=reelFeel(r);
+      if(reelKey!==r.id){reelKey=r.id;reelShown=0;reelHits=0;}
+      if(r.hits.length>reelHits){
+        reelHits=r.hits.length;
+        if(f.grade!=='miss'){ shake=Math.max(shake,1.4+.5*r.clean+(f.grade==='perfect'?1:0)); spray(p.x,p.z,14+r.clean*4,1.1+.15*r.clean,20,0); ripple(p.x,p.z,40+r.clean*8,1.4,.95); }
+        else { shake=Math.max(shake,1); ripple(p.x,p.z,30,1,.7); }
       }
-      overlay.strokeStyle=p.airborne?'rgba(255,225,145,.68)':'rgba(248,255,246,.28)';
-      overlay.lineWidth=p.airborne?2:1.25;overlay.stroke();
-      const [px,py]=project(p.x,Math.max(0,p.y),p.z);
-      {
-        const [mx,my]=project(p.x,1,p.z), glow=p.airborne?1:.5, col=p.airborne?'rgba(255,225,145,'+(.95*glow)+')':'rgba(248,255,246,.55)';
-        overlay.save(); overlay.translate(mx,my-radius*.9-30); overlay.strokeStyle=col; overlay.lineWidth=p.airborne?4:2.5; overlay.lineCap='round'; overlay.lineJoin='round';
-        const rot=p.move==='dive'?Math.PI:p.move==='run'?Math.atan2(Math.sin(p.away),Math.cos(p.away))+Math.PI/2:0;
-        overlay.rotate(rot);
-        const s2=p.airborne?13:10;
-        for(const dy of p.move==='run'?[-7,3]:[0]){ overlay.beginPath(); overlay.moveTo(-s2,dy+s2*.55); overlay.lineTo(0,dy-s2*.55); overlay.lineTo(s2,dy+s2*.55); overlay.stroke(); }
+      const goal=clamp(r.clean/Math.max(1,r.need),0,1);
+      reelShown+=(goal-reelShown)*.16;
+      projector.set(p.x,Math.max(0,p.y)*.8+4,p.z).project(camera);
+      const mx=(projector.x*.5+.5)*view.width, my=(-projector.y*.5+.5)*view.height;
+      const last=(r.times||[]).at(-1)??r.duration, waiting=r.time>last+r.window/2, landed=r.clean>=r.need;
+      const ts=r.times||[r.first], at=ts[Math.min(r.beat,ts.length-1)], answered=r.hits.length>r.beat, to=at-r.time;
+      const hot=!answered&&!waiting&&Math.abs(to)<=r.window/2;
+      // The held breath: the ring shudders three times, then says which way it went.
+      const held=waiting?r.time-(last+r.window/2):0, verdict=waiting&&held>1.05?(landed?'won':'lost'):null;
+      const jolt=waiting&&!verdict?Math.max(0,Math.sin(held*TAU/.36))**6*7:0;
+      const move=r.moves?.[r.beat]||'leap';
+      drawFocus({ x:mx, y:my, radius:clamp(Math.min(view.width,view.height)*.13,62,120), fill:reelShown, pop:f.yank,
+        shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(.75+.25*goal), color:landed?'#ffe27a':'#ffc46b',
+        approach:!answered&&!waiting&&to<.9?clamp(1-to/.9,0,1):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
+        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'SPACE!':move==='dive'?'IT DIVES · SPACE':move==='run'?'IT RUNS · SPACE':'IT LEAPS · SPACE',
+        done:verdict, burst:verdict?clamp((held-1.05)/.4,0,1):0 });
+      if(f.since>=0&&f.since<.72&&f.grade){
+        overlay.save(); overlay.globalAlpha=clamp((.72-f.since)*4,0,1);
+        overlay.font='700 '+Math.round(22+8*f.yank)+'px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign='center';
+        overlay.fillStyle=f.grade==='perfect'?'#ffe292':f.grade==='good'?'#f7fff9':'#ffab92';
+        overlay.shadowBlur=6; overlay.shadowColor='#082630';
+        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-clamp(Math.min(view.width,view.height)*.13,62,120)-20-f.since*30);
         overlay.restore();
-        // Beat pips under the ring: gold perfect, white good, red miss, hollow to come; the ones that must be clean are all of them when need = beats.
-        const n=r.beats, gap=13, x0=mx-(n-1)*gap/2, y0=my+radius*.62+22;
-        for(let i=0;i<n;i++){ const g=r.hits[i]; overlay.beginPath(); overlay.arc(x0+i*gap,y0,i===p.beat&&!g?4.6:3.4,0,TAU);
-          if(g){ overlay.fillStyle=g==='perfect'?'#ffe292':g==='good'?'#f7fff9':'#ff8d72'; overlay.fill(); }
-          else { overlay.strokeStyle=r.need>=n?'rgba(255,190,150,.85)':'rgba(248,255,246,.6)'; overlay.lineWidth=1.4; overlay.stroke(); } }
       }
-      const since=r.time-r.feedbackAt,grade=r.hits.at(-1);
-      if(since<.72){
-        overlay.globalAlpha=clamp((.72-since)*4,0,1);
-        overlay.font='bold 19px "Avenir Next",sans-serif';overlay.textAlign='center';
-        overlay.fillStyle=grade==='perfect'?'#ffe292':grade==='good'?'#f7fff9':'#ffab92';
-        overlay.shadowBlur=5;overlay.shadowColor='#082630';
-        overlay.fillText(grade==='perfect'?'Perfect':grade==='good'?'Good':'Miss',px,py-45-since*42);
-      }
-      overlay.restore();
     }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
@@ -34799,7 +34929,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (state.sinking) { s.pose = 'swim'; }
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
-      else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
+      else if (state.reel && state.line) {
+        const r = state.reel, f = reelFeel(r);
+        s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(r.tension ?? .5, 0, 1);
+        s.near = f.near; s.yank = f.yank; s.slip = f.slip; s.move = r.moves?.[r.beat] || 'leap';
+      }
       else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
@@ -35046,8 +35180,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         }
         if(leap){
           const dx=leap.cx-b.x,dz=leap.cz-b.y;
-          want=clamp(.37+Math.hypot(dx,dz)*.00048+state.reel.size*.00055,.43,.71);
-          tx2=dx*.87;tz2=dz*.87+13;
+          want=clamp(.47+Math.hypot(dx,dz)*.00095+state.reel.size*.00055,.55,.86);
+          tx2=dx*.52;tz2=dz*.52+10;
         }
         if (yardOn) want = giant ? 1.5 : 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
@@ -35406,7 +35540,9 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         float.position.set(fx, fy, fz);
         float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
         float.visible = !leap;
-        hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, towing || castFlight ? 1 : biting ? 3 : 10);
+        const feel = state.reel ? reelFeel(state.reel) : null;
+        const sag = feel ? feel.slip * 9 + Math.sin(time * 57) * (.25 + .5 * feel.near + 1.8 * feel.yank) : towing || castFlight ? 1 : biting ? 3 : 10;
+        hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, sag);
         if (!leap && !castFlight && time > floatAt) {
           floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);

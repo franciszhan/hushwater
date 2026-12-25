@@ -713,3 +713,6 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .sea-chart button:disabled{opacity:.46;cursor:default}
 .sea-chart canvas{display:block;margin:12px auto;object-fit:contain;width:100%;max-height:44vh;cursor:crosshair}
 .sea-chart small{color:#bbd4c7}
+
+/* The fight is read off the ring round the fish; this plate only says what is on the line. */
+#hud-reel span { display: none; }

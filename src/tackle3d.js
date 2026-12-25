@@ -711,7 +711,7 @@
     }
     function update(dt, s) {
       s = s || {}; dt = clamp(dt || 0, 0, .05); clock = s.time === undefined ? clock + dt : s.time;
-      const bend = clamp(s.bend || 0, -1, 1), strain = clamp(s.strain || 0, 0, 1), rate = dt > 0 ? (bend - lastBend) / dt : 0; lastBend = bend;
+      const bend = clamp(s.bend || 0, -1.9, 1.9), strain = clamp(s.strain || 0, 0, 1), rate = dt > 0 ? (bend - lastBend) / dt : 0; lastBend = bend;
       table((bend + strain * Math.sin(clock * 37) * .03 + strain * .08 * Math.sign(bend || 1)) * flex);
       // which way is down for the hanging things, in the model's own frame
       if (s.down) down.set(s.down[0], s.down[1], s.down[2]); else { group.getWorldQuaternion(q).invert(); down.set(0, -1, 0).applyQuaternion(q); }

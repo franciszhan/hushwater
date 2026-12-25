@@ -552,6 +552,7 @@
       gunTier = clamp(state.gear?.cannon || 1, 1, GUNS.length);
       let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
       for (const shot of state.shots || []) {
+        if (shot.arm && globalThis.HushArms) continue;
         if (shot.flat) {
           // Straight and low. The streak behind it is as long as the ground it has covered, up to a point.
           const tracer = shot.age > 0 && tracers[nTracer++];

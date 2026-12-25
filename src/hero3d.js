@@ -835,11 +835,18 @@
     // The fight: he sits back against the line with his feet braced along it, the rod up and bowed over toward the fish.
     fight(P, s) {
       fishing(P, s); const k = s.strain, tm = s.time, pump = Math.sin(tm * 2.2), tr = Math.sin(tm * 31) * .035 * k, lat = s.lateral;
+      // near: how close the fish's move is. yank: a pull that bit (he heaves the rod up and back). slip: a pull missed.
+      const near = s.near || 0, yank = s.yank || 0, slip = s.slip || 0, move = s.move || '';
+      // He gives to the fish as it moves (bows to a leap, is dragged down by a dive, lays the rod over against a run).
+      const give = (move === 'dive' ? .62 : move === 'leap' ? .46 : move === 'run' ? .34 : 0) * near * (1 - yank);
       P.flx = 2.5; P.flz = -1.5; P.flyaw = .05; P.frx = -2.0; P.frz = 1.9; P.fryaw = -.65;
       P.px = -.8 - .5 * k + .15 * pump; P.py = -1.15 - .2 * k; P.pz = .3 * Math.sin(tm * .9); P.plean = -(.2 + .2 * k) - .06 * pump; P.slean = -(.1 + .1 * k); P.clean = -.06; P.pyaw = -.2;
-      aimRod(P, 1.08 + .14 * pump + tr, -lat * .5); P.rbx = P.px + 1.9; P.rby = 10.6 + P.py * .6; P.rbz = 1.0;
-      const amt = .75 + 1.15 * k + .1 * pump, l = Math.hypot(.8, .6, lat * .6); P.bnx = .8 / l * amt; P.bny = -.6 / l * amt; P.bnz = -lat * .6 / l * amt;
-      P.Rgr = 3.9; P.Lr = 0; P.Lw = 1; P.hyaw = .2; P.hpitch = -(.25 + .2 * k) * .8;
+      P.px += -1.1 * yank + .9 * slip + (move === 'dive' ? .5 * near : 0); P.py += -.5 * yank - (move === 'dive' ? .45 * near : 0);
+      P.plean += -.2 * yank + .12 * slip; P.slean += -.24 * yank + .34 * slip + (move === 'dive' ? .14 * near : 0);
+      aimRod(P, 1.2 + .1 * pump * (1 - near) + tr - give * .7 + .3 * yank - .4 * slip, -lat * .5 - (move === 'run' ? lat >= 0 ? .75 : -.75 : 0) * near);
+      P.rbx = P.px + 1.9; P.rby = 10.6 + P.py * .6; P.rbz = 1.0;
+      const amt = .45 + .4 * k + .08 * pump + .3 * near + .5 * yank - .35 * slip, l = Math.hypot(.8, .6, lat * .6); P.bnx = .8 / l * amt; P.bny = -.6 / l * amt; P.bnz = -lat * .6 / l * amt;
+      P.Rgr = 3.9; P.Lr = 0; P.Lw = 1; P.hyaw = .2; P.hpitch = -(.25 + .2 * k) * .8 - .2 * yank;
     },
     net(P, s, t) {
       const wind = step(0, .3, t), thr = step(.3, .55, t), aft = step(.6, 1.2, t), back = wind * (1 - thr);
@@ -1172,10 +1179,10 @@
         fillTube(oRod, RN, RS, f => tkRod ? 0 : lerp(.27, .075, f) * gear);
         rodTip.position.set(pts[(RN - 1) * 3], pts[(RN - 1) * 3 + 1], pts[(RN - 1) * 3 + 2]);
         if (tkRod) {
-          const sc = rodLong * gear / tkRod.length * 1.3;
+          const sc = rodLong * gear / tkRod.length * (pose === 'fight' ? 1.75 : 1.3);
           tkP.copy(B.rod.rp).addScaledVector(rodX, 3.4 * sc);
           place(tkRod, tkP, rodX, amt > 1e-4 ? bn : tkNone, sc);
-          tkRod.update(dt, { time: s.time, bend: clamp(amt * .9, 0, 1), strain: s.strain || 0, glow: 1 });
+          tkRod.update(dt, { time: s.time, bend: clamp(amt * .9, 0, 1.9), strain: s.strain || 0, glow: 1 });
           tkRod.tip.getWorldPosition(tkP); group.worldToLocal(tkP); rodTip.position.copy(tkP);
         }
       }

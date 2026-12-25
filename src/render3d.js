@@ -2939,45 +2939,93 @@
       group.position.set(pose.x-ox,pose.y-oy,pose.z-oz);
       group.rotation.set(pose.bank,-pose.angle-(crab?Math.PI/2:0),pose.tilt,'YZX');
     }
+    // What the fight feels like this instant: how close the fish's move is, and the echo of the last pull (bit or missed).
+    function reelFeel(r) {
+      const ts = r.times || [r.first], at = ts[Math.min(r.beat, ts.length - 1)] ?? 0;
+      const answered = r.hits.length > r.beat;
+      const near = answered ? 0 : clamp(1 - Math.abs(r.time - at) / .6, 0, 1);
+      const since = r.time - r.feedbackAt, grade = r.hits.at(-1), echo = since >= 0 && since < .7 ? Math.sin(Math.min(1, since / .09) * Math.PI / 2) * (1 - since / .7) : 0;
+      return { near, since, grade, yank: grade && grade !== 'miss' ? echo : 0, slip: grade === 'miss' ? echo : 0 };
+    }
+
+    // The focus round a fight, shared by the catch and the harpoon: the sea falls dark, one ring fills, nothing is counted.
+    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, prompt, pulse 0..1,
+    //    approach 0..1 (a second ring closing on the first: press as they meet), hot (press now), done ('won' | 'lost' | null), burst 0..1
+    function drawFocus(o) {
+      const g = overlay, R = o.radius * (1 + .12 * (o.pop || 0)), x = o.x + (o.shudder ? Math.sin(time * 61) * o.shudder : 0), y = o.y;
+      g.save();
+      const shade = g.createRadialGradient(x, y, R * 1.25, x, y, Math.max(view.width, view.height) * .72);
+      shade.addColorStop(0, 'rgba(4,20,26,0)'); shade.addColorStop(1, 'rgba(4,20,26,' + (.62 * (o.dark ?? 1)).toFixed(3) + ')');
+      g.fillStyle = shade; g.fillRect(0, 0, view.width, view.height);
+      g.lineCap = 'round';
+      g.lineWidth = 9; g.strokeStyle = 'rgba(6,26,32,.55)'; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke();
+      g.lineWidth = 2; g.strokeStyle = 'rgba(246,252,240,.35)'; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke();
+      const fill = clamp(o.fill, 0, 1);
+      if (fill > .001) {
+        g.lineWidth = 7 + 3 * (o.pop || 0); g.strokeStyle = o.color || '#ffd66b'; g.shadowColor = o.color || '#ffd66b'; g.shadowBlur = 8 + 18 * (o.pop || 0);
+        g.beginPath(); g.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * fill); g.stroke();
+        const end = -Math.PI / 2 + TAU * fill; g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x + Math.cos(end) * R, y + Math.sin(end) * R, 4.5 + 2 * (o.pop || 0), 0, TAU); g.fill();
+        g.shadowBlur = 0;
+      }
+      if (o.approach !== undefined && o.approach !== null) {
+        g.lineWidth = o.hot ? 4 : 2; g.strokeStyle = o.hot ? '#fff3bd' : 'rgba(246,252,240,' + (.25 + .6 * o.approach) + ')';
+        g.beginPath(); g.arc(x, y, R + 6 + (1 - o.approach) * R * 1.3, 0, TAU); g.stroke();
+      }
+      // Sparks fly off the ring when it gains.
+      if (o.pop > .02) {
+        g.strokeStyle = 'rgba(255,235,170,' + o.pop.toFixed(2) + ')'; g.lineWidth = 2.5;
+        for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + .3, r0 = R + 8 + (1 - o.pop) * 38, r1 = r0 + 6 + 12 * o.pop; g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
+      }
+      if (o.done) {
+        const k = o.burst || 0;
+        g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = o.done === 'won' ? '#fff0b0' : '#ff9a80';
+        g.beginPath(); g.arc(x, y, R * (o.done === 'won' ? 1 + k * 1.6 : 1 - k * .5), 0, TAU); g.stroke(); g.globalAlpha = 1;
+      }
+      if (o.prompt) {
+        const s = 1 + .08 * (o.pulse || 0), w = (g.measureText(o.prompt).width, 0);
+        g.font = '600 ' + Math.round(15 * s) + 'px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34;
+        g.fillStyle = o.hot ? '#ffd66b' : 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(x - half, py - 15 * s, half * 2, 30 * s, 15 * s); g.fill();
+        g.fillStyle = o.hot ? '#1c2b22' : '#f4f8ec'; g.fillText(o.prompt, x, py + 1);
+      }
+      g.restore();
+    }
+
+    let reelShown = 0, reelKey = null, reelHits = 0;
     function drawReelRing(state) {
       const r=state.reel;
       if(!r||!breach)return;
-      const p=breach, radius=clamp(r.size*.55+20,33,90);
-      const project=(x,y,z)=>{
-        projector.set(x,y,z).project(camera);
-        return [(projector.x*.5+.5)*view.width,(-projector.y*.5+.5)*view.height];
-      };
-      overlay.save();overlay.beginPath();
-      for(let i=0;i<=60;i++){
-        const a=TAU*i/60,xy=project(p.x+radius*Math.cos(a),1,p.z+radius*Math.sin(a));
-        if(i)overlay.lineTo(...xy);else overlay.moveTo(...xy);
+      const p=breach, f=reelFeel(r);
+      if(reelKey!==r.id){reelKey=r.id;reelShown=0;reelHits=0;}
+      if(r.hits.length>reelHits){
+        reelHits=r.hits.length;
+        if(f.grade!=='miss'){ shake=Math.max(shake,1.4+.5*r.clean+(f.grade==='perfect'?1:0)); spray(p.x,p.z,14+r.clean*4,1.1+.15*r.clean,20,0); ripple(p.x,p.z,40+r.clean*8,1.4,.95); }
+        else { shake=Math.max(shake,1); ripple(p.x,p.z,30,1,.7); }
       }
-      overlay.strokeStyle=p.airborne?'rgba(255,225,145,.68)':'rgba(248,255,246,.28)';
-      overlay.lineWidth=p.airborne?2:1.25;overlay.stroke();
-      const [px,py]=project(p.x,Math.max(0,p.y),p.z);
-      {
-        const [mx,my]=project(p.x,1,p.z), glow=p.airborne?1:.5, col=p.airborne?'rgba(255,225,145,'+(.95*glow)+')':'rgba(248,255,246,.55)';
-        overlay.save(); overlay.translate(mx,my-radius*.9-30); overlay.strokeStyle=col; overlay.lineWidth=p.airborne?4:2.5; overlay.lineCap='round'; overlay.lineJoin='round';
-        const rot=p.move==='dive'?Math.PI:p.move==='run'?Math.atan2(Math.sin(p.away),Math.cos(p.away))+Math.PI/2:0;
-        overlay.rotate(rot);
-        const s2=p.airborne?13:10;
-        for(const dy of p.move==='run'?[-7,3]:[0]){ overlay.beginPath(); overlay.moveTo(-s2,dy+s2*.55); overlay.lineTo(0,dy-s2*.55); overlay.lineTo(s2,dy+s2*.55); overlay.stroke(); }
+      const goal=clamp(r.clean/Math.max(1,r.need),0,1);
+      reelShown+=(goal-reelShown)*.16;
+      projector.set(p.x,Math.max(0,p.y)*.8+4,p.z).project(camera);
+      const mx=(projector.x*.5+.5)*view.width, my=(-projector.y*.5+.5)*view.height;
+      const last=(r.times||[]).at(-1)??r.duration, waiting=r.time>last+r.window/2, landed=r.clean>=r.need;
+      const ts=r.times||[r.first], at=ts[Math.min(r.beat,ts.length-1)], answered=r.hits.length>r.beat, to=at-r.time;
+      const hot=!answered&&!waiting&&Math.abs(to)<=r.window/2;
+      // The held breath: the ring shudders three times, then says which way it went.
+      const held=waiting?r.time-(last+r.window/2):0, verdict=waiting&&held>1.05?(landed?'won':'lost'):null;
+      const jolt=waiting&&!verdict?Math.max(0,Math.sin(held*TAU/.36))**6*7:0;
+      const move=r.moves?.[r.beat]||'leap';
+      drawFocus({ x:mx, y:my, radius:clamp(Math.min(view.width,view.height)*.13,62,120), fill:reelShown, pop:f.yank,
+        shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(.75+.25*goal), color:landed?'#ffe27a':'#ffc46b',
+        approach:!answered&&!waiting&&to<.9?clamp(1-to/.9,0,1):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
+        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'SPACE!':move==='dive'?'IT DIVES · SPACE':move==='run'?'IT RUNS · SPACE':'IT LEAPS · SPACE',
+        done:verdict, burst:verdict?clamp((held-1.05)/.4,0,1):0 });
+      if(f.since>=0&&f.since<.72&&f.grade){
+        overlay.save(); overlay.globalAlpha=clamp((.72-f.since)*4,0,1);
+        overlay.font='700 '+Math.round(22+8*f.yank)+'px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign='center';
+        overlay.fillStyle=f.grade==='perfect'?'#ffe292':f.grade==='good'?'#f7fff9':'#ffab92';
+        overlay.shadowBlur=6; overlay.shadowColor='#082630';
+        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-clamp(Math.min(view.width,view.height)*.13,62,120)-20-f.since*30);
         overlay.restore();
-        // Beat pips under the ring: gold perfect, white good, red miss, hollow to come; the ones that must be clean are all of them when need = beats.
-        const n=r.beats, gap=13, x0=mx-(n-1)*gap/2, y0=my+radius*.62+22;
-        for(let i=0;i<n;i++){ const g=r.hits[i]; overlay.beginPath(); overlay.arc(x0+i*gap,y0,i===p.beat&&!g?4.6:3.4,0,TAU);
-          if(g){ overlay.fillStyle=g==='perfect'?'#ffe292':g==='good'?'#f7fff9':'#ff8d72'; overlay.fill(); }
-          else { overlay.strokeStyle=r.need>=n?'rgba(255,190,150,.85)':'rgba(248,255,246,.6)'; overlay.lineWidth=1.4; overlay.stroke(); } }
       }
-      const since=r.time-r.feedbackAt,grade=r.hits.at(-1);
-      if(since<.72){
-        overlay.globalAlpha=clamp((.72-since)*4,0,1);
-        overlay.font='bold 19px "Avenir Next",sans-serif';overlay.textAlign='center';
-        overlay.fillStyle=grade==='perfect'?'#ffe292':grade==='good'?'#f7fff9':'#ffab92';
-        overlay.shadowBlur=5;overlay.shadowColor='#082630';
-        overlay.fillText(grade==='perfect'?'Perfect':grade==='good'?'Good':'Miss',px,py-45-since*42);
-      }
-      overlay.restore();
     }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
@@ -3094,7 +3142,11 @@
       if (state.sinking) { s.pose = 'swim'; }
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
-      else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
+      else if (state.reel && state.line) {
+        const r = state.reel, f = reelFeel(r);
+        s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(r.tension ?? .5, 0, 1);
+        s.near = f.near; s.yank = f.yank; s.slip = f.slip; s.move = r.moves?.[r.beat] || 'leap';
+      }
       else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
@@ -3341,8 +3393,8 @@
         }
         if(leap){
           const dx=leap.cx-b.x,dz=leap.cz-b.y;
-          want=clamp(.37+Math.hypot(dx,dz)*.00048+state.reel.size*.00055,.43,.71);
-          tx2=dx*.87;tz2=dz*.87+13;
+          want=clamp(.47+Math.hypot(dx,dz)*.00095+state.reel.size*.00055,.55,.86);
+          tx2=dx*.52;tz2=dz*.52+10;
         }
         if (yardOn) want = giant ? 1.5 : 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
@@ -3701,7 +3753,9 @@
         float.position.set(fx, fy, fz);
         float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
         float.visible = !leap;
-        hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, towing || castFlight ? 1 : biting ? 3 : 10);
+        const feel = state.reel ? reelFeel(state.reel) : null;
+        const sag = feel ? feel.slip * 9 + Math.sin(time * 57) * (.25 + .5 * feel.near + 1.8 * feel.yank) : towing || castFlight ? 1 : biting ? 3 : 10;
+        hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, sag);
         if (!leap && !castFlight && time > floatAt) {
           floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);

@@ -483,6 +483,26 @@
     ["h12", "Leviathan Trident", 46, 520, 1.8, { credits: 2300, fiber: 60, pearl: 22 }],
   ].map(([id, name, level, reach, pull, cost], tier) => ({ id, name, level, reach, pull, cost, tier: tier + 1 }));
   const harpoonById = Object.fromEntries(HARPOONS.map((h) => [h.id, h]));
+  // ---- hand weapons ----------------------------------------------------------------------------------------------
+  // Forty things the angler carries, each built from one animal (it has to have been caught) and the usual materials.
+  // With one in hand, the gun tool fires it; a boat that has been up-gunned fires its own cannon along with it.
+  // The class sets how it shoots: reload seconds, range, blast, shots at once, spread, speed, share of a boat's fire.
+  const ARM_CLASS = {
+    blaster:  { label: "Arm cannon", reload: 1.5, range: 300, blast: 38, shots: 1, spread: 0, speed: 330, share: 0.85, recoil: 1 },
+    launcher: { label: "Launcher",   reload: 2.1, range: 420, blast: 54, shots: 1, spread: 0, speed: 260, share: 0.95, recoil: 0.9 },
+    bow:      { label: "Bow",        reload: 0.9, range: 390, blast: 12, shots: 1, spread: 0, speed: 560, share: 0.7,  recoil: 0.3 },
+    knuckle:  { label: "Gauntlets",  reload: 0.55, range: 190, blast: 24, shots: 1, spread: 0.12, speed: 420, share: 0.95, recoil: 0.6 },
+    rifle:    { label: "Long gun",   reload: 1.15, range: 500, blast: 8, shots: 1, spread: 0, speed: 700, share: 0.75, recoil: 0.7, pierce: 1 },
+  };
+  const ARMS = [["reedpop","Reed Popper","launcher","2","reeffry","#9ab86a","#e8ffb0","pop"],["silverneedle","Silver Needle","rifle","3","silversprig","#c8d4dc","#f4faff","spark"],["bellbow","Bellmidge Bow","bow","3","bellmidge","#8ab8d8","#bfe8ff","bubble"],["pebblefist","Pebble Knuckles","knuckle","4","pebbleback","#9a9284","#ffd890","quake"],["chalkcannon","Chalk Mortar","blaster","4","chalkstar","#e8e0d0","#fff6e0","dust"],["shellsling","Crown Clam Slinger","launcher","5","crownclam","#e6b8a0","#ffe0d0","pop"],["flintrifle","Flintjaw Longrifle","rifle","5","flintjaw","#8a7a68","#ffb060","spark"],["copperbow","Copper Kite Bow","bow","6","copperkite","#c87840","#ffa850","spark"],["crabfist","Sandfiddler Gauntlets","knuckle","6","sandfiddler","#d8603a","#ff8a4a","quake"],["rootblaster","Rootshoe Blaster","blaster","7","rootshoe","#6a8a4a","#c8ff80","spore"],["thumperpipe","Thumper Pipe","launcher","7","thumper","#e86a5a","#ff9a80","shock"],["needlegun","Needle-eel Repeater","rifle","8","needleeel","#4a8a8a","#80ffe8","spark"],["lanternbow","Lantern Frog Bow","bow","8","lanternfrog","#4a9a5a","#d8ff6a","glow"],["snapfist","Snapjaw Maulers","knuckle","11","snapjaw","#5a6a3a","#e0ff90","quake"],["inkblaster","Inkveil Hose","blaster","11","inkveil","#3a2a5a","#b080ff","ink"],["urchinlauncher","Urchin Thrower","launcher","12","drifturchin","#5a3a6a","#e070ff","spines"],["spearrifle","Sailspear Lance-Gun","rifle","12","sailspear","#2a5aa8","#70b8ff","water"],["whiskerbow","Whisker King Greatbow","bow","13","whiskerking","#a8884a","#ffe070","water"],["stiltfist","Stiltcrab Pistons","knuckle","13","stiltcrab","#b84a6a","#ff80a0","shock"],["tombblaster","Tombshell Cannon","blaster","14","tombshell","#7a7468","#a8ffe0","quake"],["moonlauncher","Moonmason Launcher","launcher","14","moonmason","#6a78a8","#cfe0ff","frost"],["emberrifle","Emberclown Carbine","rifle","16","emberclown","#e86a20","#ff7a20","fire"],["ashbow","Ash Ray Recurve","bow","16","ashray","#4a4448","#ff6a30","fire"],["ventfist","Vent Crab Furnace Fists","knuckle","17","ventcrab","#8a2a1a","#ffa020","fire"],["kilnblaster","Kilnbell Furnace Cannon","blaster","18","kilnbell","#c84a1a","#ffc040","fire"],["gulperlauncher","Gulper Maw Launcher","launcher","22","gulper","#2a2a44","#9a6aff","void"],["hammerrifle","Hammerhead Breacher","rifle","23","hammerhead","#7a7a6a","#e0f0ff","shock"],["narwhalbow","Narwhal Tusk Bow","bow","23","narwhal","#e8e0cc","#a8e8ff","frost"],["crocfist","Rootcroc Jaws","knuckle","24","rootcroc","#3a5a2a","#b8ff60","spore"],["frostblaster","Frost King Carapace Cannon","blaster","25","frostking","#8ac8e8","#dff6ff","frost"],["whalelauncher","Snow Whale Bombard","launcher","28","snowwhale","#dfe8f0","#c0e8ff","frost"],["glowrifle","Glow Shark Rail","rifle","30","glowshark","#1a3a44","#60ffd8","glow"],["deepbow","Deep Arm Bow","bow","34","deeparm","#6a2a4a","#ff60b0","ink"],["sleeperfist","Sleeper Shark Breakers","knuckle","38","sleepershark","#5a5a50","#c8ffe8","quake"],["obsidianblaster","Obsidian Maw Cannon","blaster","38","obsidianshark","#1a1a22","#ff5a2a","fire"],["ribbonlauncher","Ribbon King Serpent Launcher","launcher","40","ribbonking","#1a6a6a","#50ffc0","void"],["slagrifle","Slag Eel Lance","rifle","40","slageel","#3a1e1a","#ffb030","fire"],["kunbow","Kun Greatbow","bow","42","kun","#3a5a9a","#90c0ff","water"],["soundingfist","Sounding Fists","knuckle","44","soundingwhale","#2a4a6a","#a0f0ff","shock"],["leviathancannon","Leviathan Heart Cannon","blaster","46","velvetmaw","#5a1a3a","#ff4a7a","void"]].map(([id, name, cls, level, from, color, shot, effect]) => {
+    level = Number(level);
+    const cost = { credits: 30 + level * level * 2, scale: 4 + level };
+    if (level >= 7) cost.fiber = Math.round(level * 0.8);
+    if (level >= 11) cost.plate = Math.round(level * 0.6);
+    if (level >= 16) cost.pearl = Math.round(level / 4);
+    return { id, name, cls, level, from, color, shot, effect, cost };
+  });
+  const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
@@ -2480,6 +2500,8 @@
       salvage: null,
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
+      arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
+      armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
       eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
@@ -4445,6 +4467,8 @@
     }
     function fire(x, y, auto = false) {
       if (state.reel && !auto) return false;
+      const handed = armInHand() ? fireArm(x, y, auto) : false;
+      if (armInHand() && !boatArmed()) return handed;
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
       const stats = gunNow();
       const boat = state.boat;
@@ -4466,6 +4490,29 @@
       return true;
     }
 
+    // The weapon in the angler's hands, on its own clock.
+    let armAt = 0;
+    const armInHand = () => (state.tool === "gun" ? armById[state.armId] || null : null);
+    const boatArmed = () => state.gear.cannon > 1 || rig().guns > 1;
+    function armStats(arm) {
+      const c = ARM_CLASS[arm.cls];
+      return { ...c, damage: Math.max(1, Math.round(kitAt(arm.level).dps * c.reload * c.share * 10) / 10) };
+    }
+    function fireArm(x, y, auto = false) {
+      const arm = armInHand();
+      if (!arm || (state.reel && !auto) || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < armAt) return false;
+      const stats = armStats(arm), boat = state.boat, angle = Math.atan2(y - boat.y, x - boat.x);
+      armAt = state.time + stats.reload;
+      const fromX = boat.x + Math.cos(angle) * 16, fromY = boat.y + Math.sin(angle) * 16;
+      for (let k = 0; k < stats.shots; k++) {
+        const a = angle + (random() - 0.5) * stats.spread, dx = Math.cos(a), dy = Math.sin(a);
+        lob({ kind: "ball", flat: true, enemy: false, arm: arm.id, fromX, fromY, x: fromX, y: fromY, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
+          radius: stats.blast, damage: Math.round(stats.damage * (1 + perks().damage) * 100) / 100, pierce: stats.pierce || false, life: stats.range / stats.speed, age: 0 });
+      }
+      signal("armfire", "", { arm: arm.id, x: fromX, y: fromY, toX: fromX + Math.cos(angle) * stats.range, toY: fromY + Math.sin(angle) * stats.range, angle, auto });
+      return true;
+    }
+
     function maintainWeapon() {
       const stats=gunNow();
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
@@ -4473,8 +4520,9 @@
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
       // With the gun in hand it aims and fires by itself in the chosen mode (the late tiers do so whatever is in hand).
       state.gunTarget = null;
-      if (!(stats.auto || state.tool === "gun") || state.time < fireAt || state.wrecked > 0 || state.reel) return;
-      let best = null, nearest = stats.range;
+      const arm = armInHand(), armReady = Boolean(arm) && state.time >= armAt, gunReady = state.time >= fireAt && (!arm || boatArmed());
+      if (!(stats.auto || state.tool === "gun") || !(armReady || gunReady) || state.wrecked > 0 || state.reel) return;
+      let best = null, nearest = arm ? Math.max(ARM_CLASS[arm.cls].range, boatArmed() ? stats.range : 0) : stats.range;
       for (const item of state.creatures) {
         const data = species[item.species];
         if (!item.visible || !(data.hostile ? item.alert : item.stalker || fighting(item))) continue;
@@ -4488,7 +4536,10 @@
       if (best) {
         state.gunTarget = best.id;
         const lead = nearest / stats.speed * (best.v || 0);
-        fire(best.x + Math.cos(best.angle) * lead, best.y + Math.sin(best.angle) * lead, true);
+        const tx = best.x + Math.cos(best.angle) * lead, ty = best.y + Math.sin(best.angle) * lead;
+        // (Each fires only as far as it carries; `fire` takes the hand weapon with it.)
+        if (gunReady && (!arm || nearest < stats.range)) fire(tx, ty, true);
+        else if (armReady && nearest < ARM_CLASS[arm.cls].range) fireArm(tx, ty, true);
       }
     }
     function visible(item) {
@@ -6953,7 +7004,7 @@
       stopSprint();
       b.vx=b.vy=0;
       line.phase="towing"; line.quality=quality;
-      const duration=times[times.length-1]+window/2+.52;
+      const duration=times[times.length-1]+window/2+1.5;
       state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
         x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,window,quality,duration,beat:0,hits:[],
         clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
@@ -6984,7 +7035,7 @@
         }
       }
       r.armed=false;
-      reelNote(r,"hit",{grade});
+      reelNote(r,"hit",{grade,clean:r.clean,need:r.need});
       return grade;
     }
     function reel() {
@@ -7545,6 +7596,26 @@
           if (id === "off") { dropStalker(""); return true; }
           return !stalkOne && startStalker();
         }
+        case "arm": {
+          if (id === "" || id == null) { state.armId = ""; return true; }
+          if (!state.arms.includes(id)) return false;
+          state.armId = id;
+          signal("armSwap", "", { arm: id, x: state.boat.x, y: state.boat.y });
+          return true;
+        }
+        case "forgeArm": {
+          const arm = armById[id];
+          if (!arm || state.arms.includes(id)) return false;
+          const animal = species[arm.from];
+          if (!state.dockAt) return refuse("Build it at a port");
+          if (state.level < arm.level) return refuse(arm.name + " comes at level " + arm.level);
+          if (!(state.caught?.[arm.from] > 0)) return refuse("Catch " + (animal ? "a " + animal.name : "the animal") + " first");
+          if (!pay(arm.cost)) return refuse("Not enough for the " + arm.name);
+          state.arms.push(id);
+          state.armId = id;
+          signal("craft", arm.name + " is built", { x: state.boat.x, y: state.boat.y, kind: "arm", id });
+          return true;
+        }
         case "forgeHarpoon": {
           // The next iron on the ladder, at any port.
           const at = HARPOONS.findIndex((h) => h.id === state.harpoonId), next = HARPOONS[at + 1];
@@ -7640,7 +7711,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, harpoonId: state.harpoonId, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -7717,7 +7788,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { arms: ARMS, armClasses: ARM_CLASS, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
