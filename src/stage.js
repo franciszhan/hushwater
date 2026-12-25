@@ -617,7 +617,6 @@
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);
-    drawHaul(world, hud);
     drawOffer(world, hud);
     drawKit(world, hud);
   }

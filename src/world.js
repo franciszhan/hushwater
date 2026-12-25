@@ -517,7 +517,7 @@
   //   HAUL_PHASES    what each phase does: share of its top drag, rope strain a second while the boat pulls against
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
-  const HAUL_MASH = 3;
+  const HAUL_MASH = 4;
   // The gun's three ways of firing (owner's rule). With the gun in hand it aims and fires by itself; the arrow keys pick:
   //   blast   a wide burst, shorter range, less damage     single  one heavy aimed shot, the most damage a shot
   //   burst   quick light shots for steady middling damage
@@ -5895,27 +5895,33 @@
       haul.open = true; haul.against = false; haul.cool = 0;
       haul.x = target.x;
       haul.y = target.y;
+      target.shown = 1;
       if (haul.t < haul.limit) return;
-      const odds = haul.chance, won = random() < odds, pct = Math.round(odds * 100);
+      // A held breath: the throwing stops, the rope creaks, and only then does it give its answer.
+      haul.speed = haul.top * 0.12;
+      if (haul.t < haul.limit + 1.1) return;
+      if (haul.verdict === undefined) haul.verdict = random() < haul.chance;
+      if (haul.t < haul.limit + 1.6) return;
+      const won = haul.verdict;
       state.hazards = state.hazards.filter((h) => h.from !== target.id);
       if (won) { endHaul(true, "landed", ""); land(target, 0.8); return; }
-      endHaul(false, "parted", "It tore free · " + haul.mash + " pulls of " + haul.need + " · " + pct + "%");
+      endHaul(false, "parted", "It tore free · throw faster, or forge a heavier harpoon");
       if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
     }
     // Another iron. A dive makes it miss; thrown as a sprint ends it is a crit; thrown while the boat pulls against
     // the animal it counts double.
     function strike() {
       const haul = state.haul;
-      if (!haul || state.wrecked > 0) return false;
+      if (!haul || state.wrecked > 0 || haul.t >= haul.limit) return false;
       const target = entities.get(haul.id), boat = state.boat;
       if (!target) return false;
       haul.mash++;
       haul.iron = (harpoonById[state.harpoonId] || HARPOONS[0]).pull;
       haul.hits++;
       haul.chance = haulOdds(haul);
-      // (Every pull is told; one in four also throws an iron, for the eye.)
+      // Every press throws another iron.
       signal("haul", "", { stage: "pull", id: haul.id, mash: haul.mash, need: haul.need, chance: haul.chance, x: target.x, y: target.y });
-      if (haul.mash % 4 === 1) signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.mash >= haul.need, against: false, miss: false });
+      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.mash >= haul.need, against: false, miss: false });
       return true;
     }
     function endHaul(won, reason, message) {

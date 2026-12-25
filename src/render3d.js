@@ -2379,7 +2379,7 @@
     let yardOn = false, yardView = 0, cheer = null;
     let time = 0, flat = false, hover = null, shake = 0, flashDark = 0;
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
-    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, driftAt = 0, haulAt = 0;
+    let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, volley = [], volleyKey = null, haulSeen = 0, haulPop = 0, driftAt = 0, haulAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
     let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
@@ -2967,6 +2967,11 @@
         const end = -Math.PI / 2 + TAU * fill; g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x + Math.cos(end) * R, y + Math.sin(end) * R, 4.5 + 2 * (o.pop || 0), 0, TAU); g.fill();
         g.shadowBlur = 0;
       }
+      // The time left, a thin arc running down inside.
+      if (o.time !== undefined && o.time !== null) {
+        g.lineWidth = 3; g.strokeStyle = o.time < .3 ? '#ff9a80' : 'rgba(246,252,240,.8)';
+        g.beginPath(); g.arc(x, y, R - 12, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(o.time, 0, 1)); g.stroke();
+      }
       if (o.approach !== undefined && o.approach !== null) {
         g.lineWidth = o.hot ? 4 : 2; g.strokeStyle = o.hot ? '#fff3bd' : 'rgba(246,252,240,' + (.25 + .6 * o.approach) + ')';
         g.beginPath(); g.arc(x, y, R + 6 + (1 - o.approach) * R * 1.3, 0, TAU); g.stroke();
@@ -2984,14 +2989,29 @@
       if (o.prompt) {
         const s = 1 + .08 * (o.pulse || 0), w = (g.measureText(o.prompt).width, 0);
         g.font = '600 ' + Math.round(15 * s) + 'px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34;
+        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34 > view.height - 90 ? y - R - 30 : y + R + 34;
         g.fillStyle = o.hot ? '#ffd66b' : 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(x - half, py - 15 * s, half * 2, 30 * s, 15 * s); g.fill();
         g.fillStyle = o.hot ? '#1c2b22' : '#f4f8ec'; g.fillText(o.prompt, x, py + 1);
       }
       g.restore();
     }
 
-    let reelShown = 0, reelKey = null, reelHits = 0;
+    let reelShown = 0, reelKey = null, reelHits = 0, haulShown = 0;
+    function drawHaulRing(state) {
+      const h = state.haul;
+      if (!h) { haulShown = 0; return; }
+      haulShown += (clamp(h.mash * (h.iron || 1) / Math.max(1, h.need), 0, 1) - haulShown) * .25;
+      projector.set(h.x, 6, h.y).project(camera);
+      const x = (projector.x * .5 + .5) * view.width, y = (-projector.y * .5 + .5) * view.height;
+      const held = h.t - h.limit, waiting = held > 0, verdict = h.verdict === undefined ? null : h.verdict ? 'won' : 'lost';
+      const jolt = waiting && !verdict ? Math.max(0, Math.sin(held * TAU / .36)) ** 6 * 8 : haulPop * 4;
+      const beat = .5 + .5 * Math.sin(time * 22);
+      drawFocus({ x, y, radius: clamp(Math.min(view.width, view.height) * .15, 70, 135), fill: haulShown, pop: haulPop, shudder: jolt,
+        dark: clamp(h.t / .4, 0, 1), color: haulShown >= 1 ? '#ffe27a' : '#ff9a5c', time: waiting ? null : 1 - h.t / h.limit,
+        hot: !waiting && beat > .5, pulse: waiting ? 0 : beat,
+        prompt: verdict ? (verdict === 'won' ? 'IT IS YOURS' : 'IT TORE FREE') : waiting ? '. . .' : h.mash ? 'SLAM SPACE  ·  MORE IRONS' : 'SLAM SPACE',
+        done: verdict, burst: verdict ? clamp((held - 1.1) / .4, 0, 1) : 0 });
+    }
     function drawReelRing(state) {
       const r=state.reel;
       if(!r||!breach)return;
@@ -3118,7 +3138,7 @@
     function flyer(id) {
       const HT = globalThis.HushTackle; if (!HT) return null;
       let m = flyers.get(id);
-      if (!m) { m = HT.harpoon(T, id, {}); m.group.visible = false; m.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); scene.add(m.group); flyers.set(id, m); }
+      if (!m) { m = HT.harpoon(T, id.split('#')[0], {}); m.group.visible = false; m.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); scene.add(m.group); flyers.set(id, m); }
       return m;
     }
     function heroFrame(state, crew, wear, b, cos, sin, speed, dt) {
@@ -3395,6 +3415,11 @@
           const dx=leap.cx-b.x,dz=leap.cz-b.y;
           want=clamp(.47+Math.hypot(dx,dz)*.00095+state.reel.size*.00055,.55,.86);
           tx2=dx*.52;tz2=dz*.52+10;
+        }
+        if (state.haul) {
+          const dx = state.haul.x - b.x, dz = state.haul.y - b.y;
+          want = clamp(.52 + Math.hypot(dx, dz) * .0012, .6, 1.05);
+          tx2 = dx * .58; tz2 = dz * .8 + 14;
         }
         if (yardOn) want = giant ? 1.5 : 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
@@ -3714,9 +3739,9 @@
           harpoon = { ...e, at: time + .44, thrown: true };
         } else if (e.type === 'strike' && e.kind === 'iron') {
           // Another iron into what is towing the boat: the throw, then blood-dark water and spray where it lands.
-          harpoon = { ...e, hit: !e.miss, at: time };
-          heroAct = { pose: 'harpoon', at: time, life: .4, x: e.x, y: e.y };
-          if (!e.miss) { spray(e.x, e.y, e.crit ? 26 : 12, e.crit ? 1.5 : 1, 16, 0); ripple(e.x, e.y, e.crit ? 60 : 34, 1.2, .95); if (e.crit) shake = Math.max(shake, 2.6); }
+          volley.push({ at: time, ox: (Math.random() - .5) * 30, oz: (Math.random() - .5) * 30, x0: e.fromX + (Math.random() - .5) * 14, z0: e.fromY + (Math.random() - .5) * 14, hit: false });
+          if (volley.length > 18) volley.shift();
+          heroAct = { pose: 'harpoon', at: time - .3, life: .5, x: e.x, y: e.y };
         } else if (e.type === 'haul') {
           if (e.stage === 'surge' || e.stage === 'start') { spray(e.x, e.y, 22, 1.3, 26, 0); ripple(e.x, e.y, 70, 1.6, 1); }
           if (e.stage === 'dive') { ripple(e.x, e.y, 50, 1.8, .9); sandPuff(e.x, -4, e.y, 30, 1.2); }
@@ -3781,6 +3806,24 @@
       harpoonStrand.visible = false;
       runTackleFx(dt);
       for (const m of flyers.values()) m.group.visible = false;
+      {
+        const h = state.haul;
+        if (!h) { if (volleyKey !== null) { volleyKey = null; volley = []; haulSeen = 0; } }
+        else volleyKey = h.id;
+        volley.forEach((v, i) => {
+          if (!h) return;
+          const fly = flyer(heroHarp + '#' + i);
+          if (!fly) return;
+          const age = time - v.at, k = clamp(age / .17, 0, 1), x1 = h.x + v.ox, z1 = h.y + v.oz;
+          flyDir.set(x1 - v.x0, -14 - 26 * k, z1 - v.z0).normalize();
+          fly.group.position.set(v.x0 + (x1 - v.x0) * k, 16 - 12 * k + Math.sin(Math.PI * k) * 12 + (k >= 1 ? Math.sin(time * 19 + i) * .8 : 0), v.z0 + (z1 - v.z0) * k);
+          fly.group.quaternion.setFromUnitVectors(flyUp, flyDir);
+          fly.group.scale.setScalar(.72); fly.group.visible = true;
+          fly.update(dt, { time, bend: 0, strain: 0, glow: 1 });
+          if (k >= 1 && !v.hit) { v.hit = true; spray(x1, z1, 16, 1.3, 20, 0); ripple(x1, z1, 46, 1.2, .95); shake = Math.max(shake, 1.3 + Math.min(1.8, volley.length * .12)); haulPop = 1; }
+        });
+        haulPop *= Math.exp(-7 * dt);
+      }
       if (harpoon) {
         const age = time - harpoon.at;
         if (age > .64) harpoon = null;
@@ -4375,6 +4418,7 @@
         }
       }
       drawReelRing(state);
+      drawHaulRing(state);
       projector.set(state.port.x, 8, state.port.y).project(camera);
       if (!yardOn && (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02 || projector.z > 1)) {
         const hdx = state.port.x - anchorX, hdz = state.port.y - anchorZ, hd = Math.hypot(hdx, hdz) || 1, ux = hdx / hd, uy = hdz / hd;
