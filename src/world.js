@@ -1910,14 +1910,14 @@
   const levelEdge = (foe, me) => ({ harm: clamp(1 + (foe - me) * EDGE_HARM, EDGE_HARM_RANGE[0], EDGE_HARM_RANGE[1]), gun: clamp(1 - (foe - me) * EDGE_GUN, EDGE_GUN_RANGE[0], EDGE_GUN_RANGE[1]) });
   // The colour of a name beside the player's level: grey five or more under (it runs, and pays a fifth), amber three
   // to five over, red six or more over (it leaves the boat alone until it is touched).
-  const THREAT_UNDER = 5, THREAT_AMBER = 3, THREAT_RED = 6, XP_UNDER_SHARE = 0.2;
+  const THREAT_UNDER = 5, THREAT_AMBER = 3, THREAT_RED = 6, XP_UNDER_SHARE = 0.3;
   const threatOf = (foe, me) => (foe - me <= -THREAT_UNDER ? "grey" : foe - me >= THREAT_RED ? "red" : foe - me >= THREAT_AMBER ? "amber" : "even");
   // One named rank to every ten levels.
   const RANKS = ["Reed Hand", "Lamplighter", "Tide Reader", "Deep Warden", "Keeper of the Hush"];
   const rankOf = (level) => { const rank = clamp(Math.ceil((Math.round(level) || 1) / 10), 1, RANKS.length); return { rank, name: RANKS[rank - 1], from: rank * 10 - 9, to: rank * 10 }; };
   // Experience. A catch is worth more the higher its level (`XP_PER_LEVEL` a level) and less each time the same
   // species is landed again, down to `VARIETY_FLOOR` by the tenth; the first of anything pays extra.
-  const XP_PER_LEVEL = 0.08, VARIETY_STEP = 0.07, VARIETY_FLOOR = 0.35, FIRST_CLEAR = 2;
+  const XP_PER_LEVEL = 0.08, VARIETY_STEP = 0.07, VARIETY_FLOOR = 0.5, FIRST_CLEAR = 2;
   const varietyOf = (before) => Math.max(VARIETY_FLOOR, 1 - VARIETY_STEP * before);
 
   // ---- pirates ---------------------------------------------------------------------------------------------------
@@ -3607,7 +3607,7 @@
       if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100) {
         keeper = guest("lamp" + n, spot.boss, spot.x, spot.y, 0);
-        const hp = bossHealth(spot.boss, spot.level);
+        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.45 + n * 0.11, 0.45, 1));  // (the first few are short fights)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
         guests.creatures.push(keeper);
         syncGuests();

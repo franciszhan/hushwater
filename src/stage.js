@@ -518,36 +518,41 @@
     goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
       '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
   }
-  // The constellation: the lamps lit so far, the next star, and where the boat is among them. Nothing further is drawn.
+  // The constellation: stars drawn straight on the sea above the chart, no panel. The boat is the middle and the scale
+  // never changes; a star further off than the edge waits on the rim in its direction.
   let sky = null, skyKey = '';
   function drawSky(world, hud) {
     if (!sky) {
       const style = document.createElement('style');
-      style.textContent = '#hud-sky{position:fixed;right:14px;top:184px;width:148px;padding:8px 8px 7px;border-radius:14px;background:#06161ecc;color:#f6f1dc;font:10px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:3}' +
-        '#hud-sky.off{display:none}#hud-sky svg{display:block;width:132px;height:108px;margin:0 auto}#hud-sky b{display:block;font-weight:600;color:#ffd66b}#hud-sky .next{animation:hudStar 1.1s ease-in-out infinite alternate}@keyframes hudStar{from{opacity:.45}to{opacity:1}}';
+      style.textContent = '#hud-sky{position:fixed;right:22px;bottom:172px;width:140px;color:#fff6d8;font:9px "Century Gothic",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:6;opacity:.72;text-shadow:0 1px 4px #00121acc;transition:opacity .4s}' +
+        '#hud-sky.off{opacity:0}#hud-sky svg{display:block;width:140px;height:132px;overflow:visible;filter:drop-shadow(0 0 3px #00121a99)}' +
+        '#hud-sky .lit{animation:hudGlint 3.4s ease-in-out infinite alternate}#hud-sky .next{animation:hudStar 1.3s ease-in-out infinite alternate}@keyframes hudGlint{from{opacity:.55}to{opacity:1}}@keyframes hudStar{from{opacity:.25}to{opacity:1}}';
       document.head.appendChild(style);
-      sky = document.createElement('div'); sky.id = 'hud-sky'; sky.className = 'off'; document.body.appendChild(sky);
+      sky = document.createElement('div'); sky.id = 'hud-sky'; sky.className = 'off';
+      sky.innerHTML = '<svg viewBox="-70 -66 140 132"></svg><span></span>';
+      document.body.appendChild(sky);
     }
     const state = world.state, lamp = state.lamp;
     const quiet = !lamp || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.spoils || state.sinking || !world.lampList;
     sky.classList.toggle('off', Boolean(quiet));
     if (quiet) return;
     const b = state.boat, range = Math.hypot(lamp.x - b.x, lamp.y - b.y);
-    const key = lamp.n + ':' + Math.round(b.x / 90) + ':' + Math.round(b.y / 90);
+    const key = lamp.n + ':' + Math.round(b.x / 30) + ':' + Math.round(b.y / 30);
     if (key === skyKey) return;
     skyKey = key;
-    const stars = world.lampList().slice(-8), pts = [...stars, { x: b.x, y: b.y }, { x: 0, y: 0 }];
-    const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.min(116 / Math.max(1, x1 - x0), 92 / Math.max(1, y1 - y0)), at = p => [(66 + (p.x - (x0 + x1) / 2) * k).toFixed(1), (54 + (p.y - (y0 + y1) / 2) * k).toFixed(1)];
-    const line = stars.map(p => at(p).join(',')).join(' '), home = at({ x: 0, y: 0 }), me = at(b), next = at(lamp);
-    sky.innerHTML = '<b>Lamps ' + lamp.n + ' / ' + globalThis.HushWorld.lampCount + '</b><svg viewBox="0 0 132 108">' +
-      '<polyline points="' + home.join(',') + ' ' + line + '" fill="none" stroke="#f6f1dc55" stroke-width="1"/>' +
-      '<rect x="' + (home[0] - 2) + '" y="' + (home[1] - 2) + '" width="4" height="4" fill="#9fe0d0"/>' +
-      stars.slice(0, -1).map(p => { const q = at(p); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.6" fill="#ffd66b"/>'; }).join('') +
-      '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width="1" stroke-dasharray="2 3"/>' +
-      '<path class="next" d="M' + next[0] + ' ' + (next[1] - 7) + 'l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff1b8"/>' +
-      '<circle cx="' + me[0] + '" cy="' + me[1] + '" r="2.8" fill="#ff8a6a" stroke="#fff" stroke-width=".8"/></svg>' +
-      '<span>Lv ' + lamp.level + '  ·  ' + (range < 450 ? 'you are over it' : Math.round(range / 10) * 10 + ' m') + '</span>';
+    const R = 60, K = R / 2400;
+    const at = p => { let x = (p.x - b.x) * K, y = (p.y - b.y) * K; const d = Math.hypot(x, y); if (d > R) { x *= R / d; y *= R / d; } return [+x.toFixed(1), +y.toFixed(1), d > R]; };
+    const stars = world.lampList(), next = at(lamp), home = at({ x: 0, y: 0 });
+    const spark = (x, y, r) => 'M' + x + ' ' + (y - r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'z';
+    const chain = [home, ...stars.map(at)];
+    sky.firstChild.innerHTML =
+      chain.slice(1).map((q, i) => { const p = chain[i]; return p[2] && q[2] ? '' : '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#fff6d8" stroke-width=".6" opacity="' + (i === chain.length - 2 ? .3 : .55) + '"/>'; }).join('') +
+      stars.slice(0, -1).map((p, i) => { const q = at(p); return '<path class="lit" style="animation-delay:-' + (i % 7) * .5 + 's" d="' + spark(q[0], q[1], q[2] ? 3 : 5) + '" fill="#ffd66b"/>'; }).join('') +
+      '<line x1="0" y1="0" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width=".7" stroke-dasharray="1.5 3.5" opacity=".7"/>' +
+      '<g class="next"><path d="' + spark(next[0], next[1], 9) + '" fill="#fff6d8"/><circle cx="' + next[0] + '" cy="' + next[1] + '" r="6" fill="#ffd66b" opacity=".25"/></g>' +
+      (home[2] ? '' : '<circle cx="' + home[0] + '" cy="' + home[1] + '" r="2" fill="none" stroke="#9fe0d0" stroke-width=".8"/>') +
+      '<circle cx="0" cy="0" r="1.8" fill="#fff"/>';
+    sky.lastChild.textContent = lamp.n + ' / ' + globalThis.HushWorld.lampCount + ' lamps  ·  ' + (range < 450 ? 'here' : Math.round(range / 10) * 10 + ' m');
   }
   // Danger, said plainly; and the brief on entering a dungeon.
   let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;

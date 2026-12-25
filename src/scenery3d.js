@@ -742,7 +742,32 @@
     const verdigris = aquatic(lambert('#6f9c88'));
     const glintGold = aquatic(new T.MeshLambertMaterial({ color: '#fff0b0', emissive: '#f0c040' }));
     const silt = aquatic(new T.MeshLambertMaterial({ color: '#b7a680', transparent: true, opacity: .5, depthWrite: false }));
-    const air = aquatic(new T.MeshLambertMaterial({ color: '#f4fffb', emissive: '#9fc8c0' }));
+    const paintBubble = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      const one = (x, y, r) => {
+        const fill = g.createRadialGradient(x - r * .2, y - r * .25, r * .1, x, y, r);
+        fill.addColorStop(0, 'rgba(190,236,232,0.04)'); fill.addColorStop(.72, 'rgba(150,215,215,0.14)'); fill.addColorStop(1, 'rgba(205,245,240,0.38)');
+        g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        g.lineCap = 'round';
+        for (let i = 0; i < 16; i++) {   // the rim, in short strokes of uneven weight, heaviest underneath
+          const a = i / 16 * 6.283 + rnd() * .25, low = .5 + .5 * Math.sin(a);
+          g.strokeStyle = 'rgba(' + (low > .55 ? '232,252,246' : '150,210,215') + ',' + (.25 + low * .55 * (.5 + rnd() * .5)).toFixed(2) + ')';
+          g.lineWidth = r * (.05 + low * .09 + rnd() * .04);
+          g.beginPath(); g.arc(x + (rnd() - .5) * r * .06, y + (rnd() - .5) * r * .06, r * (.9 + rnd() * .07), a, a + .28 + rnd() * .22); g.stroke();
+        }
+        g.strokeStyle = 'rgba(255,253,238,0.95)'; g.lineWidth = r * .17;
+        g.beginPath(); g.arc(x, y, r * .64, 3.55, 4.5); g.stroke();
+        g.fillStyle = 'rgba(255,253,238,0.9)'; g.beginPath(); g.ellipse(x + r * .36, y + r * .4, r * .1, r * .06, -.7, 0, 7); g.fill();
+      };
+      one(56, 68, 40); one(101, 34, 15); one(96, 104, 9);
+      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+      return map;
+    };
+    const bubbleMap = paintBubble();
+    const bubbleShape = new T.PlaneGeometry(3, 3).rotateX(-.95);   // turned to the camera
+    const air = aquatic(new T.MeshLambertMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: bubbleMap, map: bubbleMap, transparent: true, depthWrite: false }));
     const strongbox = (p, x, y, z, s, turn, tilt = 0) => {
       p.put(unit.box, timber, x, y, z, 13 * s, 7 * s, 9 * s, tilt, turn);
       p.put(unit.box, brass, x, y + .2, z, 3 * s, 7.3 * s, 9.5 * s, tilt, turn);
@@ -823,7 +848,7 @@
     };
 
     const sites = new Map();
-    const bubbles = pool(18, () => new T.Mesh(unit.ball, air));
+    const bubbles = pool(18, () => new T.Mesh(bubbleShape, air));
     const flotsam = pool(12, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
     const mud = pool(6, () => new T.Mesh(unit.ball, silt));
     const hook = new T.Mesh(unit.ball, leadGrey);
@@ -1230,7 +1255,7 @@
           #include <colorspace_fragment>
         }`,
     }), VENTS * 2);
-    const fizz = new T.InstancedMesh(unit.ball, new T.MeshBasicMaterial({ color: '#e4fbff', transparent: true, opacity: .5, depthWrite: false }), 96);
+    const fizz = new T.InstancedMesh(bubbleShape, new T.MeshBasicMaterial({ map: bubbleMap, transparent: true, opacity: .85, depthWrite: false }), 96);
     const steam = new T.InstancedMesh(unit.tufts[0], new T.MeshBasicMaterial({ color: '#f1eee6', transparent: true, opacity: .17, depthWrite: false }), 40);
     for (const mesh of [halos, fizz, steam]) { mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); }
     // Sparks over the cinder sea and glints over the reeds: one cloud of points that follows the boat.

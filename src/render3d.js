@@ -2676,6 +2676,61 @@
       wakeAtlas.needsUpdate = true;
       wakeInk.needsUpdate = true;
     }
+    const LAPS = 14, ARC = 26, LAP_LIFE = 2.6;
+    const laps = Array.from({ length: LAPS }, () => ({ age: 9 }));
+    const lapGeometry = new T.BufferGeometry();
+    const lapAtlas = new T.BufferAttribute(new Float32Array(LAPS * ARC * 2 * 3), 3), lapInk = new T.BufferAttribute(new Float32Array(LAPS * ARC * 2 * 4), 4);
+    lapGeometry.setAttribute('position', lapAtlas);
+    lapGeometry.setAttribute('aInk', lapInk);
+    {
+      const index = [];
+      for (let k = 0; k < LAPS; k++) for (let i = 1; i < ARC; i++) { const n = (k * ARC + i) * 2; index.push(n - 2, n - 1, n, n, n - 1, n + 1); }
+      lapGeometry.setIndex(index);
+    }
+    const lapMesh = new T.Mesh(lapGeometry, wakeMesh.material);
+    lapMesh.frustumCulled = false;
+    lapMesh.renderOrder = 6;
+    scene.add(lapMesh);
+    let lapCursor = 0, lapRollWas = 0, lapPitchWas = 0, lapAt = 0;
+    function lap(b, cos, sin, from, to, power) {
+      Object.assign(laps[lapCursor], { x: b.x, z: b.y, cos, sin, from, to, power, age: 0, seed: Math.random() * 500 });
+      lapCursor = (lapCursor + 1) % LAPS;
+    }
+    function keepLaps(b, cos, sin, speed, dt) {
+      const still = 1 - clamp((speed - 20) / 60, 0, 1);
+      if (still > 0 && time > lapAt) {
+        // (The end of a swing is where the speed of it changes sign: that side of the hull is at its lowest.)
+        if (hullRollV * lapRollWas < 0 && Math.abs(hullRoll) > .006) {
+          const side = hullRoll > 0 ? 1 : -1, power = still * clamp(.32 + Math.abs(hullRoll) * 9, 0, 1);
+          lap(b, cos, sin, side * .28, side * 2.86, power); lapAt = time + .34;
+        } else if (hullPitchV * lapPitchWas < 0 && Math.abs(hullPitch) > .008) {
+          const end = hullPitch < 0 ? 0 : Math.PI, power = still * clamp(.28 + Math.abs(hullPitch) * 8, 0, 1);
+          lap(b, cos, sin, end - 1.15, end + 1.15, power); lapAt = time + .34;
+        }
+      }
+      lapRollWas = hullRollV; lapPitchWas = hullPitchV;
+      laps.forEach((w, k) => {
+        const live = w.age < LAP_LIFE;
+        if (live) w.age += dt;
+        const old = Math.min(.99, w.age / LAP_LIFE), out = 30 * (1 - Math.exp(-1.1 * w.age));
+        for (let i = 0; i < ARC; i++) {
+          const t = i / (ARC - 1), a = live ? w.from + (w.to - w.from) * t : 0;
+          const wob = live ? (smooth(w.seed + i * .23, k * 3.7) - .5) * (2 + w.age * 7) : 0;
+          const u = Math.cos(a) * (34 + out * .8 + wob), v = Math.sin(a) * (13 + out + wob);
+          const x = live ? w.x + w.cos * u - w.sin * v : 0, z = live ? w.z + w.sin * u + w.cos * v : 0;
+          const half = .7 + w.age * .9, len = Math.hypot(Math.cos(a) / 34, Math.sin(a) / 13) || 1;
+          const nu = Math.cos(a) / 34 / len, nv = Math.sin(a) / 13 / len, nx = (w.cos || 0) * nu - (w.sin || 0) * nv, nz = (w.sin || 0) * nu + (w.cos || 0) * nv;
+          const fade = live ? w.power * Math.sin(Math.PI * t) ** .5 * Math.min(1, w.age * 6) * (1 - old) ** 1.5 * .85 : 0;
+          const n = (k * ARC + i) * 2;
+          lapAtlas.setXYZ(n, x + nx * half, .37, z + nz * half);
+          lapAtlas.setXYZ(n + 1, x - nx * half, .37, z - nz * half);
+          lapInk.setXYZW(n, fade, -1, (w.seed || 0) + i * 5, k + old);
+          lapInk.setXYZW(n + 1, fade, 1, (w.seed || 0) + i * 5, k + old);
+        }
+      });
+      lapAtlas.needsUpdate = true;
+      lapInk.needsUpdate = true;
+    }
     const pendingEvents = [];
     const extras = globalThis.HushScenery?.create({ scene, aquatic, boulderGeometry, tuftGeometry, bedAt, ripple,
       climesAt, biomeOf, seabed, coneAt, coneCell: CONE, padSpots });
@@ -3525,21 +3580,26 @@
       // lifts its bow when it gathers way.
       // On top of the long swell runs a short steep chop, and that is what a small hull feels: it is never still.
       const chop = (x, z) => Math.sin(x * .071 + z * .043 - time * 2.1) * .5 + Math.sin(-x * .052 + z * .083 - time * 1.55) * .42 + Math.sin(x * .12 - z * .1 - time * 2.9) * .16;
-      const rough = 1 + shared.uStorm.value * 1.6;
-      const riseWant = swellAt(b.x, b.y) + chop(b.x, b.y) * .26 * rough;
-      const pitchWant = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60 * 2.2
-        + (chop(b.x + cos * 30, b.y + sin * 30) - chop(b.x - cos * 30, b.y - sin * 30)) * .07 * rough;
-      const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8
-        + (chop(b.x - sin * 13, b.y + cos * 13) - chop(b.x + sin * 13, b.y - cos * 13)) * .10 * rough;
+      const deep = clamp((Math.abs(bedAt(b.x, b.y)) - 18) / 130, 0, 1), sky = state.weather || {};
+      const weather = 1 + shared.uStorm.value * 1.7 + (sky.storm || 0) * .9 + (sky.kind === 'rain' ? (sky.amount || 0) * .35 : 0);
+      const way = clamp(speed / 140, 0, 1);
+      const sea = (.28 + .62 * deep) * weather;                               // the long swell it can feel here
+      const short = .035 + (weather - 1) * .17 + way * way * .17 + deep * .02; // the short chop: next to nothing at rest in calm
+      const riseWant = swellAt(b.x, b.y) * (.35 + .65 * Math.min(sea, 1.6)) + chop(b.x, b.y) * short * .8;
+      const pitchWant = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60 * 2.2 * sea
+        + (chop(b.x + cos * 30, b.y + sin * 30) - chop(b.x - cos * 30, b.y - sin * 30)) * .07 * short * 3.4;
+      const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8 * sea
+        + (chop(b.x - sin * 13, b.y + cos * 13) - chop(b.x + sin * 13, b.y - cos * 13)) * .10 * short * 3.4;
       // The hull is a float on a spring: it overshoots, rocks back, and takes a moment to settle.
       {
         const step = Math.min(Math.max(dt, 0), .034);
-        hullPitchV += ((pitchWant - hullPitch) * 46 - hullPitchV * 5.2) * step; hullPitch += hullPitchV * step;
-        hullRollV += ((rollWant - hullRoll) * 38 - hullRollV * 4.4) * step; hullRoll += hullRollV * step;
+        hullPitchV += ((pitchWant - hullPitch) * 34 - hullPitchV * 7.4) * step; hullPitch += hullPitchV * step;
+        hullRollV += ((rollWant - hullRoll) * 28 - hullRollV * 6.4) * step; hullRoll += hullRollV * step;
         hullHeaveV += ((riseWant - hullHeave) * 60 - hullHeaveV * 7) * step; hullHeave += hullHeaveV * step;
         if (!Number.isFinite(hullPitch + hullRoll + hullHeave)) { hullPitch = hullRoll = hullPitchV = hullRollV = hullHeaveV = 0; hullHeave = riseWant; }
       }
       const rise = hullHeave, pitchNow = clamp(hullPitch, -.42, .42), rollNow = clamp(hullRoll, -.5, .5);
+      if (moving && !state.sinking && !yardOn) keepLaps(b, cos, sin, speed, dt);
       // The bow comes down on a wave and throws it aside; at speed it shoulders a steady feather of spray.
       if (moving && !state.sinking && !yardOn) {
         if (hullPitchV < -.42 && speed > 34 && time > slapAt) {
