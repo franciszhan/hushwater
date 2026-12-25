@@ -9331,7 +9331,7 @@ three/build/three.module.js:
       const at = lampFigure((seed % 628) / 100)[i];
       return { n: i, x: at[0], y: at[1], level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
-    let keeper = null, guard = null;
+    let keeper = null, guard = null, lampRest = 0;
     function lampIsle(spot, k) {
       const a = spot.n * 2.3 + k * 2.6;
       return { id: "lamp" + spot.n + "/isle" + k, x: spot.x + Math.cos(a) * 320, y: spot.y + Math.sin(a) * 320, size: 150 + k * 50, angle: a, radius: (150 + k * 50) * 0.33, variant: k };
@@ -9344,6 +9344,8 @@ three/build/three.module.js:
         keeper = null;
         state.lamps = n + 1;
         state.lampStage = 0;
+        // (A breather: some stars stand close, and the next keeper must not come up on the heels of the last.)
+        lampRest = state.time + 75;
         signal("lamp", state.lamps < LAMPS ? "Lamp " + state.lamps + " burns. The next star shows." : "The last lamp burns.", { n: state.lamps, x: state.boat.x, y: state.boat.y });
         return;
       }
@@ -9381,7 +9383,7 @@ three/build/three.module.js:
         return;
       }
       if (guard && !guard.visible) guard = null;
-      if (!keeper && range < 1100) {
+      if (!keeper && range < 1100 && state.time >= lampRest) {
         keeper = entity("lamp" + n + "/keeper", spot.boss, spot.x, spot.y, 0, seed ^ (n + 1));
         const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.14, 0.28, 1));  // (the first few are short fights)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
