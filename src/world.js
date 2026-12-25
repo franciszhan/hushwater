@@ -503,6 +503,43 @@
     return { id, name, cls, level, from, color, shot, effect, cost };
   });
   const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
+  // ---- the lamps: one thing to do next, always, from the first cast to the last ------------------------------------
+  // Five chapters. Each step says what to do, how far along it is, and what it pays; the next one opens as it closes.
+  const CHAPTERS = [
+    { name: "The Lamp Gutters", line: "Your lamp is failing, and something under the home water has noticed." },
+    { name: "The Keepers", line: "Each sea had a lamp, and each lamp held something asleep." },
+    { name: "The Drowned City", line: "They built high, and the water came higher." },
+    { name: "The Long Dark", line: "Below the trench nothing has seen a lamp in a hundred years." },
+    { name: "What the Lamps Held", line: "One light left to carry, and one thing left awake." },
+  ];
+  const count = (o) => Object.keys(o || {}).length;
+  const bosses = (s) => count(s.slain), tier = (id) => Number(String(id).slice(1)) || 1;
+  // [chapter, what to do, where the player stands, how much is wanted, how to do it]
+  const STORY = [
+    [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, then press Space when it leaps."],
+    [0, "Know three kinds of animal", (s) => count(s.caught), 3, "Each new kind goes in your journal."],
+    [0, "Reach level 3 and take up the net", (s) => s.level, 3, "Every new kind caught is worth more."],
+    [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
+    [0, "Build your first hunter's weapon", (s) => s.arms.length, 1, "At a port: Hunter's weapons. Hunt what it is made of first."],
+    [0, "Bring in a heavy one with the harpoon", (s) => s.story.haul, 1, "From level 5. Slam Space when the iron holds."],
+    [0, "Forge a better harpoon", (s) => tier(s.harpoonId), 2, "Press H at a port."],
+    [1, "Reach level 10", (s) => s.level, 10, "Fight above your level for more."],
+    [0 + 1, "Relight the first lamp: bring down a great beast", bosses, 1, "Open the chart and sail to a lair."],
+    [1, "Take a bigger hull", (s) => count(s.boats), 2, "Shipwright, at any port."],
+    [1, "Sink three raiders", (s) => s.sunk, 3, "The gun tool: scroll, or press 4."],
+    [1, "Carry three hunter's weapons", (s) => s.arms.length, 3, "Great beasts each fear one element."],
+    [1, "Relight three lamps", bosses, 3, "The chart marks what still sleeps."],
+    [1, "Reach level 25", (s) => s.level, 25, "Errands and tasks pay well."],
+    [2, "Record forty kinds of animal", (s) => count(s.caught), 40, "New seas hold new kinds."],
+    [2, "Climb a weapon family to its fourth rung", (s) => Math.max(0, ...s.arms.map((id) => armById[id]?.tier || 0)), 4, "Each rung is built on the last."],
+    [2, "Relight six lamps", bosses, 6, "The Drowned City lies along the trench."],
+    [2, "Reach level 35", (s) => s.level, 35, "The deep pays for courage."],
+    [3, "Forge the eighth harpoon", (s) => tier(s.harpoonId), 8, "Heavier iron, fewer throws."],
+    [3, "Relight ten lamps", bosses, 10, "Strike their weakness."],
+    [3, "Reach level 45", (s) => s.level, 45, "Almost there."],
+    [4, "Reach level 50", (s) => s.level, 50, "The last hull waits."],
+    [4, "Relight fourteen lamps", bosses, 14, "Then the water is quiet again."],
+  ].map(([chapter, text, at, need, hint], i) => ({ chapter, text, at, need, hint, pay: { credits: 25 + i * i * 4, xp: 20 + i * i * 6, scale: 2 + Math.floor(i / 2) } }));
   // Five families, eight rungs each: a weapon is built on the one below it. Four elements, and every great beast
   // gives way to one of them.
   const ELEMENTS = ["fire", "frost", "shock", "void"];
@@ -2509,6 +2546,7 @@
       salvage: null,
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
+      story: { step: Math.max(0, Math.min(STORY.length, Math.floor(save?.story?.step) || 0)), haul: save?.story?.haul ? 1 : 0, chapter: Math.floor(save?.story?.chapter ?? -1), now: null },
       arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
       armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
       eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
@@ -4524,6 +4562,27 @@
       return true;
     }
 
+    // What the player is doing now, kept current for the screen; a finished step pays and opens the next one.
+    let storyAt = 0;
+    function maintainStory() {
+      const story = state.story, step = STORY[story.step];
+      if (!step) { story.now = null; return; }
+      const chapter = CHAPTERS[step.chapter], have = Math.min(step.need, Number(step.at(state)) || 0);
+      story.now = { chapter: step.chapter, title: chapter.name, text: step.text, hint: step.hint, have, need: step.need, pay: step.pay };
+      if (state.time < storyAt || state.reel || state.haul || state.sinking || (state.boss && state.boss.stage === "fight")) return;
+      if (story.chapter < step.chapter) {
+        story.chapter = step.chapter; storyAt = state.time + 6;
+        return void signal("story", "", { stage: "chapter", n: step.chapter + 1, title: chapter.name, line: chapter.line, x: state.boat.x, y: state.boat.y });
+      }
+      if (have < step.need) return;
+      storyAt = state.time + 3;
+      story.step++;
+      state.credits += step.pay.credits;
+      state.materials.scale += step.pay.scale;
+      gainXp(step.pay.xp);
+      signal("story", step.text + " · done", { stage: "done", pay: step.pay, x: state.boat.x, y: state.boat.y });
+    }
+
     function maintainWeapon() {
       const stats=gunNow();
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
@@ -4635,6 +4694,7 @@
       }
       maintainBoss(dt);
       maintainStalker(dt);
+      maintainStory();
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainEggs(dt);
@@ -5940,6 +6000,7 @@
       if (!haul) return false;
       const target = entities.get(haul.id);
       state.haul = null;
+      if (won) state.story.haul = 1;
       if (target && !won) {
         state.hazards = state.hazards.filter((h) => h.from !== target.id);
         // It stays where the fight left it instead of swimming all the way home; a rare one is not seen again.
@@ -7729,7 +7790,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, harpoonId: state.harpoonId, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -7806,7 +7867,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).

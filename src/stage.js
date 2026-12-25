@@ -483,6 +483,41 @@
     const p = h.pull || [0, -1];
     haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
+  // The one thing to do next, under the chart button; and a card when a new chapter opens.
+  let goal = null, goalKey = '', chapterCard = null, chapterUntil = 0, chapterSeen = null, goalDone = -1, goalFlash = 0;
+  function drawStory(world, hud) {
+    if (!goal) {
+      const style = document.createElement('style');
+      style.textContent = '#hud-goal{position:fixed;left:50%;top:58px;transform:translateX(-50%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
+        '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.75}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:11px;opacity:.72}' +
+        '#hud-goal .bar{width:150px;height:3px;border-radius:2px;background:#ffffff2e;overflow:hidden}#hud-goal .bar i{display:block;height:100%;background:#ffd66b;transition:width .6s}#hud-goal.flash b{color:#ffe292}' +
+        '#hud-chapter{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;pointer-events:none;background:radial-gradient(ellipse at center,#04141ab8,#04141a22 70%);color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);z-index:6;opacity:0;transition:opacity 1s}' +
+        '#hud-chapter.on{opacity:1}#hud-chapter small{letter-spacing:.5em;font-size:12px;text-transform:uppercase;color:#ffd66b}#hud-chapter h2{margin:0;font-weight:300;font-size:40px;letter-spacing:.22em;text-transform:uppercase}#hud-chapter p{margin:0;max-width:34em;font-size:14px;opacity:.85}';
+      document.head.appendChild(style);
+      goal = document.createElement('div'); goal.id = 'hud-goal'; goal.className = 'off'; document.body.appendChild(goal);
+      chapterCard = document.createElement('div'); chapterCard.id = 'hud-chapter'; document.body.appendChild(chapterCard);
+    }
+    const state = world.state, story = state.story, now = story?.now, t = performance.now();
+    if (story && chapterSeen === null) chapterSeen = story.chapter;
+    if (story && story.chapter > chapterSeen) {
+      chapterSeen = story.chapter;
+      const c = globalThis.HushWorld.chapters[story.chapter];
+      chapterCard.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2><p>' + c.line + '</p>';
+      chapterUntil = t + 5200;
+    }
+    chapterCard.classList.toggle('on', t < chapterUntil);
+    const quiet = !now || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.foe || state.spoils || state.sinking;
+    goal.classList.toggle('off', Boolean(quiet));
+    if (!now) return;
+    if (goalDone >= 0 && story.step > goalDone) goalFlash = t + 1800;
+    goalDone = story.step;
+    goal.classList.toggle('flash', t < goalFlash);
+    const key = story.step + ':' + now.have;
+    if (key === goalKey) return;
+    goalKey = key;
+    goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
+      '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
+  }
   let errandCard = null, errandKey = '';
   function drawEncounters(world, hud) {
     mountExtra();
@@ -614,6 +649,7 @@
     drawSpoils(world);
     drawTrack(world, hud);
     drawOrder(world, hud);
+    drawStory(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);
