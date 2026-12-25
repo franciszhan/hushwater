@@ -14,7 +14,7 @@
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
-  const toolKeys = {Digit1:'rod', Digit2:'harpoon', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'harpoon', Numpad3:'harpoon', Numpad4:'gun'};
+  const toolKeys = {Digit1:'rod', Digit2:'harpoon', Digit3:'gun', Digit4:'gun', Numpad1:'rod', Numpad2:'harpoon', Numpad3:'gun', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};

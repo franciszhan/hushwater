@@ -7,7 +7,7 @@
   const biomes = {
     shelf: { name: "Sunwash Shelf", color: "#559f99", description: "Open blue-green water" },
     kelp: { name: "Kelpwater", color: "#668f64", description: "Green water rich in unusual life" },
-    shoal: { name: "Chalk Shoals", color: "#9bbda2", gear: "draft", description: "A shallow-draft hull clears the hidden rock" },
+    shoal: { name: "Chalk Shoals", color: "#9bbda2", gear: "draft", description: "Pale limestone shallows over bright sand" },
     current: { name: "Ravel Current", color: "#386e88", gear: "sail", description: "Fast water: a sail makes good way here" },
     trench: { name: "Blackglass Trench", color: "#273c5b", gear: "keel", description: "Black water: take a sturdy hull" },
     reef: { name: "Coral Garden", color: "#3fb8b0", description: "Clear bright shallows over living coral" },
@@ -31,7 +31,7 @@
     plate: { name: "Shell plates", description: "Shell and carapace. Keels, armour and heavy hulls" },
     pearl: { name: "Tide pearls", description: "From rare and deep-water animals. Everything late and fine" },
     salvage: { name: "Salvage", description: "Iron and timber from sunk raiders and wrecks. Guns and warships" },
-    glimmer: { name: "Glimmer", description: "The shine off a shiny catch. Pays for decorations" },
+    glimmer: { name: "Glimmer", description: "From shiny catches, chests and spoils. Pays for decorations and the finest gear" },
   };
   // Materials that no longer exist, and what an old save's stock of each turns into (kept id, how many old for one new).
   const mergedMaterials = { chitin: ["plate", 1], hide: ["fiber", 1], ink: ["pearl", 2], frost: ["pearl", 2] };
@@ -87,7 +87,7 @@
       ],
     },
     draft: {
-      name: "Shallow hull", description: "Ride high enough to make it over limestone shelves.",
+      name: "Shallow hull", description: "Strengthens the hull.",
       levels: [{ name: "Shallow Hull", level: 4, description: "A little more hull strength.", cost: { credits: 35, scale: 6, plate: 2 } }],
     },
     keel: {
@@ -534,21 +534,21 @@
   const bosses = (s) => s.lamps, tier = (id) => Number(String(id).slice(1)) || 1;
   // [chapter, what to do, where the player stands, how much is wanted, how to do it]
   const STORY = [
-    [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, then press Space when it leaps."],
-    [0, "Know three kinds of animal", (s) => count(s.caught), 3, "Each new kind goes in your journal."],
+    [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, click when it bites, then tap Space as it leaps."],
+    [0, "Catch three kinds of animal", (s) => count(s.caught), 3, "Each new kind goes in your journal."],
     [0, "Reach level 3: your rod learns to net", (s) => s.level, 3, "Every new kind caught is worth more."],
     [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
     [0, "Build your first hunter's weapon", (s) => s.arms.length, 1, "At a port: Hunter's weapons. Hunt what it is made of first."],
-    [0, "Bring in a heavy one with the harpoon", (s) => s.story.haul, 1, "From level 5. Slam Space when the iron holds."],
-    [0, "Forge a better harpoon", (s) => tier(s.harpoonId), 2, "Press H at a port."],
+    [0, "Bring in a heavy one with the harpoon", (s) => s.story.haul, 1, "From level 5. Tap Space on the beat when the iron holds."],
+    [0, "Forge a better harpoon", (s) => tier(s.harpoonId), 2, "Dock at a port and press H, from level 8."],
     [1, "Reach level 10", (s) => s.level, 10, "Fight above your level for more."],
-    [0 + 1, "Relight the first lamp: bring down a great beast", bosses, 1, "Open the chart and sail to a lair."],
+    [0 + 1, "Relight the first lamp: bring down a great beast", bosses, 1, "Sail to the star the lamp marks."],
     [1, "Take a bigger hull", (s) => count(s.boats), 2, "Shipwright, at any port."],
     [1, "Sink three raiders", (s) => s.sunk, 3, "The gun tool: scroll, or press 4."],
     [1, "Carry three hunter's weapons", (s) => s.arms.length, 3, "Great beasts each fear one element."],
-    [1, "Relight three lamps", bosses, 3, "The chart marks what still sleeps."],
+    [1, "Relight three lamps", bosses, 3, "Each lit lamp shows the next star."],
     [1, "Reach level 25", (s) => s.level, 25, "Errands and tasks pay well."],
-    [2, "Record forty kinds of animal", (s) => count(s.caught), 40, "New seas hold new kinds."],
+    [2, "Catch forty kinds of animal", (s) => count(s.caught), 40, "New seas hold new kinds."],
     [2, "Climb a weapon family to its fourth rung", (s) => Math.max(0, ...s.arms.map((id) => armById[id]?.tier || 0)), 4, "Each rung is built on the last."],
     [2, "Relight six lamps", bosses, 6, "The Drowned City lies along the trench."],
     [2, "Reach level 35", (s) => s.level, 35, "The deep pays for courage."],
@@ -600,8 +600,8 @@
     { id: "legendary", name: "Legendary", share: 0.8, minutes: 240, color: "#ffc94a" }, { id: "god", name: "God", share: 0.2, minutes: 480, color: "#fff6d8" }];
   const EGG_HOLD = 8, EGG_SITES = 2, EGG_EVERY = [50, 110], EGG_RICH = { volcano: 4, reef: 1.6, shoal: 1.6 };
   // The ladder: the rungs a player climbs toward, so there is always a next thing in sight (level, what it brings).
-  const LADDER = [[2, "Stronger arm"], [3, "Fishing net"], [4, "Second gun"], [5, "Harpoon"], [6, "Stronger arm"], [8, "Third gun"], [10, "First bosses · near seas"],
-    [13, "Fourth gun"], [14, "Stronger arm"], [19, "Fifth gun · fires by itself"], [24, "Stronger arm"], [25, "Second bosses · middle seas"], [26, "Sixth gun"],
+  const LADDER = [[2, "Stronger arm"], [3, "Fishing net"], [4, "Second gun"], [5, "Harpoon"], [6, "Stronger arm"], [8, "Third gun"], [10, "Stronger lamp keepers"],
+    [13, "Fourth gun"], [14, "Stronger arm"], [19, "Fifth gun · fires while you fish"], [24, "Stronger arm"], [25, "Second bosses · middle seas"], [26, "Sixth gun"],
     [35, "Third bosses · far seas"], [45, "Last gun"], [50, "The last bosses"]];
   const nextRung = (level) => { const r = LADDER.find((rung) => rung[0] > level); return r ? { level: r[0], text: r[1] } : null; };
   const HAUL_EASE = 0.3, HAUL_SLACK = 0.06, HAUL_DIVE = 0.25, HAUL_SIZE = 70;
@@ -629,10 +629,10 @@
   const skills = {
     shellback: { name: "Shellback", icon: "hull", stat: "hullPct", value: 0.2, text: (v) => "+" + pct(v) + "% hull" },
     digger: { name: "Digger", icon: "dig", stat: "dig", value: 0.4, text: (v) => "The winch raises finds " + pct(v) + "% faster" },
-    linebiter: { name: "Line biter", icon: "rod", stat: "reel", value: 0.25, text: (v) => "A fish on the line tires " + pct(v) + "% faster" },
-    luckyschool: { name: "Lucky school", icon: "luck", stat: "luck", value: 0.08, text: (v) => "+" + pct(v) + "% chance that a hook sets" },
+    linebiter: { name: "Line biter", icon: "rod", stat: "reel", value: 0.25, text: (v) => "+" + Math.round(v * 32) + "% wider rod timing window" },
+    luckyschool: { name: "Lucky school", icon: "luck", stat: "luck", value: 0.08, text: (v) => "+" + Math.round(v * 50) + "% wider rod timing window" },
     slipstream: { name: "Slipstream", icon: "sail", stat: "speed", value: 0.1, text: (v) => "+" + pct(v) + "% boat speed" },
-    lantern: { name: "Lantern", icon: "eye", stat: "sight", value: 0.5, text: (v) => "Rare and shiny animals are spotted from " + pct(v) + "% further away" },
+    lantern: { name: "Lantern", icon: "eye", stat: "sight", value: 0.5, text: (v) => "Legends are spotted from " + pct(v) + "% further away" },
     blood: { name: "Blood in the water", icon: "gun", stat: "damage", value: 0.2, text: (v) => "+" + pct(v) + "% shot damage" },
     lee: { name: "Leviathan's lee", icon: "shield", stat: "guard", value: 0.3, text: (v) => "Storm seas and rams do " + pct(v) + "% less harm" },
     quickstudy: { name: "Quick study", icon: "xp", stat: "xp", value: 0.15, text: (v) => "+" + pct(v) + "% experience" },
@@ -675,7 +675,7 @@
     follow: { name: "Follow", icon: "sail", assist: 1, guards: 1, guardOdds: 1,
       text: "Keeps station off the quarter. In a boss fight it darts in about every five seconds and takes the first blow for the boat." },
     hunt: { name: "Hunt", icon: "rod", assist: 0.75, guards: 1, guardOdds: 0.4, range: 260, luck: 0.12,
-      text: "Ranges out to the nearest animal that is up and worries it: +12% that a hook or a harpoon holds. Against a boss it darts a third more often, but is in the way of a blow only two times in five." },
+      text: "Ranges out to the nearest animal that is up and worries it: +6% wider rod timing window. Against a boss it darts a third more often, but is in the way of a blow only two times in five." },
     guard: { name: "Guard", icon: "shield", assist: 1.7, guards: 2, guardOdds: 1,
       text: "Stays tight to the hull. Takes two blows a fight for the boat, and darts at a boss far less often." },
     stay: { name: "Stay", icon: "anchor", assist: 0, guards: 0, guardOdds: 0, leash: 700,
@@ -698,9 +698,9 @@
       text: "Puts itself between the boat and harm: one blow more taken for the boat in every boss fight, +8% hull, 8% off every blow." },
     radiant: { name: "Radiant", icon: "luck", stats: { luck: 0.04 }, text: "It still glows. A little luck goes wherever it does (+4% catch luck)." },
     trickster: { name: "Trickster", icon: "luck", stats: { luck: 0.08 }, daze: 0.3,
-      text: "Never where it was a moment ago: +8% that a hook sets, and three darts in ten leave a boss dazed, open to the gun for a second and a half." },
+      text: "Never where it was a moment ago: +4% wider rod timing window, and three darts in ten leave a boss dazed, open to the gun for a second and a half." },
     hunter: { name: "Hunter", icon: "rod", stats: { reel: 0.3, luck: 0.05 },
-      text: "Works the fish, not the fight: a fish on the line tires 30% faster and +5% that a hook sets." },
+      text: "Works the fish, not the fight: +12% wider rod timing window." },
   };
   const PET_NATURES = {
     bold: { name: "Bold", pace: 0.8, text: "Goes in first. Darts at a boss a quarter more often." },
@@ -714,11 +714,11 @@
   };
   const PET_TRAITS = {
     thickhide: { name: "Thick hide", stats: { hullPct: 0.05 }, text: "+5% hull" },
-    keeneye: { name: "Keen eye", stats: { sight: 0.2 }, text: "Rare animals are spotted from 20% further" },
+    keeneye: { name: "Keen eye", stats: { sight: 0.2 }, text: "Legends are spotted from 20% further" },
     swift: { name: "Swift", stats: { speed: 0.04 }, text: "+4% boat speed" },
     strongjaw: { name: "Strong jaw", assist: 1.15, text: "Its darts hit 15% harder" },
     softfoot: { name: "Soft foot", stats: { quiet: 0.1 }, text: "Wary animals let the boat 10% closer" },
-    lucky: { name: "Lucky", stats: { luck: 0.04 }, text: "+4% that a hook sets" },
+    lucky: { name: "Lucky", stats: { luck: 0.04 }, text: "+2% wider rod timing window" },
     tireless: { name: "Tireless", pace: 0.9, text: "Darts a tenth more often" },
     scarred: { name: "Scarred", stats: { armor: 0.04 }, text: "4% off every blow" },
     deepdiver: { name: "Deep diver", stats: { dig: 0.2 }, text: "The winch raises finds 20% faster" },
@@ -1216,16 +1216,16 @@
   ].map(([id,name,level,price,reach,ease,text,merchant=false])=>({id,name,level,price,reach,ease,text,merchant,slot:"rod"}));
   const rodStock = Object.fromEntries(shopRods.map(r=>[r.id,r]));
   const traits = {
-    "rod-flintjaw": [12, "Cast on heavy prey to tire it. Harpoon within 18 seconds for 35% starting wind."],
+    "rod-flintjaw": [12, "Cast on heavy prey to tire it. Harpoon within 18 seconds to need one fewer iron."],
     "rod-tassel": [24, "Two gold leaps preserve the bait and award one extra fiber."],
     "rod-sailspear": [84, "Long casts beyond 300 units add 25% to the timing window."],
-    "rod-narwhal": [48, "Tires heavy prey for 18 seconds. Their first surge starts at 20% wind."],
+    "rod-narwhal": [48, "Tires heavy prey for 18 seconds: the harpoon needs two fewer irons."],
     "rod-drowncoil": [54, "The first perfect leap protects against one extra miss."],
     "rod-keptone": [90, "Every perfect leap pays 10% of the landed animal’s value."],
     "relic-mirrorkoi-rod": [38, "A perfect leap echoes once, protecting against an extra miss."],
     "relic-stormroc-rod": [85, "At over 300 units the timing window grows by 25%."],
     "relic-reefcolossus-rod": [55, "Keep one extra plate per ten landed by rod or harpoon."],
-    "relic-xuanwu-rod": [44, "Cast before harpooning. The animal starts at 20% wind for 18 seconds."],
+    "relic-xuanwu-rod": [44, "Cast before harpooning: for 18 seconds it needs two fewer irons."],
     "relic-lanternwidow-rod": [50, "Two fewer difficulty points on rare prey."],
     "relic-kunwhale-rod": [70, "A perfect leap returns the bait on landing."]
   };
@@ -1243,7 +1243,7 @@
   const sets = [
     {level:3, boat:"lugger",rod:"fine",text:"The short tip gets its 30 reach back."},
     {level:7, boat:"koi",rod:"glass",pal:"reeffry",text:"Schooling fish ignore your approach. A flawless catch gives one extra scale."},
-    {level:12,boat:"whaler",rod:"rod-flintjaw",text:"A tiring cast leaves just 15% wind. The mark lasts 30 seconds."}
+    {level:12,boat:"whaler",rod:"rod-flintjaw",text:"A tiring cast saves two irons, and lasts 30 seconds."}
   ];
   const hasSet = (s,set)=>s.boatId===set.boat && (s.worn.rod||"reed")===set.rod && (!set.pal||s.companion===set.pal);
   const slotWork = [
@@ -1252,7 +1252,7 @@
   ];
   const partSlots=["barrel","breech","shot"];
   const shopParts=[
-    {id:"bore",slot:"barrel",name:"Rifled barrel",level:4,price:85,stats:{range:.35,reload:-.25},text:"Manual. Combine the volley into one piercing ball. +35% reach, +25% reload time."},
+    {id:"bore",slot:"barrel",name:"Rifled barrel",level:4,price:85,stats:{range:.35,reload:-.25},text:"Never fires while another tool is in hand. Combine the volley into one piercing ball. +35% reach, +25% reload time."},
     {id:"fan",slot:"shot",name:"Grapeshot",level:3,price:65,stats:{range:-.3},text:"Three lanes per gun, each at 48% power. −30% reach."},
     {id:"spring",slot:"breech",name:"Return spring",level:2,price:40,stats:{reload:.12,damage:-.06},text:"12% shorter reload. −6% power."},
     {id:"long",slot:"barrel",name:"Long barrel",level:6,price:120,stats:{range:.2,blast:-.15},text:"+20% reach. −15% blast radius."},
@@ -7283,7 +7283,7 @@
         const pair=hasSet(state,sets[2]);
         target.tiredUntil=state.time+(pair?30:18);
         target.windLeft=pair?.15:state.worn.rod==="rod-flintjaw"?.35:.2;
-        signal("notice","Tired · switch to harpoon (3) within "+(pair?30:18)+"s",{x,y});
+        signal("notice","Tired · switch to harpoon (2) within "+(pair?30:18)+"s",{x,y});
         return true;
       }
       if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Scroll to the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
@@ -7862,7 +7862,7 @@
             const loot = state.spoils;
             if (!loot?.tame || loot.tame.done) return false;
             // (No try is spent on it while there is no room for another pal.)
-            if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep. Let one go first.", { full: true, slots: PAL_SLOTS });
+            if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep.", { full: true, slots: PAL_SLOTS });
             loot.tame.done = true;
             loot.tame.ok = random() < loot.tame.chance;
             if (!loot.tame.ok) {
@@ -7881,7 +7881,7 @@
         // falls through
         case "befriend":
           if (!data || !state.inventory[id] || state.tamed[id] || !globalThis.HushWorld.canBefriend(id)) return false;
-          if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep. Let one go first.", { full: true, slots: PAL_SLOTS, species: id });
+          if (state.friends.length + state.pets.length >= PAL_SLOTS) return refuse("There is no room for another pal: " + PAL_SLOTS + " is all the boat can keep.", { full: true, slots: PAL_SLOTS, species: id });
           state.inventory[id]--;
           state.tamed[id] = true;
           if (!state.friends.includes(id)) state.friends.push(id);
@@ -8071,7 +8071,7 @@
         case "buyDeco": {
           const deco = boats.decos[id];
           if (!deco || state.decos[id]) return false;
-          if (!pay(deco.cost)) return refuse("Not enough glimmer. Only shiny catches give it.");
+          if (!pay(deco.cost)) return refuse("Not enough glimmer. Shiny catches, chests, wagers and boss spoils give it.");
           state.decos[id] = state.wearing[id] = true;
           signal("purchase", deco.name + " fitted");
           return true;

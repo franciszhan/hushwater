@@ -664,7 +664,7 @@
           if (e.reason === "break") return ["snapped", 2];
           if (e.reason === "outmatched") return [fish && (catalog().heavy?.(fish) ?? fish.harpoon) ? "heavy" : "strong", 2];
           if (e.reason === "early") return ["early", 1];
-          if (e.reason === "missed") return ["late", 1];
+          if (e.reason === "missed") return /harpoon/i.test(e.message || "") ? null : ["late", 1];
           if (e.reason === "range") return ["far", 1];
           return ["escape", 1];
         case "notice": return (e.reason || e.why) === "heavy" || /too heavy/i.test(e.message || "") ? ["heavy", 1] : null;
@@ -878,7 +878,7 @@
         el("hud-kit-slot").textContent = String(toolOrder.indexOf(tool) + 1);
         el("hud-kit-prev-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + open.length - 1) % open.length]][0]);
         el("hud-kit-next-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + 1) % open.length]][0]);
-        el("hud-kit-digits").textContent = open.length === toolOrder.length ? "1-4" : open.map((id) => toolOrder.indexOf(id) + 1).join(" ");
+        el("hud-kit-digits").textContent = open.length === toolOrder.length ? "1-3" : open.map((id) => toolOrder.indexOf(id) + 1).join(" ");
         if (swapped) {
           kit.classList.remove("hud-kit-swap");
           void kit.offsetWidth;
@@ -995,7 +995,7 @@
       if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       updateKit(s);
       if (uiTime >= areaAt) { areaAt = uiTime + 0.3; updateArea(w); }
-      const tools = "Rod" + (s.level >= NET_LEVEL ? " / net" : "") + (s.level >= HARPOON_LEVEL ? " / harpoon" : "") + " / gun";
+      const tools = "Rod" + (s.level >= HARPOON_LEVEL ? " / harpoon" : "") + " / gun";
       if (lastTools !== tools) { lastTools = tools; el("hud-guide-tools").textContent = tools; }
       // The winch: a bar while something is under the hull, filling while E is held.
       const site = s.digging || s.digSite;
@@ -1154,9 +1154,9 @@
     function optionsView() {
       let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
-      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail. Counter-pull during harpoon hunts. For a rod catch click or press Space as the animal surfaces") +
-        definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
-        definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail (left and right arrows change how the gun fires while it is in hand). Steer against a harpooned animal. For a rod catch, click or press Space as it surfaces") +
+        definition("Click / Space", "Rod: cast, then click when the float goes under (it nets small shoals from level 3). Harpoon: throw, then tap on the beat. Gun: fire at the cursor") +
+        definition("Scroll", "Rod, harpoon (level 5), gun") + definition("Hold Q", "Items and bait wheel") + definition("Hold RMB", "Companion wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("M", "Chart, waypoints and passage home") + definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
         definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
@@ -1266,7 +1266,7 @@
         return card(armArt(a), "", "", a.name, needs,
           owned ? button(current ? "In hand" : "Take in hand", "arm", id, { primary: !current, disabled: current }) :
             docked ? button("Build", "forgeArm", id, { primary: true, disabled: locked || short || !caught || Boolean(parent) }) : "",
-          (how || text) + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 4).", "hud-art-icon");
+          (how || text) + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 3).", "hud-art-icon");
       }
       if (kind === "pal" && id) {
         const item = species[id];

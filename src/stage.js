@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const PLACES = {
-    gate: ['The Pale Gate', 'Something white is kept behind it'], watchers: ['The Watchers', 'Ninety-nine small stones, and one that is not'],
+    gate: ['The Pale Gate', 'Something white is kept behind it'], watchers: ['The Watchers', 'Ninety-nine small stones standing in the shallows'],
     metropolis: ['The Drowned City', 'The old world, whole, under the keel'],
   };
   let root = null, card = null, title = null, sub = null, seal = null, spoils = null, until = 0, clock = 0, lastStage = null, lastBoss = null, lampsSeen = null;
@@ -244,7 +244,7 @@
     ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'Sail'],
     [MOUSE, 'Cast on a ring in the water'],
     ['<kbd>Tab</kbd>', 'Field book'],
-    ['<kbd>1</kbd><kbd>4</kbd>', 'Rod and gun'],
+    ['<kbd>1</kbd><kbd>3</kbd>', 'Rod and gun'],
   ];
   function teach(world, hud) {
     const state = world.state;
@@ -276,8 +276,15 @@
   const price = (v) => {
     if (v == null || v === '') return '';
     if (typeof v === 'string' || typeof v === 'number') return '<b>' + String(v) + '</b>';
-    const out = v.mark ? ['<b>Chart: ' + (v.name || v.mark) + '</b>'] : [];
-    for (const [k, n] of Object.entries(v)) { if (!n || k === 'mark' || (k === 'name' && v.mark) || typeof n === 'object') continue; out.push('<b>' + (n === true ? '' : n + ' ') + (typeof n === 'string' && k === 'name' ? '' : k.replace(/([A-Z])/g, ' $1').toLowerCase()) + '</b>'); }
+    // Each kind of price or gift said the way a person would.
+    const W = globalThis.HushWorld, out = [], say = (text) => out.push('<b>' + text + '</b>');
+    if (v.mark) say('Chart: ' + (v.name || v.mark));
+    if (v.fish) say((v.n || 1) + ' ' + (W?.species?.[v.fish]?.name || v.fish));
+    if (v.blessing) say(v.name + ' \u00b7 ' + Math.round(v.seconds / 60) + ' min');
+    if (v.rod) say(v.name || 'A new rod');
+    if (v.mod) say('New gun fitting');
+    for (const [id, n] of Object.entries(v.bait || {})) if (n) say(n + ' ' + (({ worm: 'Sea Worms', shrimp: 'Reef Shrimp', glow: 'Glow Slugs' })[id] || id));
+    for (const [k, n] of Object.entries(v)) if (n && typeof n === 'number' && !['n', 'seconds'].includes(k)) say(n + ' ' + k);
     return out.join('');
   };
   function mountExtra() {
@@ -389,7 +396,7 @@
       st.textContent = '#hud-iron{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
       document.head.appendChild(st);
       ironRow = document.createElement('div'); ironRow.id = 'hud-iron'; document.body.appendChild(ironRow);
-      addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat && !document.querySelector('dialog[open]')) ironWorld.interact('forgeHarpoon'); });
+      addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat && !document.querySelector('dialog[open]:not(#hud-yard)')) ironWorld.interact('forgeHarpoon'); });
     }
     ironRow.style.display = show ? 'flex' : 'none';
     if (!show) return;
@@ -503,7 +510,7 @@
     if (story && story.chapter > chapterSeen) {
       chapterSeen = story.chapter;
       const c = globalThis.HushWorld.chapters[story.chapter];
-      chapterCard.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2><p>' + c.line + '</p>';
+      chapterCard.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2><p>' + c.line + '</p>';
       chapterUntil = t + 5200;
     }
     chapterCard.classList.toggle('on', t < chapterUntil);
@@ -516,7 +523,7 @@
     const key = story.step + ':' + now.have;
     if (key === goalKey) return;
     goalKey = key;
-    goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
+    goal.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
       '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
   }
   // The constellation: stars drawn straight on the sea above the chart, no panel. The boat is the middle and the scale
