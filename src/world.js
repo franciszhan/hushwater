@@ -6157,7 +6157,6 @@
       if (state.level < NET_LEVEL || state.line || state.reel || state.haul || state.net || state.time < netAt) return false;
       const at = { x, y };
       if (distance(state.boat, at) > NET_REACH + NET_RADIUS * 0.5) return false;
-      if (state.eggSites.some((site) => !site.taken && distance(site, at) <= NET_RADIUS)) return true;
       let fry = 0;
       for (const item of entities.values()) {
         const data = species[item.species];
@@ -6173,7 +6172,6 @@
       cast.age += dt;
       if (cast.age < cast.life) return;
       state.net = null;
-      netEggs(cast);
       const caught = [], torn = [];
       let count = 0, xp = 0;
       for (const item of [...entities.values()]) {
@@ -6516,18 +6514,22 @@
         if (now >= egg.readyAt) hatchEgg(egg);
       }
     }
-    // The net lifts an egg it is thrown over.
-    function netEggs(cast) {
-      for (const site of state.eggSites) {
-        if (site.taken || distance(site, cast) > cast.radius + 22) continue;
+    // Eggs lie on the bed: the rod hooks one and winds it up.
+    function takeEgg(site) {
         const tier = EGG_TIERS[site.tier];
-        if (state.eggs.length >= EGG_HOLD) { signal("egg", "The egg basket is full: " + EGG_HOLD + " at most", { stage: "full", x: site.x, y: site.y }); continue; }
         site.taken = true;
         const now = Date.now(), egg = { id: site.id, tier: site.tier, species: site.species || null, boss: site.boss || null, seed: site.seed, foundAt: now, readyAt: now + tier.minutes * 60000, left: tier.minutes * 60 };
         state.eggs.push(egg);
         gainXp(10 + site.tier * 15);
         signal("egg", tier.name + " egg · hatches in " + (tier.minutes >= 60 ? tier.minutes / 60 + " h" : tier.minutes + " min"), { stage: "found", tier: site.tier, tierName: tier.name, minutes: tier.minutes, egg: { ...egg }, x: site.x, y: site.y });
-      }
+    }
+    function hookEgg(x, y, slack) {
+      const at = { x, y }, egg = state.eggSites.find((site) => !site.taken && distance(site, at) < slack && distance(site, state.boat) <= tackle().reach + 30);
+      if (!egg) return false;
+      if (state.eggs.length >= EGG_HOLD) { signal("egg", "The egg basket is full: " + EGG_HOLD + " at most", { stage: "full", x: egg.x, y: egg.y }); return true; }
+      state.salvage = { id: egg.id, egg: true, float: false, x: egg.x, y: egg.y, t: 0, need: 1.3 + egg.tier * 0.45 };
+      signal("cast", "", { x: egg.x, y: egg.y, species: null, salvage: true });
+      return true;
     }
     function maintainFlotsam() {
       const boat = state.boat, dt = clamp(state.time - flotsamClock, 0, 0.25);
@@ -7052,10 +7054,15 @@
     function maintainSalvage(dt) {
       const job = state.salvage;
       if (!job) return;
-      const found = (job.float ? state.flotsam : state.digs).find((item) => item.id === job.id);
+      const found = (job.egg ? state.eggSites : job.float ? state.flotsam : state.digs).find((item) => item.id === job.id);
       if (!found || found.done || found.taken || found.gone || state.wrecked > 0 || state.haul || state.reel || state.line || distance(found, state.boat) > tackle().reach + 90) { state.salvage = null; return; }
       job.t += dt;
       job.x = found.x; job.y = found.y;
+      if (job.egg) {
+        found.rise = Math.min(1, job.t / job.need);
+        if (job.t >= job.need) { state.salvage = null; takeEgg(found); }
+        return;
+      }
       if (job.float) {
         // It is dragged across the water to the hull, where the usual pickup takes it.
         const k = Math.min(1, dt / Math.max(0.05, job.need - job.t + dt));
@@ -7076,6 +7083,7 @@
       if (state.line) return fish();
       if (state.salvage) { state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
+      if (hookEgg(x, y, 40)) return true;
       const target = chooseTarget(x, y);
       const maxRange = tackle().reach;
       const point = { x, y };
@@ -7092,7 +7100,7 @@
       if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
         return refuse("Move closer to cast there", { x, y });
       }
-      if (!target && hookSunk(x, y)) return true;
+      if (!target && (hookSunk(x, y) || hookEgg(x, y, 70))) return true;
       if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
       if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
       const data = species[target.species];

@@ -2916,7 +2916,7 @@
     g.fillStyle = r; g.fillRect(0, 0, 128, 128);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
-  // Eggs adrift: a speckled egg in a ring of weed, bobbing; the better the tier the more it glows.
+  // Eggs on the bed: a speckled egg in a ring of weed, breathing; the better the tier the more it glows.
   const eggBodies = new Map();
   const EGG_HUES = ['#d9e2d2', '#5fb0ff', '#b477ff', '#ff6a4a', '#ffc94a', '#fff6d8'];
   function eggSkin(color, seed) {
@@ -2927,7 +2927,7 @@
     for (let i = 0; i < 26; i++) { g.fillStyle = i % 3 ? 'rgba(30,40,60,.35)' : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(rnd() * 64, rnd() * 64, 1.5 + rnd() * 5, 1.5 + rnd() * 3.5, rnd() * 3, 0, TAU); g.fill(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
-  function drawEggs(state, dt) {
+  function drawEggs(state, dt, bedAt, aquatic) {
     const sites = state.eggSites || [], live = new Set();
     for (const e of sites) {
       live.add(e.id);
@@ -2935,17 +2935,19 @@
       if (!b) {
         const group = new T.Group(), hue = EGG_HUES[e.tier] || EGG_HUES[0], big = 13 + e.tier * 2;
         const geo = new T.SphereGeometry(big, 9, 7); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 1.32); const k = y > 0 ? 1 - y / big * .22 : 1; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals(); }
-        const egg = new T.Mesh(geo, new T.MeshLambertMaterial({ map: eggSkin(hue, e.seed || 1), emissive: new T.Color(hue), emissiveIntensity: .12 + e.tier * .1, flatShading: true })); egg.castShadow = true; egg.rotation.z = .25;
-        const nest = new T.Mesh(new T.TorusGeometry(big * 1.25, big * .32, 5, 11), new T.MeshLambertMaterial({ color: '#5a7a3a', flatShading: true })); nest.rotation.x = Math.PI / 2; nest.position.y = -1;
+        const egg = new T.Mesh(geo, aquatic(new T.MeshLambertMaterial({ map: eggSkin(hue, e.seed || 1), emissive: new T.Color(hue), emissiveIntensity: .38 + e.tier * .12, flatShading: true }))); egg.castShadow = true; egg.rotation.z = .25;
+        const nest = new T.Mesh(new T.TorusGeometry(big * 1.25, big * .32, 5, 11), aquatic(new T.MeshLambertMaterial({ color: '#5a7a3a', flatShading: true }))); nest.rotation.x = Math.PI / 2; nest.position.y = -1;
         group.add(egg, nest);
         glintMap = glintMap || glintTexture();
-        const halo = new T.Sprite(new T.SpriteMaterial({ map: glintMap, color: hue, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .0, fog: false })); halo.renderOrder = 12; group.add(halo);
+        const halo = new T.Sprite(new T.SpriteMaterial({ map: glintMap, color: hue, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: .0, fog: false })); halo.renderOrder = 12; group.add(halo);
         scene.add(group); b = { group, egg, halo, big, ring: 0 }; eggBodies.set(e.id, b);
       }
-      const bob = Math.sin(time * 1.3 + (e.seed % 7)) * 1.2;
-      b.group.position.set(e.x, 2 + bob, e.y); b.egg.rotation.x = Math.sin(time * .8 + e.seed % 5) * .12; b.group.rotation.y = time * .15;
-      b.halo.scale.setScalar(b.big * (5 + e.tier * 1.5) * (1 + .08 * Math.sin(time * 2.1))); b.halo.material.opacity = .34 + e.tier * .08 + .08 * Math.sin(time * 3); b.halo.position.y = 4;
-      b.ring -= dt; if (b.ring <= 0) { b.ring = 2.4 - e.tier * .25; ripple(e.x, e.y, b.big * 2.4, 1.6, .5); }
+      // It rests on the bed (held up a little over very deep water, where it could not be seen at all) and rises as the line winds.
+      const bed = -Math.min(bedAt(e.x, e.y), 62) + b.big * .6, up = e.rise || 0;
+      b.group.position.set(e.x + Math.sin(time * 9) * up * 2.5, bed + (3 - bed) * up * up, e.y); b.egg.rotation.x = Math.sin(time * .8 + e.seed % 5) * .12; b.group.rotation.y = time * .15;
+      b.halo.scale.setScalar(b.big * (5 + e.tier * 1.5) * (1 + .08 * Math.sin(time * 2.1))); b.halo.material.opacity = .2 + e.tier * .06 + .08 * Math.sin(time * 3); b.halo.position.y = 4;
+      // a bead of air now and then breaks the surface above it
+      b.ring -= dt; if (b.ring <= 0) { b.ring = 2.4 - e.tier * .25; ripple(e.x + Math.sin(time * 3) * 8, e.y, b.big * 1.1, 1.2, .4); }
     }
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
   }
@@ -3127,6 +3129,8 @@
       for (const e of state.eggSites || []) {
         projector.set(e.x, 18, e.y).project(camera);
         const px = (projector.x * .5 + .5) * view.width, py = (-projector.y * .5 + .5) * view.height;
+        // Only when the boat is close: further off it is for the eye to find, a glow on the bed.
+        if (Math.hypot(e.x - b.x, e.y - b.y) > 430) continue;
         const x = clamp(px, 70, view.width - 150), y = clamp(py - 34, 110, view.height - 120), away = x !== px || y !== py - 34;
         const color = EGG_HUES[e.tier] || EGG_HUES[0], bob = Math.sin(time * 3.2) * 4, far = Math.round(Math.hypot(e.x - b.x, e.y - b.y));
         g.save(); g.translate(x, y + bob);
@@ -3134,7 +3138,7 @@
         g.strokeStyle = color; g.lineWidth = 2; g.stroke();
         g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 10; g.beginPath(); g.ellipse(0, 1, 7.5, 10, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
         g.font = '600 11px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
-        const words = away ? 'EGG  ' + far + ' m' : far < 260 ? 'CLICK TO NET' : 'EGG', half = g.measureText(words).width / 2 + 8;
+        const words = far < 300 ? 'HOOK IT' : 'SOMETHING BELOW', half = g.measureText(words).width / 2 + 8;
         g.shadowBlur = 0; g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(-half, 23, half * 2, 17, 8); g.fill();
         g.fillStyle = '#f6f1dc'; g.fillText(words, 0, 35);
         g.restore();
@@ -4073,7 +4077,7 @@
         let tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
         if (hero) { hero.rodTip.getWorldPosition(handAt); tipX = handAt.x; tipY = handAt.y; tipZ = handAt.z; }
         fishingStrand.visible = true;
-        hang(fishingStrand, tipX, tipY, tipZ, job.x, job.float ? 3 : -4, job.y, 2 + Math.sin(time * 14) * .8);
+        hang(fishingStrand, tipX, tipY, tipZ, job.x, job.float ? 3 : job.egg ? (eggBodies.get(job.id)?.group.position.y ?? -4) : -4, job.y, 2 + Math.sin(time * 14) * .8);
         if (time > floatAt) { floatAt = time + .45; ripple(job.x, job.y, 24, 1, .8); }
       }
       towStrand.visible = false;
@@ -4651,7 +4655,7 @@
       drawSpray(dt);
       drawPyre(dt);
       drawRadiant(state, dt);
-      drawEggs(state, dt);
+      drawEggs(state, dt, bedAt, aquatic);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {
