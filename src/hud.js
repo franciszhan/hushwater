@@ -43,7 +43,7 @@
     heavy: ["harpoon", "Needs harpoon", "warn"], early: ["early", "Too early", "calm"], late: ["clock", "Too late", "calm"], far: ["out", "Too far", "calm"],
     pickup: ["crate", "Loot: crate", "gold"], barrel: ["barrel", "Loot: barrel", "gold"], bottle: ["bottle", "Loot: bottle", "gold"], chest: ["chest", "Treasure chest", "gold"],
     treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Better rod", "gold"],
-    excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: ["fish", "It fights", "warn"]
+    excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: null
   };
   const statDefs = [["speed", "wind", "Speed"], ["hull", "hull", "Hull"], ["luck", "clover", "Luck"], ["guns", "cannon", "Guns"], ["power", "burst", "Shot"]];
   const legacyPanels = { hold: "bag", bag: "bag", journal: "journal", quests: "quests", curios: "curios", settings: "options", options: "options", pals: "pals", companion: "pals" };

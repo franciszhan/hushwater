@@ -105,7 +105,8 @@
       tool:[[640,880,.05,.07]], gun:[[240,150,.07,.1]], dock:[[294,294,.3,.07],[440,440,.5,.06]],
       harvest:[[520,700,.1,.08]], notice:[[220,180,.12,.05]],
       // The fight: a rising pair as it starts, and a splash each time the animal turns.
-      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelTurn:[[150,82,.2,.1],[110,64,.24,.06]],
+      reelStart:[[330,494,.1,.1],[494,740,.14,.1]], reelCue: [[660, 660, .07, .05]], reelPerfect: [[880, 880, .12, .09], [1320, 1320, .22, .08], [1760, 1760, .3, .06]], reelGood: [[784, 784, .12, .08], [1047, 1047, .2, .06]], reelMiss: [[196, 147, .22, .09]],
+      reelTurn:[[150,82,.2,.1],[110,64,.24,.06]],
       throw:[[420,760,.16,.06],[300,520,.2,.04]], net:[[392,440,.14,.12],[523,587,.16,.12],[659,740,.3,.12]], netEmpty:[[300,240,.2,.07]],
       harpoon:[[520,880,.14,.07],[340,560,.2,.05]], rod:[[392,392,.12,.12],[494,494,.12,.12],[587,587,.12,.12],[784,784,.6,.14]],
       quest:[[523,523,.12,.12],[659,659,.12,.12],[784,784,.12,.12],[1047,1047,.5,.13]],
@@ -117,7 +118,7 @@
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
     if (event.type === 'reel' && event.stage === 'turn') splash(.5);
-    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn', cue:'reelCue', hit: event.grade === 'perfect' ? 'reelPerfect' : event.grade === 'good' ? 'reelGood' : 'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);

@@ -2867,40 +2867,40 @@
     if (reelSeen.id !== r.id) { reelSeen.id = r.id; reelSeen.hits = 0; reelSeen.grade = ''; }
     const hits = Array.isArray(r.hits) ? r.hits : [];
     if (hits.length > reelSeen.hits) { reelSeen.hits = hits.length; reelSeen.grade = hits[hits.length - 1]; reelSeen.at = time; }
-    const R = 104, at = (a, k) => { projector.set(b.x + Math.cos(a) * R * k, 1, b.y + Math.sin(a) * R * k).project(camera); return [(projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height]; };
-    const ring = (k, from, to) => { overlay.beginPath(); for (let i = 0; i <= 48; i++) { const p = at(from + (to - from) * i / 48, k); if (i) overlay.lineTo(p[0], p[1]); else overlay.moveTo(p[0], p[1]); } overlay.stroke(); };
+    const R = 118, at = (a, k) => { projector.set(b.x + Math.cos(a) * R * k, 1, b.y + Math.sin(a) * R * k).project(camera); return [(projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height]; };
+    const ring = (k, from, to) => { overlay.beginPath(); for (let i = 0; i <= 56; i++) { const p = at(from + (to - from) * i / 56, k); if (i) overlay.lineTo(p[0], p[1]); else overlay.moveTo(p[0], p[1]); } overlay.stroke(); };
     const way = Math.atan2(r.pull[1], r.pull[0]), back = way + Math.PI, against = clamp(Number(r.against) || 0, 0, 1);
-    const cue = r.cue, win = cue ? Math.abs(state.time - cue.at) <= cue.window / 2 : false;
+    const cue = r.cue, win = cue ? Math.abs(state.time - cue.at) <= cue.window / 2 : false, since = time - reelSeen.at;
+    const flash = reelSeen.grade && since < .45 ? 1 - since / .45 : 0, gold = '#ffe27a', hitTone = reelSeen.grade === 'miss' ? '#ff6a55' : gold;
     overlay.save(); overlay.lineCap = 'round'; overlay.lineJoin = 'round';
-    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = win ? .95 : .26; overlay.lineWidth = win ? 4 : 1.5; ring(1, 0, TAU);
-    // Where it runs: three chevrons riding outward.
+    // The circle itself: always there, white; gold and heavy in the instant to click; it kicks outward on a hit.
+    overlay.strokeStyle = win ? gold : flash ? hitTone : '#ffffff'; overlay.globalAlpha = win ? 1 : .6 + flash * .4; overlay.lineWidth = win ? 7 : 3 + flash * 4;
+    ring(1 + flash * .06, 0, TAU);
+    if (flash) { overlay.globalAlpha = flash * .5; overlay.lineWidth = 2; ring(1 + (1 - flash) * .45, 0, TAU); }
+    // The beat: a second circle closing on the first. Click as they meet.
+    if (cue) {
+      const left = cue.at - state.time, k = left > 0 ? 1 + clamp(left / Math.max(.2, cue.lead || 1), 0, 1) * .95 : 1, near = 1 - clamp((k - 1) / .95, 0, 1);
+      overlay.strokeStyle = gold; overlay.globalAlpha = .35 + near * .65; overlay.lineWidth = 2.5 + near * 3.5; ring(k, 0, TAU);
+    }
+    // The way it runs (three red chevrons riding out) and the way to sail (a white arc with one chevron, brighter the truer the heading).
     for (let i = 0; i < 3; i++) {
-      const k = 1.08 + i * .13 + (time * .5 % .13), a = [at(way - .11, k - .05), at(way, k + .03), at(way + .11, k - .05)];
-      overlay.globalAlpha = (.95 - i * .22) * (1 - against * .3); overlay.lineWidth = 3.4; overlay.strokeStyle = '#ffb49a';
+      const k = 1.1 + i * .13 + (time * .5 % .13), a = [at(way - .12, k - .05), at(way, k + .03), at(way + .12, k - .05)];
+      overlay.globalAlpha = (.95 - i * .22) * (1 - against * .3); overlay.lineWidth = 3.6; overlay.strokeStyle = '#ff8f78';
       overlay.beginPath(); overlay.moveTo(a[0][0], a[0][1]); overlay.lineTo(a[1][0], a[1][1]); overlay.lineTo(a[2][0], a[2][1]); overlay.stroke();
     }
-    // Where to sail: the arc on the other side, brighter the truer the heading.
-    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .45 + against * .5; overlay.lineWidth = 3 + against * 3; ring(1, back - .5, back + .5);
-    const tip = [at(back - .13, 1.12), at(back, 1.24), at(back + .13, 1.12)];
-    overlay.lineWidth = 2.6; overlay.beginPath(); overlay.moveTo(tip[0][0], tip[0][1]); overlay.lineTo(tip[1][0], tip[1][1]); overlay.lineTo(tip[2][0], tip[2][1]); overlay.stroke();
-    const text = (copy, x, y, size, alpha, weight) => { overlay.globalAlpha = alpha; overlay.font = (weight || 400) + ' ' + size + 'px ' + F; overlay.textAlign = 'center'; overlay.textBaseline = 'middle'; overlay.shadowColor = 'rgba(0,0,0,.6)'; overlay.shadowBlur = 6; overlay.fillStyle = '#ffffff'; overlay.fillText(copy, x, y); overlay.shadowBlur = 0; };
-    if (against < .5) { const p = at(back, 1.5); text('P U L L   T H I S   W A Y', p[0], p[1], 13, .8 + Math.sin(time * 5) * .2, 600); }
-    // The cue: a ring closing on the first.
-    if (cue) {
-      const open = clamp(Number(cue.open) || 0, 0, 1), left = cue.at - state.time, k = left > 0 ? 1 + clamp(left / Math.max(.2, cue.lead || 1), 0, 1) * .9 : 1;
-      overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .35 + open * .6; overlay.lineWidth = 2 + open * 2.5; ring(k, 0, TAU);
-      const c = at(0, 0); text(win ? 'C L I C K' : 'R E A D Y', c[0], c[1] + 150, win ? 18 : 12, win ? 1 : .7, 600);
-    }
-    // The odds and the beats, over the boat.
-    const c = at(0, 0), odds = Math.round(clamp(Number(r.chance) || 0, 0, 1) * 100);
-    text(odds + '%', c[0], c[1] + 96, 34, .98, 400);
-    const beats = Math.max(1, r.beats | 0), gap = 13, x0 = c[0] - (beats - 1) * gap / 2;
+    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .5 + against * .5; overlay.lineWidth = 5 + against * 4; ring(1, back - .45, back + .45);
+    const tip = [at(back - .14, 1.14), at(back, 1.27), at(back + .14, 1.14)];
+    overlay.lineWidth = 3.4; overlay.beginPath(); overlay.moveTo(tip[0][0], tip[0][1]); overlay.lineTo(tip[1][0], tip[1][1]); overlay.lineTo(tip[2][0], tip[2][1]); overlay.stroke();
+    const text = (copy, x, y, size, alpha, weight, color) => { overlay.globalAlpha = alpha; overlay.font = (weight || 400) + ' ' + size + 'px ' + F; overlay.textAlign = 'center'; overlay.textBaseline = 'middle'; overlay.shadowColor = 'rgba(0,0,0,.65)'; overlay.shadowBlur = 8; overlay.fillStyle = color || '#ffffff'; overlay.fillText(copy, x, y); overlay.shadowBlur = 0; };
+    // The odds, large, over the circle; the beats as pips under the number; the grade of the last click.
+    const top = at(-Math.PI / 2, 1), c = at(0, 0), odds = Math.round(clamp(Number(r.chance) || 0, 0, 1) * 100), py = Math.min(top[1], c[1] - 60) - 44;
+    text(odds + '%', c[0], py, 44, 1, 400, odds >= 75 ? gold : '#ffffff');
+    const beats = Math.max(1, r.beats | 0), gap = 20, x0 = c[0] - (beats - 1) * gap / 2;
     for (let i = 0; i < beats; i++) {
-      const g = hits[i]; overlay.globalAlpha = g ? 1 : .5; overlay.beginPath(); overlay.arc(x0 + i * gap, c[1] + 124, 4, 0, TAU);
-      if (g) { overlay.fillStyle = g === 'perfect' ? '#ffe27a' : g === 'good' ? '#ffffff' : '#ff6a55'; overlay.fill(); } else { overlay.strokeStyle = '#ffffff'; overlay.lineWidth = 1.2; overlay.stroke(); }
+      const g = hits[i]; overlay.globalAlpha = g ? 1 : .6; overlay.beginPath(); overlay.arc(x0 + i * gap, py + 34, 6, 0, TAU);
+      if (g) { overlay.fillStyle = g === 'perfect' ? gold : g === 'good' ? '#ffffff' : '#ff6a55'; overlay.fill(); } else { overlay.strokeStyle = '#ffffff'; overlay.lineWidth = 1.6; overlay.stroke(); }
     }
-    const since = time - reelSeen.at;
-    if (reelSeen.grade && since < .8) text(reelSeen.grade === 'perfect' ? 'P E R F E C T' : reelSeen.grade === 'good' ? 'G O O D' : 'M I S S', c[0], c[1] + 64 - since * 14, 13, 1 - since / .8, 600);
+    if (reelSeen.grade && since < .9) text(reelSeen.grade === 'perfect' ? 'PERFECT' : reelSeen.grade === 'good' ? 'GOOD' : 'MISS', c[0], py - 40 - since * 16, 22, 1 - since / .9, 600, reelSeen.grade === 'miss' ? '#ff6a55' : reelSeen.grade === 'perfect' ? gold : '#ffffff');
     overlay.restore();
   }
 
