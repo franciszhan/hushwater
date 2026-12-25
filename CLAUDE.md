@@ -386,6 +386,21 @@ git push -u origin 3d-rebuild
   sheets; snow/dust sway ~1 Hz and flicker; every glow = hot core + faint halo 10-20x bigger; fog authored per hour (10-30x thicker at
   dawn/night, magenta dusk, blue pre-dawn); particles fade into fog and against scene depth.
 
+- Done since the list below was written: recruits and the errand card (`#hud-errand`, R to help; allies drawn as stand-ins); sunk ships leave
+  wreckage to loot (`buildFlotsam('wreck')`, finds say what they gave); `MotionStudio.html` (`node tools/build-motion-studio.cjs`) and strokes
+  tied to distance travelled (`// >>> motion engine` in `creaturelab.js`); a streak in the frame behind the three fastest animals (`uSmear`);
+  clearer notice wording (`REACTS` in `hud.js`); glow points only well under water.
+- Type (owner's rule, 24 Dec late): every Latin word is one sans stack (Century Gothic, Avenir, Helvetica; the `hush-type-reset` block at the
+  end of `hud.css` forces it), headings light, upper case, widely spaced; no rough or ink filters on type. The owner's pins: big flat fields
+  of deep red or teal, lots of empty space, small tracked caps, one accent colour, a plain vertical brush mark. No splatter, no extra detail.
+- In flight when this was written (check for the files, then wire them in): 18 new bosses as `src/bosses3d-b.js` and `src/bosses3d-c.js`
+  (wrap `HushBosses.has/build`; add both to `build.cjs` after `bosses3d.js`), flat icons `src/bossicons.js` (`HushBossIcons.url(id, size)`,
+  to replace the model portrait on the boss card and bar; add to `build.cjs` before `stage.js`), a theme per boss in `THEMES` (`music.js`),
+  the rules for the 18 (rules helper, report "BOSS ROSTER DROP"), the fishing ring (rules report "REEL DROP": `state.reel` with `chance`,
+  `beats`, `cue`, `hits`; `world.reel()` is the timed click; the HUD ring, white prompt and catch percentage are NOT built yet), and the
+  motion helper's squid arms, PARTS lists and simpler studio.
+- Played through on 24 Dec late, no errors: field book, yard, a cast to a catch, a corsair sunk to five lootable pieces, a lair by night.
+  Not played: a boss fight to the chests, the worm's head, a real errand, a haul.
 ## Owner's asks of 24 Dec night, NOT done yet (do these next, in this order)
 
 1. Icons and notices: "Hunter near" is not understood. Every bubble/notice must say at a glance: danger, treasure, rare sighting,
