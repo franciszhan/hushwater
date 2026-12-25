@@ -385,7 +385,7 @@
     if (!ironRow) {
       if (!show) return;
       const st = document.createElement('style');
-      st.textContent = '#hud-iron{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
+      st.textContent = '#hud-iron{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
       document.head.appendChild(st);
       ironRow = document.createElement('div'); ironRow.id = 'hud-iron'; document.body.appendChild(ironRow);
       addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat) world.interact('forgeHarpoon'); });

@@ -34608,12 +34608,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const distance=Math.hypot(r.x-b.x,r.y-b.y);
       const shift=Math.max(0,100-distance), side=r.y>=b.y?1:-1;
       const cx=r.x, cz=r.y+side*shift*blend;
+      const arc=1-u*u, burst=Math.max(0,arc);
       const flee=move==='run'?burst*(40+size*.35)*blend:0, away=Math.atan2(cz-b.y,cx-b.x);
       const x=cx+left*span*blend+Math.cos(away)*flee, z=cz+side*left*left*18*blend+Math.sin(away)*flee;
       // Ballistic arc. The nose follows the velocity and softens as the tail submerges.
       // A leap is an arc into the air. A dive is the same beat turned over: it rolls at the surface and pulls under.
       // A run stays at the surface, back out, and streaks away from the boat.
-      const arc=1-u*u, burst=Math.max(0,arc);
       const high=move==='dive'?(arc>0?2.5-burst*(depth*1.5+height*.35):height*arc*.2):move==='run'?(arc>0?2+burst*2.5:height*arc*.2):height*arc;
       const dunk=high<0?-depth*Math.tanh(-high/depth):high;
       const y=-depth+(dunk+depth)*blend;
@@ -38806,7 +38806,7 @@ function chart(){
     if (!ironRow) {
       if (!show) return;
       const st = document.createElement('style');
-      st.textContent = '#hud-iron{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
+      st.textContent = '#hud-iron{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
       document.head.appendChild(st);
       ironRow = document.createElement('div'); ironRow.id = 'hud-iron'; document.body.appendChild(ironRow);
       addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat) world.interact('forgeHarpoon'); });

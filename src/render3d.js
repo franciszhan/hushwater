@@ -2913,12 +2913,12 @@
       const distance=Math.hypot(r.x-b.x,r.y-b.y);
       const shift=Math.max(0,100-distance), side=r.y>=b.y?1:-1;
       const cx=r.x, cz=r.y+side*shift*blend;
+      const arc=1-u*u, burst=Math.max(0,arc);
       const flee=move==='run'?burst*(40+size*.35)*blend:0, away=Math.atan2(cz-b.y,cx-b.x);
       const x=cx+left*span*blend+Math.cos(away)*flee, z=cz+side*left*left*18*blend+Math.sin(away)*flee;
       // Ballistic arc. The nose follows the velocity and softens as the tail submerges.
       // A leap is an arc into the air. A dive is the same beat turned over: it rolls at the surface and pulls under.
       // A run stays at the surface, back out, and streaks away from the boat.
-      const arc=1-u*u, burst=Math.max(0,arc);
       const high=move==='dive'?(arc>0?2.5-burst*(depth*1.5+height*.35):height*arc*.2):move==='run'?(arc>0?2+burst*2.5:height*arc*.2):height*arc;
       const dunk=high<0?-depth*Math.tanh(-high/depth):high;
       const y=-depth+(dunk+depth)*blend;
