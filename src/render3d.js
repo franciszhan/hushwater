@@ -2227,6 +2227,7 @@
           // Drama: in the fine look the darks go deeper and the lights lighter, so sun and shade pull apart.
           if(sun > .5) { vec3 c1 = clamp(color,0.,1.); color = mix(color, c1*c1*(3.-2.*c1), .42); }
           color = pow(max(color, vec3(0.)), vec3(1.) / max(uTint, vec3(.5)));
+          { float low = dot(color,vec3(.25,.60,.15)), shade = (1.-smoothstep(.08,.52,low))*(1.-uNight); color = mix(color, color*vec3(.90,.87,1.20)+vec3(.008,.0,.026), shade*.75); }
           // The hour: gold before dusk, rose at dawn, and at night a blue dark with the lantern's pool round the boat.
           color *= uSky*uMood;
           {
@@ -2312,6 +2313,7 @@
           color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7*(1.-blur*.6));
           // Out of focus the paint goes soft, as through a lens: far water at the top of the frame, the nearest at the bottom.
           color = mix(color, clamp(texture2D(tSoft,vUv).rgb,0.,12.), blur*.33);
+          { vec3 calm = clamp(texture2D(tSoft,vUv).rgb,0.,12.); color = mix(color, calm, .34*(1.-smoothstep(.03,.13,distance(color,calm)))); }
           // Shine: what is brightest glows, and out of focus it swells.
           color += texture2D(tBloom,vUv).rgb*uBloom*(.34+.36*blur);
 `;
@@ -2952,6 +2954,34 @@
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
   }
   let glintMap = null;
+  // Something far larger than the boat passes underneath, now and then, and is never explained.
+  let below = null, belowNext = 25;
+  function drawBelow(state, dt) {
+    if (!below) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+      g.filter = 'blur(9px)'; g.fillStyle = '#000';
+      g.beginPath(); g.ellipse(290, 128, 130, 46, 0, 0, TAU); g.fill();
+      g.beginPath(); g.moveTo(200, 100); g.quadraticCurveTo(110, 112, 46, 66); g.quadraticCurveTo(84, 128, 40, 196); g.quadraticCurveTo(110, 146, 200, 158); g.fill();
+      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(320, 128 + s * 38); g.quadraticCurveTo(268, 128 + s * 126, 206, 128 + s * 108); g.quadraticCurveTo(262, 128 + s * 76, 262, 128 + s * 34); g.fill(); }
+      const map = new T.CanvasTexture(c);
+      const mesh = new T.Mesh(new T.PlaneGeometry(2, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, color: '#041420', transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
+      mesh.renderOrder = 3; mesh.visible = false; scene.add(mesh); below = { mesh, at: -1, life: 20 };
+    }
+    const b = state.boat;
+    if (below.at < 0) {
+      belowNext -= dt;
+      if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn) return;
+      const a = Math.random() * TAU, side = (Math.random() - .5) * 190;
+      below.at = time; below.life = 17 + Math.random() * 7; below.a = a; below.size = 230 + Math.random() * 170;
+      below.from = [b.x - Math.cos(a) * 620 - Math.sin(a) * side, b.y - Math.sin(a) * 620 + Math.cos(a) * side];
+    }
+    const k = (time - below.at) / below.life;
+    if (k >= 1) { below.at = -1; belowNext = 70 + Math.random() * 90; below.mesh.visible = false; return; }
+    const x = below.from[0] + Math.cos(below.a) * 1240 * k, z = below.from[1] + Math.sin(below.a) * 1240 * k, sway = Math.sin(time * 1.1) * .07;
+    below.mesh.visible = true; below.mesh.position.set(x, -1, z); below.mesh.rotation.y = -below.a + sway;
+    below.mesh.scale.set(below.size, 1, below.size * (1 + sway * .5));
+    below.mesh.material.opacity = .46 * Math.min(1, Math.sin(Math.PI * k) * 1.8);
+  }
   // The great frogs, their pads, and a red ring on the water where one means to come down.
   const frogBodies = new Map();
   function drawFrogs(state, dt) {
@@ -3531,6 +3561,7 @@
         if (e.stage === 'land') { spray(e.x, e.y, Math.round(34 * big), 1.5, 30 * big, 0); ripple(e.x, e.y, 70 * big, 2, 1); ripple(e.x, e.y, 130 * big, 2.6, .6); }
         else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
       }
+      if ((e.type === 'strike' && e.crit) || e.type === 'catch') { globalThis.__hitStop = performance.now() + (e.type === 'catch' ? 130 : 80); shake = Math.max(shake, 3); if (Number.isFinite(e.x)) spray(e.x, e.y, 22, 1.4, 22, 0); }
       if (e.type === 'armfire') {
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
@@ -4746,6 +4777,7 @@
       drawRadiant(state, dt);
       drawEggs(state, dt, bedAt, aquatic);
       drawFrogs(state, dt);
+      drawBelow(state, dt);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {

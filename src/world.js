@@ -5986,16 +5986,16 @@
     // on it, and some lash with the tongue. Irons wear one down; a small or spent one goes in the net.
     const FROG_WATERS = { marsh: 1, mangrove: 1, kelp: 0.7, shelf: 0.3 };
     let frogAt_ = 4, frogId = 0, frogMet = false;
-    const frogNetable = (frog) => frog.size < 62 || frog.hp <= 1;
+    const frogNetable = (frog) => frog.size < 38 || frog.hp <= 1;
     const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
     const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
     function frogSpawn(x, y) {
-      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), fancy = random() < 0.18;
+      const seed = Math.floor(random() * 4294967296), size = Math.round(24 + random() * random() * 20), fancy = random() < 0.18;
       const r = random(), temper = r < 0.3 ? "shy" : r < 0.62 ? "hopper" : "hunter";
-      const maxHp = clamp(Math.round(size / 24), 2, 5);
+      const maxHp = size > 36 ? 3 : 2;
       const frog = { id: "frog" + ++frogId, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
       state.frogs.push(frog);
-      if (!frogMet) { frogMet = true; signal("notice", "A very large, very round someone is sitting on the lily pads", { x, y }); }
+      if (!frogMet) { frogMet = true; signal("notice", "Someone small and round is sitting on the lily pads", { x, y }); }
       return frog;
     }
     function frogCrouch(frog, tx, ty, threat, arc) {
@@ -6006,7 +6006,7 @@
     function frogChoose(frog) {
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
       if (far < 430 && frog.temper !== "shy" && !state.sinking) {
-        if (far < 210 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
+        if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         if (frog.temper === "hunter") return frogCrouch(frog, boat.x + boat.vx * 0.6, boat.y + boat.vy * 0.6, true, 90 + frog.size);
         // Clean over the boat, to the other side of it.
         return frogCrouch(frog, boat.x + dx / far * 150, boat.y + dy / far * 150, true, 150 + frog.size);
@@ -6034,11 +6034,11 @@
       signal("frog", "", { stage: "caught", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
     }
     function frogPay(frog) {
-      const crowns = Math.round(frog.size * (frog.fancy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
+      const crowns = Math.round(frog.size * (frog.fancy ? 7 : 4.5)), scale = Math.round(frog.size / 4), fiber = Math.round(frog.size / 5);
       state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
       if (frog.fancy && random() < 0.3) state.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
-      gainXp(xpFor(12 + Math.round(frog.size / 3), Math.max(3, state.level)));
+      gainXp(xpFor(12 + Math.round(frog.size * .7), Math.max(3, state.level)));
       signal("notice", (frog.fancy ? "A very fancy frog aboard" : "One round frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
     }
     // An iron into one: two if it is caught in the air.
@@ -6056,7 +6056,7 @@
       for (const frog of state.frogs) {
         if (frog.mood === "caught" || frog.z > 30 || Math.hypot(frog.x - cast.x, frog.y - cast.y) > cast.radius + frog.size * 0.4) continue;
         if (frogNetable(frog)) frogCatch(frog, "net");
-        else { signal("notice", "It tore through the net · wear it down with irons first", { x: frog.x, y: frog.y }); frog.temper = "hunter"; frog.mood = "sit"; frog.t = 0.3; }
+        else { signal("notice", "Too bouncy for the net · tap it with the harpoon first", { x: frog.x, y: frog.y }); frog.temper = "hunter"; frog.mood = "sit"; frog.t = 0.3; }
       }
     }
     function maintainFrogs(dt) {
@@ -6095,8 +6095,8 @@
           if (frog.t <= 0) {
             frog.mood = "lash"; frog.t = frog.dur = 0.3;
             const dx = boat.x - frog.x, dy = boat.y - frog.y, off = Math.atan2(dy, dx) - frog.heading;
-            frog.reach = Math.min(230, Math.hypot(dx, dy));
-            if (Math.hypot(dx, dy) < 230 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) damage(Math.max(1, Math.round(boat.maxHull * 0.04)), null, "A tongue like wet rope struck the boat", "ram");
+            frog.reach = Math.min(170, Math.hypot(dx, dy));
+            if (Math.hypot(dx, dy) < 170 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) damage(Math.max(1, Math.round(boat.maxHull * 0.04)), null, "A little tongue went thwap on the boat", "ram");
           }
         } else if (frog.mood === "lash") { if (frog.t <= 0) { frog.mood = "sit"; frog.threat = false; frog.t = 1.6; } }
         else if (frog.mood === "caught") {

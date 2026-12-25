@@ -506,7 +506,9 @@
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }
       const axes = {x:Math.sign(x), y:Math.sign(y), dig:winching && !world.state.reel};
       const steps = Math.max(1, Math.ceil(dt / .054));
-      for (let step = 0; step < steps; step++) world.update(dt / steps, axes);
+      // hit-stop: a perfect stroke all but halts the sea for a few frames
+      const held_ = performance.now() < (globalThis.__hitStop || 0) ? .12 : 1;
+      for (let step = 0; step < steps; step++) world.update(dt * held_ / steps, axes);
     }
     renderer.hover(currentPoint && !hud.isBlocking() ? renderer.point(currentPoint.x, currentPoint.y) : null);
     if (music?.set) {
