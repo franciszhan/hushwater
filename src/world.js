@@ -6428,7 +6428,7 @@
         x: target.x, y: target.y, phase: "waiting", depth: 0.48, elapsed: 0,
         targetId: target.id, species: target.species, bait, rod: state.equippedRod,
         biteAt: 1.10 + random() * 1.25 - (bait === data.bait ? 0.23 : 0),
-        biteWindow: data.rare ? 1.24 : 1.74,
+        biteWindow: data.rare ? 2 : 2.6,
       };
       signal("cast", "", { x: target.x, y: target.y, species: target.species });
       return true;
@@ -6480,25 +6480,13 @@
       if (!line || line.phase === "towing") return false;
       const target = entities.get(line.targetId);
       if (!visible(target)) return endLine("The shadow disappeared", "gone");
+      // (A click before the bite is not an answer to anything: the line stays out.)
+      if (line.phase !== "bite") return false;
       const age = line.elapsed - line.biteAt;
-      if (age < -0.31) return endLine("Too early. Wait for the splash.", "early");
-      const data = species[target.species];
-      const quality = age < 0 ? 0.35 * (1 + age / 0.31) : clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
-      const rod = line.rod ?? state.equippedRod;
-      // You may try anything. Whether the hook sets is a small matter of luck and timing. What is no stronger than
-      // you comes straight in; anything stronger has to be fought (see `startReel`).
-      const under = Math.max(0, data.requiredRod - rod);
-      // (A barnacled one, hooked from ahead of its bow, mostly shrugs the hook off.)
-      const probability = hookChance(target, quality, rod, line.bait) * (bowOn(target) ? 0.25 : 1);
-      const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
-      if (!firstCatch && !target.radiant && random() >= probability) {
-        if (under > 0 && data.fierce) damage(Math.round((5 + data.fierce * 5) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
-        return endLine(bowOn(target) ? "The hook skated off its armour. Try from abeam or astern." : under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
-      }
+      const quality = clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
       spill(target);
       if (target.radiant) radiantNote("hooked", target);
-      if (!reelPlan(target, rod).fight) { rouse(target); return land(target, quality); }
-      return startReel(target, quality, rod);
+      return startReel(target, quality, line.rod ?? state.equippedRod);
     }
 
     // ---- the fight on the line --------------------------------------------------------------------------------------
@@ -6514,26 +6502,28 @@
     // is up, there is one roll against `chance`: landed, or it bolts.
     // Points of chance: a perfect click, a good one, a missed cue, a click with no cue up, a second of sailing dead
     // against the pull, a second of sitting or going with it. The roll is never under REEL_LEAST or over REEL_MOST.
-    const REEL_POINTS = { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, REEL_LEAST = 0.05, REEL_MOST = 0.97;
-    // A click is perfect within this share of the window either side of the peak; seconds from one beat to the next
-    // peak (and after a miss); seconds to the first; the pause between the last beat and the roll.
-    const REEL_PERFECT = 0.15, REEL_GAP = [2.5, 6], REEL_SOON = [1.6, 3.5], REEL_FIRST = [2.5, 4], REEL_PAUSE = 0.6;
+    const REEL_POINTS = { perfect: 0.18, good: 0.09, miss: -0.1, stray: -0.02, against: 0.03, idle: 0 }, REEL_LEAST = 0.05, REEL_MOST = 0.97;
+    // A click is perfect within this share of the window either side of the peak. The beat of a fight is steady:
+    // REEL_BEAT seconds from one peak to the next for the easiest and the hardest; the first peak comes a beat and
+    // REEL_COUNT seconds after the hook; the roll REEL_PAUSE after the last answer. Where the percentage starts for
+    // the easiest (REEL_START), what a point of difficulty takes off it, and its floor and ceiling.
+    const REEL_PERFECT = 0.2, REEL_BEAT = [2.4, 1.6], REEL_COUNT = 1, REEL_PAUSE = 0.6, REEL_START = 0.62, REEL_STEP = 0.045, REEL_BASE = [0.15, 0.7];
     function reelPlan(target, rod = state.equippedRod) {
       const data = species[target.species];
       const level = target.level || data.level || 1;
       const gap = Math.max(0, level - state.level);
       const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
-      // (Anything that carries a mark fights, whatever its level.)
-      const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark) || Boolean(target.radiant);
       const under = Math.max(0, data.requiredRod - rod);
       // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
       // legend, one for a rare one or a marked one, two for every rod rank short.
       const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
       const beats = clamp(3 + Math.floor(score / 3), target.radiant ? RADIANT_BEATS : 3, 5);
-      // `seconds` is about how long it lasts if every cue is answered: the first cue, the gaps, the pause.
-      const seconds = fight ? Math.round(((REEL_FIRST[0] + REEL_FIRST[1]) / 2 + (beats - 1) * (REEL_GAP[0] + REEL_GAP[1]) / 2 + REEL_PAUSE) * 10) / 10 : 0;
-      return { fight, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, window: clamp(0.55 - 0.045 * score, 0.28, 0.55), lead: clamp(1.2 - 0.05 * score, 0.9, 1.2),
-        limit: clamp(beats * 6, 10, 30), turn: clamp(4.5 - 0.35 * score, 1.6, 4.5), strength: 6 + Math.min(8, score) };
+      const interval = Math.round(clamp(REEL_BEAT[0] - 0.08 * score, REEL_BEAT[1], REEL_BEAT[0]) * 100) / 100;
+      const lead = Math.min(interval - 0.3, clamp(1.2 - 0.03 * score, 0.9, 1.2));
+      // `seconds` is how long it lasts: the count-in, the beats, the pause. Every animal fights now (`fight` is kept for old readers).
+      const seconds = Math.round((interval + REEL_COUNT + (beats - 1) * interval + REEL_PAUSE) * 10) / 10;
+      return { fight: true, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, interval, window: clamp(0.6 - 0.04 * score, 0.3, 0.6), lead,
+        limit: seconds + 3, turn: clamp(4.5 - 0.35 * score, 1.6, 4.5), strength: 5 + Math.min(7, score) };
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -6554,16 +6544,20 @@
       const away = Math.atan2(target.y - boat.y, target.x - boat.x) + (random() - 0.5) * 0.8;
       // Where the percentage starts: six tenths of the odds the hook had (rod, bait, luck, a hunting pal, the timing
       // of the strike are all in that), less four points for every point of difficulty.
-      const base = clamp(hookChance(target, quality, rod, line.bait) * 0.6 - 0.04 * plan.score, 0.1, 0.6);
+      // Where the percentage starts: REEL_START for an even animal on a plain hook, a little more for the right bait,
+      // luck (boat, kit, a hunting pal), a hook set on the splash and a frenzy, less for every point of difficulty.
+      // (The very first fish of a new save is nearly given.)
+      const help = (line.bait === data.bait ? 0.05 : 0) + (rig().luck + perks().luck + huntLuck(target)) * 0.5 + quality * 0.03 + (inFrenzy(target) ? 0.05 : 0);
+      const base = state.catches === 0 ? 0.9 : clamp(REEL_START + help - REEL_STEP * plan.score, REEL_BASE[0], REEL_BASE[1]);
       state.reel = {
         id: target.id, species: target.species, name: data.name, level: target.level || data.level || 1, x: target.x, y: target.y,
         pull: [Math.cos(away), Math.sin(away)], strength: plan.strength, against: 0, chance: base, base, beats: plan.beats, beat: 0, cue: null, hits: [], time: 0, limit: plan.limit,
-        gap: plan.gap, age: target.age || "adult", score: plan.score, quality, under: plan.under, window: plan.window, lead: plan.lead, turn: plan.turn,
+        gap: plan.gap, age: target.age || "adult", score: plan.score, quality, under: plan.under, window: plan.window, lead: plan.lead, turn: plan.turn, interval: plan.interval,
         // When the next cue peaks and when it next turns (both on the fight's own clock), the line's length.
-        nextCue: REEL_FIRST[0] + random() * (REEL_FIRST[1] - REEL_FIRST[0]), turnIn: plan.turn * (0.7 + random() * 0.6), doneAt: Infinity, reach: Math.max(220, distance(target, boat) + 60),
+        nextCue: plan.interval + REEL_COUNT, turnIn: plan.turn * (0.7 + random() * 0.6), doneAt: Infinity, reach: Math.max(220, distance(target, boat) + 60),
         stamina: 1, tension: 1 - base, elapsed: 0, seconds: plan.seconds,
       };
-      reelNote(state.reel, "start", { name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, limit: plan.limit, window: plan.window, pull: [...state.reel.pull], x: target.x, y: target.y });
+      reelNote(state.reel, "start", { name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, limit: plan.limit, window: plan.window, interval: plan.interval, lead: plan.lead, first: plan.interval + REEL_COUNT, pull: [...state.reel.pull], x: target.x, y: target.y });
       return true;
     }
     // It is gone: off the hook, or the line ran out. It runs and dives, and one that bites takes a piece of the hull.
@@ -6577,7 +6571,7 @@
       if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
       endLine(message, reason);
       if (target && target.visible) { scare(target, 6); target.restUntil = state.time + 8; }
-      if (data.fierce && target) damage(Math.round((now.under > 0 ? 5 + data.fierce * 5 : 3 + data.fierce * 3) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
+      if (data.fierce && target && reason === "bolt") damage(Math.round((2 + data.fierce * 2) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " snapped at the hull as it went");
       return false;
     }
     // A cue is answered (or missed): the percentage moves, and the next cue is set.
@@ -6586,9 +6580,9 @@
       now.hits.push(grade);
       now.beat++;
       now.cue = null;
-      const [least, most] = grade === "miss" ? REEL_SOON : REEL_GAP;
-      now.nextCue = now.time + least + random() * (most - least);
-      if (now.beat >= now.beats) now.doneAt = Math.max(now.time + REEL_PAUSE, 10);
+      // The next peak is one beat after this one, whatever was done with this one.
+      now.nextCue += now.interval;
+      if (now.beat >= now.beats) now.doneAt = now.time + REEL_PAUSE;
       reelNote(now, "hit", { grade });
       return grade;
     }
@@ -6605,7 +6599,13 @@
         return "stray";
       }
       const off = Math.abs(state.time - cue.at);
-      return gradeReel(now, off <= cue.window * REEL_PERFECT + 1e-9 ? "perfect" : off <= cue.window / 2 + 1e-9 ? "good" : "miss");
+      // (A click before the window opens is only a stray: the beat is still to come.)
+      if (off > cue.window / 2 + 1e-9) {
+        now.chance = clamp(now.chance + REEL_POINTS.stray, 0, 1);
+        reelNote(now, "hit", { grade: "stray" });
+        return "stray";
+      }
+      return gradeReel(now, off <= cue.window * REEL_PERFECT + 1e-9 ? "perfect" : "good");
     }
     // It turns: somewhere on the far side of it from the boat, and at least sixty degrees off the way it was going.
     // The stronger it is, the sharper the turn can be.
@@ -6633,7 +6633,8 @@
       const dx = target.x - boat.x, dy = target.y - boat.y, range = Math.hypot(dx, dy) || 1;
       const haul = range > now.reach ? Math.min(range - now.reach, 520 * dt) : 0;
       if (haul) { target.x -= dx / range * haul; target.y -= dy / range * haul; }
-      if (range - haul > now.reach + 70) return void bolt("You sailed beyond the line", "range");
+      // (However far the boat goes, the animal comes with it: the line pays out and never parts.)
+      if (range - haul > now.reach + 40) { const k = (range - haul - now.reach - 40) / (range - haul); target.x -= (target.x - boat.x) * k; target.y -= (target.y - boat.y) * k; }
       now.x = state.line.x = target.x;
       now.y = state.line.y = target.y;
       now.turnIn -= dt;
@@ -6643,7 +6644,8 @@
       const along = moving ? (boat.vx * now.pull[0] + boat.vy * now.pull[1]) / speed : 0;
       now.against += ((moving ? clamp(-along, 0, 1) : 0) - now.against) * (1 - Math.exp(-dt * 5));
       // Against it the percentage climbs (faster with a better rod: `perks().reel`); let it run and it falls.
-      if (now.beat < now.beats) now.chance += dt * (now.against >= 0.5 ? REEL_POINTS.against * (now.against - 0.5) / 0.5 * (1 + perks().reel) : now.against < 0.25 ? REEL_POINTS.idle : 0);
+      // (Sitting still costs nothing.)
+      if (now.beat < now.beats && now.against >= 0.5) now.chance += dt * REEL_POINTS.against * (now.against - 0.5) / 0.5 * (1 + perks().reel);
       now.chance = clamp(now.chance, 0, 1);
       // The cue: shown `lead` seconds before it peaks; unanswered when its window has gone by, it is a miss.
       if (!now.cue && now.beat < now.beats && now.time >= now.nextCue - now.lead) {
@@ -6661,7 +6663,7 @@
         const odds = clamp(now.chance, REEL_LEAST, REEL_MOST), landed = random() < odds;
         reelNote(now, "end", { landed, odds, hits: [...now.hits], seconds: Math.round(now.time * 10) / 10 });
         if (landed) { state.reel = null; land(target, now.quality); }
-        else bolt(now.under > 0 ? "It tore free. This one needs a higher level." : now.gap > 0 ? "It tore free. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "It tore free and ran");
+        else bolt(now.under > 0 ? "It got away. A better rod would help." : now.gap > 0 ? "It got away. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "It got away");
       }
     }
 
@@ -7304,7 +7306,7 @@
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
-    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, reelRules: { points: { perfect: 0.18, good: 0.09, miss: -0.12, stray: -0.04, against: 0.03, idle: -0.02 }, least: 0.05, most: 0.97, perfect: 0.15, gap: [2.5, 6], soon: [1.6, 3.5], first: [2.5, 4], pause: 0.6 }, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
+    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, reelRules: { points: { perfect: 0.18, good: 0.09, miss: -0.1, stray: -0.02, against: 0.03, idle: 0 }, least: 0.05, most: 0.97, perfect: 0.2, beat: [2.4, 1.6], count: 1, pause: 0.6, start: 0.62, step: 0.045, base: [0.15, 0.7] }, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,

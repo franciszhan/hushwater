@@ -415,7 +415,7 @@
       if (k === 'ring' && !x.quiet && (w > .02 || (after >= 0 && after < .75))) { shock.visible = true; ringMat.color.copy(calmRing); shock.position.set(at[0], .03, at[1]); if (after < 0) { shock.scale.setScalar(R * lerp(1.9, .55, w)); ringMat.opacity = .25 * w; } else { const u = after / .75; shock.scale.setScalar(R * lerp(.35, 2.1, Math.sqrt(u))); ringMat.opacity = (1 - u) * .6 * up; } }
       else if (burst < .9) { const u = burst / .9; shock.visible = true; ringMat.color.copy(rage); shock.position.set(0, .03, 0); shock.scale.setScalar(R * lerp(.3, 2.4, Math.sqrt(u))); ringMat.opacity = (1 - u) * .85 * up; }
       else shock.visible = false;
-      const wh = k === 'whirl' ? on : 0; spin += dt * (1.5 + 11 * wh); whirl.visible = wh > .02; whirlMat.opacity = .2 * w + .5 * h; whirl.rotation.y = spin; const ws = R * (.9 + .45 * on); whirl.scale.set(ws, ws * (.6 + h), ws); whirl.position.set(at[0], .035, at[1]);
+      const wh = k === 'whirl' ? on : 0; spin += dt * (1.5 + 11 * wh); whirl.visible = wh > .02; whirlMat.opacity = .14 * w + .3 * h; whirl.rotation.y = spin; const ws = R * (.9 + .45 * on); whirl.scale.set(ws, ws * (.6 + h), ws); whirl.position.set(at[0], .035, at[1]);
       const m = x.mouth, bm = k === 'beam' && m ? on : 0; beam.visible = bm > .02;
       if (bm > .02) { const ty = x.targetY || 0, dx = a.dx - m[0], dz = a.dz - m[2], dy = ty - m[1], flat = Math.hypot(dx, dz), len = (Math.hypot(flat, dy) + .5) * (h > .05 ? 1 : .9), wd = (x.beamW || .11) * (.12 * w * (.6 + .4 * Math.sin(t * 40)) + h * (1 + .12 * Math.sin(t * 50)));
         beam.position.set(m[0], m[1], m[2]); beam.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, flat)); beam.scale.set(len, wd, wd); beamMat.opacity = .5 * w + .95 * h; }
@@ -446,9 +446,9 @@
       // Flat graphic bands along an axis of the piece ('x', 'y', 'z') or round it ('a'): colours in turn, every `step`.
       bands: (colours, step, axis = 'y', off = 0) => (n, m) => { const v = axis === 'a' ? Math.atan2(m.z, m.x) / TAU + .5 : m[axis]; return colours[((Math.floor((v + off) / step) % colours.length) + colours.length) % colours.length]; },
       // A cheap soft light: two faint crossed discs (a third of the triangles of the kit's halo).
-      lamp: (b, x, y, z, r, k = 1) => {
+      lamp: (b, x, y, z, r, k = 1, segs = 8, rings = 2) => {
         const Rr = r * 3.4, fall = (n, m) => { const f = k * .6 * (1 - Math.min(1, Math.hypot(m.x - x, m.y - y, m.z - z) / Rr)) ** 1.6; return '#' + c2.setRGB(f, f, f, T.SRGBColorSpace).getHexString(); };
-        b.add(new T.RingGeometry(.001, Rr, 8, 2), fall, x, y, z, -PI / 2, 0, 0, 1, 0); b.add(new T.RingGeometry(.001, Rr, 8, 2), fall, x, y, z, 0, PI / 2, 0, 1, 0); return b;
+        b.add(new T.RingGeometry(.001, Rr, segs, rings), fall, x, y, z, -PI / 2, 0, 0, 1, 0); b.add(new T.RingGeometry(.001, Rr, segs, rings), fall, x, y, z, 0, PI / 2, 0, 1, 0); return b;
       },
       // A wreck for scale: a broken hull with ribs and a stump of mast, about .34 long (the player's boat is .58).
       wreck: (b, x, y, z, ry = 0, rz = 0, s = 1, wood = '#5b4330', wood2 = '#7a5a3e') => {
@@ -685,7 +685,7 @@
     return (dt, s) => {
       const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, tx = a.dx, tz = a.dz, br = Math.sin(t * .8);
       let pitch = .015 * br, lift = .02 * br, swell = 1, nod = -.06 + .05 * Math.sin(t * .5), draw = 1, gape = .05 + .2 * rage * (.5 + .5 * Math.sin(t * 2.7)), front = 0;
-      let hx = 1.12, hy = 1.5 + .07 * Math.sin(t * 1.1) + .12 * rage, hz = .34 + .14 * Math.sin(t * .43), dx = .8, dy = -.62, dz = -.12, bite = .08 + .25 * rage;
+      let hx = .8, hy = 1.5 + .07 * Math.sin(t * 1.1) + .12 * rage, hz = .85 + .14 * Math.sin(t * .43), dx = .8, dy = -.62, dz = -.2, bite = .08 + .25 * rage;
       // Stomp: the whole tortoise rears, forefeet out of the sea, and drops.
       if (k === 'ring') { pitch = mix(pitch, .3, -.07); lift = mix(lift, .2, -.1); front = mix(0, 1, -.3); nod = mix(nod, .3, -.2); hy = mix(hy, 1.5, 1.0); gape = mix(gape, .4, .1); }
       // Strike: the snake is drawn back into an S over the crater and thrown at the boat.
@@ -704,7 +704,7 @@
       const o = (NH - 1) * 3, o1 = (NH - 2) * 3, x0 = P[o], y0 = P[o + 1], z0 = P[o + 2], tl = Math.hypot(P[o] - P[o1], P[o + 1] - P[o1 + 1], P[o + 2] - P[o1 + 2]) || 1, reach = Math.hypot(hx - x0, hy - y0, hz - z0), c1 = Math.max(.35, reach * .4);
       const x1 = x0 + (P[o] - P[o1]) / tl * c1, y1 = y0 + (P[o + 1] - P[o1 + 1]) / tl * c1 + c1 * .9, z1 = z0 + (P[o + 2] - P[o1 + 2]) / tl * c1, x2 = hx - dx * c1, y2 = hy - dy * c1 + .1, z2 = hz - dz * c1;
       for (let i = NH; i < N; i++) { const q = (i - NH + 1) / (N - NH), m = 1 - q, b0 = m * m * m, b1 = 3 * m * m * q, b2 = 3 * m * q * q, b3 = q * q * q; P[i * 3] = b0 * x0 + b1 * x1 + b2 * x2 + b3 * hx; P[i * 3 + 1] = b0 * y0 + b1 * y1 + b2 * y2 + b3 * hy; P[i * 3 + 2] = b0 * z0 + b1 * z1 + b2 * z2 + b3 * hz; }
-      SP.frame(sp, 0, 1, 0, [-dx, -dz]); SP.update(); SP.place(sh, sp); sh.scale.setScalar(1.7); sj.rotation.z = -bite * up;
+      SP.frame(sp, 0, 1, 0, [-dx, -dz]); SP.update(); SP.place(sh, sp); sh.scale.setScalar(1.45); sj.rotation.z = -bite * up;
       drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
       const g = Math.max(.2, up * (.6 + .3 * f.beat + .7 * act + .3 * mad));
       K.tint(glowMat, g, g * lerp(.42, .85, mad), g * lerp(.11, .55, mad)); K.tint(haloMat, .7 * g, .7 * g * lerp(.42, .8, mad), .7 * g * lerp(.11, .45, mad));
@@ -795,7 +795,7 @@
     const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p));
     // The root: a knot of flesh and barnacles at the waterline, a wreck jammed in it, an altar stone with candles.
     const base = pivot(root), ob = on(base);
-    ob.add(rock(.5, 1, .16), (n, m) => n.y > .4 ? ROSE : ROSE2, -.05, -.06, 0, 0, 0, 0, [1.25, .42, 2.25]);
+    ob.add(rock(.5, 1, .16), (n, m) => n.y > .4 && hash(Math.round(m.x * 7), Math.round(m.z * 7)) > .5 ? ROSE : ROSE2, -.05, -.06, 0, 0, 0, 0, [1.25, .42, 2.25]);
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = .5 + .1 * hash(i, 3); ob.add(cone(.07 + .04 * hash(i, 5), .22 + .14 * hash(i, 6), 5), i % 2 ? PALE : ROSE, Math.cos(a) * r * 1.2, .04, Math.sin(a) * r * 2.1, Math.sin(a) * .5, 0, -Math.cos(a) * .5); }
     for (let i = 0; i < 9; i++) ob.add(rock(.05 + .04 * hash(i, 8), i + 3, .3), DARK, (hash(i, 1) - .5) * 1.1, .1, (hash(i, 2) - .5) * 1.9, 0, 0, 0, [1, .6, 1]);
     X.wreck(ob, .42, .08, -.78, .7, .35, .95); ob.add(box(.16, .05, .2), '#8f979a', .68, .1, .1).add(box(.1, .04, .12), '#aab2b4', .68, .145, .1);
@@ -807,11 +807,11 @@
     const pipes = PD.map((d, i) => {
       const s = SP.spine(NS), r = d[3], m = pivot(root), sz = r / .14, o = on(m), eye = pivot(m), o3 = on(eye);
       SP.tube(s, t => r * (1.12 - .22 * t + (t > .86 ? (t - .86) * 2.2 : 0)), 6, (t, ar, k) => ((ar > .15 && ar < .32) || (ar > .68 && ar < .85)) && k % 2 === 0 && k > 0 ? DARK : k % 2 ? ROSE : PALE);
-      o.add(cyl(.27, .13, .15, 9), (n, mm) => Math.hypot(mm.y, mm.z) > .2 ? PALE : ROSE, .05, 0, 0, 0, 0, -PI / 2).add(cyl(.22, .22, .02, 9), DARK, .09, 0, 0, 0, 0, -PI / 2);
-      for (let j = 0; j < 10; j++) { const a = j / 10 * TAU; o.add(cone(.034, .12, 4), PALE, .14, Math.cos(a) * .18, Math.sin(a) * .18, 0, 0, -PI / 2); }
-      for (let j = 0; j < 6; j++) { const a = (j + .5) / 6 * TAU; o3.add(cone(.03, .15, 4), PALE, .15, Math.cos(a) * .1, Math.sin(a) * .1, 0, 0, -PI / 2); }
+      o.add(new T.CylinderGeometry(.28, .13, .16, 9, 1, true), PALE, .05, 0, 0, 0, 0, -PI / 2).add(new T.CylinderGeometry(.265, .12, .16, 9, 1, true), (n, mm) => mm.x > .07 ? '#8a2038' : DARK, .05, 0, 0, 0, 0, -PI / 2, [1, 1, -1]).add(cyl(.125, .125, .02, 9), DARK, -.02, 0, 0, 0, 0, -PI / 2).add(K.ring(.275, .03, 9), ROSE, .13, 0, 0, 0, PI / 2, 0);
+      for (let j = 0; j < 10; j++) { const a = j / 10 * TAU; o.add(cone(.04, .15, 4), PALE, .1, Math.cos(a) * .2, Math.sin(a) * .2, a, 0, -PI / 2 - .5); if (j % 2) o.add(cone(.028, .1, 4), PALE, .05, Math.cos(a + .3) * .12, Math.sin(a + .3) * .12, a + .3, 0, -PI / 2 - .4); }
+      for (let j = 0; j < 6; j++) { const a = (j + .5) / 6 * TAU; o3.add(cone(.03, .13, 4), '#ffd0d8', .06, Math.cos(a) * .07, Math.sin(a) * .07, 0, 0, -PI / 2); }
       if (i > 0 && i < 6) { const hood = on(drop.add(pivot(m, .06, .2, 0), i % 2 ? 2 : 3, .5, .6, (i - 3) * .4, 3)); hood.add(wedge(.3, .05, .34, .04, .14), PALE, .08, .04, 0, 0, 0, .25).add(cone(.04, .14, 4), ROSE2, -.02, .1, 0); }
-      R.layer(1); o.add(cyl(.085, .085, .02, 7), '#ffffff', .105, 0, 0, 0, 0, -PI / 2); o3.add(orb(.075, 6, 4), '#fff2c0', .13, 0, 0); R.layer(2); X.lamp(o, .16, 0, 0, .07, .9); R.layer(0); o3.add(box(.02, .12, .035), DARK, .2, 0, 0);
+      R.layer(1); o.add(cyl(.075, .075, .02, 7), '#ffffff', 0, 0, 0, 0, 0, -PI / 2); o3.add(orb(.07, 6, 4), '#fff2c0', .04, 0, 0); R.layer(2); X.lamp(o, .05, 0, 0, .05, .7); R.layer(0); o3.add(box(.02, .11, .035), DARK, .105, 0, 0);
       return { s, m, eye, sz, x: d[0], z: d[1], len: d[2], yaw: d[1] * .55, ph: i * 1.7 };
     });
     R.build([K.flat, glowMat, haloMat]); SP.build(root, [K.flat]);
@@ -828,11 +828,11 @@
         // Spit: the tallest goes right back, swollen, and whips over.
         else if (k === 'spit') { if (i === 3) { pitch += .5 * w - .5 * h; curl += .12 * w - .2 * h; wide = lerp(wide, .55, w) + 1.0 * h; yaw = lerp(yaw, a.yaw, act); } else { pitch -= .12 * w * Math.sign(p.z || 1) * 0; yaw += .25 * w * Math.sign(p.z || 1); wide = lerp(wide, .6, w); } }
         // Lunge: one pipe coils down on itself, then goes out flat along the sea further than it is long.
-        else if (k === 'charge' && i === lunger) { pitch = lerp(lerp(pitch, 1.75, w), .08, h); yaw = lerp(yaw, a.yaw, act); curl = lerp(lerp(curl, .06, w), -.015, h); snake = w * .55; stretch = lerp(1 - .25 * w, clamp(Math.hypot(a.dist, .3) * 1.04 / p.len, 1, 2.8), h); wide = lerp(wide, .6, w) + 1.1 * h; }
+        else if (k === 'charge' && i === lunger) { pitch = lerp(lerp(pitch, 1.75, w), .34, h); yaw = lerp(yaw, a.yaw, act); curl = lerp(lerp(curl, .06, w), -.1, h); snake = w * .55; stretch = lerp(1 - .25 * w, clamp(Math.hypot(a.dist, .3) * 1.04 / p.len, 1, 2.8), h); wide = lerp(wide, .6, w) + 1.1 * h; }
         else if (k === 'charge') wide = lerp(wide, .7, act);
         const seg = p.len / (NS - 1) * stretch * lerp(1, .8, tuck);
         SP.fk(p.s, p.x, -.32, p.z, yaw, pitch, seg, (j, q) => [Math.sin(t * .7 + p.ph + q * 3) * sway + (snake ? Math.sin(j * 2.1) * snake : 0), (q > .5 ? curl : .02 * Math.sin(t * .9 + p.ph + q * 5)) + (snake ? Math.cos(j * 2.1) * snake * .8 : 0) - tuck * .12]);
-        SP.place(p.m, p.s); const sc = p.sz * Math.max(.4, wide) * (1 - f.dead * .5); p.m.scale.set(p.sz, sc, sc); p.eye.visible = f.ph >= 3;
+        SP.place(p.m, p.s); const sc = p.sz * clamp(wide, .4, 1.5) * (1 - f.dead * .5); p.m.scale.set(p.sz, sc, sc); p.eye.visible = f.ph >= 3;
       });
       SP.update(); drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
       const g = Math.max(.2, up * (.6 + .3 * f.beat + .7 * act + .35 * mad));
@@ -898,7 +898,7 @@
       let tip = .14 + .02 * br + .06 * rage, rock2 = .03 * Math.sin(t * .6), lunge = 0, crouch = -.06 * rage, pitch = .03 * br, speed = .6 + (s.pace || 0) * 5 + mad * 1.5, stride = .05 + (s.pace || 0) * .2, push = 0;
       let by = -.9 - .3 * rage, bz = .1 + .3 * rage, be = 1.5 - .5 * rage, bf = .4 + .14 * Math.sin(t * .8) + .3 * rage * (.5 + .5 * Math.sin(t * 5)), sy = -.7 - .3 * rage, sz = .1 + .3 * rage, se = 1.4 - .5 * rage, sf = .36 + .2 * Math.sin(t * 1.3 + 2);
       // Slam: the crab comes right up out of the porch with the crusher over the gable and brings it down.
-      if (k === 'slam') { by = lerp(by, -a.yaw, act); bz = mix(bz, 1.45, -.4); be = mix(be, .3, .2); bf = mix(bf, 1.1, 0); pitch = mix(pitch, .34, -.26); crouch = mix(crouch, -.18, .08); lunge = mix(0, -.14, .28); tip = mix(tip, .26, .02); sz = mix(sz, .8, -.1); }
+      if (k === 'slam') { by = lerp(by, -a.yaw, act); bz = mix(bz, 1.45, -.12); be = mix(be, .3, .2); bf = mix(bf, 1.1, 0); pitch = mix(pitch, .34, -.26); crouch = mix(crouch, -.18, .08); lunge = mix(0, -.14, .28); tip = mix(tip, .26, .02); sz = mix(sz, .8, -.1); }
       // Bell: the whole church is heaved over to one side and thrown back so the bell swings full.
       else if (k === 'ring') { rock2 = mix(rock2, .3, -.3); tip = mix(tip, .2, .1); crouch = mix(crouch, .08, -.06); push = (w - toll * .2) * 6 - (h > .1 ? 14 : 0); by = mix(by, -1.5, -1.2); sy = mix(sy, -1.5, -1.2); }
       // Charge: claws locked together in front as a ram, the church tipped right back, then everything forward.
@@ -917,6 +917,230 @@
       const g = Math.max(.25, up * (.65 + .3 * f.beat + .6 * act + .4 * mad));
       K.tint(glowMat, g, g * lerp(.75, .3, mad), g * lerp(.29, .45, mad)); K.tint(haloMat, .7 * g, .7 * g * lerp(.75, .3, mad), .7 * g * lerp(.29, .45, mad));
       st.fx(dt, s, f, { at: [-.6 * Math.cos(all.rotation.y), .6 * Math.sin(all.rotation.y)] });
+    };
+  };
+
+  // ---- The Veil: a manta four boats from tip to tip, black above with white shoulder bars, striped tips and one
+  //      gold eye-spot on each wing; the underside is a night sky. Asleep it is a shadow under the water. A mast and
+  //      three harpoons with their lanterns still stand in its back ----
+  info.theveil = { name: 'The Veil', attacks: ['charge', 'sweep', 'whirl'] };
+  builders.theveil = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const BLACK = '#0d1120', INK = '#1b2046', INDIGO = '#2c3478', PALE = '#e6ebf0', GOLD = '#ffc928', WOOD = '#6a4a34';
+    const st = stage(K, group, { sleep: -1.05, keel: 1.2, list: .2, fx: { color: '#9fd0ff', r: 1.7, whirl: '#cfe6ff', rage: '#ff5ad0' } }), root = st.root, mid = pivot(root);
+    const glowMat = K.glow('#bfe2ff'), haloMat = K.shine('#bfe2ff', .8), starMat = K.glow('#dff0ff');
+    // The wings: one sheet, moved point by point. v runs from tip to tip (-SPAN..SPAN), u from the leading edge back.
+    const SPAN = 1.8, NV = 18, NU = 10, cols = NV * 2 + 1, rows = NU + 1, ntri = (cols - 1) * NU * 4;
+    const pose = { amp: .2, ph: 0, droop: 0 };
+    const surf = (v, u, top, out) => {
+      const sgn = v < 0 ? -1 : 1, sp = Math.abs(v) / SPAN, xle = .64 - .92 * Math.pow(sp, 1.6), xte = -.78 + .44 * Math.pow(sp, .7), fl = pose.amp * Math.pow(sp, 1.7) * Math.sin(pose.ph - sp * 2.4) + pose.droop * sp * sp;
+      const hump = .25 * Math.exp(-(v / .44) * (v / .44)) * Math.pow(Math.sin(PI * clamp(u * .96 + .02)), .8);
+      out[0] = lerp(xle, xte, u); out[1] = fl + (top ? hump + .016 : -hump * .45 - .016) * (1 - sp * .8); out[2] = v * (1 - .1 * Math.abs(fl)); return out;
+    };
+    const topCol = (v, u) => {
+      const sp = Math.abs(v) / SPAN, d = Math.hypot((Math.abs(v) - 1.02) / .26, (u - .48) / .3);
+      if (d < .42) return GOLD; if (d < .8) return BLACK; if (d < 1.12) return PALE;
+      if (sp > .76) return Math.floor(sp / .058) & 1 ? PALE : BLACK;
+      if (u > .86) return INDIGO; if (sp > .1 && sp < .44 && u > .1 && u < .27) return PALE; if (sp < .045) return INK;
+      return BLACK;
+    };
+    const posA = new Float32Array(ntri * 9), norA = new Float32Array(ntri * 9), colA = new Float32Array(ntri * 9), cells = [], cc = new T.Color(), grid = new Float32Array(cols * rows * 6), tmp = [0, 0, 0];
+    for (let j = 0; j < cols - 1; j++) for (let i = 0; i < NU; i++) {
+      const a = j * rows + i, b = (j + 1) * rows + i, c = a + 1, d = b + 1, v = (j + .5 - NV) / NV * SPAN, u = (i + .5) / NU;
+      for (const [p, q, r, top] of [[a, c, b, 1], [b, c, d, 1], [a, b, c, 0], [b, d, c, 0]]) { const n = cells.length; cells.push([p * 6 + (top ? 0 : 3), q * 6 + (top ? 0 : 3), r * 6 + (top ? 0 : 3)]); cc.set(top ? topCol(v, u) : (hash(j, i) > .93 ? INDIGO : INK)); const f = 1 + (rnd() - .5) * .1; for (let k = 0; k < 3; k++) { colA[n * 9 + k * 3] = cc.r * f; colA[n * 9 + k * 3 + 1] = cc.g * f; colA[n * 9 + k * 3 + 2] = cc.b * f; } }
+    }
+    const wg = K.keep(new T.BufferGeometry()), pAttr = new T.BufferAttribute(posA, 3), nAttr = new T.BufferAttribute(norA, 3); pAttr.setUsage(T.DynamicDrawUsage); nAttr.setUsage(T.DynamicDrawUsage);
+    wg.setAttribute('position', pAttr); wg.setAttribute('normal', nAttr); wg.setAttribute('color', new T.BufferAttribute(colA, 3));
+    const wings = new T.Mesh(wg, K.flat); wings.frustumCulled = false; wings.castShadow = true; mid.add(wings);
+    const lay = () => {
+      for (let j = 0; j < cols; j++) for (let i = 0; i < rows; i++) { const o = (j * rows + i) * 6, v = (j - NV) / NV * SPAN, u = i / NU; surf(v, u, true, tmp); grid[o] = tmp[0]; grid[o + 1] = tmp[1]; grid[o + 2] = tmp[2]; surf(v, u, false, tmp); grid[o + 3] = tmp[0]; grid[o + 4] = tmp[1]; grid[o + 5] = tmp[2]; }
+      for (let n = 0; n < cells.length; n++) {
+        const c = cells[n], o = n * 9;
+        for (let k = 0; k < 3; k++) { posA[o + k * 3] = grid[c[k]]; posA[o + k * 3 + 1] = grid[c[k] + 1]; posA[o + k * 3 + 2] = grid[c[k] + 2]; }
+        const ax = posA[o + 3] - posA[o], ay = posA[o + 4] - posA[o + 1], az = posA[o + 5] - posA[o + 2], bx = posA[o + 6] - posA[o], by = posA[o + 7] - posA[o + 1], bz = posA[o + 8] - posA[o + 2];
+        let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+        norA[o] = norA[o + 3] = norA[o + 6] = x; norA[o + 1] = norA[o + 4] = norA[o + 7] = y; norA[o + 2] = norA[o + 5] = norA[o + 8] = z;
+      }
+      pAttr.needsUpdate = true; nAttr.needsUpdate = true;
+    };
+    // Head, tail and what men left in it: rigid pieces on the middle of the body.
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p)), om = on(mid);
+    om.add(box(.1, .05, .34), BLACK, .62, .0, 0).add(rock(.2, 2, .1), INK, .34, .12, 0, 0, 0, 0, [1.5, .5, 1.2]);
+    const horns = [1, -1].map(sd => { const p = pivot(mid, .6, .0, sd * .2); on(p).add(wedge(.42, .1, .17, .05, .06), (n, m) => n.y > .3 ? BLACK : PALE, .2, 0, 0, 0, 0, 0).add(wedge(.16, .05, .07, .03, .03), PALE, .46, 0, -sd * .04, 0, sd * .9, 0); return { p, sd }; });
+    for (const sd of [1, -1]) { R.layer(1); om.add(box(.09, .05, .03), '#ffffff', .5, .07, sd * .36, 0, sd * .5, 0); R.layer(2); X.lamp(om, .5, .09, sd * .38, .05, 1); R.layer(0); for (let i = 0; i < 4; i++) om.add(box(.02, .012, .13), PALE, .2 - i * .07, .2 - i * .012, sd * .3, 0, sd * .3, 0); }
+    const tail = []; let tp = pivot(mid, -.74, .04, 0); for (let i = 0; i < 6; i++) { on(tp).add(wedge(.34, .05 - i * .006, .05 - i * .006, .042 - i * .006, .042 - i * .006), i % 2 ? PALE : BLACK, -.17, 0, 0, 0, PI, 0); tail.push(tp); tp = pivot(tp, -.34, 0, 0); }
+    const mast = on(drop.add(pivot(mid, -.08, .25, .05), 2, -.5, .9, .4, 2)); mast.add(cyl(.016, .022, .62, 5), WOOD, 0, .3, 0, 0, 0, .2).add(box(.016, .016, .4), WOOD, -.07, .5, 0, .1, 0, .2).add(K.sheet([[[-.07, .5, -.19], [-.04, .26, -.12], [-.06, .5, .02]], [[-.06, .5, .02], [-.04, .26, -.12], [-.03, .3, .08]]]), PALE, 0, 0, 0).add(K.tube(K.arc([-.1, .58, 0], [.3, -.04, .2], .08, 5), .006, 3), '#cbb98f');
+    [[.2, .2, -.24, .3, 0], [-.3, .16, .3, -.4, 3], [.05, .2, .34, .2, 3]].forEach((h, i) => { const pv = pivot(mid, h[0], h[1], h[2]), o = on(h[4] ? drop.add(pv, h[4], .2, .8, h[2] * 2, 3) : pv); o.add(cyl(.008, .008, .4, 4), WOOD, 0, .16, 0, h[3], 0, .3).add(K.tube(K.arc([-.05, .32, h[3] * .14], [-.3, -.06, h[3]], .1, 5), .005, 3), '#cbb98f'); R.layer(1); o.add(box(.03, .04, .03), '#ffd9a0', -.07, .3, h[3] * .12); R.layer(2); X.lamp(o, -.07, .3, h[3] * .12, .035, .8); R.layer(0); });
+    // Phase 2: a row of eyes opens along each leading edge. Phase 3: the back splits along the spine and the sky shows.
+    R.layer(1); const c2 = pivot(mid), c3 = pivot(mid), o2 = on(c2), o3 = on(c3);
+    for (const sd of [1, -1]) for (let i = 0; i < 5; i++) { const v = sd * (.32 + i * .15); surf(v, .1, true, tmp); o2.add(box(.045, .03, .08), '#ffffff', tmp[0], tmp[1] + .012, v, 0, sd * .5, 0); }
+    for (let i = 0; i < 9; i++) o3.add(box(.16, .03, .07), '#ffffff', .42 - i * .13, .268 - Math.abs(i - 3.2) * .012, (i % 2 ? .04 : -.04), 0, i % 2 ? .5 : -.5, 0);
+    R.layer(0); R.build([K.flat, glowMat, haloMat]);
+    const NSTAR = 46, stars = K.motes(mid, NSTAR, new T.OctahedronGeometry(.022), starMat), SV = []; stars.mesh.renderOrder = 6;
+    for (let i = 0; i < NSTAR; i++) SV.push([(hash(i, 1) * 2 - 1) * SPAN * .92, .12 + .7 * hash(i, 2), i < 34 ? 0 : 1, .6 + hash(i, 3)]);
+    let spin = 0;
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, sgn = a.dz >= 0 ? 1 : -1;
+      let amp = lerp(.08, .2 + .08 * rage, up), rate = 1.3 + 1.6 * rage, droop = 0, x = 0, y = .07 + .03 * Math.sin(t * .8), z = 0, pitch = .04 * Math.sin(t * .65), roll = .03 * Math.sin(t * .5), yaw = 0, curl = .25;
+      // Pass: it stands up out of the sea, belly and stars toward you, wings held high, and falls forward over the boat.
+      if (k === 'charge') { pitch = mix(pitch, 1.0, -.22); y = mix(y, .78, .2); const go = mix(0, -.35, Math.max(1.2, a.dist * .95)); x = f.cy * go; z = f.sy * go; yaw = f.face * act; amp = mix(amp, .04, .3); droop = mix(0, .3, -.32); rate = 5; curl = mix(curl, .9, -.2); }
+      // Sweep: it rolls onto one wing, the other standing in the air, and carves the low tip round through the front.
+      else if (k === 'sweep') { roll = sgn * mix(0, -.55, 1.0); yaw = f.face + sgn * mix(0, .95, -1.0); y = mix(y, .32, .22); droop = mix(0, .12, .2); amp = mix(amp, .05, .05); const go = mix(0, -.15, .5); x = f.cy * go; z = f.sy * go; }
+      // Whirl: wings pulled down like a bell, and round and round.
+      else if (k === 'whirl') { spin += dt * (2.5 * w + 12 * h); yaw = spin; droop = mix(0, -.3, -.22); y = mix(y, .24, .16); amp = mix(amp, .04, .1); roll = mix(roll, .1, .25); }
+      else if (k) { pitch = mix(pitch, .5, -.15); y = mix(y, .5, .15); droop = mix(0, .2, -.2); }
+      if (k !== 'whirl') spin *= Math.max(0, 1 - dt * 4);
+      pose.ph += dt * rate; pose.amp = amp; pose.droop = droop; lay();
+      mid.position.set(x, y, z); mid.rotation.set(roll, yaw, pitch);
+      horns.forEach(m => m.p.rotation.set(0, m.sd * (curl + .12 * Math.sin(t * 1.1 + m.sd)), -.1));
+      tail.forEach((p, i) => p.rotation.set(0, .22 * Math.sin(t * 1.3 - i * .8) + (k === 'whirl' ? .3 * act : 0), i ? .03 * Math.sin(t * .9 - i) : -pitch * .6));
+      drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.25, up * (.6 + .3 * f.beat + .6 * act + .4 * mad));
+      K.tint(glowMat, g * lerp(.75, 1, mad), g * lerp(.89, .4, mad), g * lerp(1, .85, mad)); K.tint(haloMat, .7 * g * lerp(.75, 1, mad), .7 * g * lerp(.89, .4, mad), .7 * g * lerp(1, .85, mad)); K.tint(starMat, lerp(.87, 1, mad), lerp(.94, .6, mad), lerp(1, .9, mad));
+      for (let i = 0; i < NSTAR; i++) { const sv = SV[i]; surf(sv[0], sv[1], sv[2] === 1, tmp); stars.set(i, tmp[0], tmp[1] + (sv[2] ? .02 : -.03), tmp[2], sv[3] * (sv[2] ? .6 + .5 * mad : 1.2) * (.7 + .3 * Math.sin(t * 2 + i * 1.9)) * (.35 + .65 * up)); }
+      stars.done();
+      st.fx(dt, s, f, { at: [0, 0] });
+    };
+  };
+
+  // ---- The Mangrove Mother: a mangrove that walks. Ten ringed roots carry a hunched trunk; a face of knotted wood
+  //      looks out from under a canopy hung with lanterns, nests and somebody's stilt hut. Asleep she is an islet ----
+  info.rootmother = { name: 'The Mangrove Mother', attacks: ['slam', 'beam', 'rain'] };
+  builders.rootmother = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const BARK = '#35261f', BARK2 = '#7d5b3f', RING = '#dccba2', LEAF = '#1c5646', LEAF2 = '#2f8058', DARK = '#120d0c', ORANGE = '#ff9a2e';
+    const st = stage(K, group, { sleep: -1.62, keel: .45, fx: { color: '#ffb347', r: 1.55, rage: '#ff4a26' } }), root = st.root, body = pivot(root), head = pivot(body, .56, 1.3, 0), face = pivot(head), crown = pivot(body, -.15, 1.5, 0);
+    face.rotation.z = .62;
+    const glowMat = K.glow(ORANGE), haloMat = K.shine(ORANGE, .8), seedMat = K.glow('#ffd070'), spikeMat = K.solid(new T.MeshLambertMaterial({ color: BARK2 }));
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p)), ob = on(body), oh = on(head), of = on(face), ocr = on(crown);
+    const grain = (n, m) => (Math.floor((Math.atan2(n.z, n.x) / TAU + .5) * 14) & 1) ? BARK2 : BARK, leaf = (n, m) => n.y > .35 ? LEAF2 : n.y < -.4 ? DARK : LEAF;
+    // Trunk: hunched forward, striped along the grain; a hub of root-knees under it.
+    ob.add(K.tube([[-.05, .42, 0], [.02, .74, 0], [.22, 1.04, 0], [.5, 1.26, 0]], u => .29 - .07 * u, 8), grain).add(rock(.3, 3, .2), grain, -.02, .5, 0, 0, 0, 0, [1.1, .7, 1.1]);
+    ob.add(K.tube([[.0, .9, 0], [-.3, 1.2, 0], [-.5, 1.5, 0]], u => .2 - .06 * u, 6), grain).add(K.tube([[-.3, 1.2, 0], [-.5, 1.4, .4], [-.6, 1.6, .55]], .07, 5), BARK).add(K.tube([[-.3, 1.2, 0], [-.5, 1.4, -.4], [-.6, 1.6, -.6]], .07, 5), BARK);
+    // Head and face. The left eye is under a plate of bark until the first wound.
+    oh.add(rock(.3, 4, .12), grain, 0, 0, 0, 0, 0, 0, [1.1, 1, 1.12]);
+    of.add(rock(.1, 5, .2), BARK2, .3, -.03, 0, 0, 0, 0, [.8, 1.3, .8]).add(box(.06, .05, .34), DARK, .27, -.17, 0).add(wedge(.3, .06, .08, .03, .03), BARK, .2, .17, .14, .5, .3, .5).add(wedge(.3, .06, .08, .03, .03), BARK, .2, .17, -.14, -.5, -.3, .5);
+    for (let i = 0; i < 6; i++) of.add(cone(.028, .1 + .04 * (i % 2), 4), RING, .285, -.2 - (i % 2) * .01, (i - 2.5) * .055, 0, 0, PI + (i % 2 ? .15 : -.1));
+    const eyes = [1, -1].map(sd => { of.add(orb(.085, 6, 4), DARK, .24, .05, sd * .13, 0, 0, 0, [.6, 1, 1]); const p = pivot(face, .285, .05, sd * .13); R.layer(1); on(p).add(box(.03, .09, .09), '#ffffff'); R.layer(2); X.lamp(on(p), .04, 0, 0, .05, 1); R.layer(0); return p; });
+    on(drop.add(pivot(face, .3, .07, -.13), 2, .7, .5, -.6, 3)).add(rock(.11, 6, .15), BARK2, 0, 0, 0, 0, 0, 0, [.4, 1.1, 1.1]);
+    for (const sd of [1, -1]) oh.add(K.tube([[0, .2, sd * .15], [-.2, .5, sd * .3], [-.25, .8, sd * .25]], u => .06 - .04 * u, 4), BARK).add(K.tube([[-.2, .5, sd * .3], [-.45, .6, sd * .5]], .025, 3), BARK);
+    // Canopy: one great clump, a few middling, small ones at the edges; blossom here and there. Two are torn away.
+    const lamps = [], CL = [[-.1, .2, 0, .58, 0], [-.62, .12, .46, .44, 3], [-.62, .12, -.5, .44, 2], [.3, .22, .56, .36, 2], [.3, .22, -.56, .36, 0], [-1.05, -.02, 0, .42, 3], [-.34, .56, .0, .4, 0], [.62, .3, .0, .26, 0], [-.2, .0, .95, .26, 0], [-.3, .0, -.98, .26, 0]];
+    CL.forEach((c, i) => {
+      const pv = pivot(crown, c[0], c[1], c[2]), o = on(c[4] ? drop.add(pv, c[4], c[0], .7, c[2] * 1.5, 1.5) : pv), r = c[3];
+      o.add(rock(r, i + 2, .24), leaf, 0, 0, 0, 0, i, 0, [1.15, .62, 1.15]).add(rock(r * .6, i + 12, .25), leaf, r * .5, r * .22, -r * .3, 0, 0, 0, [1, .6, 1]).add(rock(r * .5, i + 22, .25), leaf, -r * .4, r * .2, r * .45, 0, 0, 0, [1, .6, 1]);
+      for (let k = 0; k < 4; k++) { const a = hash(i, k) * TAU, q = r * (.3 + .6 * hash(k, i)); o.add(orb(.03, 5, 3), ORANGE, Math.cos(a) * q, r * .5 * (1 - (q / r) * (q / r)) + .05, Math.sin(a) * q); }
+      if (i % 2 === 1 || i === 4 || i === 0) { const lx = (i === 0 ? .5 : .12), lz = (i === 0 ? .3 : 0), drp = .3 + .2 * hash(i, 9); o.add(box(.006, drp, .006), DARK, lx, -r * .4 - drp / 2, lz); R.layer(1); o.add(box(.05, .07, .05), '#ffffff', lx, -r * .4 - drp - .03, lz); R.layer(2); X.lamp(o, lx, -r * .4 - drp - .03, lz, .05, 1); R.layer(0); o.add(box(.06, .012, .06), DARK, lx, -r * .4 - drp + .01, lz); }
+    });
+    // Nests, and a stilt hut with a ladder and a lit window.
+    for (const p of [[-.34, .82, .1], [-.6, .42, .5]]) { ocr.add(cyl(.08, .05, .04, 7), BARK2, p[0], p[1], p[2]); for (let k = 0; k < 3; k++) ocr.add(orb(.022, 5, 3), RING, p[0] + (k - 1) * .03, p[1] + .03, p[2] + (k % 2) * .03); }
+    ocr.add(box(.16, .012, .14), BARK2, .34, .44, -.5).add(box(.11, .08, .1), RING, .34, .49, -.5).add(cone(.1, .07, 4), ORANGE, .34, .565, -.5, 0, PI / 4, 0).add(box(.012, .3, .04), BARK2, .43, .3, -.5, 0, 0, .12);
+    R.layer(1); ocr.add(box(.02, .035, .03), '#ffffff', .397, .49, -.5); R.layer(0);
+    // The last wound: the trunk splits and the heartwood burns.
+    R.layer(1); const c2 = pivot(body), c3 = pivot(body), o2 = on(c2), o3 = on(c3);
+    for (let i = 0; i < 4; i++) o2.add(box(.05, .15, .05), '#ffffff', .22 + i * .02, .58 + i * .12, .2 - (i % 2) * .06, i % 2 ? .5 : -.5, 0, -.3);
+    for (let i = 0; i < 6; i++) o3.add(box(.06, .16, .07), '#ffffff', .25 + i * .05, .55 + i * .13, (i % 2 ? .05 : -.05), i % 2 ? .5 : -.5, 0, -.5); for (let i = 0; i < 5; i++) o3.add(box(.14, .04, .06), '#ffffff', -.3 + i * .12, 1.02 + i * .04, (i % 2 ? .06 : -.06), 0, i % 2 ? .6 : -.6, .3);
+    R.layer(0); R.build([K.flat, glowMat, haloMat]);
+    // Roots: ten arches from the hub out into the sea, banded like bamboo.
+    const SP = K.spines(), NR = 10, NS = 8, roots = [];
+    for (let i = 0; i < NR; i++) { const a = (i + .5) / NR * TAU, sp = SP.spine(NS), th = .1 + .03 * hash(i, 4); SP.tube(sp, t => th * (1.15 - .6 * t), 5, (t, ar, k) => k % 3 === 1 ? RING : k % 3 === 2 ? BARK2 : BARK); roots.push({ sp, a, R: 1.05 + .3 * hash(i, 2), knee: .78 + .2 * hash(i, 6), ph: i * 2.51, front: Math.cos(a) > .75 }); }
+    SP.build(root, [K.flat]);
+    const seeds = K.motes(group, 12, new T.OctahedronGeometry(.05), seedMat), spikes = K.motes(group, 12, new T.ConeGeometry(.07, .5, 5), spikeMat), from = [0, 0, 0];
+    let walk = 0;
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, br = Math.sin(t * .8), pace = clamp((s.pace || 0) * 4), tx = a.dx, tz = a.dz;
+      walk += dt * (.9 + pace * 4 + mad * 1.2);
+      let lean = .03 * br - .08 * rage, sink = .02 * br + .03 * Math.sin(walk * 2), twist = .05 * Math.sin(t * .31), nod = .05 * Math.sin(t * .6), shake = 0;
+      // Slam: she sits back on her hind roots and the two front ones stand up out of the sea, then fall on you.
+      if (k === 'slam') { lean = mix(lean, .3, -.2); sink = mix(sink, .12, -.1); twist = mix(twist, f.face * .6, f.face * .6); nod = mix(nod, .3, -.3); }
+      // Root line: she squats and drives the front roots straight down; the bed answers along a line.
+      else if (k === 'beam') { sink = mix(sink, -.26, -.18); lean = mix(lean, -.2, -.26); twist = mix(twist, f.face * .6, f.face * .6); nod = mix(nod, -.3, .2); }
+      // Seed rain: the whole canopy is shaken.
+      else if (k) { shake = w + h * .4; lean = mix(lean, .18, -.06); sink = mix(sink, .08, 0); nod = mix(nod, .25, 0); }
+      const tuck = 1 - up;
+      body.position.y = sink; body.rotation.set(0, twist, lean); head.rotation.set(0, lerp(.3 * Math.sin(t * .27), 0, act), nod);
+      crown.rotation.set(shake * .1 * Math.sin(t * 31) + .02 * Math.sin(t * .9), 0, shake * .08 * Math.sin(t * 27) + .02 * br); crown.position.y = 1.5 + shake * .03 * Math.sin(t * 40);
+      eyes.forEach((e, i) => { e.scale.y = Math.max(.1, (i === 1 && f.ph < 2 ? 0 : .35 + .65 * Math.max(mad, act)) * (1 - f.dead)); });
+      const ct = Math.cos(twist), sn = Math.sin(twist);
+      for (const r of roots) {
+        const q = walk + r.ph, stride = .06 + pace * .2, lift = Math.max(0, Math.sin(q)) * stride * 1.6, fwd = Math.cos(q) * stride;
+        let fx = Math.cos(r.a) * r.R + fwd, fy = -.5 + lift, fz = Math.sin(r.a) * r.R * 1.1, kx = Math.cos(r.a) * r.R * .6, ky = r.knee + sink * .5 + lift * .5, kz = Math.sin(r.a) * r.R * .66;
+        if (r.front && k === 'slam') { const side = Math.sin(r.a) > 0 ? 1 : -1; fx = mix(fx, .9 * f.cy, tx - f.sy * side * .14); fy = mix(fy, 2.0, .02); fz = mix(fz, .9 * f.sy + side * .3, tz + f.cy * side * .14); kx = mix(kx, .55 * f.cy, tx * .5); ky = mix(ky, 1.5, 1.0); kz = mix(kz, .55 * f.sy + side * .25, tz * .5 + side * .1); }
+        else if (r.front && k === 'beam') { fx = mix(fx, .62 * f.cy, .62 * f.cy); fz = mix(fz, .62 * f.sy + Math.sin(r.a) * .5, .62 * f.sy + Math.sin(r.a) * .5); fy = mix(fy, .1, -.9); ky = mix(ky, 1.25, .5); }
+        else if (k === 'rain') { ky += .08 * shake * Math.sin(t * 30 + r.ph); }
+        fy = lerp(fy, -.3, tuck); ky = lerp(ky, .5, tuck);
+        const hx = Math.cos(r.a) * .2, hz = Math.sin(r.a) * .2, hy = .52 + sink, P = r.sp.pts;
+        const x0 = hx * ct + hz * sn, z0 = -hx * sn + hz * ct;
+        for (let j = 0; j < NS; j++) { const u = j / (NS - 1), m = 1 - u, b0 = m * m, b1 = 2 * m * u, b2 = u * u; P[j * 3] = b0 * x0 + b1 * kx * 1.25 + b2 * fx; P[j * 3 + 1] = b0 * hy + b1 * (ky * 1.6 - hy * .3) + b2 * fy; P[j * 3 + 2] = b0 * z0 + b1 * kz * 1.25 + b2 * fz; }
+        SP.frame(r.sp);
+      }
+      SP.update(); drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.3, up * (.65 + .25 * f.beat + .6 * act + .35 * mad));
+      K.tint(glowMat, g, g * lerp(.6, .3, mad), g * lerp(.18, .12, mad)); K.tint(haloMat, .7 * g, .7 * g * lerp(.6, .3, mad), .7 * g * lerp(.18, .12, mad));
+      seeds.mesh.visible = k === 'rain' && a.after > -.3 && a.after < 1.2; if (seeds.mesh.visible) volley(seeds, 12, f, i => X.spot(crown, -.2 + (i % 3) * .3, .4, (i % 4 - 1.5) * .4, group, from), 1.2, .34);
+      // The root line: spikes come up one after another from her feet to the target and a little beyond.
+      const line = k === 'beam' && a.after > -.5 && a.after < 1.3; spikes.mesh.visible = line;
+      if (line) { for (let i = 0; i < 12; i++) { const u = (i + 1) / 10, at = a.after + .5 - u * .5, pop = at < 0 ? 0 : at < .12 ? at / .12 : Math.max(0, 1 - (at - .5) / .6), side = (i % 2 ? 1 : -1) * .07; spikes.set(i, .5 * f.cy + (tx - .5 * f.cy) * u - f.sy * side, -.28 + .34 * pop, .5 * f.sy + (tz - .5 * f.sy) * u + f.cy * side, pop > 0 ? .7 + .6 * hash(i, 2) : 0); } spikes.done(); }
+      st.fx(dt, s, f, { at: [0, 0], quiet: true });
+    };
+  };
+
+  // ---- The Moon Eel: a pale ribbon eel, one indigo line down its flank and a yellow fin the whole length of its back,
+  //      lying coiled on the sea with its neck stood up tall. On its brow it carries a disc like the full moon, which
+  //      wanes as it is hurt and turns to blood at the end. Paper lanterns have been floated out to it ----
+  info.mooneel = { name: 'The Moon Eel', attacks: ['ring', 'beam', 'charge'] };
+  builders.mooneel = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const PALE = '#eef0e0', SHADE = '#b9c6c8', INDIGO = '#27306e', YELLOW = '#ffd22e', DARK = '#141a3a', WOOD = '#5b4330';
+    const st = stage(K, group, { sleep: -2.3, keel: .3, list: .4, fx: { color: '#fff3b8', r: 1.7, beam: '#fffbe0', ring: '#fff3b8', rage: '#ff2a2a' } }), root = st.root;
+    const moonMat = K.glow('#fff6cc', { vertexColors: true }), haloMat = K.shine('#fff3b8', .8);
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p));
+    // Lanterns on the water, and a mast the coil has taken.
+    const float = pivot(root), ofl = on(float), LN = [];
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + .2, r = 1.45 + .4 * hash(i, 3), x = Math.cos(a) * r, z = Math.sin(a) * r; LN.push([x, z]); ofl.add(box(.07, .015, .07), WOOD, x, .008, z, 0, i, 0); R.layer(1); ofl.add(box(.05, .06, .05), i % 3 ? '#ffd9a0' : '#ff9a70', x, .05, z, 0, i, 0); R.layer(0); }
+    R.layer(2); for (let i = 0; i < 11; i += 2) X.lamp(ofl, LN[i][0], .06, LN[i][1], .035, .7); R.layer(0);
+    // Head: slim, with the two leaf nostrils of a ribbon eel, a long lower jaw, barbels.
+    const hd = pivot(root), oh = on(hd), jaw = pivot(hd, .05, -.07, 0), oj = on(jaw), moon = pivot(hd, .16, .2, 0); moon.rotation.z = .5;
+    oh.add(wedge(.6, .26, .2, .12, .1), (n, m) => n.y > .4 ? YELLOW : Math.abs(n.z) > .5 && m.y > -.02 && m.y < .06 ? INDIGO : PALE, .26, 0, 0).add(rock(.15, 3, .1), PALE, -.02, 0, 0, 0, 0, 0, [1.2, .95, .75]);
+    for (const sd of [1, -1]) { oh.add(K.sheet([[[.54, .02, sd * .03], [.74, .16, sd * .16], [.7, -.02, sd * .1]], [[.54, .02, sd * .03], [.66, .2, sd * .04], [.74, .16, sd * .16]]]), YELLOW, 0, 0, 0).add(cone(.014, .16, 3), YELLOW, .5, -.14, sd * .04, 0, 0, PI - .3); R.layer(1); oh.add(box(.07, .05, .02), '#fff0a0', .34, .05, sd * .085, 0, sd * .15, 0); R.layer(0); for (let q = 0; q < 4; q++) oj.add(cone(.014, .06, 3), PALE, .2 + q * .1, .035, sd * (.06 - q * .008)); }
+    oj.add(wedge(.62, .07, .16, .03, .06), (n, m) => n.y < -.3 ? YELLOW : PALE, .3, -.02, 0);
+    // The moon: three pieces, so that it can wane. Seas marked on it in grey.
+    const om = on(moon), MR = .34, sector = (o, a0, a1) => { o.add(new T.CylinderGeometry(MR, MR, .05, Math.max(3, Math.round((a1 - a0) / .37)), 1, false, a0, a1 - a0), '#ffffff', 0, MR + .04, 0, 0, 0, PI / 2, 1, .02); };
+    const om2 = on(drop.add(pivot(moon), 2, .3, .5, .9, 2)), om3 = on(drop.add(pivot(moon), 3, .3, .6, -.9, 2));
+    R.layer(1); sector(om, -.5, 2.6); sector(om2, 2.6, 4.3); sector(om3, 4.3, TAU - .5);
+    for (const c of [[.1, .16, .13, om], [-.06, -.1, .09, om], [.22, -.06, .06, om], [-.2, .12, .07, om2], [-.12, -.24, .06, om3], [.02, .3, .05, om]]) c[3].add(cyl(c[2], c[2], .012, 7), '#8d8a78', .032, MR + .04 + c[1] * .85, c[0] * .85, 0, 0, PI / 2, 1, 0);
+    R.layer(2); X.lamp(om, -.03, MR + .04, 0, .17, .55, 18, 6); R.layer(0);
+    om.add(K.tube([[0, 0, 0], [.0, .06, 0]], .05, 5), YELLOW);
+    R.build([K.flat, moonMat, haloMat]);
+    // Body: one long ribbon. A coil lying on the sea, then the neck.
+    const SP = K.spines(), N = 46, NC = 28, sp = SP.spine(N), rad = t => { const k = t < .08 ? lerp(.25, 1, t / .08) : 1; return [.17 * k, .075 * k]; };
+    SP.tube(sp, rad, 6, (t, ar, i) => ar < .17 || ar > .83 ? PALE : (ar > .24 && ar < .34) || (ar > .66 && ar < .76) ? (i % 5 === 4 ? PALE : INDIGO) : ar > .42 && ar < .58 ? SHADE : PALE);
+    for (let i = 1; i < N - 1; i++) SP.piece(sp, i, K.sheet([[[-.07, .15, 0], [.07, .15, 0], [.09, .15 + (i % 2 ? .15 : .11), 0]], [[-.07, .15, 0], [.09, .15 + (i % 2 ? .15 : .11), 0], [-.05, .15 + (i % 2 ? .11 : .15), 0]]]), YELLOW).piece(sp, i, K.sheet([[[-.07, .15, 0], [.07, .15, 0], [.09, .15 + (i % 2 ? .15 : .11), 0]], [[-.07, .15, 0], [.09, .15 + (i % 2 ? .15 : .11), 0], [-.05, .15 + (i % 2 ? .11 : .15), 0]]], false), YELLOW);
+    SP.build(root, [K.flat]);
+    const mouth = [0, 0, 0];
+    let turn = 0;
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, tx = a.dx, tz = a.dz;
+      let tight = 1 + .04 * Math.sin(t * .7), lift = 0, rate = .22 + .5 * rage, open = .08 + .05 * Math.sin(t * 1.2) + .3 * rage, sway = .2;
+      let hx = .42, hy = 1.95 + .08 * Math.sin(t * .9), hz = .22 * Math.sin(t * .4), dx = .9, dy = -.5, dz = 0, bright = 1;
+      // Coil: the rings are drawn in tight and stood up out of the water, then thrown out flat all at once.
+      if (k === 'ring') { tight = mix(tight, .6, 1.55); lift = mix(0, .3, .02); rate = mix(rate, 2.5, 6); hy = mix(hy, 2.15, 1.5); dy = mix(dy, -.2, -.7); }
+      // Moon beam: the head goes up and back until the moon stands over everything, then bows it at you.
+      else if (k === 'beam') { hx = mix(hx, .0, .6); hy = mix(hy, 2.3, 1.75); hz = mix(hz, 0, 0); const l = Math.hypot(tx, tz, 2) || 1; dx = mix(dx, tx / l * .6, tx / l); dz = mix(dz, tz / l * .6, tz / l); dy = mix(dy, .1, -1.75 / l); bright = 1 + 1.2 * act; sway = mix(sway, .05, 0); }
+      // Strike: the neck folds back on itself and goes out head first, flat over the water.
+      else if (k) { hx = mix(hx, -.35 * f.cy, tx * .95); hz = mix(hz, -.35 * f.sy, tz * .95); hy = mix(hy, 1.55, .3); dx = mix(dx, f.cy, f.cy); dz = mix(dz, f.sy, f.sy); dy = mix(dy, -.1, -.12); open = mix(open, .3, .9); sway = mix(sway, .5, 0); }
+      const tuck = 1 - up; hy = lerp(hy, .6, tuck); turn += dt * rate; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      const P = sp.pts;
+      for (let i = 0; i < NC; i++) { const q = i / (NC - 1), th = turn + q * 1.75 * TAU, r = lerp(1.2, .42, q) * tight; P[i * 3] = Math.cos(th) * r; P[i * 3 + 1] = -.03 + lift * (.4 + .6 * q) + .07 * Math.sin(th * 3 - t * 1.3) + .12 * q; P[i * 3 + 2] = Math.sin(th) * r; }
+      const o = (NC - 1) * 3, o1 = (NC - 2) * 3, x0 = P[o], y0 = P[o + 1], z0 = P[o + 2], tl = Math.hypot(P[o] - P[o1], P[o + 1] - P[o1 + 1], P[o + 2] - P[o1 + 2]) || 1, rl = Math.max(.6, Math.hypot(hx - x0, hy - y0, hz - z0) * .45);
+      const x1 = x0 + (P[o] - P[o1]) / tl * .35, y1 = y0 + rl * 1.1, z1 = z0 + (P[o + 2] - P[o1 + 2]) / tl * .35, x2 = hx - dx * rl, y2 = hy - dy * rl, z2 = hz - dz * rl;
+      for (let i = NC; i < N; i++) { const q = (i - NC + 1) / (N - NC), m = 1 - q, b0 = m * m * m, b1 = 3 * m * m * q, b2 = 3 * m * q * q, b3 = q * q * q, sw = sway * Math.sin(q * PI) * Math.sin(q * 5 - t * 1.4); P[i * 3] = b0 * x0 + b1 * x1 + b2 * x2 + b3 * hx - dz * sw; P[i * 3 + 1] = b0 * y0 + b1 * y1 + b2 * y2 + b3 * hy; P[i * 3 + 2] = b0 * z0 + b1 * z1 + b2 * z2 + b3 * hz + dx * sw; }
+      SP.frame(sp, 0, 1, 0, [-dx, -dz]); SP.update(); SP.place(hd, sp); hd.scale.setScalar(1.25); jaw.rotation.z = -open * up;
+      float.position.y = -root.position.y * (1 - f.dead); float.rotation.y = t * .03;
+      drop.update(dt, f.ph); R.update();
+      const g = Math.max(.3, (.35 + .65 * up) * (.8 + .12 * f.beat) * bright);
+      const mg = Math.min(1.05, g); K.tint(moonMat, mg, mg * lerp(.95, .22, mad * mad), mg * lerp(.74, .16, mad * mad)); K.tint(haloMat, .6 * g, .6 * g * lerp(.95, .2, mad * mad), .6 * g * lerp(.72, .14, mad * mad));
+      st.fx(dt, s, f, { at: [0, 0], mouth: X.spot(moon, .06, MR + .04, 0, group, mouth), beamW: .24 });
     };
   };
 
