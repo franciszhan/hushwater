@@ -37973,8 +37973,8 @@ globalThis.HushFrogs = (() => {
             if (!m) { paintUniforms.uSmearR.value.setComponent(i, 0); continue; }
             const tx = m.x - Math.cos(m.angle) * m.long * .3, ty = m.y - Math.sin(m.angle) * m.long * .3;     // start at the tail, not the nose
             rushA.set(tx, -m.deep, ty).project(camera); const ax = rushA.x * .5 + .5, ay = rushA.y * .5 + .5, az = rushA.z;
-            rushA.set(m.x1, -m.deep, m.y1).project(camera); const bx = rushA.x * .5 + .5, by = rushA.y * .5 + .5;
-            rushA.set(m.x2, -m.deep, m.y2).project(camera); const cx = rushA.x * .5 + .5, cy = rushA.y * .5 + .5;
+            rushA.set(m.x1 - (m.x - tx), -m.deep, m.y1 - (m.y - ty)).project(camera); const bx = rushA.x * .5 + .5, by = rushA.y * .5 + .5;
+            rushA.set(m.x2 - (m.x - tx), -m.deep, m.y2 - (m.y - ty)).project(camera); const cx = rushA.x * .5 + .5, cy = rushA.y * .5 + .5;
             rushB.set(tx + Math.sin(m.angle) * m.long * .5, -m.deep, ty - Math.cos(m.angle) * m.long * .5).project(camera);
             const wide = Math.hypot((rushB.x * .5 + .5 - ax) * camera.aspect, rushB.y * .5 + .5 - ay) * .55;
             // Kept small and local: a trail longer than a fifth of the screen, or one whose points fall outside the frame, is not drawn.

@@ -116,5 +116,7 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 ### Still open
 - Balance past level 10 has not been played by hand (the boss figures above are a bot's).
 - Hand weapon and ship's cannon fire together once the ship is up-gunned (left as designed).
+- The streak behind a fleeing animal was being drawn over its own body; its points are fixed, but it is still too faint
+  to confirm in screenshots. Schools of fish never streak.
 - A sunken city tower seen from above can read as a column of black blocks, like a rendering fault.
 - Gemini's design suggestions (cut overlapping progression systems, repeatable bosses): `docs/gemini-critique.md`.
