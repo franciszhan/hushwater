@@ -1262,10 +1262,11 @@
         const needs = owned ? "" : '<div class="hud-chips">' + (locked ? lv(a.level, true) : "") + Object.entries(a.cost).map(([m, n]) => chip(m === "credits" ? "crowns" : m, n, { short: have(s, m === "credits" ? "crowns" : m) < n, have: have(s, m === "credits" ? "crowns" : m) })).join("") + '</div>' +
           '<p class="hud-arm-need">' + attr((caught ? "✓ " : "Hunt: ") + (animal ? animal.name : a.from)) + (parent ? " · first build the " + attr(parent.name) : "") + '</p>';
         const text = { blaster: "Heavy kick, wide burst.", launcher: "Slow, arcing, the biggest blast.", bow: "Quick and far.", knuckle: "Fast blows, up close.", rifle: "Very long, goes through what it hits." }[a.cls];
+        const how = W.armClasses[a.cls]?.how;
         return card(armArt(a), "", "", a.name, needs,
           owned ? button(current ? "In hand" : "Take in hand", "arm", id, { primary: !current, disabled: current }) :
             docked ? button("Build", "forgeArm", id, { primary: true, disabled: locked || short || !caught || Boolean(parent) }) : "",
-          text + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 4).", "hud-art-icon");
+          (how || text) + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 4).", "hud-art-icon");
       }
       if (kind === "pal" && id) {
         const item = species[id];
@@ -1319,11 +1320,12 @@
         const owned = Boolean(s.boats[id]), current = s.boatId === id, locked = s.level < boat.level;
         const now = shipStats(s), next = shipStats(s, { boatId: id }), max = statCeiling();
         const body = statDefs.map(([stat, icon, name]) => delta(icon, name, now[stat], next[stat], max[stat], statText[stat])).join("") +
-          (boat.quiet ? fact("fish", "Quiet: wary creatures let it come closer", pips(5, Math.round(boat.quiet * 5))) : '') + (owned ? '' : costs(boat.cost, s, boat.level));
+          (boat.quiet ? fact("fish", "Quiet: wary creatures let it come closer", pips(5, Math.round(boat.quiet * 5))) : '') + (owned ? '' : boat.spoil ? fact("anchor", "Not built: it is won", "") : costs(boat.cost, s, boat.level));
         const control = current ? button("Sailing", "useBoat", id, { disabled: true })
           : owned ? button("Launch", "useBoat", id, { primary: true })
+          : boat.spoil ? button("Take it from " + ((globalThis.HushWorld.species[boat.from] || {}).name || "its keeper"), "buyBoat", id, { disabled: true })
           : button("Build", "buyBoat", id, { primary: !locked, disabled: locked || !affordability(boat.cost, s) });
-        return card(boatArt(boat), "", lv(boat.level, locked), boat.name, body, control, boat.blurb + (boat.look.mount?" Quiet swim up to 95 speed.":boat.id==="dory"?" Slow below 30 for a wider net.":boat.id==="cutter"?" Cruise 25% faster in kelp and reef.":"") + (catalog().sets.some(x=>x.boat===boat.id)?" Matching set in Rod & tackle.":""), "hud-art-boat");
+        return card(boatArt(boat), "", boat.spoil ? "" : lv(boat.level, locked), boat.name, body, control, boat.blurb + (boat.look.mount?" Quiet swim up to 95 speed.":boat.id==="dory"?" Slow below 30 for a wider net.":boat.id==="cutter"?" Cruise 25% faster in kelp and reef.":"") + (catalog().sets.some(x=>x.boat===boat.id)?" Matching set in Rod & tackle.":""), "hud-art-boat");
       }
       if (kind === "gear") {
         const kit = gear[id], n = Number(index), level = kit?.levels[n];
@@ -1459,7 +1461,7 @@
         return '<div class="hud-grid">' + catalog().boats.list.map((boat) => {
           const owned = s.boats[boat.id], current = s.boatId === boat.id, locked = s.level < boat.level;
           return add("boat:" + boat.id, boatArt(boat), { state: current ? "current" : owned ? "owned" : locked ? "locked" : "next", title: boat.name, pv: previewFor("boat:" + boat.id, s),
-            badge: owned ? "" : "Lv " + boat.level, mark: current ? icons("anchor") : owned ? icons("tick") : locked ? icons("lock") : "", cls: "hud-tile-boat" });
+            badge: owned ? "" : boat.spoil ? "Prize" : "Lv " + boat.level, mark: current ? icons("anchor") : owned ? icons("tick") : locked ? icons("lock") : "", cls: "hud-tile-boat" });
         }).join("") + '</div>';
       },
       forge: forgeView,

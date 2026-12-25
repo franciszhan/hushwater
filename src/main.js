@@ -241,7 +241,30 @@
     save();
   }
 
+  let loadingCast = null;
+  globalThis.__charge = 0;
+  function cancelCast() {
+    loadingCast = null;
+    globalThis.__charge = 0;
+  }
+  function canLoad() {
+    const s = world.state;
+    return s.tool === 'rod' && !s.line && !s.reel && !s.haul && !s.salvage && !s.wrecked &&
+      !hud.isPaused() && !hud.radialActive() && !chart.open();
+  }
+  function castPower() {
+    return Math.min(1, Math.max(0, (performance.now() - loadingCast.start - 250) / 1000));
+  }
+  function releaseCast(key, point) {
+    if (!loadingCast || loadingCast.key !== key) return;
+    const power = castPower(), at = loadingCast.at;
+    cancelCast();
+    if (!canLoad()) return;
+    const aim = power && point ? renderer.point(point.x, point.y) : at;
+    world.cast(aim.x, aim.y, power);
+  }
   function resetInput() {
+    cancelCast();
     held.clear();
     try { world.sprint?.(false); } catch (error) { /* not afloat yet */ }
     winching = false;
@@ -251,14 +274,16 @@
   }
 
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
-  function act(at) {
+  function act(at, key) {
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
     else if (world.netWorthy(at.x, at.y)) { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
-    else world.cast(at.x, at.y);
+    else if (key != null && canLoad()) {
+      loadingCast ??= {key, at, start:performance.now()};
+    } else world.cast(at.x, at.y);
   }
 
   // Scroll down goes rod, net, harpoon, gun and round again; scroll up goes the other way. The net joins the cycle at
@@ -274,6 +299,7 @@
     if (!need) return false;
     if (world.state.level < need) { hud?.pill('lock', 'Lv ' + need, {tone:'danger', key:'tool'}); playSound({type:'notice'}); return false; }
     if (next === world.state.tool) return true;
+    cancelCast();
     if (next !== 'rod' && world.state.line) world.interact('cancelLine', '');
     world.interact('setTool', next);
     playSound({type: next === 'gun' ? 'gun' : 'tool'});
@@ -338,7 +364,7 @@
     } else {
       wheelKey = false;
       if (hud.radialActive()) hud.setRadial(false);
-      act(renderer.point(event.clientX, event.clientY));
+      act(renderer.point(event.clientX, event.clientY), event.pointerId);
     }
   });
   window.addEventListener('pointermove', event => {
@@ -347,6 +373,7 @@
     currentPoint = event.target === canvas ? {x:event.clientX,y:event.clientY} : null;
   });
   window.addEventListener('pointerup', event => {
+    if (event.button === 0) releaseCast(event.pointerId, {x:event.clientX, y:event.clientY});
     if (!rightDown || event.button !== 2) return;
     rightDown = false;
     wheelKey = false;
@@ -455,9 +482,10 @@
     event.preventDefault();
     if (hud.radialActive()) { rightDown = false; wheelKey = false; hud.setRadial(false); }
     const {x, y, angle} = world.state.boat;
-    act(currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145});
+    act(currentPoint ? renderer.point(currentPoint.x, currentPoint.y) : {x: x + Math.cos(angle) * 145, y: y + Math.sin(angle) * 145}, 'Space');
   });
   window.addEventListener('keyup', event => {
+    if (event.code === 'Space') releaseCast('Space', currentPoint);
     held.delete(event.code);
     if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') world.sprint?.(false);
     if (event.code === 'KeyE') winching = false;
@@ -496,6 +524,10 @@
   let previousTime, cruised = 0;
   let autosave = 0;
   function frame(at) {
+    if (loadingCast) {
+      if (canLoad()) globalThis.__charge = castPower();
+      else cancelCast();
+    }
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
     if(chart.open()){requestAnimationFrame(frame);return;}

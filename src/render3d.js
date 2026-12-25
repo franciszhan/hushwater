@@ -2457,7 +2457,7 @@
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
     let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, volley = [], volleyKey = null, haulSeen = 0, haulPop = 0, driftAt = 0, haulAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
-    let heading = null, helm = 0;
+    let heading = null, helm = 0, handlers = null;
     let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
     const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
@@ -3431,6 +3431,28 @@
     function pop(text, color, x, y, z, big = 1) { pops.push({ text, color, x, y, z, big, at: time, tilt: (Math.random() - .5) * .5 }); if (pops.length > 10) pops.shift(); }
     function drawPops() {
       const g = overlay;
+      // A haul: chevrons show which way to row against the animal; they turn gold while you do.
+      const haul = handlers?.haul;
+      if (haul?.pull) {
+        const at = handlers.at, ax = -haul.pull[0], ay = -haul.pull[1], far = Math.hypot(ax, ay) || 1, on = (haul.lean || 0) > .25;
+        const spot = (d) => { projector.set(at.x + ax / far * d, 14, at.y + ay / far * d).project(camera); return [(projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height]; };
+        const [x0, y0] = spot(52), [x1, y1] = spot(92), turn = Math.atan2(y1 - y0, x1 - x0);
+        g.save(); g.translate(x1, y1); g.rotate(turn); g.lineCap = 'round'; g.lineJoin = 'round';
+        for (let i = 0; i < 3; i++) {
+          const x = -i * 13 + (time * 26 % 13);
+          g.beginPath(); g.moveTo(x - 7, -10); g.lineTo(x + 3, 0); g.lineTo(x - 7, 10);
+          g.lineWidth = 8; g.strokeStyle = 'rgba(8,24,30,.6)'; g.stroke(); g.lineWidth = 4; g.strokeStyle = on ? '#ffd456' : '#f4efe0'; g.stroke();
+        }
+        g.rotate(-turn); g.font = '700 13px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = on ? '#ffd456' : '#f4efe0'; g.fillText(on ? 'HOLDING' : 'ROW THIS WAY', 0, -20); g.restore();
+      }
+      // A held cast: a ring round the Lamplighter closes as the rod loads.
+      const load = globalThis.__charge || 0;
+      if (load > .02 && handlers) {
+        const at = handlers.at; projector.set(at.x, 16, at.y).project(camera);
+        const x = (projector.x * .5 + .5) * view.width, y = (-projector.y * .5 + .5) * view.height;
+        g.save(); g.lineCap = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,24,30,.55)'; g.beginPath(); g.arc(x, y, 34, 0, TAU); g.stroke();
+        g.lineWidth = 3.5; g.strokeStyle = load >= .99 ? '#ffd456' : '#f4efe0'; g.beginPath(); g.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, load)); g.stroke(); g.restore();
+      }
       for (let i = pops.length - 1; i >= 0; i--) {
         const p = pops[i], age = (time - p.at) / .75;
         if (age >= 1) { pops.splice(i, 1); continue; }
@@ -3965,6 +3987,7 @@
         hullHeaveV += ((riseWant - hullHeave) * 60 - hullHeaveV * 7) * step; hullHeave += hullHeaveV * step;
         if (!Number.isFinite(hullPitch + hullRoll + hullHeave)) { hullPitch = hullRoll = hullPitchV = hullRollV = hullHeaveV = 0; hullHeave = riseWant; }
       }
+      handlers = { at: b, haul: state.haul };
       const rise = hullHeave, pitchNow = clamp(hullPitch, -.42, .42), rollNow = clamp(hullRoll, -.5, .5);
       if (moving && !state.sinking && !yardOn) keepLaps(b, cos, sin, speed, dt);
       // The bow comes down on a wave and throws it aside; at speed it shoulders a steady feather of spray.
@@ -4715,7 +4738,7 @@
           }
           if (titan) {
             titan.seen = time;
-            const data = speciesInfo()[e.species] || {}, full = e.maxHp || data.hp || e.hp || 1, S = (e.size || 300) * (e.pet ? .3 : .44);
+            const data = speciesInfo()[e.species] || {}, full = e.maxHp || data.hp || e.hp || 1, S = (e.size || 300) * (e.pet ? .3 : .56);
             titan.awake += ((e.asleep ? 0 : 1) - titan.awake) * (1 - Math.exp(-dt * .9));
             if (e.hp < titan.hp - 1e-6) titan.hurt = 1;
             titan.hp = e.hp; titan.hurt = Math.max(0, titan.hurt - dt * 3);

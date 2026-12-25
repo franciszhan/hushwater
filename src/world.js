@@ -493,11 +493,11 @@
   // With one in hand, the gun tool fires it; a boat that has been up-gunned fires its own cannon along with it.
   // The class sets how it shoots: reload seconds, range, blast, shots at once, spread, speed, share of a boat's fire.
   const ARM_CLASS = {
-    blaster:  { label: "Arm cannon", reload: 1.5, range: 300, blast: 38, shots: 1, spread: 0, speed: 330, share: 0.85, recoil: 1 },
-    launcher: { label: "Launcher",   reload: 2.1, range: 420, blast: 54, shots: 1, spread: 0, speed: 260, share: 0.95, recoil: 0.9 },
-    bow:      { label: "Bow",        reload: 0.9, range: 390, blast: 12, shots: 1, spread: 0, speed: 560, share: 0.7,  recoil: 0.3 },
-    knuckle:  { label: "Gauntlets",  reload: 0.55, range: 190, blast: 24, shots: 1, spread: 0.12, speed: 420, share: 0.95, recoil: 0.6 },
-    rifle:    { label: "Long gun",   reload: 1.15, range: 500, blast: 8, shots: 1, spread: 0, speed: 700, share: 0.75, recoil: 0.7, pierce: 1 },
+    blaster:  { label: "Arm cannon", how: "Slows enemies for three seconds.", reload: 1.5, range: 300, blast: 38, shots: 1, spread: 0, speed: 330, share: 0.85, recoil: 1 },
+    launcher: { label: "Launcher", how: "Bursts on impact and hits nearby enemies.",   reload: 2.1, range: 420, blast: 54, shots: 1, spread: 0, speed: 260, share: 0.95, recoil: 0.9 },
+    bow:      { label: "Bow", how: "Deals extra damage at long range.",        reload: 0.9, range: 390, blast: 12, shots: 1, spread: 0, speed: 560, share: 0.7,  recoil: 0.3 },
+    knuckle:  { label: "Gauntlets", how: "Heavy close punch pushes both sides back.",  reload: 0.85, range: 155, blast: 24, shots: 1, spread: 0.12, speed: 420, share: 0.95, recoil: 0.6 },
+    rifle:    { label: "Long gun", how: "Pierces one enemy to hit a second.",   reload: 1.15, range: 500, blast: 8, shots: 1, spread: 0, speed: 700, share: 0.75, recoil: 0.7, pierce: 1 },
   };
   const ARMS = [["reedpop","Reed Popper","launcher","2","reeffry","#9ab86a","#e8ffb0","pop"],["silverneedle","Silver Needle","rifle","3","silversprig","#c8d4dc","#f4faff","spark"],["bellbow","Bellmidge Bow","bow","3","bellmidge","#8ab8d8","#bfe8ff","bubble"],["pebblefist","Pebble Knuckles","knuckle","4","pebbleback","#9a9284","#ffd890","quake"],["chalkcannon","Chalk Mortar","blaster","4","chalkstar","#e8e0d0","#fff6e0","dust"],["shellsling","Crown Clam Slinger","launcher","5","crownclam","#e6b8a0","#ffe0d0","pop"],["flintrifle","Flintjaw Longrifle","rifle","5","flintjaw","#8a7a68","#ffb060","spark"],["copperbow","Copper Kite Bow","bow","6","copperkite","#c87840","#ffa850","spark"],["crabfist","Sandfiddler Gauntlets","knuckle","6","sandfiddler","#d8603a","#ff8a4a","quake"],["rootblaster","Rootshoe Blaster","blaster","7","rootshoe","#6a8a4a","#c8ff80","spore"],["thumperpipe","Thumper Pipe","launcher","7","thumper","#e86a5a","#ff9a80","shock"],["needlegun","Needle-eel Repeater","rifle","8","needleeel","#4a8a8a","#80ffe8","spark"],["lanternbow","Lantern Frog Bow","bow","8","lanternfrog","#4a9a5a","#d8ff6a","glow"],["snapfist","Snapjaw Maulers","knuckle","11","snapjaw","#5a6a3a","#e0ff90","quake"],["inkblaster","Inkveil Hose","blaster","11","inkveil","#3a2a5a","#b080ff","ink"],["urchinlauncher","Urchin Thrower","launcher","12","drifturchin","#5a3a6a","#e070ff","spines"],["spearrifle","Sailspear Lance-Gun","rifle","12","sailspear","#2a5aa8","#70b8ff","water"],["whiskerbow","Whisker King Greatbow","bow","13","whiskerking","#a8884a","#ffe070","water"],["stiltfist","Stiltcrab Pistons","knuckle","13","stiltcrab","#b84a6a","#ff80a0","shock"],["tombblaster","Tombshell Cannon","blaster","14","tombshell","#7a7468","#a8ffe0","quake"],["moonlauncher","Moonmason Launcher","launcher","14","moonmason","#6a78a8","#cfe0ff","frost"],["emberrifle","Emberclown Carbine","rifle","16","emberclown","#e86a20","#ff7a20","fire"],["ashbow","Ash Ray Recurve","bow","16","ashray","#4a4448","#ff6a30","fire"],["ventfist","Vent Crab Furnace Fists","knuckle","17","ventcrab","#8a2a1a","#ffa020","fire"],["kilnblaster","Kilnbell Furnace Cannon","blaster","18","kilnbell","#c84a1a","#ffc040","fire"],["gulperlauncher","Gulper Maw Launcher","launcher","22","gulper","#2a2a44","#9a6aff","void"],["hammerrifle","Hammerhead Breacher","rifle","23","hammerhead","#7a7a6a","#e0f0ff","shock"],["narwhalbow","Narwhal Tusk Bow","bow","23","narwhal","#e8e0cc","#a8e8ff","frost"],["crocfist","Rootcroc Jaws","knuckle","24","rootcroc","#3a5a2a","#b8ff60","spore"],["frostblaster","Frost King Carapace Cannon","blaster","25","frostking","#8ac8e8","#dff6ff","frost"],["whalelauncher","Snow Whale Bombard","launcher","28","snowwhale","#dfe8f0","#c0e8ff","frost"],["glowrifle","Glow Shark Rail","rifle","30","glowshark","#1a3a44","#60ffd8","glow"],["deepbow","Deep Arm Bow","bow","34","deeparm","#6a2a4a","#ff60b0","ink"],["sleeperfist","Sleeper Shark Breakers","knuckle","38","sleepershark","#5a5a50","#c8ffe8","quake"],["obsidianblaster","Obsidian Maw Cannon","blaster","38","obsidianshark","#1a1a22","#ff5a2a","fire"],["ribbonlauncher","Ribbon King Serpent Launcher","launcher","40","ribbonking","#1a6a6a","#50ffc0","void"],["slagrifle","Slag Eel Lance","rifle","40","slageel","#3a1e1a","#ffb030","fire"],["kunbow","Kun Greatbow","bow","42","kun","#3a5a9a","#90c0ff","water"],["soundingfist","Sounding Fists","knuckle","44","soundingwhale","#2a4a6a","#a0f0ff","shock"],["leviathancannon","Leviathan Heart Cannon","blaster","46","velvetmaw","#5a1a3a","#ff4a7a","void"]].map(([id, name, cls, level, from, color, shot, effect]) => {
     level = Number(level);
@@ -505,7 +505,7 @@
     if (level >= 7) cost.fiber = Math.round(level * 0.8);
     if (level >= 11) cost.plate = Math.round(level * 0.6);
     if (level >= 16) cost.pearl = Math.round(level / 4);
-    return { id, name, cls, level, from, color, shot, effect, cost };
+    return { id, name, cls, level, from, color, shot, effect, cost, how: ARM_CLASS[cls].how };
   });
   const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
   const LAMPS = 30;
@@ -3177,6 +3177,7 @@
     // Nothing in the water ever jumps: a body moves by its speed and turns by a bounded rate, and that is all.
     // Rock in the way bends its course along the shore; it slides past instead of stopping to spin.
     function advance(item, aim, speed, dt, agility) {
+      if (item.slowUntil > state.time) speed *= 0.65;
       const look = 34 + speed * 0.5;
       let beside = false;
       for (const island of state.islands) {
@@ -3982,6 +3983,7 @@
           if (range < 220) scare(item, 2.4);
           continue;
         }
+        if (shot.arm && armById[shot.arm].cls !== "launcher") continue;
         if (!shootable(item, data) || shot.hit?.includes(item.id)) continue;
         if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
         struck = true;
@@ -4022,7 +4024,13 @@
         }
         // The level rule, and half as much again on one winded after a combo or dazed by a trickster's dart.
         amount *= levelEdge(item.level || data.level || 1, state.level).gun;
-        const element = shot?.arm ? armById[shot.arm]?.element : "";
+        const arm = armById[shot?.arm], element = arm?.element;
+        if (arm?.cls === "bow") amount *= 0.95 + 0.25 * clamp((shot.gone / shot.range - 0.5) * 2, 0, 1);
+        if (arm?.cls === "blaster") item.slowUntil = state.time + 3;
+        if (arm?.cls === "knuckle") {
+          item.x += shot.dx * 26; item.y += shot.dy * 26;
+          state.boat.vx -= shot.dx * 85; state.boat.vy -= shot.dy * 85;
+        }
         if (element && big && element === weaknessOf(item.species)) amount *= 1.6;
         if (big && (item.stagger > 0 || state.time < (item.dazed || 0))) amount *= STAGGER_HURT;
       }
@@ -4629,7 +4637,7 @@
       if (state.reel && !auto) return false;
       const handed = armInHand() ? fireArm(x, y, auto) : false;
       if (armInHand() && !boatArmed()) return handed;
-      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
+      if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return handed;
       const stats = gunNow();
       const boat = state.boat;
       let dx = x - boat.x, dy = y - boat.y;
@@ -5907,7 +5915,7 @@
       maintainDigs(dt, Boolean(axes.dig));
       maintainSalvage(dt);
       maintainLine(dt);
-      maintainHaul(dt);
+      maintainHaul(dt, axes);
       maintainEvents(dt);
       maintainWeather(dt);
       const docked = atPort();
@@ -6037,7 +6045,7 @@
       signal("frog", "", { stage: "caught", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
     }
     function frogPay(frog) {
-      const crowns = Math.round(frog.size * (frog.fancy ? 7 : 4.5)), scale = Math.round(frog.size / 4), fiber = Math.round(frog.size / 5);
+      const crowns = Math.round(frog.size * (frog.fancy ? 3.5 : 2)), scale = Math.round(frog.size / 4), fiber = Math.round(frog.size / 5);
       state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
       if (frog.fancy && random() < 0.3) state.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
@@ -6066,7 +6074,7 @@
       const boat = state.boat;
       frogAt_ -= dt;
       if (frogAt_ <= 0) {
-        frogAt_ = 5 + random() * 7;
+        frogAt_ = 22 + random() * 24;
         if (state.level >= NET_LEVEL && state.frogs.length < 3 && !state.boss && !state.haul && !state.sinking && distance(boat, state.port) > 420) {
           for (let k = 0; k < 8; k++) {
             const a = random() * TAU, r = 340 + random() * 260, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
@@ -6173,7 +6181,7 @@
         left: 0.7, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0,
         // (the rings: irons in so far and irons needed to haul it, when the next beat falls, how far apart and how wide,
         // and how many beats may be lost)
-        mash: 0, need: clamp(Math.ceil((3 + gap * 0.3 + under + (data.legend ? 2 : 0) + (target.age === "alpha" ? 1 : 0)) / (harpoonById[state.harpoonId] || HARPOONS[0]).pull), 3, 8),
+        lean: 0, relief: 0, fatigue: 0, mash: 0, need: clamp(Math.ceil((3 + gap * 0.3 + under + (data.legend ? 2 : 0) + (target.age === "alpha" ? 1 : 0)) / (harpoonById[state.harpoonId] || HARPOONS[0]).pull), 3, 8),
         at: 1.4, interval: clamp(1.25 - gap * 0.025, 0.85, 1.25), window: clamp(0.38 - gap * 0.007, 0.24, 0.38), slips: 0, maxSlips: 3, grade: null, gradeAt: -9, done: null, chance: 0 };
       state.seen[target.species] = true;
       signal("haul", (target.name || the(data)) + " is on the iron",
@@ -6207,7 +6215,7 @@
       haul.gradeAt = haul.t;
       if (grade === "miss") haul.slips++;
     }
-    function maintainHaul(dt) {
+    function maintainHaul(dt, axes) {
       const haul = state.haul;
       if (!haul) return;
       const target = entities.get(haul.id), data = species[haul.species];
@@ -6219,17 +6227,28 @@
       const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
       haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
       haul.pull = [Math.cos(haul.heading), Math.sin(haul.heading)];
-      haul.chance = clamp(haul.mash / haul.need, 0, 1);
+      const x = Number(axes.x) || 0, y = Number(axes.y) || 0;
+      haul.lean = clamp(-(x * haul.pull[0] + y * haul.pull[1]) / Math.max(1, Math.hypot(x, y)), -1, 1);
+      haul.against = haul.lean > 0;
+      if (haul.against && haul.done === null && haul.slips < haul.maxSlips) {
+        // Up to one forgiven slip and one iron's worth of work per haul.
+        if (haul.slips > 0 && haul.relief < 1) {
+          haul.relief = Math.min(1, haul.relief + dt * haul.lean * 0.4);
+          if (haul.relief === 1) haul.slips--;
+        }
+        haul.fatigue = Math.min(1, haul.fatigue + dt * haul.lean * 0.3);
+      }
+      haul.chance = clamp((haul.mash + haul.fatigue) / haul.need, 0, 1);
       haul.speed = haul.top * (haul.done === null ? 1 - 0.6 * haul.chance : 0.1);
-      haul.rope = clamp(haul.slips / haul.maxSlips, 0, 1);
+      haul.rope = clamp((haul.slips - (haul.relief % 1)) / haul.maxSlips, 0, 1);
       haul.hp = Math.round(haul.maxHp * (1 - haul.chance));
-      haul.open = true; haul.against = false; haul.cool = 0;
+      haul.open = true; haul.cool = 0;
       haul.x = target.x;
       haul.y = target.y;
       target.shown = 1;
       if (haul.done === null) {
         if (haul.t > haul.at + haul.window / 2) { haulBeat(haul, "miss"); haul.at += haul.interval; }
-        if (haul.mash >= haul.need) { haul.done = haul.t; haul.verdict = true; }
+        if (haul.chance >= 1) { haul.done = haul.t; haul.verdict = true; }
         else if (haul.slips >= haul.maxSlips) { haul.done = haul.t; haul.verdict = false; }
         return;
       }
@@ -6255,9 +6274,9 @@
       haul.hits++;
       haulBeat(haul, off < haul.window * 0.22 ? "perfect" : "good");
       haul.at += haul.interval;
-      haul.chance = clamp(haul.mash / haul.need, 0, 1);
+      haul.chance = clamp((haul.mash + haul.fatigue) / haul.need, 0, 1);
       signal("haul", "", { stage: "pull", id: haul.id, mash: haul.mash, need: haul.need, chance: haul.chance, x: target.x, y: target.y });
-      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.grade === "perfect", against: false, miss: false });
+      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.grade === "perfect", against: haul.against, miss: false });
       return true;
     }
     function endHaul(won, reason, message) {
@@ -7137,7 +7156,7 @@
     }
 
     let tooDeep = null;
-    function chooseTarget(x, y) {
+    function chooseTarget(x, y, reach) {
       const point = { x, y };
       const boat = state.boat;
       let best = null;
@@ -7145,7 +7164,6 @@
       let directDistance = Infinity;
       let score = Infinity;
       tooDeep = null;
-      const reach=tackle().reach;
       for (const item of entities.values()) {
         if (!visible(item) || species[item.species].hostile) continue;
         if (distance(boat, item) > (species[item.species].boss ? 430 : reach)) continue;
@@ -7218,7 +7236,7 @@
       if (job.t >= job.need) { state.salvage = null; raise(found); }
     }
 
-    function cast(x, y) {
+    function cast(x, y, charge = 0) {
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
@@ -7226,8 +7244,9 @@
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       if (hookEgg(x, y, 40)) return true;
       if (frogNear(x, y, 20)) return refuse(state.level >= HARPOON_LEVEL ? "Too much frog for a line · harpoon it" : "Too much frog for a line · net the small ones", { x, y });
-      const target = chooseTarget(x, y);
-      const maxRange = tackle().reach;
+      charge = clamp(Number(charge) || 0, 0, 1);
+      const maxRange = tackle().reach * (1 + 0.35 * charge);
+      const target = chooseTarget(x, y, maxRange);
       const point = { x, y };
       if (target && species[target.species].boss) {
         if (!target.asleep) return refuse("A line will not hold it. Scroll to the gun and click to fire.", { x: target.x, y: target.y });
@@ -7259,7 +7278,7 @@
       state.line = {
         x: target.x, y: target.y, phase: "waiting", depth: 0.48, elapsed: 0,
         targetId: target.id, species: target.species, bait, rod: state.equippedRod,
-        biteAt: 1.10 + random() * 1.25 - (bait === data.bait ? 0.23 : 0),
+        charge, biteAt: 1.10 - 0.18 * charge + random() * 1.25 - (bait === data.bait ? 0.23 : 0),
         biteWindow: data.rare ? 2 : 2.6,
       };
       signal("cast", "", { x: target.x, y: target.y, species: target.species });
@@ -7275,7 +7294,7 @@
       placeLine(target);
       // Hooked: from here the line is in `maintainReel`'s hands.
       if (line.phase === "towing") return;
-      if (distance(target, state.boat) > tackle().reach+115) {
+      if (distance(target, state.boat) > tackle().reach * (1 + 0.35 * (line.charge || 0)) + 115) {
         return endLine("You sailed beyond the line", "range");
       }
       if (line.phase === "waiting" && line.elapsed >= line.biteAt) {
@@ -7364,12 +7383,22 @@
       let window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
       // When each beat peaks, and what the animal does on it: the first is always a leap; after that it may leap, pull
       // under (dive) or run along the surface. Far above the player the gaps between beats are uneven.
+      const rhythm = state.catches < 3 ? "" :
+        data.motion === "coil" || ["mooneel","ribbonscale"].includes(target.species) ? "pair" :
+        data.motion === "ray" || target.species === "lilyray" ? "heavy" :
+        ["hunter","apex","ambusher"].includes(data.role) ? "hunt" :
+        data.habit === "school" || data.shoal ? "shoal" : "";
       const first=1.65, times=[first], moves=["leap"];
       for(let i=1;i<plan.beats;i++){
         const swing=plan.hard?(random()<.5?.62:1.3):plan.gap>5?.88+random()*.28:1;
-        times.push(times[i-1]+plan.interval*swing);
+        const gap = rhythm === "pair" ? (i%2 ? .84 : plan.interval*1.15) :
+          rhythm === "heavy" ? plan.interval*1.18 :
+          rhythm === "hunt" ? plan.interval*(i===plan.beats-1 ? 1.45 : .78) :
+          rhythm === "shoal" ? plan.interval*.68 : plan.interval*swing;
+        times.push(times[i-1]+Math.max(.46,gap));
         const roll=random();
-        moves.push(roll<(plan.hard?.3:.42)?"leap":roll<.72?"dive":"run");
+        moves.push(rhythm==="heavy" && roll<.8 ? "dive" : rhythm==="hunt" && (i===plan.beats-1 || roll<.75) ? "run" :
+          roll<(plan.hard?.3:.42)?"leap":roll<.72?"dive":"run");
       }
       for(let i=1;i<times.length;i++)window=Math.min(window,(times[i]-times[i-1])*.78);
       rouse(target);
