@@ -40287,7 +40287,7 @@ function chart(){
     gate: ['The Pale Gate', 'Something white is kept behind it'], watchers: ['The Watchers', 'Ninety-nine small stones, and one that is not'],
     metropolis: ['The Drowned City', 'The old world, whole, under the keel'],
   };
-  let root = null, card = null, title = null, sub = null, seal = null, spoils = null, until = 0, clock = 0, lastStage = null, lastBoss = null;
+  let root = null, card = null, title = null, sub = null, seal = null, spoils = null, until = 0, clock = 0, lastStage = null, lastBoss = null, lampsSeen = null;
   const seen = new Set();
 
   function mount() {
@@ -40986,7 +40986,7 @@ function chart(){
     const boss = state.boss, stage = boss?.stage || null, id = boss?.id || boss?.species || null;
     if (stage === 'fight' && (lastStage !== 'fight' || id !== lastBoss)) {
       const data = species[boss.species] || {};
-      show(boss.name || data.name || 'It wakes', data.title || data.habitat || '', boss.level || data.level || '', 4.6, false, boss.species);
+      show(boss.name || data.name || 'It wakes', data.title || data.habitat || '', boss.level || data.level || '', 3, false, boss.species);
     }
     lastStage = stage; lastBoss = id;
     // Its face sits on the end of the health bar for as long as it is hunting or fighting.
@@ -40999,12 +40999,15 @@ function chart(){
         face.hidden = false;
       } else if (face) face.hidden = true;
     }
+    // A lamp is lit: once the chest is taken, the moment gets its own card.
+    if (lampsSeen === null || state.lamps < lampsSeen) lampsSeen = state.lamps || 0;
+    else if (state.lamps > lampsSeen && !state.spoils && !boss) { lampsSeen = state.lamps; show('Lamp ' + lampsSeen + ' of 30', lampsSeen < 30 ? 'It burns again. The next star shows.' : 'The last lamp burns. The night is held.', '', 4.5, true); }
     // A lair comes into sight: its name, once per visit.
     for (const mark of state.landmarks || []) {
       const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'One guardian at a time. Each that falls raises the land and wakes the next.'] : PLACES[mark.kind];
       if (!place) continue;
       const d = Math.hypot(mark.x - b.x, mark.y - b.y);
-      if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 5.2, true); }
+      if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 3.4, true); }
       else if (d > 1100) seen.delete(mark.id);
     }
     if (root.classList.contains('on') && (clock > until || hud?.isPaused?.() || hud?.isDocked?.())) root.classList.remove('on');
