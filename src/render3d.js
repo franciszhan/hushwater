@@ -452,7 +452,17 @@
     outline.forEach(({ x, width }) => foamPoints.push(new T.Vector3(x * 1.01, .35, width * .93 + .8)));
     [...outline].reverse().forEach(({ x, width }) => foamPoints.push(new T.Vector3(x * 1.01, .35, -width * .93 - .8)));
     const foam = new T.TubeGeometry(new T.CatmullRomCurve3(foamPoints, true, 'catmullrom', .1), 120, .55, 4, true);
-    return { hull, deck, rim, foam };
+    // A lid across the gunwale, never seen: it only writes depth, just before the sea is drawn, so the sea's surface cannot
+    // show inside the boat when the hull dips or heels.
+    const lidPositions = [], lidIndex = [];
+    outline.forEach(({ x, width, sheer }, i) => {
+      lidPositions.push(x, sheer - .5, -width * .98, x, sheer - .5, width * .98);
+      if (i) { const a = i * 2; lidIndex.push(a - 2, a - 1, a, a, a - 1, a + 1); }
+    });
+    const lid = new T.BufferGeometry();
+    lid.setAttribute('position', new T.Float32BufferAttribute(lidPositions, 3));
+    lid.setIndex(lidIndex);
+    return { hull, deck, rim, foam, lid };
   }
 
   function buildBoat(parts, palette) {
@@ -467,6 +477,10 @@
     add(new T.Mesh(parts.rim, trim));
     const foam = add(new T.Mesh(parts.foam, new T.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: .85 })), false);
     foam.receiveShadow = false;
+    if (parts.lid) {
+      const lid = add(new T.Mesh(parts.lid, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: T.DoubleSide })), false);
+      lid.receiveShadow = false; lid.renderOrder = 4; lid.userData.lid = true;
+    }
     for (const x of [-20, 6]) {
       const bench = add(new T.Mesh(new T.BoxGeometry(6, 1.4, 26), plank));
       bench.position.set(x, 5.4, 0);
@@ -2055,6 +2069,8 @@
     // Every frame is repainted: each spot takes the colour of the calmest patch beside it (a Kuwahara filter), which lays the
     // picture down in flat loaded strokes; the stroke direction wanders across the canvas, and a little impasto grain sits on top.
     const easel = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
+    // The frame keeps smaller copies of itself, so a broad brush can load itself from a coarser one and lay a clean flat stroke.
+    easel.texture.generateMipmaps = true; easel.texture.minFilter = T.LinearMipmapLinearFilter;
     easel.depthTexture = new T.DepthTexture(2, 2);
     // Two looks. 'glade' (the default): the scene at full size, what stands above the water kept crisp, what lies under it
     // painted the looser the deeper it is, focus falling away from the boat, creases shaded, edges caught by light, a soft
@@ -2164,11 +2180,14 @@
           float d0 = texture2D(tDepth, vUv).r;
           vec3 W = worldAt(vUv, d0);
           float above = smoothstep(-.5, .6, W.y);
-          // The brush is small: a third of the first look's on what stands in the air, about two thirds on the water.
+          // Two brushes. The sea and its bed are laid in with a broad one, nearly the first look's, loaded from a coarser copy of
+          // the frame so each stroke is one flat colour with a hard edge. What stands in the air (the boat, the Lamplighter, ships,
+          // land) and what swims close under the surface is drawn with a small one, so nothing modelled is lost.
           // Only the very rim of the frame falls out of focus, and gently.
           float rimAt = min(min(vUv.y,1.-vUv.y), min(vUv.x,1.-vUv.x)*1.5);
           float blur = 1.-smoothstep(0.,.11,rimAt);
-          float r = mix(mix(.66, .96, smoothstep(8., 44., -W.y)), .38, above)*mix(1., 1.28, blur);
+          float r = mix(mix(1.10, 1.85, smoothstep(5., 34., -W.y)), .50, above)*mix(1., 1.2, blur);
+          float lod = log2(max(1., r*1.45));
           // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
           float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
@@ -2176,10 +2195,10 @@
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
           for(int j = 0; j <= 3; j++) for(int i = 0; i <= 3; i++) {
             vec2 o = vec2(float(i)*1.8,float(j)*1.0)*r;
-            vec3 c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel).rgb,0.,12.); m0 += c; s0 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel).rgb,0.,12.); m1 += c; s1 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel).rgb,0.,12.); m2 += c; s2 += c*c;
-            c = clamp(texture2D(tScene,vUv+turn*o*uTexel).rgb,0.,12.); m3 += c; s3 += c*c;
+            vec3 c = clamp(textureLod(tScene,vUv+turn*vec2(-o.x,-o.y)*uTexel,lod).rgb,0.,12.); m0 += c; s0 += c*c;
+            c = clamp(textureLod(tScene,vUv+turn*vec2(o.x,-o.y)*uTexel,lod).rgb,0.,12.); m1 += c; s1 += c*c;
+            c = clamp(textureLod(tScene,vUv+turn*vec2(-o.x,o.y)*uTexel,lod).rgb,0.,12.); m2 += c; s2 += c*c;
+            c = clamp(textureLod(tScene,vUv+turn*o*uTexel,lod).rgb,0.,12.); m3 += c; s3 += c*c;
           }
           m0 /= 16.; m1 /= 16.; m2 /= 16.; m3 /= 16.;
           float v0 = dot(abs(s0/16.-m0*m0),vec3(1.)), v1 = dot(abs(s1/16.-m1*m1),vec3(1.));
@@ -2188,12 +2207,14 @@
           float least = min(min(v0,v1),min(v2,v3)) + 1e-7;
           // Where nothing has an edge (open deep water) a hard pick only cuts the soft swell into square blocks, so there the four
           // patches are shared out gently; a real edge anywhere under the brush brings the hard pick back.
-          float hard = mix(1.5, 20., smoothstep(.0007, .0055, max(max(v0,v1),max(v2,v3))));
+          float hard = mix(5., 20., smoothstep(.00015, .0010, max(max(v0,v1),max(v2,v3))));
           float w0 = pow(least/(v0+1e-7),hard), w1 = pow(least/(v1+1e-7),hard), w2 = pow(least/(v2+1e-7),hard), w3 = pow(least/(v3+1e-7),hard);
           vec3 color = (m0*w0+m1*w1+m2*w2+m3*w3)/(w0+w1+w2+w3);
           // In focus, what the brush flattened is put back as fine drawing: plank lines, scales, a face, the edge of a leaf.
-          vec3 sharp = clamp(texture2D(tScene,vUv).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
-          color = max(color + (sharp-soft)*mix(.30,.55,above)*(1.-blur*.6), vec3(0.));
+          vec3 sharp = clamp(textureLod(tScene,vUv,0.).rgb,0.,12.), soft = (m0+m1+m2+m3)*.25;
+          // Under water only what swims near the surface gets its drawing back; the bed stays paint.
+          float fineAt = max(above, (1.-smoothstep(1.5,9.,-W.y))*.7);
+          color = max(color + (sharp-soft)*mix(.06,.52,fineAt)*(1.-blur*.6), vec3(0.));
           // A glint or a fleck of foam is never painted away.
           color = mix(color, sharp, smoothstep(.10,.38,dot(sharp-color,vec3(.3,.6,.1)))*.7*(1.-blur*.6));
           // Out of focus the paint goes soft, as through a lens: far water at the top of the frame, the nearest at the bottom.
@@ -2943,7 +2964,14 @@
           want = Math.max(want, 1 + k * clamp(.12 + (foe.size || 300) / 330, .4, 1.2));
           tx2 += (foe.x - b.x) * .34 * k; tz2 += (foe.y - b.y) * .34 * k;
         }
-        if (yardOn) want = 1;
+        // Near the wading elephant the camera stands well back, or only its legs would be seen.
+        const giant = !cheer && globalThis.HushTrader && (state.creatures || []).find(c => c.species === 'merchant' && Math.abs(c.x - b.x) < 900 && Math.abs(c.y - b.y) < 900);
+        if (giant) {
+          const d = Math.hypot(giant.x - b.x, giant.y - b.y), k = clamp(1 - (d - 380) / 480, 0, 1);
+          want = Math.max(want, 1 + k * .95);
+          tx2 += (giant.x - b.x) * .42 * k; tz2 += (giant.y - b.y) * .42 * k - 60 * k;
+        }
+        if (yardOn) want = giant ? 1.5 : 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
         zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
       }
@@ -3412,7 +3440,15 @@
         if (speciesInfo()[e.species]?.hostile || speciesInfo()[e.species]?.vessel) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
-          if (!craft && e.species === 'merchant') { craft = buildEatery(); scene.add(craft); raiders.set(e.id, craft); }
+          if (!craft && e.species === 'merchant') {
+            // The travelling shop: an old elephant that wades the sea with a trading post on its back (trader3d.js).
+            if (globalThis.HushTrader) {
+              const tr = globalThis.HushTrader.build(T, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7)) % 997, { material: (kind, m) => { if (kind !== 'glow') m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.45, diffuseColor.rgb * .62);\n#include <opaque_fragment>'); }; return m; } });
+              tr.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
+              craft = tr.group; craft.userData.trader = tr; craft.userData.at = [e.x, e.y];
+            } else craft = buildEatery();
+            scene.add(craft); raiders.set(e.id, craft);
+          }
           // Wanderers (folk3d.js): the rival angler, the mapmaker, the shrine ferryman, the tinker, the castaway.
           if (!craft && e.npc && globalThis.HushFolk) {
             const kind = e.npc === 'angler' ? 'rival' : e.npc;
@@ -3538,6 +3574,20 @@
             }
             scene.add(craft);
             raiders.set(e.id, craft);
+          }
+          if (craft.userData.trader) {
+            // It does not ride the swell: it wades, sways with each slow step, and throws up white water where a foot comes down.
+            const tr = craft.userData.trader, S = clamp((e.size || 210) / 200, .9, 1.25), was = craft.userData.at || [e.x, e.y], ca = Math.cos(e.angle || 0), sa = Math.sin(e.angle || 0);
+            const pace = dt > 0 ? Math.min(60, Math.hypot(e.x - was[0], e.y - was[1]) / dt) : 0, near = Math.hypot(e.x - b.x, e.y - b.y), w = shared.uWind.value;
+            craft.userData.at = [e.x, e.y];
+            craft.scale.setScalar(S);
+            craft.rotation.order = 'YXZ';
+            craft.position.set(e.x, 0, e.y);
+            craft.rotation.set(0, -(e.angle || 0), 0);
+            const roll = tr.update(dt, { time, speed: pace, night: nightNow, hail: clamp(1 - (near - 280) / 320, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
+              step: (lx, lz) => { const fx = e.x + (ca * lx - sa * lz) * S, fz = e.y + (sa * lx + ca * lz) * S; ripple(fx, fz, 46 * S, 2, .8); spray(fx, fz, 9, 1.1, 18, 0); } });
+            craft.rotation.set(roll || 0, -(e.angle || 0), 0);
+            continue;
           }
           if (craft.userData.walk) {
             // The tea house walks: it does not ride the swell, it sways with each slow step and leaves rings where its feet come down.
