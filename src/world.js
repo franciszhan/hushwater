@@ -509,6 +509,18 @@
   });
   const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
   const LAMPS = 30;
+  function lampFigure(base) {
+    const jit = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    let x = Math.cos(base) * 1500, y = Math.sin(base) * 1500;
+    return Array.from({ length: LAMPS }, (_, i) => {
+      if (i) {
+        // (Long reaches, sharp kinks and a few short huddles, always working outward.)
+        const turn = Math.sin(i * 0.47) * 1.15 + (jit(i, 1) - 0.5) * 1.1, step = jit(i, 2) < 0.25 ? 300 + jit(i, 3) * 160 : 520 + jit(i, 3) * 560;
+        x += Math.cos(base + turn) * step; y += Math.sin(base + turn) * step;
+      }
+      return [x, y];
+    });
+  }
   // ---- the lamps: one thing to do next, always, from the first cast to the last ------------------------------------
   // Five chapters. Each step says what to do, how far along it is, and what it pays; the next one opens as it closes.
   const CHAPTERS = [
@@ -3554,8 +3566,8 @@
     const lampKeepers = Object.keys(BOSSES).filter((id) => !["abyssworm", "custodian", "keptone"].includes(id))
       .sort((a, b) => (BOSS_TIER[a] ?? 3) - (BOSS_TIER[b] ?? 3));
     function lampSpot(i) {
-      const a = i * 0.83 + hash(i, 7, seed ^ 51203) * 0.5 + (seed % 628) / 100, r = 1500 + i * 420;
-      return { n: i, x: Math.cos(a) * r, y: Math.sin(a) * r, level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
+      const at = lampFigure((seed % 628) / 100)[i];
+      return { n: i, x: at[0], y: at[1], level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
     let keeper = null, guard = null;
     function lampIsle(spot, k) {
@@ -7968,7 +7980,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { carryXp, lampCount: LAMPS, story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { lampFigure, carryXp, lampCount: LAMPS, story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).

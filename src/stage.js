@@ -547,7 +547,7 @@
     const chain = [home, ...stars.map(at)];
     sky.firstChild.innerHTML =
       chain.slice(1).map((q, i) => { const p = chain[i]; return p[2] && q[2] ? '' : '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#fff6d8" stroke-width=".6" opacity="' + (i === chain.length - 2 ? .3 : .55) + '"/>'; }).join('') +
-      stars.slice(0, -1).map((p, i) => { const q = at(p); return '<path class="lit" style="animation-delay:-' + (i % 7) * .5 + 's" d="' + spark(q[0], q[1], q[2] ? 3 : 5) + '" fill="#ffd66b"/>'; }).join('') +
+      stars.slice(0, -1).map((p, i) => { const q = at(p); return '<path class="lit" style="animation-delay:-' + (i % 7) * .5 + 's" d="' + spark(q[0], q[1], q[2] ? 2.5 : 2.6 + ((i * 7919) % 11) / 11 * 4) + '" fill="' + ((i % 4) === 1 ? '#cfe0ff' : '#ffd66b') + '"/>'; }).join('') +
       '<line x1="0" y1="0" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width=".7" stroke-dasharray="1.5 3.5" opacity=".7"/>' +
       '<g class="next"><path d="' + spark(next[0], next[1], 9) + '" fill="#fff6d8"/><circle cx="' + next[0] + '" cy="' + next[1] + '" r="6" fill="#ffd66b" opacity=".25"/></g>' +
       (home[2] ? '' : '<circle cx="' + home[0] + '" cy="' + home[1] + '" r="2" fill="none" stroke="#9fe0d0" stroke-width=".8"/>') +
