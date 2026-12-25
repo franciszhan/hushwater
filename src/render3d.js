@@ -3234,7 +3234,7 @@
         m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
-    let armShot = null, armModelNow = null;
+    let armShot = null, armModelNow = null, heroHeld = 1;
     const armFlying = new Map(), armBursts = [];
     function armBurst(id, kind, x, y, z, dx, dz) {
       const b = globalThis.HushArms?.burst(T, id, kind);
@@ -3337,7 +3337,13 @@
       hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
       armModelNow = hero.arms?.(state.armId || '') || null;
       if (s.pose === 'cast') { s.castDur = .95; s.swing = globalThis.HushTackle?.swing?.(state.worn?.rod || 'reed'); } else s.swing = null;
-      hero.update(dt, s);
+      // He is drawn on twos, like hand animation (twelve poses a second), and the sea's gusts pull at his scarf.
+      {
+        const w = shared.uWind.value, g = (.25 + gustAt(state.boat.x, state.boat.y, time) * 1.1) * w.z, a = state.boat.angle;
+        s.wind = [(w.x * Math.cos(a) + w.y * Math.sin(a)) * g, (w.y * Math.cos(a) - w.x * Math.sin(a)) * g];
+        heroHeld += dt;
+        if (heroHeld >= 1 / 12 - .002) { hero.update(Math.min(heroHeld, .1), s); heroHeld = 0; }
+      }
       // The catch sits in his hands: held out for a small one, overhead for a giant.
       if (cheer?.model) {
         const t = time - cheer.at, up = clamp(t / .3, 0, 1) * clamp((cheer.life - t) / .35, 0, 1), pop = up * (1 + Math.max(0, .3 - t) * .8);
