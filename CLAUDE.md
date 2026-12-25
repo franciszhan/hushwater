@@ -74,6 +74,10 @@ Still open from before: stalking sharks fought with the gun, rod salvage of sunk
 diff of the old rules is in the session scratch only), radiant catch end to end, escape streak seen on a fish, a hand-played session,
 performance pass, WebGPU trial, Tiny Glade lighting order, notice icons, soft puffs for all smoke and spray, worm fight HUD and music.
 
+### 25 Dec, later
+
+See `docs/night-report-25dec.md` (done / failed / left) and `docs/intro-script.md`. `src/intro.js` is a placeholder opening.
+
 ## First-time setup (do this before anything else)
 
 This folder holds the project files but is **not a git repository yet**: it was copied here from a cloud session

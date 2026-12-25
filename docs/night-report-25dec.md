@@ -25,12 +25,21 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Ripples round a resting boat are faint. The louse's legs are hard to read when it is deep.
 - One commit (`rocking`) went out with a render crash; fixed in the next commit.
 
+## Later the same day
+- Opening is labelled "placeholder"; shot-by-shot script and AI tool plan in `docs/intro-script.md`.
+- Glow fish works end to end (it had been choosing animals far too high in level to hook).
+- Shop crab sleeps inside its shell until you are close, comes out and walks over; naps with a peek, stretches, waddles,
+  rests. Yard camera no longer circles. The small motions were not watched up close.
+- Smoke and silt are soft cards. (The first version drew squares; fixed.)
+- Watched in the game: a lamp fight to the chests, a harpoon haul, gun modes, the countdown. Eggs tested in the rules.
+- Lamp lit now gets its own card; name cards are shorter. Drowned towns have broken roofs and walls.
+- 59 fps at 1366 x 970, pixel ratio 1.25, on this machine.
+
 ## Left
-- Glow (radiant) fish end to end; escape streak; weather, smoke, mist, rain, per-hour fog; worm fight music and chests.
-- Boss looks and colossal size for the newer bosses; ruins, shops, ships.
-- Never seen on screen: harpoon haul end to end, gun modes, eggs, weapon holds other than the blaster, countdown,
-  island rise, a lamp keeper or guardian fight.
-- Balance beyond level 10; performance on weaker GPUs; WebGPU trial; Tiny Glade lighting order.
-- Still too many systems (rod, net, harpoon, gun, hand weapons, boat cannon, items, pals, eggs, forges): candidates to
-  cut or fold together are net into rod, and the trophy forge into the weapon tree.
+- Opening: final AI render (your accounts needed), or a better in-game version.
+- Weather: mist banks, rain streaks, per-hour fog. Worm fight never played. Escape streak never seen on a fish.
+- Boss size and looks for the newer bosses (only a few seen). Guardian pairs and island rise never seen.
+- Newer items never seen: weapon holds other than the blaster, rod swings, mangrove thinning during a fight.
+- Balance beyond level 10; weaker GPUs; WebGPU trial; Tiny Glade lighting order.
+- Too many systems: fold the net into the rod and the trophy forge into the weapon tree.
 - Pull request to `main`: not opened (needs your GitHub sign-in).
