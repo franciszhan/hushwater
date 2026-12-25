@@ -384,6 +384,8 @@
       if(event.code==="Space"){event.preventDefault();if(!event.repeat)world.reel();}
       return;
     }
+    // With the gun in hand the left and right arrows pick how it fires (WASD still sails).
+    if(world.state.tool==='gun'&&(event.code==='ArrowLeft'||event.code==='ArrowRight')){event.preventDefault();if(!event.repeat){world.interact('gunMode',event.code==='ArrowLeft'?'prev':'next');playSound?.('notice');}return;}
     // On the iron: the space bar hauls. Every press counts; a held key does not.
     if(world.state.haul&&event.code==="Space"){event.preventDefault();if(!event.repeat){world.strike();playSound?.('reel');}return;}
     if(Object.hasOwn(direction,event.code)){event.preventDefault();held.add(event.code);}

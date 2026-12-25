@@ -2828,6 +2828,39 @@
     g.fillStyle = r; g.fillRect(0, 0, 128, 128);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
+  // Eggs adrift: a speckled egg in a ring of weed, bobbing; the better the tier the more it glows.
+  const eggBodies = new Map();
+  const EGG_HUES = ['#d9e2d2', '#5fb0ff', '#b477ff', '#ff6a4a', '#ffc94a', '#fff6d8'];
+  function eggSkin(color, seed) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = color; g.fillRect(0, 0, 64, 64);
+    const grad = g.createLinearGradient(0, 0, 0, 64); grad.addColorStop(0, 'rgba(255,255,255,.35)'); grad.addColorStop(1, 'rgba(20,30,50,.35)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 26; i++) { g.fillStyle = i % 3 ? 'rgba(30,40,60,.35)' : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(rnd() * 64, rnd() * 64, 1.5 + rnd() * 5, 1.5 + rnd() * 3.5, rnd() * 3, 0, TAU); g.fill(); }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function drawEggs(state, dt) {
+    const sites = state.eggSites || [], live = new Set();
+    for (const e of sites) {
+      live.add(e.id);
+      let b = eggBodies.get(e.id);
+      if (!b) {
+        const group = new T.Group(), hue = EGG_HUES[e.tier] || EGG_HUES[0], big = 7 + e.tier * 1.6;
+        const geo = new T.SphereGeometry(big, 9, 7); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 1.32); const k = y > 0 ? 1 - y / big * .22 : 1; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals(); }
+        const egg = new T.Mesh(geo, new T.MeshLambertMaterial({ map: eggSkin(hue, e.seed || 1), emissive: new T.Color(hue), emissiveIntensity: .12 + e.tier * .1, flatShading: true })); egg.castShadow = true; egg.rotation.z = .25;
+        const nest = new T.Mesh(new T.TorusGeometry(big * 1.25, big * .32, 5, 11), new T.MeshLambertMaterial({ color: '#5a7a3a', flatShading: true })); nest.rotation.x = Math.PI / 2; nest.position.y = -1;
+        group.add(egg, nest);
+        glintMap = glintMap || glintTexture();
+        const halo = new T.Sprite(new T.SpriteMaterial({ map: glintMap, color: hue, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .0, fog: false })); halo.renderOrder = 12; group.add(halo);
+        scene.add(group); b = { group, egg, halo, big, ring: 0 }; eggBodies.set(e.id, b);
+      }
+      const bob = Math.sin(time * 1.3 + (e.seed % 7)) * 1.2;
+      b.group.position.set(e.x, 2 + bob, e.y); b.egg.rotation.x = Math.sin(time * .8 + e.seed % 5) * .12; b.group.rotation.y = time * .15;
+      b.halo.scale.setScalar(b.big * (5 + e.tier * 1.5) * (1 + .08 * Math.sin(time * 2.1))); b.halo.material.opacity = e.tier ? .1 + e.tier * .09 : .05; b.halo.position.y = 4;
+      b.ring -= dt; if (b.ring <= 0) { b.ring = 2.4 - e.tier * .25; ripple(e.x, e.y, b.big * 2.4, 1.6, .5); }
+    }
+    for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
+  }
   let glintMap = null;
   function drawRadiant(state, dt) {
     const who = [];
@@ -4185,6 +4218,7 @@
       drawSpray(dt);
       drawPyre(dt);
       drawRadiant(state, dt);
+      drawEggs(state, dt);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {

@@ -372,6 +372,29 @@
     foeBar = extra.querySelector('#hud-foe'); hailCard = extra.querySelector('#hud-hail'); trialChip = extra.querySelector('#hud-trial');
   }
   // What has been drunk, burnt or blown and is still working: a small disc for each, its rim running down.
+  let modeChip = null, modeKey = '', eggRow = null, eggKey = '';
+  const MODE_ART = { blast: '<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3"/>',
+    single: '<circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    burst: '<circle cx="5" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="19" cy="12" r="2.2" fill="currentColor"/>' };
+  const clockText = (sec) => sec >= 3600 ? Math.floor(sec / 3600) + 'h ' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') : Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+  function drawKit(world, hud) {
+    const s = world.state, hide = hud?.isPaused?.() || hud?.isDocked?.() || root?.classList.contains('on') || s.reel || s.sinking;
+    if (!modeChip) {
+      const st = document.createElement('style');
+      st.textContent = '#hud-gunmode{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:18px;background:rgba(8,20,26,.5);border:1px solid rgba(244,236,212,.22);color:rgba(244,236,212,.45);font:400 10px/1 "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;pointer-events:none;transition:opacity .25s}#hud-gunmode.off{opacity:0}#hud-gunmode svg{width:22px;height:22px}#hud-gunmode i{display:flex;align-items:center;padding:3px;border-radius:50%}#hud-gunmode i.on{color:#ffd98a;background:rgba(255,217,138,.14);box-shadow:0 0 0 1px rgba(255,217,138,.55)}#hud-gunmode b{font-weight:400;color:#f4ecd4;margin-left:4px;min-width:52px}#hud-gunmode kbd{font:inherit;opacity:.7}' +
+        '#hud-eggs{position:fixed;right:16px;top:150px;z-index:4;display:flex;flex-direction:column;gap:5px;pointer-events:none;font:400 10px/1 "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#f4ecd4}#hud-eggs span{display:flex;align-items:center;justify-content:flex-end;gap:6px;text-shadow:0 1px 4px rgba(0,0,0,.7)}#hud-eggs em{width:13px;height:17px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:var(--c);box-shadow:0 0 8px var(--c),inset -2px -3px 4px rgba(0,0,0,.25);font-style:normal}#hud-eggs .ready{color:#ffd98a}';
+      document.head.appendChild(st);
+      modeChip = document.createElement('div'); modeChip.id = 'hud-gunmode'; modeChip.className = 'off'; document.body.appendChild(modeChip);
+      eggRow = document.createElement('div'); eggRow.id = 'hud-eggs'; document.body.appendChild(eggRow);
+    }
+    const order = globalThis.HushWorld?.gunModeOrder || [], modes = globalThis.HushWorld?.gunModes || {};
+    modeChip.classList.toggle('off', hide || s.tool !== 'gun');
+    if (s.gunMode !== modeKey) { modeKey = s.gunMode; modeChip.innerHTML = '<kbd>◄</kbd>' + order.map(id => '<i class="' + (id === s.gunMode ? 'on' : '') + '"><svg viewBox="0 0 24 24">' + (MODE_ART[id] || '') + '</svg></i>').join('') + '<kbd>►</kbd><b>' + (modes[s.gunMode]?.name || '') + '</b>'; }
+    const eggs = Array.isArray(s.eggs) ? s.eggs : [], tiers = globalThis.HushWorld?.eggTiers || [];
+    eggRow.style.display = hide || !eggs.length ? 'none' : 'flex';
+    const key = eggs.map(e => e.id + ':' + (e.left > 3600 ? Math.floor(e.left / 60) : e.left | 0)).join('|');
+    if (key !== eggKey) { eggKey = key; eggRow.innerHTML = eggs.map(e => '<span class="' + (e.left <= 0 ? 'ready' : '') + '">' + (e.left <= 0 ? 'READY' : clockText(e.left || 0)) + '<em style="--c:' + (tiers[e.tier]?.color || '#fff') + '"></em></span>').join(''); }
+  }
   let buffRow = null, buffKey = '';
   function drawBuffs(world, hud) {
     const list = Array.isArray(world.state.buffs) ? world.state.buffs.filter(buff => buff && buff.t > 0) : [];
@@ -573,6 +596,7 @@
     drawCrews(world, hud);
     drawHaul(world, hud);
     drawOffer(world, hud);
+    drawKit(world, hud);
   }
 
   // A radiant one landed: keep it swimming beside the boat, or send it to the roster.

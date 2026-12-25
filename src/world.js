@@ -472,6 +472,19 @@
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
   const HAUL_MASH = 3;
+  // The gun's three ways of firing (owner's rule). With the gun in hand it aims and fires by itself; the arrow keys pick:
+  //   blast   a wide burst, shorter range, less damage     single  one heavy aimed shot, the most damage a shot
+  //   burst   quick light shots for steady middling damage
+  const GUN_MODES = { blast: { name: "Blast", range: 0.6, damage: 0.62, blast: 2.3, reload: 1.35 }, single: { name: "Single", range: 1.12, damage: 1.5, blast: 0.8, reload: 1.6, one: true },
+    burst: { name: "Burst", range: 0.9, damage: 0.55, blast: 0.7, reload: 0.5 } };
+  const GUN_MODE_ORDER = ["blast", "single", "burst"];
+  // Eggs (owner's rule): found afloat in shallow or cinder water, taken with the net, kept with the pals, hatched on a
+  // real-time clock. Six tiers; the share is how often each is dealt; the two highest are eggs of the bosses.
+  const EGG_TIERS = [
+    { id: "common", name: "Common", share: 75, minutes: 5, color: "#d9e2d2" }, { id: "rare", name: "Rare", share: 25, minutes: 20, color: "#5fb0ff" },
+    { id: "epic", name: "Epic", share: 5, minutes: 60, color: "#b477ff" }, { id: "alpha", name: "Alpha", share: 1, minutes: 120, color: "#ff6a4a" },
+    { id: "legendary", name: "Legendary", share: 0.01, minutes: 240, color: "#ffc94a" }, { id: "god", name: "God", share: 0.002, minutes: 480, color: "#fff6d8" }];
+  const EGG_HOLD = 8, EGG_SITES = 2, EGG_EVERY = [50, 110], EGG_RICH = { volcano: 4, reef: 1.6, shoal: 1.6 };
   // The ladder: the rungs a player climbs toward, so there is always a next thing in sight (level, what it brings).
   const LADDER = [[2, "Stronger arm"], [3, "Fishing net"], [4, "Second gun"], [5, "Harpoon"], [6, "Stronger arm"], [8, "Third gun"], [10, "First bosses · near seas"],
     [13, "Fourth gun"], [14, "Stronger arm"], [19, "Fifth gun · fires by itself"], [24, "Stronger arm"], [25, "Second bosses · middle seas"], [26, "Sixth gun"],
@@ -2386,6 +2399,8 @@
       net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
       dread: 0, dockAt: null, flotsam: [], escort: [],
+      gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
+      eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
         .map((q) => ({ ...q, reward: { ...q.reward, ...(q.reward?.material ? { material: keptMaterial(q.reward.material) } : {}) } })) : [],
@@ -4250,10 +4265,16 @@
     }
 
     // `auto` is the gun that loads itself: it goes on firing while both hands are on the rod.
+    // The gun as it fires now: the build, bent by the chosen mode.
+    function gunNow() {
+      const s = gunBuild(state), m = GUN_MODES[state.gunMode] || GUN_MODES.burst;
+      return { ...s, mode: state.gunMode, range: s.range * m.range, blast: s.blast * m.blast, reload: s.reload * m.reload,
+        count: m.one ? 1 : s.count, fan: m.one ? false : s.fan, damage: s.damage * m.damage * (m.one ? Math.max(1, s.count) : 1), pierce: s.pierce || Boolean(m.one) };
+    }
     function fire(x, y, auto = false) {
       if (state.reel && !auto) return false;
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
-      const stats = gunBuild(state);
+      const stats = gunNow();
       const boat = state.boat;
       let dx = x - boat.x, dy = y - boat.y;
       const range = Math.hypot(dx, dy);
@@ -4269,16 +4290,18 @@
         lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
           radius: stats.blast, damage: Math.round(stats.damage*(1+perks().damage)*100)/100, pierce: stats.pierce, life: stats.range / stats.speed, age: -k * 0.03 });
       }
-      signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
+      signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon, mode: stats.mode, auto });
       return true;
     }
 
     function maintainWeapon() {
-      const stats=gunBuild(state);
+      const stats=gunNow();
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
       state.harpoonReady = clamp(1 - (harpoonAt - state.time) / HARPOON_COOLDOWN, 0, 1);
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
-      if (!stats.auto || state.time < fireAt || state.wrecked > 0) return;
+      // With the gun in hand it aims and fires by itself in the chosen mode (the late tiers do so whatever is in hand).
+      state.gunTarget = null;
+      if (!(stats.auto || state.tool === "gun") || state.time < fireAt || state.wrecked > 0 || state.reel) return;
       let best = null, nearest = stats.range;
       for (const item of state.creatures) {
         const data = species[item.species];
@@ -4291,6 +4314,7 @@
       }
       // It aims where the target will be when the shot gets there.
       if (best) {
+        state.gunTarget = best.id;
         const lead = nearest / stats.speed * (best.v || 0);
         fire(best.x + Math.cos(best.angle) * lead, best.y + Math.sin(best.angle) * lead, true);
       }
@@ -4377,6 +4401,7 @@
       maintainBoss(dt);
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
+      maintainEggs(dt);
       maintainSightings();
       maintainRadiant(dt);
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
@@ -5701,6 +5726,7 @@
       cast.age += dt;
       if (cast.age < cast.life) return;
       state.net = null;
+      netEggs(cast);
       const caught = [], torn = [];
       let count = 0, xp = 0;
       for (const item of [...entities.values()]) {
@@ -5980,6 +6006,82 @@
       return true;
     }
     let flotsamAt = 0, flotsamClock = 0;
+    let eggAt = 35;
+    const eggWater = (x, y) => { const w = biomeAt(x, y); return SHALLOWS.includes(w) || w === "volcano" ? w : null; };
+    function eggRoll(water) {
+      const rich = EGG_RICH[water] || 1, weights = EGG_TIERS.map((t, i) => t.share * (i >= 1 ? rich : 1));
+      let roll = random() * weights.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < weights.length; i++) { roll -= weights[i]; if (roll <= 0) return i; }
+      return 0;
+    }
+    // What is in it: a plain animal, a rare one, or (the two highest) one of the bosses: legendary from the first two
+    // boss tiers, god from the last two.
+    function eggInside(tier) {
+      if (tier >= 4) {
+        const pool = bossIds.filter((id) => id !== "abyssworm" && (tier === 4 ? (BOSS_TIER[id] ?? 1) <= 1 : (BOSS_TIER[id] ?? 1) >= 2));
+        return { boss: pool[Math.floor(random() * pool.length)] };
+      }
+      const pool = Object.keys(species).filter((id) => { const d = species[id];
+        return d && !d.boss && !d.hostile && !d.vessel && !d.machine && !d.legend && !d.npc && d.size > 0 && (tier === 0 ? !d.rare : tier === 1 ? true : tier === 2 ? d.rare || d.size >= 90 : d.size >= 70); });
+      return { species: pool[Math.floor(random() * pool.length)] };
+    }
+    function hatchEgg(egg) {
+      if (Date.now() < egg.readyAt) return false;
+      const tier = EGG_TIERS[egg.tier];
+      let pet = null, friend = null;
+      if (egg.boss || egg.tier >= 2) {
+        if (state.friends.length + state.pets.length >= PAL_SLOTS) { if (!egg.waiting) { egg.waiting = true; signal("egg", "An egg is ready, but there is no room for another pal", { stage: "full", egg: { ...egg } }); } return false; }
+        pet = egg.boss ? petOf(egg.boss, egg.seed) : radiantPet(egg.species, egg.seed, state.level + (egg.tier === 3 ? 4 : 1));
+        if (state.pets.some((one) => one.id === pet.id)) pet = egg.boss ? petOf(egg.boss, egg.seed + 1) : radiantPet(egg.species, egg.seed + 1, state.level + 1);
+        pet.egg = tier.id;
+        state.pets.push(pet);
+        if (!state.companion) { state.companion = "pet:" + pet.id; syncHull(); }
+      } else if (!state.friends.includes(egg.species) && state.friends.length + state.pets.length < PAL_SLOTS) { state.friends.push(egg.species); friend = egg.species; state.seen[egg.species] = state.known[egg.species] = true; }
+      else { state.inventory[egg.species]++; friend = egg.species; }
+      state.eggs = state.eggs.filter((e) => e !== egg);
+      gainXp(15 + egg.tier * 25);
+      const name = pet ? pet.name : species[friend].name;
+      signal("egg", name + " hatched from the " + tier.name.toLowerCase() + " egg", { stage: "hatch", tier: egg.tier, tierName: tier.name, species: egg.species || null, boss: egg.boss || null, pet, name, x: state.boat.x, y: state.boat.y });
+      return true;
+    }
+    function maintainEggs(dt) {
+      const boat = state.boat;
+      state.eggSites = state.eggSites.filter((e) => !e.taken && distance(e, boat) < 1700);
+      eggAt -= dt;
+      if (eggAt <= 0) {
+        const water = eggWater(boat.x, boat.y);
+        eggAt = (EGG_EVERY[0] + random() * (EGG_EVERY[1] - EGG_EVERY[0])) / Math.sqrt(EGG_RICH[water] || 1);
+        if (water && state.eggSites.length < EGG_SITES && !state.boss && !state.sinking && distance(boat, state.port) > 420) {
+          for (let k = 0; k < 10; k++) {
+            const a = random() * TAU, r = 300 + random() * 320, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r, w = eggWater(x, y);
+            if (!w || solidAt(x, y, 30) || state.islands.some((island) => Math.hypot(island.x - x, island.y - y) < island.size * 0.5 + 40)) continue;
+            const tier = eggRoll(w), site = { id: "egg" + Math.floor(random() * 1e9).toString(36), x, y, tier, seed: Math.floor(random() * 4294967296), ...eggInside(tier), born: state.time };
+            state.eggSites.push(site);
+            signal("egg", "", { stage: "appear", tier, tierName: EGG_TIERS[tier].name, x, y });
+            break;
+          }
+        }
+      }
+      // The clock is the real one, so eggs keep warming while the game is closed.
+      const now = Date.now();
+      for (const egg of [...state.eggs]) {
+        egg.left = Math.max(0, Math.round((egg.readyAt - now) / 1000));
+        if (now >= egg.readyAt) hatchEgg(egg);
+      }
+    }
+    // The net lifts an egg it is thrown over.
+    function netEggs(cast) {
+      for (const site of state.eggSites) {
+        if (site.taken || distance(site, cast) > cast.radius + 22) continue;
+        const tier = EGG_TIERS[site.tier];
+        if (state.eggs.length >= EGG_HOLD) { signal("egg", "The egg basket is full: " + EGG_HOLD + " at most", { stage: "full", x: site.x, y: site.y }); continue; }
+        site.taken = true;
+        const now = Date.now(), egg = { id: site.id, tier: site.tier, species: site.species || null, boss: site.boss || null, seed: site.seed, foundAt: now, readyAt: now + tier.minutes * 60000, left: tier.minutes * 60 };
+        state.eggs.push(egg);
+        gainXp(10 + site.tier * 15);
+        signal("egg", tier.name + " egg · hatches in " + (tier.minutes >= 60 ? tier.minutes / 60 + " h" : tier.minutes + " min"), { stage: "found", tier: site.tier, tierName: tier.name, minutes: tier.minutes, egg: { ...egg }, x: site.x, y: site.y });
+      }
+    }
     function maintainFlotsam() {
       const boat = state.boat, dt = clamp(state.time - flotsamClock, 0, 0.25);
       flotsamClock = state.time;
@@ -7227,6 +7329,18 @@
           if (state.haul) return false;
           state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
+        case "gunMode": {
+          const at = GUN_MODE_ORDER.indexOf(state.gunMode), n = GUN_MODE_ORDER.length;
+          const to = id === "next" ? GUN_MODE_ORDER[(at + 1) % n] : id === "prev" ? GUN_MODE_ORDER[(at + n - 1) % n] : id;
+          if (!GUN_MODE_ORDER.includes(to)) return false;
+          state.gunMode = to;
+          signal("gunMode", "", { mode: to, name: GUN_MODES[to].name, x: state.boat.x, y: state.boat.y });
+          return true;
+        }
+        case "hatch": {
+          const egg = state.eggs.find((e) => e.id === id);
+          return egg ? hatchEgg(egg) : false;
+        }
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
           launch(id);
@@ -7299,6 +7413,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
+        gunMode: state.gunMode, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -7375,7 +7490,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { ladder: LADDER, nextRung, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
