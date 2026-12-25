@@ -2127,11 +2127,11 @@
     const softA = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false }), softB = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, depthBuffer: false });
     let rushNow = 0, rushAt = 0;
     const rushA = new T.Vector3(), rushB = new T.Vector3();
-    const paintUniforms = { uSmear: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearR: { value: new T.Vector3() }, uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
+    const paintUniforms = { uSmear: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearB: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearR: { value: new T.Vector3() }, uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
         uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec3 uSmearR;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -2150,16 +2150,37 @@
               color = mix(color, acc/9., min(1., rush*34.)*mix(.25,1.,edge));
             }
           }
-          // An animal that bolts is a streak: the frame is dragged back along its way, only round it.
+          // An animal that bolts trails a streak: not a stiff smear round it, but its own colour drawn back along the
+          // path it has just swum (head, where it was a moment ago, where it was before that), as loose brushed strands
+          // that taper and break up toward the end. The body itself stays sharp.
           for(int i = 0; i < 3; i++) {
-            vec4 sm = uSmear[i]; float rr = uSmearR[i];
-            if(rr > .0005) {
-              float w = 1. - smoothstep(rr*.35, rr, length((vUv - sm.xy)*vec2(uAspect, 1.)));
-              if(w > .01) {
+            float amt = uSmearR[i];
+            if(amt > .003) {
+              vec2 asp = vec2(uAspect, 1.);
+              vec2 A = uSmear[i].xy*asp, B = uSmear[i].zw*asp, C = uSmearB[i].xy*asp, p = vUv*asp;
+              float wide = uSmearB[i].z;
+              vec2 ab = B - A, bc = C - B;
+              float la = max(length(ab), 1e-5), lb = max(length(bc), 1e-5);
+              float ta = clamp(dot(p - A, ab)/(la*la), 0., 1.), tb = clamp(dot(p - B, bc)/(lb*lb), 0., 1.);
+              float da = length(p - (A + ab*ta)), db = length(p - (B + bc*tb));
+              bool first = da < db;
+              float d = first ? da : db;
+              float t = first ? ta*la/(la + lb) : (la + tb*lb)/(la + lb);        // 0 at the head, 1 at the end of the trail
+              vec2 dir = first ? -ab/la : -bc/lb;                                // toward the head
+              vec2 side = vec2(-dir.y, dir.x);
+              float across = dot(p - (first ? A : B), side)/max(wide, 1e-5);
+              vec2 sq = vec2(across*9. + float(i)*7.3, t*2.2 - uTime*.9), sqi = floor(sq), sqf = fract(sq); sqf = sqf*sqf*(3. - 2.*sqf); float strand = .55 + .45*mix(mix(hash21(sqi), hash21(sqi + vec2(1., 0.)), sqf.x), mix(hash21(sqi + vec2(0., 1.)), hash21(sqi + vec2(1., 1.)), sqf.x), sqf.y);   // bristles: some strands run long, some stop short
+              float w = wide*(1. - .7*t)*(.75 + .5*strand);
+              float edge = 1. - smoothstep(w*.45, w, d);
+              float along = smoothstep(.06, .24, t)*pow(1. - t, .8)*step(t, .15 + strand*.85);
+              float k = edge*along*amt;
+              if(k > .01) {
+                float reach = (la + lb)*(.35 + .5*strand)*t;
                 float jit = hash21(gl_FragCoord.xy + uTime*37. + float(i)*9.);
                 vec3 acc = vec3(0.);
-                for(int k = 0; k < 8; k++) acc += texture2D(tScene, vUv + sm.zw*((float(k)+jit)/8.)).rgb;
-                color = mix(color, acc/8., w*.9);
+                for(int s = 0; s < 8; s++) acc += texture2D(tScene, vUv + dir/asp*reach*((float(s) + jit)/8.)).rgb;
+                acc /= 8.;
+                color = mix(color, mix(acc, acc*1.08 + .03, strand), k*.85);
               }
             }
           }
@@ -3346,15 +3367,19 @@
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
           const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
           if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
-          // The three fastest animals in sight (gathered by the swimmer loop last frame) get a streak of their own.
+          // The three fastest animals in sight (gathered by the swimmer loop last frame) trail a streak along their own path.
           bolters.sort((p, q) => q.pace - p.pace);
           for (let i = 0; i < 3; i++) {
-            const m = bolters[i], slot = paintUniforms.uSmear.value[i];
+            const m = bolters[i], a = paintUniforms.uSmear.value[i], c = paintUniforms.uSmearB.value[i];
             if (!m) { paintUniforms.uSmearR.value.setComponent(i, 0); continue; }
-            rushA.set(m.x, -6, m.y).project(camera); rushB.set(m.x + Math.cos(m.angle) * m.long, -6, m.y + Math.sin(m.angle) * m.long).project(camera);
-            const sx = (rushB.x - rushA.x) * .5, sy = (rushB.y - rushA.y) * .5, len = Math.hypot(sx * camera.aspect, sy) || 1e-6, k = Math.min(.07, len * clamp((m.pace - 60) / 110, 0, 1) * .9) / len;
-            slot.set(rushA.x * .5 + .5, rushA.y * .5 + .5, sx * k, sy * k);
-            paintUniforms.uSmearR.value.setComponent(i, Math.abs(rushA.z) < 1 ? len * 1.3 : 0);
+            const tx = m.x - Math.cos(m.angle) * m.long * .3, ty = m.y - Math.sin(m.angle) * m.long * .3;     // start at the tail, not the nose
+            rushA.set(tx, -m.deep, ty).project(camera); const ax = rushA.x * .5 + .5, ay = rushA.y * .5 + .5, az = rushA.z;
+            rushA.set(m.x1, -m.deep, m.y1).project(camera); const bx = rushA.x * .5 + .5, by = rushA.y * .5 + .5;
+            rushA.set(m.x2, -m.deep, m.y2).project(camera); const cx = rushA.x * .5 + .5, cy = rushA.y * .5 + .5;
+            rushB.set(tx + Math.sin(m.angle) * m.long * .5, -m.deep, ty - Math.cos(m.angle) * m.long * .5).project(camera);
+            const wide = Math.hypot((rushB.x * .5 + .5 - ax) * camera.aspect, rushB.y * .5 + .5 - ay) * .55;
+            a.set(ax, ay, bx, by); c.set(cx, cy, wide, 0);
+            paintUniforms.uSmearR.value.setComponent(i, Math.abs(az) < 1 ? clamp((m.pace - 70) / 90, 0, 1) * m.show : 0);
           }
           bolters.length = 0;
         }
@@ -4015,7 +4040,13 @@
           item.crest.userData.rags.forEach((rag, k) => { rag.rotation.y = Math.PI + Math.sin(time * 3.1 + k * 1.9) * .5; rag.rotation.z = Math.sin(time * 4.3 + k) * .18; });
         }
         item.model.update(dt, { pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
-        if (pace > 78 && (e.shown ?? 1) > .35 && !buried) bolters.push({ x: e.x, y: e.y, angle: e.angle || 0, pace, long });
+        { // Two points that follow the animal with a lag: where it was a moment ago, and before that. The streak runs through them.
+          if (item.lagX === undefined || Math.hypot(item.lagX - e.x, item.lagY - e.y) > 500) { item.lagX = item.lag2X = e.x; item.lagY = item.lag2Y = e.y; }
+          const k1 = Math.min(1, dt * 7), k2 = Math.min(1, dt * 4.5);
+          item.lagX += (e.x - item.lagX) * k1; item.lagY += (e.y - item.lagY) * k1;
+          item.lag2X += (item.lagX - item.lag2X) * k2; item.lag2Y += (item.lagY - item.lag2Y) * k2;
+          if (pace > 70 && (e.shown ?? 1) > .3 && !buried) bolters.push({ x: e.x, y: e.y, x1: item.lagX, y1: item.lagY, x2: item.lag2X, y2: item.lag2Y, angle: e.angle || 0, pace, long, deep: Math.max(2, item.depth ?? 6), show: clamp(((e.shown ?? 1) - .3) / .4, 0, 1) });
+        }
         // Close to the bottom it stirs the sand: a puff when it darts, digs in or lands, a trail when it crawls.
         const off = item.y - ground;
         if (off < girth * 2.4 + 5 && ground > -70 && time > item.puff) {

@@ -401,6 +401,27 @@ git push -u origin 3d-rebuild
   motion helper's squid arms, PARTS lists and simpler studio.
 - Played through on 24 Dec late, no errors: field book, yard, a cast to a catch, a corsair sunk to five lootable pieces, a lair by night.
   Not played: a boss fight to the chests, the worm's head, a real errand, a haul.
+- 25 Dec, done and pushed: the fishing ring is drawn (`drawReelRing` in `render3d.js`, on the overlay canvas; a click calls `world.reel()` in
+  `main.js`); `HushBossIcons` is the boss picture everywhere (`portrait()` returns it); 30 themes; rules for 18 new bosses (they borrow lair
+  kinds and have no bodies until `src/bosses3d-b.js` / `-c.js` are finished and added to `build.cjs` after `bosses3d.js`).
+- 25 Dec, UNFINISHED (owner's newest asks; continue here):
+  1. Escape streak: rewritten to trail along the animal's own path (`uSmear` head + lag point, `uSmearB` older lag point + width; lag points
+     in the swimmer loop). It compiles and the game runs, but it has NOT been seen on a fleeing fish yet. Test it (a test animal needs
+     `visible = true` and `shown = 1` forced every frame), tune it; the owner called the old one rigid.
+  2. Rare sighting: the owner wants no words; instead ONE much rarer radiant animal that glows under water, with a shimmering music cue; landing
+     it pays well and that individual becomes a pal. The rules helper was asked for it (report "RADIANT DROP": `item.radiant`,
+     `state.radiant`, events `radiant`, `state.offer`, `interact('radiant', 'now' | 'keep' | 'later')`). To build after it: a glow and sparkles on
+     any entity with `radiant` (halo visible even when the body is down), a `radiant` layer in `music.js`, a keep/later card, and remove the
+     "Rare catch nearby" bubble (`REACTS.spot` in `hud.js`).
+  3. Squid and octopus arms still look dead in the game (owner). The motion helper was sent back to judge from the game camera and raise arm
+     travel (cruise at least .35 body lengths) and to check what `labBody` is fed. Check its report, look in the real game.
+  4. Stalking predators (sharks and others that circle, charge and are fought with the gun), rod salvage (hooking sunk crates and treasure
+     with a cast), and basic materials cut to 3-5 kinds: all asked of the rules helper; renderer and HUD parts not started.
+  5. The owner wants a real hand-played session and a critique, not scripted checks with screenshots.
+  6. Frame rate, measured once in a visible tab on the Radeon VII: 51 fps at 1438 x 970, pixel ratio 1.25, home waters. The owner's friend asked
+     whether to move to Godot or Unity: answered that almost everything here is generated in code, so a port buys little unless a Steam
+     release or a frame-rate wall forces it; a fuller comparison was offered.
+  `src/world.js` in the folder may be ahead of the commit (helper mid-edit): `node --check` it before taking it.
 ## Owner's asks of 24 Dec night, NOT done yet (do these next, in this order)
 
 1. Icons and notices: "Hunter near" is not understood. Every bubble/notice must say at a glance: danger, treasure, rare sighting,

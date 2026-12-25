@@ -1,0 +1,805 @@
+// Hushwater: nine more bosses, added to HushBosses without touching bosses3d.js. Load this after bosses3d.js (and after
+// bosses3d-b.js when it is there): it wraps whatever HushBosses.has / build are at that moment and adds its ids to kinds.
+//   reefcolossus  The Walking Reef       slam, sweep, rain
+//   rimefang      Rimefang               slam, beam, whirl
+//   xuanwu        Xuanwu of the Vents    ring, charge, sweep, rain
+//   drownedking   The Drowned King       slam, sweep, beam
+//   teethchoir    The Choir of Teeth     ring, spit, charge
+//   hermitcathedral The Hermit Cathedral slam, ring, charge
+//   theveil       The Veil               charge, sweep, whirl
+//   rootmother    The Mangrove Mother    slam, beam, rain
+//   mooneel       The Moon Eel           ring, beam, charge
+// Same contract as bosses3d.js: build(T, id, seed, { material }) -> { group, radius, kind, update(dt, s), dispose() }, the
+// body in its own units (Y up, facing +X, water at y = 0, about 1 unit from the middle to the edge of its footprint; these
+// stand much taller than that), s = { time, awake, hp, phase, hurt, pace, turn, attack: { kind, t, warn, live, dx, dz } }.
+// At hp 0 a body keels over and goes down. HushBosses.info[id] = { name, attacks } for these nine.
+(() => {
+  'use strict';
+  if (!globalThis.HushBosses) return;
+  // ---- the kit, as in bosses3d.js (which keeps it private) ----
+  const TAU = Math.PI * 2, PI = Math.PI;
+  const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+  const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const wrap = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
+
+  // ---- the kit every boss is put together with ----
+  function kit(T, seed, opts) {
+    const made = [], rnd = rng(seed * 7919 + 11), glows = [], c2 = new T.Color();
+    const keep = d => { made.push(d); return d; };
+    const hook = (m, role) => { m.userData.hushBoss = role; made.push(m); const r = opts && opts.material ? (opts.material(m) || m) : m; if (r !== m) made.push(r); return r; };
+    const flat = hook(new T.MeshLambertMaterial({ vertexColors: true }), 'body');
+    // Lights and effects are unlit and never go through the game's material hook: water must not dim them.
+    const glow = (color, o = {}) => { const m = new T.MeshBasicMaterial({ color, fog: false, ...o }); m.userData.hushBoss = 'glow'; made.push(m); glows.push(m); return m; };
+    const light = (color, vertexColors = true) => glow(color, { transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, vertexColors });
+    const paint = (W, H, fn) => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = W; c.height = H; fn(c.getContext('2d'), W, H); return c; };
+    const skin = canvas => {
+      if (!canvas) return flat;
+      const t = keep(new T.CanvasTexture(canvas)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+      return hook(new T.MeshLambertMaterial({ map: t, vertexColors: true }), 'skin');
+    };
+    // Short loaded strokes, the way the posters are painted.
+    const strokes = (x, W, H, n, colours, len, wid, dir) => {
+      for (let i = 0; i < n; i++) {
+        const px = rnd() * W, py = rnd() * H, a = dir === undefined ? rnd() * TAU : typeof dir === 'function' ? dir(px, py) : dir + (rnd() - .5) * .7, l = len * (.5 + rnd());
+        x.strokeStyle = colours[Math.floor(rnd() * colours.length)]; x.lineWidth = wid * (.5 + rnd()); x.lineCap = 'round'; x.globalAlpha = .35 + rnd() * .5;
+        x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+      }
+      x.globalAlpha = 1;
+    };
+
+    // Shapes.
+    const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (r0, r1, h, n = 7) => new T.CylinderGeometry(r0, r1, h, n, 1), cone = (r, h, n = 6) => new T.ConeGeometry(r, h, n, 1);
+    const orb = (r, a = 7, b = 5) => new T.SphereGeometry(r, a, b), ring = (r, t, n = 9) => new T.TorusGeometry(r, t, 4, n);
+    // A block whose corners have been knocked about.
+    const stone = (w, h, d, key = 0, amt = .09) => {
+      const g = new T.BoxGeometry(w, h, d), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = (x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0);
+        p.setXYZ(i, x * (1 + (hash(key, k) - .5) * 2 * amt - (y > 0 ? amt * .6 : 0)), y * (1 + (hash(key, k + 9) - .5) * 2 * amt), z * (1 + (hash(key, k + 18) - .5) * 2 * amt - (y > 0 ? amt * .6 : 0)));
+      }
+      return g;
+    };
+    // A block that narrows along its length (snouts, jaws, beams, roofs).
+    const wedge = (l, h0, w0, h1, w1, lift = 0) => {
+      const g = new T.BoxGeometry(l, 1, 1), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const t = p.getX(i) / l + .5; p.setY(i, p.getY(i) * lerp(h0, h1, t) + lift * t); p.setZ(i, p.getZ(i) * lerp(w0, w1, t)); }
+      return g;
+    };
+    // A worn boulder.
+    const rock = (r, key = 0, amt = .22, detail = 1) => {
+      const g = new T.IcosahedronGeometry(r, detail), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + (hash(Math.round(x / r * 40) + key * 3.1, Math.round(y / r * 40) * 1.7 + Math.round(z / r * 40) * 2.3) - .5) * 2 * amt;
+        p.setXYZ(i, x * f, y * f, z * f);
+      }
+      return g;
+    };
+    // A dome over an oval, seen from above in its UVs. profile(f) is the height at f of the way out.
+    const dome = (rx, rz, h, rings = 5, segs = 12, profile = f => 1 - f * f, under = .25) => {
+      const pos = [], uv = [], idx = [];
+      const at = (k, j) => { const f = k / rings, a = j / segs * TAU, wob = k ? 1 + (hash(j * 3.3, k * 1.9) - .5) * .06 : 1; pos.push(Math.cos(a) * rx * f * wob, h * profile(f), Math.sin(a) * rz * f * wob); uv.push(.5 + Math.cos(a) * f * .5, .5 + Math.sin(a) * f * .5); };
+      for (let k = 0; k <= rings; k++) for (let j = 0; j <= segs; j++) at(k, j);
+      for (let k = 0; k < rings; k++) for (let j = 0; j < segs; j++) { const a = k * (segs + 1) + j, b = a + segs + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const base = pos.length / 3;
+      for (let j = 0; j <= segs; j++) { const a = j / segs * TAU; pos.push(Math.cos(a) * rx * .55, -h * under, Math.sin(a) * rz * .55); uv.push(.5 + Math.cos(a) * .5, .5 + Math.sin(a) * .5); }
+      for (let j = 0; j < segs; j++) { const a = rings * (segs + 1) + j, b = base + j; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+    };
+    // A tube along a line of points; rad is a number or rad(t).
+    const tube = (pts, rad, sides = 5, flatten = 1) => {
+      const n = pts.length, pos = [], idx = [], t = new T.Vector3(), nn = new T.Vector3(0, 1, 0), b = new T.Vector3(), a = new T.Vector3(), c = new T.Vector3();
+      for (let i = 0; i < n; i++) {
+        a.fromArray(pts[Math.max(0, i - 1)]); c.fromArray(pts[Math.min(n - 1, i + 1)]); t.subVectors(c, a).normalize();
+        if (i === 0 && Math.abs(t.y) > .9) nn.set(1, 0, 0);
+        nn.addScaledVector(t, -nn.dot(t)).normalize(); b.crossVectors(t, nn);
+        const r = typeof rad === 'function' ? rad(i / (n - 1)) : rad;
+        for (let j = 0; j <= sides; j++) { const an = j / sides * TAU; pos.push(pts[i][0] + (nn.x * Math.cos(an) * flatten + b.x * Math.sin(an)) * r, pts[i][1] + (nn.y * Math.cos(an) * flatten + b.y * Math.sin(an)) * r, pts[i][2] + (nn.z * Math.cos(an) * flatten + b.z * Math.sin(an)) * r); }
+      }
+      for (let i = 0; i < n - 1; i++) for (let j = 0; j < sides; j++) { const p = i * (sides + 1) + j, q = p + sides + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+    };
+    // Loose triangles (fins, webs, sails) turned so that every face looks up, or down.
+    const sheet = (tris, up = true) => { const pos = []; for (const [a, b, c] of tris) { const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), f = (ny > 0) === up; pos.push(...a, ...(f ? b : c), ...(f ? c : b)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g; };
+    const arc = (a, b, sag, n = 6) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n; out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * PI) * sag, lerp(a[2], b[2], t)]); } return out; };
+
+    // A bag gathers many cut pieces into one mesh, coloured face by face. colour is a hex or colour(normal, centre).
+    const bag = (withUv = false) => {
+      const pos = [], col = [], uvs = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), sc = new T.Vector3(), pp = new T.Vector3(), c = new T.Color();
+      const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), n = new T.Vector3(), mid = new T.Vector3(), u = new T.Vector3(), w = new T.Vector3();
+      const api = {
+        count: () => pos.length / 9,
+        add(geometry, colour, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, jit = .08) {
+          const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position, uv = g.attributes.uv;
+          if (typeof s === 'number') sc.set(s, s, s); else sc.set(s[0], s[1], s[2]);
+          m4.compose(pp.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc);
+          const flip = sc.x * sc.y * sc.z < 0;
+          for (let i = 0; i < p.count; i += 3) {
+            const i1 = flip ? i + 2 : i + 1, i2 = flip ? i + 1 : i + 2;
+            A.fromBufferAttribute(p, i).applyMatrix4(m4); B.fromBufferAttribute(p, i1).applyMatrix4(m4); C.fromBufferAttribute(p, i2).applyMatrix4(m4);
+            let k = colour;
+            if (typeof colour === 'function') { n.crossVectors(u.subVectors(B, A), w.subVectors(C, A)).normalize(); mid.copy(A).add(B).add(C).multiplyScalar(1 / 3); k = colour(n, mid); }
+            c.set(k); const f = 1 + (rnd() - .5) * 2 * jit;
+            pos.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z);
+            for (let v = 0; v < 3; v++) col.push(c.r * f, c.g * f, c.b * f);
+            if (withUv) { if (uv) uvs.push(uv.getX(i), uv.getY(i), uv.getX(i1), uv.getY(i1), uv.getX(i2), uv.getY(i2)); else uvs.push(0, 0, 0, 0, 0, 0); }
+          }
+          if (g !== geometry) g.dispose(); geometry.dispose();
+          return api;
+        },
+        mesh(parent, mat = flat) {
+          const g = keep(new T.BufferGeometry()); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+          if (withUv) g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+          g.computeVertexNormals(); const m = new T.Mesh(g, mat); m.castShadow = !mat.transparent; if (mat.transparent) m.renderOrder = 6; if (parent) parent.add(m); return m;
+        },
+      };
+      return api;
+    };
+
+    // Jointed and breakable parts in one mesh a layer: every piece is bound to a bone (any Object3D under base) and is
+    // re-posed only when that bone has moved. A bone that is not visible folds its pieces away to nothing.
+    const rig = base => {
+      const bones = [], data = [], M = new T.Matrix4(), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), sc = new T.Vector3(), pp = new T.Vector3(), c = new T.Color();
+      const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), n = new T.Vector3(), mid = new T.Vector3(), u = new T.Vector3(), w = new T.Vector3();
+      let layer = 0, parts = null;
+      const api = {
+        bone(obj) { bones.push({ obj, m: new Float32Array(13).fill(NaN), runs: [] }); return bones.length - 1; },
+        layer(n) { layer = n; return api; },
+        add(b, geometry, colour, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, jit = .08) {
+          const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position, d = data[layer] || (data[layer] = { off: [], col: [] });
+          if (typeof s === 'number') sc.set(s, s, s); else sc.set(s[0], s[1], s[2]);
+          m4.compose(pp.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc);
+          const flip = sc.x * sc.y * sc.z < 0, runs = bones[b].runs, last = runs[runs.length - 1], start = d.off.length / 3;
+          for (let i = 0; i < p.count; i += 3) {
+            const i1 = flip ? i + 2 : i + 1, i2 = flip ? i + 1 : i + 2;
+            A.fromBufferAttribute(p, i).applyMatrix4(m4); B.fromBufferAttribute(p, i1).applyMatrix4(m4); C.fromBufferAttribute(p, i2).applyMatrix4(m4);
+            let k = colour;
+            if (typeof colour === 'function') { n.crossVectors(u.subVectors(B, A), w.subVectors(C, A)).normalize(); mid.copy(A).add(B).add(C).multiplyScalar(1 / 3); k = colour(n, mid); }
+            c.set(k); const f = 1 + (rnd() - .5) * 2 * jit;
+            d.off.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z);
+            for (let v = 0; v < 3; v++) d.col.push(c.r * f, c.g * f, c.b * f);
+          }
+          if (last && last[0] === layer && last[1] + last[2] === start) last[2] += p.count; else runs.push([layer, start, p.count]);
+          if (g !== geometry) g.dispose(); geometry.dispose();
+          return api;
+        },
+        build(mats = [flat]) {
+          if (!Array.isArray(mats)) mats = [mats];
+          parts = mats.map((mat, L) => {
+            const d = data[L] || { off: [], col: [] }, g = keep(new T.BufferGeometry()), cnt = d.off.length / 3;
+            const pos = new T.BufferAttribute(new Float32Array(cnt * 3), 3), nor = new T.BufferAttribute(new Float32Array(cnt * 3), 3); pos.setUsage(T.DynamicDrawUsage); nor.setUsage(T.DynamicDrawUsage);
+            g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('color', new T.Float32BufferAttribute(d.col, 3));
+            const mesh = new T.Mesh(g, mat); mesh.castShadow = !mat.transparent; if (mat.transparent) mesh.renderOrder = 6; mesh.frustumCulled = false; base.add(mesh);
+            return { off: d.off, pos, nor, mesh, dirty: false };
+          });
+          api.update(); return parts.map(p => p.mesh);
+        },
+        update() {
+          for (const b of bones) {
+            let o = b.obj, vis = o.visible; o.updateMatrix(); M.copy(o.matrix);
+            for (let p = o.parent; p && p !== base; p = p.parent) { p.updateMatrix(); M.premultiply(p.matrix); if (!p.visible) vis = false; }
+            const E = M.elements, m = b.m; let same = m[12] === (vis ? 1 : 0);
+            if (same) for (let i = 0; i < 12; i++) if (m[i] !== E[i + (i / 3 | 0)]) { same = false; break; }
+            if (same) continue;
+            for (let i = 0; i < 12; i++) m[i] = E[i + (i / 3 | 0)]; m[12] = vis ? 1 : 0;
+            for (const r of b.runs) {
+              const part = parts[r[0]]; if (!part) continue; const off = part.off, p = part.pos.array, nr = part.nor.array, end = (r[1] + r[2]) * 3; part.dirty = true;
+              if (!vis) { for (let i = r[1] * 3; i < end; i++) p[i] = 0; continue; }
+              for (let i = r[1] * 3; i < end; i += 3) { const x = off[i], y = off[i + 1], z = off[i + 2]; p[i] = m[0] * x + m[3] * y + m[6] * z + m[9]; p[i + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; p[i + 2] = m[2] * x + m[5] * y + m[8] * z + m[11]; }
+              for (let i = r[1] * 3; i < end; i += 9) {
+                const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+                let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+                nr[i] = nr[i + 3] = nr[i + 6] = x; nr[i + 1] = nr[i + 4] = nr[i + 7] = y; nr[i + 2] = nr[i + 5] = nr[i + 8] = z;
+              }
+            }
+          }
+          for (const part of parts) if (part.dirty) { part.dirty = false; part.pos.needsUpdate = true; part.nor.needsUpdate = true; }
+        },
+      };
+      return api;
+    };
+    // Armour that comes away for good when the fight reaches a phase: it is thrown clear, tumbles, and is gone.
+    const shed = () => {
+      const items = [];
+      return {
+        add(obj, phase, vx = 0, vy = .7, vz = 0, spin = 2.5) { items.push({ obj, phase, vx, vy, vz, spin, t: 0, x: obj.position.x, y: obj.position.y, z: obj.position.z, rx: obj.rotation.x, rz: obj.rotation.z }); return obj; },
+        update(dt, ph) {
+          for (const it of items) {
+            const o = it.obj, u = it.t = ph >= it.phase ? Math.min(1.5, it.t + dt) : 0; o.visible = u < 1.5; if (u >= 1.5) continue;
+            o.position.set(it.x + it.vx * u, it.y + it.vy * u - 1.5 * u * u, it.z + it.vz * u); o.rotation.x = it.rx + it.spin * u; o.rotation.z = it.rz + it.spin * .7 * u; o.scale.setScalar(1 - smooth((u - 1) / .5));
+          }
+        },
+      };
+    };
+
+    // Limbs that bend: many spines in one mesh. Every vertex rides one station of a spine (its place, heading, back
+    // and side), so arms, necks and a whole serpent are re-posed by moving a few dozen points.
+    const spines = () => {
+      const bind = [], off = [], col = [], lay = [], list = [], parts = []; let stations = 0, fr = null, layer = 0;
+      const c = new T.Color(), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), sc = new T.Vector3(), pp = new T.Vector3(), v = new T.Vector3();
+      const vert = (st, ox, oy, oz, k, f) => { bind.push(st); lay.push(layer); off.push(ox, oy, oz); col.push(k.r * f, k.g * f, k.b * f); };
+      const api = {
+        spine(n) { const s = { start: stations, n, pts: new Float32Array(n * 3) }; stations += n; list.push(s); return s; },
+        // What follows goes into mesh number n (build takes one material for each).
+        layer(n) { layer = n; return api; },
+        // radius(t) -> r or [up, side]; colour(t, around 0..1, i) -> hex
+        tube(s, radius, sides, colour, jit = .07) {
+          const R = i => { const r = radius(i / (s.n - 1), i); return typeof r === 'number' ? [r, r] : r; };
+          for (let i = 0; i < s.n - 1; i++) {
+            const r0 = R(i), r1 = R(i + 1);
+            for (let j = 0; j < sides; j++) {
+              const a0 = j / sides * TAU, a1 = (j + 1) / sides * TAU, k = c.set(colour((i + .5) / (s.n - 1), (j + .5) / sides, i)), f = 1 + (rnd() - .5) * 2 * jit, f2 = 1 + (rnd() - .5) * 2 * jit;
+              const P = (ii, r, a) => [s.start + ii, 0, Math.cos(a) * r[0], Math.sin(a) * r[1]];
+              const p00 = P(i, r0, a0), p01 = P(i, r0, a1), p10 = P(i + 1, r1, a0), p11 = P(i + 1, r1, a1);
+              for (const p of [p00, p01, p10]) vert(p[0], p[1], p[2], p[3], k, f);
+              for (const p of [p01, p11, p10]) vert(p[0], p[1], p[2], p[3], k, f2);
+            }
+          }
+          return api;
+        },
+        // A rigid piece riding station i: x runs along the spine, y is its back, z its side.
+        piece(s, i, geometry, colour, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, scale = 1, jit = .07) {
+          const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position;
+          if (typeof scale === 'number') sc.set(scale, scale, scale); else sc.set(scale[0], scale[1], scale[2]);
+          m4.compose(pp.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc); c.set(colour);
+          for (let t = 0; t < p.count; t += 3) { const f = 1 + (rnd() - .5) * 2 * jit; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, t + k).applyMatrix4(m4); vert(s.start + clamp(i, 0, s.n - 1), v.x, v.y, v.z, c, f); } }
+          if (g !== geometry) g.dispose(); geometry.dispose();
+          return api;
+        },
+        build(parent, mats = [flat]) {
+          if (!Array.isArray(mats)) mats = [mats];
+          fr = new Float32Array(stations * 12);
+          return mats.map((mat, L) => {
+            const map = []; for (let i = 0; i < bind.length; i++) if (lay[i] === L) map.push(i);
+            const g = keep(new T.BufferGeometry()), n = map.length, c = new Float32Array(n * 3); map.forEach((i, k) => { c[k * 3] = col[i * 3]; c[k * 3 + 1] = col[i * 3 + 1]; c[k * 3 + 2] = col[i * 3 + 2]; });
+            const posAttr = new T.BufferAttribute(new Float32Array(n * 3), 3), norAttr = new T.BufferAttribute(new Float32Array(n * 3), 3);
+            posAttr.setUsage(T.DynamicDrawUsage); norAttr.setUsage(T.DynamicDrawUsage);
+            g.setAttribute('position', posAttr); g.setAttribute('normal', norAttr); g.setAttribute('color', new T.BufferAttribute(c, 3));
+            const mesh = new T.Mesh(g, mat); mesh.castShadow = true; mesh.frustumCulled = false; if (parent) parent.add(mesh);
+            parts.push({ map, posAttr, norAttr, mesh }); return mesh;
+          });
+        },
+        // Lay a spine through its points (s.pts filled by the caller). up is the first station's back.
+        // lean = [x, z]: instead of carrying the back along, every station keeps its back to the sky, and where the
+        // spine climbs it turns its back that way (so a neck that rears and reaches forward is not left belly-up).
+        frame(s, ux = 0, uy = 1, uz = 0, lean = null) {
+          const P = s.pts, n = s.n; let nx = ux, ny = uy, nz = uz;
+          for (let i = 0; i < n; i++) {
+            const a = Math.max(0, i - 1) * 3, b = Math.min(n - 1, i + 1) * 3, o = (s.start + i) * 12;
+            let tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], tz = P[b + 2] - P[a + 2], l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+            if (lean) { const c = smooth(Math.abs(ty) * 1.6) * 1.5; nx = lean[0] * c; ny = 1; nz = lean[1] * c; }
+            const d = nx * tx + ny * ty + nz * tz; nx -= tx * d; ny -= ty * d; nz -= tz * d; l = Math.hypot(nx, ny, nz);
+            if (l < 1e-4) { nx = -ty; ny = tx; nz = 0; l = Math.hypot(nx, ny, nz) || 1; } nx /= l; ny /= l; nz /= l;
+            fr[o] = P[i * 3]; fr[o + 1] = P[i * 3 + 1]; fr[o + 2] = P[i * 3 + 2]; fr[o + 3] = tx; fr[o + 4] = ty; fr[o + 5] = tz; fr[o + 6] = nx; fr[o + 7] = ny; fr[o + 8] = nz;
+            fr[o + 9] = ty * nz - tz * ny; fr[o + 10] = tz * nx - tx * nz; fr[o + 11] = tx * ny - ty * nx;
+          }
+        },
+        // Forward kinematics: from a root, each joint turns by bend(i) -> [yaw, pitch].
+        fk(s, x, y, z, yaw, pitch, seg, bend) {
+          const P = s.pts, y0 = yaw, p0 = pitch;
+          for (let i = 0; i < s.n; i++) {
+            P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+            const l = typeof seg === 'function' ? seg(i) : seg, cp = Math.cos(pitch);
+            x += cp * Math.cos(yaw) * l; y += Math.sin(pitch) * l; z += cp * Math.sin(yaw) * l;
+            const b = bend(i, i / (s.n - 1)); yaw += b[0]; pitch += b[1];
+          }
+          api.frame(s, -Math.sin(p0) * Math.cos(y0), Math.cos(p0), -Math.sin(p0) * Math.sin(y0));
+        },
+        // Put a rigid group on station i (default the last), looking along the spine.
+        place(group, s, i = s.n - 1) {
+          const o = (s.start + i) * 12;
+          m4.set(fr[o + 3], fr[o + 6], fr[o + 9], fr[o], fr[o + 4], fr[o + 7], fr[o + 10], fr[o + 1], fr[o + 5], fr[o + 8], fr[o + 11], fr[o + 2], 0, 0, 0, 1);
+          group.position.set(fr[o], fr[o + 1], fr[o + 2]); group.quaternion.setFromRotationMatrix(m4);
+        },
+        at(s, i, out) { const o = (s.start + i) * 12; out[0] = fr[o]; out[1] = fr[o + 1]; out[2] = fr[o + 2]; return out; },
+        update() {
+          for (const part of parts) {
+            if (!part.mesh.visible) continue;
+            const p = part.posAttr.array, nr = part.norAttr.array, map = part.map, n = map.length;
+            for (let k = 0; k < n; k++) {
+              const i = map[k], o = bind[i] * 12, ox = off[i * 3], oy = off[i * 3 + 1], oz = off[i * 3 + 2];
+              p[k * 3] = fr[o] + fr[o + 3] * ox + fr[o + 6] * oy + fr[o + 9] * oz;
+              p[k * 3 + 1] = fr[o + 1] + fr[o + 4] * ox + fr[o + 7] * oy + fr[o + 10] * oz;
+              p[k * 3 + 2] = fr[o + 2] + fr[o + 5] * ox + fr[o + 8] * oy + fr[o + 11] * oz;
+            }
+            for (let i = 0; i < n * 3; i += 9) {
+              const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+              let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+              nr[i] = nr[i + 3] = nr[i + 6] = x; nr[i + 1] = nr[i + 4] = nr[i + 7] = y; nr[i + 2] = nr[i + 5] = nr[i + 8] = z;
+            }
+            part.posAttr.needsUpdate = true; part.norAttr.needsUpdate = true;
+          }
+        },
+      };
+      return api;
+    };
+
+    const pivot = (parent, x = 0, y = 0, z = 0) => { const p = new T.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+    // Sparks, embers, spit: a handful of small lit shapes moved by hand each frame.
+    const motes = (parent, count, geometry, material) => {
+      const im = new T.InstancedMesh(keep(geometry), material, count), m4 = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3();
+      im.frustumCulled = false; parent.add(im);
+      const set = (i, x, y, z, size) => { im.setMatrixAt(i, m4.compose(p.set(x, y, z), q, s.set(size, size, size))); };
+      for (let i = 0; i < count; i++) set(i, 0, -9, 0, 0);
+      return { set, done() { im.instanceMatrix.needsUpdate = true; }, mesh: im };
+    };
+    // Something that keeps rising from a few places (steam from wounds, embers, bubbles, spores). run(t, amount 0..1).
+    const vent = (parent, pts, material, o = {}) => {
+      const n = o.n || 14, rise = o.rise === undefined ? .6 : o.rise, speed = o.speed || .35, spread = o.spread === undefined ? .12 : o.spread, m = motes(parent, n, o.geo || new T.OctahedronGeometry(o.size || .05), material);
+      if (material.transparent) m.mesh.renderOrder = 6;
+      return (t, amt) => {
+        for (let i = 0; i < n; i++) { const p = pts[i % pts.length], life = (t * speed * (.7 + .6 * hash(i, 9)) + hash(i, 5)) % 1, on = (i + .5) / n < amt ? 1 : 0; m.set(i, p[0] + Math.sin(life * 6 + i) * spread * life, p[1] + life * rise, p[2] + Math.cos(life * 5 + i * 2) * spread * life, on * Math.sin(life * PI) * (.6 + .8 * hash(i, 3))); }
+        m.done();
+      };
+    };
+    // A soft light round a lamp or an eye: two faint shells, added to a bag that is meshed with a shine material.
+    const shine = (color, opacity = 1) => glow(color, { transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, vertexColors: true, side: T.DoubleSide });
+    const halo = (b, x, y, z, r, k = 1) => {
+      const R = r * 3.6, fall = (n, m) => { const f = k * .6 * (1 - Math.min(1, Math.hypot(m.x - x, m.y - y, m.z - z) / R)) ** 1.6; return '#' + c2.setRGB(f, f, f, T.SRGBColorSpace).getHexString(); };
+      b.add(new T.RingGeometry(.001, R, 10, 4), fall, x, y, z, -PI / 2, 0, 0, 1, 0); b.add(new T.RingGeometry(.001, R, 10, 4), fall, x, y, z, 0, PI / 2, 0, 1, 0); return b;
+    };
+    // Faces that look up carry growth.
+    const grown = (base, tops, lean = .45, patch = .35) => n => n.y > lean - rnd() * patch ? tops[Math.floor(rnd() * tops.length)] : Array.isArray(base) ? base[Math.floor(rnd() * base.length)] : base;
+    const pick = list => list[Math.floor(rnd() * list.length)];
+    const tint = (m, r, g, b) => { if (m && m.color) m.color.setRGB(r, g, b); };
+
+    return { T, rnd, flat, glow, light, shine, halo, paint, skin, strokes, box, cyl, cone, orb, ring, stone, wedge, rock, dome, tube, sheet, arc, bag, rig, shed, vent, spines, pivot, motes, grown, pick, tint, keep, glows, solid: m => hook(m, 'skin'),
+      dispose() { for (const d of made) d.dispose(); } };
+  }
+
+  // How far through an attack the body is: wind (0..1 as the warning runs), hit (1 while it lands, easing off after).
+  function striker() {
+    const st = { kind: null, wind: 0, hit: 0, dx: 1, dz: 0, yaw: 0, dist: 1, after: 9, t: 0 };
+    return (dt, atk) => {
+      let w = 0, h = 0;
+      if (atk) {
+        const warn = Math.max(.05, atk.warn === undefined ? .8 : atk.warn), live = atk.live === undefined ? .3 : atk.live, t = atk.t || 0;
+        if (st.kind !== atk.kind || t < st.t - .05) { st.hit *= .3; }
+        st.kind = atk.kind; st.t = t;
+        const dx = atk.dx === undefined ? 1 : atk.dx, dz = atk.dz === undefined ? 0 : atk.dz, k = Math.min(1, dt * 8 + (st.after > 2 ? 1 : 0));
+        st.dx += (dx - st.dx) * k; st.dz += (dz - st.dz) * k;
+        st.yaw = Math.atan2(st.dz, st.dx); st.dist = Math.hypot(st.dx, st.dz);
+        if (t < warn) w = smooth(t / warn); else if (t < warn + Math.max(live, .12)) h = 1;
+        st.after = t - warn;
+      } else { st.after += dt; st.t = 0; }
+      st.wind += (w - st.wind) * Math.min(1, dt * (w > st.wind ? 16 : 10));
+      st.hit += (h - st.hit) * Math.min(1, dt * (h > st.hit ? 30 : 2.6));
+      return st;
+    };
+  }
+  // The same for everyone: rise from sleep with weight, shudder when hit.
+  function common(K, root, sleepY, wakeY = 0) {
+    let shown = -1;
+    const bob = .012;
+    return s => {
+      const awake = clamp(s.awake === undefined ? 1 : s.awake), up = smooth(awake), heave = Math.sin(clamp(awake * 1.15) * PI) * .05, hurt = clamp(s.hurt || 0), t = s.time || 0;
+      root.position.y = lerp(sleepY, wakeY, up) + heave * (awake < 1 ? 1 : 0) + Math.sin(t * .9) * bob * (.4 + .6 * up);
+      root.position.x = hurt * Math.sin(t * 61) * .018; root.position.z = hurt * Math.cos(t * 53) * .018;
+      const h = Math.round(hurt * 8) / 8;
+      if (h !== shown) { shown = h; if (K.flat.emissive) K.flat.emissive.setRGB(h * .5, h * .34, h * .28); }
+      return up;
+    };
+  }
+
+  // ---- what these nine share ----
+  // The shapes attacks draw on the water, kept to one draw call each and only shown while they are needed: a lit ring
+  // under the body (always), the shock ring, the whirlpool with its wall, the beam, the sheets of water on rising.
+  function effects(K, group, o = {}) {
+    const T = K.T, col = o.color || '#9fe8ff', R = o.r || 1.35;
+    const fade = (g, fn) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const v = clamp(fn(p.getX(i), p.getY(i), p.getZ(i), i)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; };
+    const join = list => { const pos = [], c = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position.array, k = g.attributes.color.array; for (let i = 0; i < p.length; i++) { pos.push(p[i]); c.push(k[i]); } if (g !== g0) g.dispose(); g0.dispose(); } const g = K.keep(new T.BufferGeometry()); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g; };
+    const lay = g => { g.rotateX(-PI / 2); return g; };
+    const mk = (g, m, y = 0) => { const mesh = new T.Mesh(g, m); mesh.position.y = y; mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); return mesh; };
+    const auraMat = K.light(col), ringMat = K.light(o.ring || '#ffffff'), whirlMat = K.light(o.whirl || '#d8f6ff'), sheetMat = K.light('#e8f8ff'), beamMat = K.light(o.beam || col);
+    const aura = mk(join([
+      lay(fade(new T.RingGeometry(.08, 1, 40, 4), (x, y) => clamp((Math.hypot(x, y) - .08) / .92) ** 2.5 * Math.sin(clamp((Math.hypot(x, y) - .08) / .92) * PI) * .7)),
+      lay(fade(new T.RingGeometry(.9, .97, 72, 1), (x, y, z, i) => (i % 73) % 6 < 4 ? .8 : 0)), lay(fade(new T.RingGeometry(.6, .63, 48, 1), (x, y, z, i) => (i % 49) % 4 < 2 ? .5 : 0))]), auraMat, .014);
+    const shock = mk(join([lay(fade(new T.RingGeometry(.72, 1, 48, 3), (x, y) => ((Math.hypot(x, y) - .72) / .28) ** 2))]), ringMat, .03);
+    const wg = fade(new T.CylinderGeometry(1, .7, .34, 30, 2, true), (x, y, z, i) => (hash(i % 31, 3) > .45 ? 1 : .15) * (.17 - y) / .34); wg.translate(0, .17, 0);
+    const whirl = mk(join([lay(fade(new T.RingGeometry(.08, 1, 54, 7), (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x); return Math.max(0, Math.sin(a * 3 + r * 11)) ** 2 * (1 - r) * 1.6; })), wg]), whirlMat, .035);
+    const sheets = mk(join([fade(new T.CylinderGeometry(.72, .92, .8, 26, 2, true), (x, y, z, i) => (hash(i % 27, 7) > .4 ? 1 : .1) * (y + .4) / .8)]), sheetMat, .36);
+    const bg = new T.CylinderGeometry(.55, 1, 1, 8, 1, true); bg.translate(0, .5, 0); bg.rotateZ(-PI / 2); const bc = bg.clone(); bc.scale(1, .4, .4);
+    const beam = mk(join([fade(bg, x => .3 + .5 * x), fade(bc, () => 1)]), beamMat);
+    const calm = new T.Color(col), calmRing = new T.Color(o.ring || '#ffffff'), rage = new T.Color(o.rage || '#ff4a26');
+    let spin = 0, turn = 0, lastPh = 1, burst = 9;
+    // f is the frame from stage(); x = { at: [x, z] for ring and whirl, mouth: [x, y, z] for a beam, targetY, beamW, quiet }
+    return (dt, s, f, x = {}) => {
+      const t = f.t, a = f.a, up = f.up, mad = f.mad, w = f.w, h = f.h, on = f.on, hurt = s.hurt || 0, k = a.kind;
+      if (f.ph > lastPh) burst = 0; lastPh = f.ph; burst += dt; turn += dt * (1 + mad * 3);
+      auraMat.color.copy(calm).lerp(rage, mad * .9);
+      const glowing = up * (.16 + (.05 + .12 * mad) * Math.sin(t * (2.1 + mad * 5)) + .45 * w + .3 * h + .3 * mad + .4 * hurt);
+      aura.visible = glowing > .01; auraMat.opacity = glowing; aura.scale.setScalar(R * (1 + .04 * Math.sin(t * 1.3))); aura.rotation.y = turn * .12;
+      const rising = Math.sin(clamp(s.awake === undefined ? 1 : s.awake) * PI) * (1 - f.dead); sheets.visible = rising > .03; sheetMat.opacity = rising * .32; sheets.rotation.y = t * 2.6; sheets.scale.set(R * .72, .5 + rising * .9, R * .72); sheets.position.y = .2 + rising * .25;
+      const at = x.at || [0, 0], after = a.after;
+      if (k === 'ring' && !x.quiet && (w > .02 || (after >= 0 && after < .75))) { shock.visible = true; ringMat.color.copy(calmRing); shock.position.set(at[0], .03, at[1]); if (after < 0) { shock.scale.setScalar(R * lerp(1.9, .55, w)); ringMat.opacity = .25 * w; } else { const u = after / .75; shock.scale.setScalar(R * lerp(.35, 2.1, Math.sqrt(u))); ringMat.opacity = (1 - u) * .6 * up; } }
+      else if (burst < .9) { const u = burst / .9; shock.visible = true; ringMat.color.copy(rage); shock.position.set(0, .03, 0); shock.scale.setScalar(R * lerp(.3, 2.4, Math.sqrt(u))); ringMat.opacity = (1 - u) * .85 * up; }
+      else shock.visible = false;
+      const wh = k === 'whirl' ? on : 0; spin += dt * (1.5 + 11 * wh); whirl.visible = wh > .02; whirlMat.opacity = .2 * w + .5 * h; whirl.rotation.y = spin; const ws = R * (.9 + .45 * on); whirl.scale.set(ws, ws * (.6 + h), ws); whirl.position.set(at[0], .035, at[1]);
+      const m = x.mouth, bm = k === 'beam' && m ? on : 0; beam.visible = bm > .02;
+      if (bm > .02) { const ty = x.targetY || 0, dx = a.dx - m[0], dz = a.dz - m[2], dy = ty - m[1], flat = Math.hypot(dx, dz), len = (Math.hypot(flat, dy) + .5) * (h > .05 ? 1 : .9), wd = (x.beamW || .11) * (.12 * w * (.6 + .4 * Math.sin(t * 40)) + h * (1 + .12 * Math.sin(t * 50)));
+        beam.position.set(m[0], m[1], m[2]); beam.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, flat)); beam.scale.set(len, wd, wd); beamMat.opacity = .5 * w + .95 * h; }
+    };
+  }
+
+  // One body's stage: root, sleep and waking, the attack clock, rage, and going down at the end.
+  //   o = { sleep (y while asleep), wake, keel (how far it rolls over dying), fx: options for effects }
+  function stage(K, group, o) {
+    const root = K.pivot(group), rise = common(K, root, o.sleep, o.wake || 0), hitter = striker(), fx = effects(K, group, o.fx || {}), f = { up: 0, a: null, t: 0, ph: 1, w: 0, h: 0, on: 0, mad: 0, rage: 0, dead: 0, k: null, beat: 0, cy: 1, sy: 0, face: 0 };
+    return { root, fx, frame(dt, s) {
+      const up = rise(s), a = hitter(dt, s.attack), ph = s.phase | 0, gone = s.hp !== undefined && s.hp <= 0 ? 1 : 0;
+      f.dead += (gone - f.dead) * Math.min(1, dt * .8); if (f.dead < .002) f.dead = 0; f.rage += ((ph >= 3 ? 1 : 0) - f.rage) * Math.min(1, dt * 1.5);
+      const d = smooth(f.dead); root.position.y += (o.sleep - (o.wake || 0)) * 1.25 * d * d; root.rotation.set(d * (o.list === undefined ? .25 : o.list), 0, d * (o.keel === undefined ? .6 : o.keel));
+      f.up = up * (1 - f.dead); f.a = a; f.t = s.time || 0; f.ph = ph; f.w = a.wind * f.up; f.h = a.hit * f.up; f.on = Math.max(f.w, f.h); f.mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0; f.k = a.kind;
+      f.beat = .5 + .5 * Math.sin(f.t * (2.2 + f.mad * 8)); f.cy = Math.cos(a.yaw); f.sy = Math.sin(a.yaw); f.face = -clamp(a.yaw, -1.2, 1.2);
+      return f;
+    } };
+  }
+  // Small helpers on top of the kit.
+  const tools = K => {
+    const T = K.T, c2 = new T.Color(), v2 = (x, y) => new T.Vector2(x, y);
+    return {
+      // Pieces go to a bone through this: on(R, bone).add(geometry, colour, x, y, z, rx, ry, rz, scale, jitter)
+      on: (R, b) => { const o = { add: (...g) => { R.add(b, ...g); return o; } }; return o; },
+      // A turned shape: profile is [[radius, y], ...] from the bottom up.
+      lathe: (profile, segs = 10, step = 0) => { const pts = []; profile.forEach((p, i) => { if (i && step) { const q = profile[i - 1], n = Math.max(1, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) / step)); for (let k = 1; k < n; k++) pts.push(v2(Math.max(.0001, lerp(q[0], p[0], k / n)), lerp(q[1], p[1], k / n))); } pts.push(v2(Math.max(.0001, p[0]), p[1])); }); return new T.LatheGeometry(pts, segs); },
+      // Flat graphic bands along an axis of the piece ('x', 'y', 'z') or round it ('a'): colours in turn, every `step`.
+      bands: (colours, step, axis = 'y', off = 0) => (n, m) => { const v = axis === 'a' ? Math.atan2(m.z, m.x) / TAU + .5 : m[axis]; return colours[((Math.floor((v + off) / step) % colours.length) + colours.length) % colours.length]; },
+      // A cheap soft light: two faint crossed discs (a third of the triangles of the kit's halo).
+      lamp: (b, x, y, z, r, k = 1) => {
+        const Rr = r * 3.4, fall = (n, m) => { const f = k * .6 * (1 - Math.min(1, Math.hypot(m.x - x, m.y - y, m.z - z) / Rr)) ** 1.6; return '#' + c2.setRGB(f, f, f, T.SRGBColorSpace).getHexString(); };
+        b.add(new T.RingGeometry(.001, Rr, 8, 2), fall, x, y, z, -PI / 2, 0, 0, 1, 0); b.add(new T.RingGeometry(.001, Rr, 8, 2), fall, x, y, z, 0, PI / 2, 0, 1, 0); return b;
+      },
+      // A wreck for scale: a broken hull with ribs and a stump of mast, about .34 long (the player's boat is .58).
+      wreck: (b, x, y, z, ry = 0, rz = 0, s = 1, wood = '#5b4330', wood2 = '#7a5a3e') => {
+        const c = Math.cos(ry), sn = Math.sin(ry), P = (u, v, w) => [x + (c * u + sn * w) * s, y + v * s, z + (-sn * u + c * w) * s];
+        b.add(K.wedge(.34, .07, .1, .05, .03), wood, ...P(0, .03, 0), 0, ry, rz, s).add(K.box(.2, .012, .11), wood2, ...P(-.04, .07, 0), 0, ry, rz, s).add(K.cyl(.008, .011, .24, 4), wood, ...P(-.02, .18, 0), 0, ry, rz + .25, s).add(K.box(.012, .012, .15), wood2, ...P(-.05, .24, 0), 0, ry, rz + .25, s);
+        for (let i = 0; i < 3; i++) b.add(K.box(.012, .06, .12), wood2, ...P(-.12 + i * .07, .05, 0), 0, ry, rz, s);
+        return b;
+      },
+      // Where a point of a part is, in the body's group (for beams and anything thrown).
+      spot: (() => { const v = new T.Vector3(); return (part, x, y, z, group, out) => { part.updateWorldMatrix(true, false); v.set(x, y, z); part.localToWorld(v); group.worldToLocal(v); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; }; })(),
+    };
+  };
+  // Things thrown at a place: n motes that rise from `from` and come down round the target during the first second after
+  // the warning. Call each frame; returns nothing. from is [x, y, z] or a function of i.
+  const volley = (m, n, f, from, peak = 1.5, spread = .3, size = 1) => {
+    const a = f.a, fly = a.after >= -.25 && a.after < 1.1;
+    for (let i = 0; i < n; i++) {
+      const u = fly ? clamp((a.after + .25 - i * .035) / .55) : 0;
+      if (u > 0 && u < 1) { const p = typeof from === 'function' ? from(i) : from, an = i * 2.4, r = spread * (.25 + .75 * hash(i, 7)), tx = a.dx + Math.cos(an) * r, tz = a.dz + Math.sin(an) * r; m.set(i, lerp(p[0], tx, u), lerp(p[1], 0, u) + Math.sin(u * PI) * peak, lerp(p[2], tz, u), size * (.7 + .6 * hash(i, 3))); }
+      else m.set(i, 0, -9, 0, 0);
+    }
+    m.done();
+  };
+
+  const builders = {}, info = {};
+
+  // ---- The Walking Reef: a giant of stone strata that stands up out of a reef. Sea fans and brain coral for shoulders,
+  //      a table coral for a hat, a barred hollow in the chest where lit fish live, fists that hang in the sea ----
+  info.reefcolossus = { name: 'The Walking Reef', attacks: ['slam', 'sweep', 'rain'] };
+  builders.reefcolossus = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const ST = ['#7697a1', '#263940'], STONE = '#3c535d', DARK = '#0c1a20', CORAL = '#ff5a3c', CORAL2 = '#ff8f5e', CREAM = '#f3e5c8', TEAL = '#2ea79c', TEAL2 = '#177a78', IRON = '#1c2428', GROW = [TEAL, TEAL2, CREAM, TEAL];
+    const st = stage(K, group, { sleep: -1.34, keel: .55, fx: { color: '#7ff0d8', r: 1.5, rage: '#ff5a3c' } }), root = st.root;
+    const skirt = pivot(root), body = pivot(root), chest = pivot(body, 0, .55, 0), head = pivot(chest, .2, .66, 0);
+    const glowMat = K.glow('#7ff0d8'), haloMat = K.shine('#7ff0d8', .7), fishMat = K.glow('#bffff0'), sporeMat = K.glow('#ffd9a0');
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p));
+    const strata = (axis = 'y', step = .11) => (n, m) => n.y > .5 && rnd() < .75 ? pick(GROW) : ST[Math.floor((m[axis] + 9) / step) & 1];
+    const fan = (o, x, y, z, r, ry, c = CORAL, c2 = CORAL2) => o.add(cyl(r, r * .3, .022, 9), c, x, y + r * .5, z, 0, ry, -1.0).add(cyl(r * .62, r * .2, .03, 9), c2, x, y + r * .42, z, 0, ry, -1.0).add(cyl(.02, .03, r * .3, 4), DARK, x, y + .02, z);
+    const table = (o, x, y, z, r, c = TEAL, c2 = CREAM) => o.add(cyl(.03, .045, .12, 5), TEAL2, x, y + .05, z).add(cyl(r, r * .5, .035, 9), c, x, y + .12, z, .1, 0, .08).add(cyl(r * .6, r * .3, .028, 8), c2, x + .02, y + .16, z);
+    const brain = (o, x, y, z, r) => o.add(rock(r, r * 77, .1), CREAM, x, y + r * .25, z, 0, rnd() * 3, 0, [1, .66, 1]).add(cyl(r * .7, r * .9, .02, 7), '#d9c39a', x, y + r * .1, z);
+    const tips = [], stag = (o, x, y, z, n, l0 = .14) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(), l = l0 * (.7 + rnd() * .8); o.add(cyl(.012, .028, l, 4), i % 2 ? TEAL : TEAL2, x + Math.cos(a) * l * .2, y + l * .45, z + Math.sin(a) * l * .2, Math.sin(a) * .4, 0, -Math.cos(a) * .4); tips.push([o, x + Math.cos(a) * l * .4, y + l * .92, z + Math.sin(a) * l * .4]); } };
+    // The reef it stands in stays at the water while the giant rises through it.
+    const os = on(skirt);
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + .3, r = .72 + .3 * hash(i, 4), x = Math.cos(a) * r * .9, z = Math.sin(a) * r * 1.15, q = .1 + .11 * hash(i, 8); os.add(rock(q, i, .25), strata('y', .05), x, -.03, z, 0, i, 0, [1.2, .7, 1.2]); if (i % 3 === 0) table(os, x * 1.06, -.02, z * 1.06, .1); else if (i % 3 === 1) fan(os, x, 0, z, .1 + .05 * hash(i, 2), a + 1.2); else stag(os, x, .02, z, 4, .1); }
+    // Trunk: two turned stacks of strata, the upper one bending at the waist.
+    const ob = on(body), oc = on(chest), oh = on(head);
+    ob.add(X.lathe([[.5, -.5], [.54, -.12], [.45, .2], [.4, .46], [.36, .58]], 10, .07), strata(), 0, 0, 0, 0, 0, 0, [.85, 1, 1.15]);
+    oc.add(X.lathe([[.38, -.08], [.5, .12], [.68, .36], [.62, .5], [.36, .6], [.2, .64], [.001, .65]], 10, .07), strata(), 0, 0, 0, 0, 0, 0, [.8, 1, 1.3]);
+    // The hollow chest and its bars. Two bars are torn out in the fight.
+    oc.add(rock(.2, 3, .1), DARK, .3, .2, 0, 0, 0, 0, [.8, .95, 1.3], .02).add(box(.06, .05, .6), CREAM, .43, .43, 0, 0, 0, .1).add(box(.06, .05, .56), CREAM, .44, -.01, 0);
+    for (let i = 0; i < 5; i++) { const z = (i - 2) * .11, p = i === 1 || i === 3 ? drop.add(pivot(chest, .46, .2, z), i === 1 ? 2 : 3, .9, .5, z * 3, 3) : pivot(chest, .46, .2, z); on(p).add(cyl(.022, .026, .42, 5), i % 2 ? '#e2d0aa' : CREAM, 0, 0, 0, 0, 0, -.06); }
+    // Shoulders and what grows on them. The great fan on the left is the first thing to go.
+    for (const sd of [1, -1]) oc.add(rock(.3, sd + 5, .16), strata('y', .09), 0, .42, sd * .62, 0, 0, 0, [1.05, .8, 1]);
+    const bigFan = on(drop.add(pivot(chest, -.04, .62, -.62), 2, -.5, .9, -.9, 2));
+    fan(bigFan, 0, 0, 0, .46, .35); fan(bigFan, .08, -.03, .2, .22, -.5); stag(bigFan, -.1, 0, -.12, 5, .2);
+    fan(oc, -.06, .62, .58, .34, -.3); fan(oc, .08, .6, .82, .2, .5); table(oc, .12, .6, .52, .17); brain(oc, -.14, .6, .8, .13); brain(oc, .14, .58, -.44, .12); table(oc, -.22, .58, -.36, .14); stag(oc, .1, .62, .7, 5, .18);
+    X.wreck(oc, -.02, .66, .34, .9, .3, .9); R.layer(1); oc.add(box(.03, .04, .03), '#ffffff', .06, .8, .3); R.layer(2); X.lamp(oc, .06, .8, .3, .035); R.layer(0);
+    // Head: small, sunk between the shoulders, under a hat of table coral. Slit eyes that open as it is hurt.
+    oh.add(rock(.2, 4, .12), STONE, 0, 0, 0, 0, 0, 0, [1, .92, 1.08]).add(wedge(.2, .07, .36, .05, .3), ST[1], .13, .07, 0, 0, 0, -.25).add(box(.16, .07, .26), ST[1], .1, -.14, 0).add(box(.05, .1, .05), STONE, .2, -.02, 0);
+    oh.add(cyl(.24, .13, .05, 9), CREAM, -.12, .2, 0, 0, 0, .4).add(cyl(.03, .03, .1, 5), TEAL2, -.1, .16, 0); stag(oh, -.14, .22, .1, 4, .16);
+    const hat = on(drop.add(pivot(head, -.14, .26, -.02), 3, -.4, .8, .5, 3)); hat.add(cyl(.16, .08, .04, 8), TEAL, 0, 0, 0, 0, 0, .4).add(cyl(.12, .06, .03, 7), CREAM, .01, .04, 0); fan(hat, -.06, .02, -.06, .13, .2);
+    const eyes = [1, -1].map(sd => { const p = pivot(head, .185, .0, sd * .085); R.layer(1); on(p).add(box(.04, .07, .1), '#ffffff', 0, 0, 0, 0, sd * .25, -.5); R.layer(2); X.lamp(on(p), .03, 0, 0, .04); R.layer(0); return p; });
+    // Arms: banded stone, coral at the joints, a boulder for a fist. A ship's chain is still round the right wrist.
+    const arm = sd => {
+      const sh = pivot(chest, 0, .4, sd * .8), el = pivot(sh, .6, 0, 0), a = on(sh), b = on(el), bx = X.bands(ST, .12, 'x');
+      a.add(wedge(.6, .27, .27, .2, .2), bx, .3, 0, 0).add(rock(.18, 3, .2), STONE, 0, 0, 0).add(rock(.1, 6, .2), CORAL2, .3, .1, sd * .1, 0, 0, 0, [1.4, .7, 1]);
+      b.add(wedge(.64, .19, .19, .34, .34), bx, .32, 0, 0).add(rock(.13, 8, .2), TEAL, 0, 0, 0).add(rock(.28, 5, .14), n => n.x > .5 ? CREAM : STONE, .78, 0, 0, 0, 0, 0, [1.15, 1, 1.05]);
+      for (let i = 0; i < 4; i++) b.add(rock(.07, i + 20, .2), CREAM, 1.04, .06, (i - 1.5) * .13, 0, 0, 0, [1, .8, .8]);
+      for (let i = 0; i < 3; i++) b.add(cyl(.05, .05, .09, 5), i % 2 ? TEAL2 : TEAL, .2 + i * .13, .13, sd * (.04 - i * .04));
+      if (sd > 0) { b.add(K.ring(.2, .028, 8), IRON, .44, 0, 0, 0, PI / 2, 0).add(K.ring(.21, .028, 8), IRON, .5, 0, 0, .3, PI / 2, 0).add(K.tube(K.arc([.5, -.2, 0], [.86, -.36, .1], .1, 5), .018, 4), IRON); }
+      else fan(b, .12, .08, 0, .14, 1.2);
+      return { sh, el, sd };
+    };
+    const arms = [arm(1), arm(-1)]; head.scale.setScalar(1.3);
+    // Lit polyps, and wounds: seams of light down the trunk.
+    R.layer(1); for (const p of tips) p[0].add(orb(.018, 4, 3), '#ffffff', p[1], p[2], p[3]);
+    const c2 = pivot(chest), c3 = pivot(chest), o2 = on(c2), o3 = on(c3), zig = (o, pts, wd = .05) => { for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1], l = Math.hypot(q[1] - p[1], q[2] - p[2]); o.add(box(.05, l + .03, wd), '#ffffff', (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, Math.atan2(q[2] - p[2], q[1] - p[1]), 0, 0); } };
+    zig(o2, [[.4, .5, .3], [.42, .36, .36], [.4, .22, .3], [.4, .06, .4]]); zig(o2, [[.38, .52, -.34], [.4, .4, -.42], [.38, .3, -.36]]);
+    zig(o3, [[.4, .06, -.3], [.42, -.06, -.2], [.43, -.14, -.28], [.44, -.3, -.16]], .06); zig(o3, [[.3, .62, .1], [.34, .56, 0], [.3, .5, -.08]], .06); o3.add(rock(.13, 9, .3), '#ffffff', .34, .2, 0, 0, 0, 0, [.5, 1, 1.4]); for (let i = 0; i < 5; i++) o2.add(box(.14, .03, .05), '#ffffff', -.1 + i * .08, .66 - Math.abs(i - 2) * .02, -.5 - (i % 2) * .1, 0, i % 2 ? .8 : -.8, 0); for (let i = 0; i < 6; i++) o3.add(box(.15, .03, .06), '#ffffff', -.16 + i * .08, .68 - Math.abs(i - 2.5) * .02, .46 + (i % 2) * .1, 0, i % 2 ? .8 : -.8, 0);
+    R.layer(0); R.build([K.flat, glowMat, haloMat]);
+    const fish = K.motes(chest, 9, new T.OctahedronGeometry(.03), fishMat), spores = K.motes(group, 14, new T.OctahedronGeometry(.045), sporeMat), from = [0, 0, 0];
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, br = Math.sin(t * 1.1);
+      let lean = .04 * Math.sin(t * .8) - .1 * rage, twist = .07 * Math.sin(t * .37), lunge = 0, bend = .03 * br - .12 * rage, shake = 0;
+      // each arm: [raise (z), swing (y), splay (x), elbow]
+      const P = arms.map(m => [-1.36 + .03 * br + .25 * rage, 0, -m.sd * (.15 + .3 * rage), .25 + .05 * br + .5 * rage]);
+      // Slam: the right fist goes up and back over the head with the whole trunk behind it, then all of it comes down.
+      if (k === 'slam') { P[0][0] = mix(P[0][0], 2.05, -.5); P[0][3] = mix(P[0][3], 1.2, .04); P[0][2] = mix(P[0][2], .1, 0); lean = mix(lean, .3, -.34); bend = mix(bend, .2, -.3); twist = mix(twist, f.face - .3, f.face); lunge = mix(0, -.16, .3); P[1][0] = mix(P[1][0], -1.0, -1.5); }
+      // Sweep: the left arm is drawn back level behind the shoulder, the trunk wound up after it, and swung flat across.
+      else if (k === 'sweep') { P[1][0] = mix(P[1][0], -.12, -.34); P[1][1] = mix(0, 2.0, -1.1); P[1][3] = mix(P[1][3], .55, .02); P[1][2] = mix(P[1][2], 0, 0); twist = mix(twist, f.face + .6, f.face - .65); lean = mix(lean, .06, -.16); lunge = mix(0, -.08, .16); P[0][2] = mix(P[0][2], -.5, -.2); }
+      // Rain: both arms thrown wide to the sky, the shoulders shaken until the spores come off.
+      else if (k) { for (const p of P) { p[0] = mix(p[0], 1.25, .7); p[3] = mix(p[3], .7, .15); } P[0][2] = mix(P[0][2], -.75, -.9); P[1][2] = mix(P[1][2], .75, .9); lean = mix(lean, .32, .05); bend = mix(bend, .22, -.05); shake = w; twist = mix(twist, f.face * .5, f.face * .5); }
+      const tuck = 1 - up;
+      body.position.set(f.cy * lunge, .03 * br, f.sy * lunge); body.rotation.set(0, twist * .6, lean);
+      chest.rotation.set(shake * .05 * Math.sin(t * 43), twist * .4, bend); chest.position.y = .55 + .015 * br + shake * .012 * Math.sin(t * 37);
+      head.rotation.set(0, lerp(.45 * Math.sin(t * .31), 0, act), -.12 - .25 * act - .2 * rage);
+      arms.forEach((m, i) => { const p = P[i]; m.sh.rotation.set(p[2], p[1], lerp(p[0], -1.5, tuck)); m.el.rotation.z = lerp(p[3], .1, tuck); });
+      skirt.position.y = -root.position.y * (1 - f.dead);
+      for (const e of eyes) e.scale.y = lerp(.28, 1, Math.max(mad, act)) * (1 - f.dead);
+      drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.12, up * (.6 + .3 * f.beat + .6 * act + .3 * mad)), hot = Math.max(mad, k === 'slam' || k === 'sweep' ? act * .6 : 0);
+      K.tint(glowMat, g * lerp(.5, 1, hot), g * lerp(.95, .42, hot), g * lerp(.85, .2, hot)); K.tint(haloMat, .6 * g * lerp(.5, 1, hot), .6 * g * lerp(.95, .42, hot), .6 * g * lerp(.85, .2, hot));
+      for (let i = 0; i < 9; i++) { const an = t * (.7 + .3 * hash(i, 1)) * (i % 2 ? 1 : -1) * (1 + 2 * act) + i * 1.7, r = .1 + .09 * hash(i, 2); fish.set(i, .46 + .05 * Math.sin(an * .7), .2 + Math.sin(an) * r * 1.3, Math.cos(an) * r * 2.1, up * (.7 + .5 * hash(i, 3))); }
+      fish.done(); K.tint(fishMat, lerp(.75, 1, mad), lerp(1, .6, mad), lerp(.94, .3, mad));
+      spores.mesh.visible = k === 'rain' && a.after > -.3 && a.after < 1.2; if (spores.mesh.visible) volley(spores, 14, f, i => X.spot(chest, 0, .8, i % 2 ? .62 : -.62, group, from), 1.3, .34);
+      st.fx(dt, s, f);
+    };
+  };
+
+  // ---- Rimefang: a serpent of pack ice that travels under the floes. The head is a broken iceberg with a blue furnace
+  //      in the throat; the neck stands out of the sea like a question mark, the body shows as arches behind it ----
+  info.rimefang = { name: 'Rimefang', attacks: ['slam', 'beam', 'whirl'] };
+  builders.rimefang = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const WHITE = '#f1faff', MID = '#77b0d6', NAVY = '#16304f', DEEP = '#0e2038', WOOD = '#5b4330';
+    const st = stage(K, group, { sleep: -1.7, keel: .3, list: .5, fx: { color: '#5fd8ff', r: 1.6, beam: '#9fe8ff', rage: '#ff4fa8', whirl: '#e8fbff' } }), root = st.root;
+    const glowMat = K.glow('#38d0ff'), haloMat = K.shine('#38d0ff', .8), shardMat = K.glow('#eafaff');
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p)), berg = (n, m) => n.y > .3 ? WHITE : n.y < -.25 ? NAVY : MID;
+    // The floes it hides under stay on the water. An ice-fisher's hut and a frozen-in boat sit on two of them.
+    const floes = pivot(root), of = on(floes), FL = [[.55, .7, .34], [-.5, .85, .3], [.2, -.95, .36], [-.95, -.55, .28], [1.15, -.2, .24], [-1.3, .3, .3], [.95, .9, .2], [-.2, 1.35, .22], [-.75, -1.2, .2], [1.5, .5, .16]];
+    FL.forEach((p, i) => of.add(cyl(p[2], p[2] * .86, .06, 6), n => n.y > .5 ? WHITE : MID, p[0], .01, p[1], 0, i * 1.3, 0, [1 + .4 * hash(i, 1), 1, 1 - .25 * hash(i, 2)]));
+    of.add(box(.09, .07, .08), '#8a2f2a', .5, .08, .72, 0, .4, 0).add(cone(.08, .05, 4), NAVY, .5, .14, .72, 0, .4 + PI / 4, 0).add(cyl(.004, .004, .2, 3), WOOD, .6, .12, .62, 0, 0, -.5);
+    X.wreck(of, -.5, .03, .86, 2.2, .12, .8); R.layer(1); of.add(box(.02, .03, .02), '#ffd9a0', .546, .08, .75, 0, .4, 0); R.layer(0);
+    const lure = pivot(root), ol = on(lure); ol.add(cyl(.3, .26, .06, 6), n => n.y > .5 ? WHITE : MID, 0, 0, 0, 0, .3, 0, [1.2, 1, .9]);
+    // Head.
+    const hd = pivot(root), oh = on(hd), jaw = pivot(hd, .12, -.1, 0), oj = on(jaw), c2 = pivot(hd), c3 = pivot(hd), o2 = on(c2), o3 = on(c3);
+    oh.add(rock(.3, 3, .16), berg, .1, .04, 0, 0, 0, 0, [1.5, .85, 1.1]).add(wedge(.62, .3, .5, .12, .2), berg, .66, .02, 0).add(wedge(.5, .1, .56, .05, .26), NAVY, .5, .17, 0, 0, 0, -.12);
+    // The crest: the peaks of the berg. Three of them are broken off in the fight.
+    const CR = [[-.22, .55, .15, 0, 0], [-.02, .7, .17, .12, 2], [.16, .5, .13, -.14, 0], [-.3, .42, .12, -.2, 2], [.3, .36, .1, .12, 0], [-.4, .34, .1, .16, 3], [.02, .44, .1, -.26, 2]];
+    CR.forEach((p, i) => { const pv = pivot(hd, p[0], .2, p[3]), o = on(p[4] ? drop.add(pv, p[4], -.5, .9, p[3] * 5 || .5, 2.5) : pv); o.add(cone(p[2], p[1], 5), berg, -p[1] * .1, p[1] * .45, 0, p[3] * 1.4, i, .28).add(cone(p[2] * .6, p[1] * .5, 4), WHITE, .06, p[1] * .2, p[2] * .6, .4, 0, -.2); });
+    // The mask over the left of the face comes away last and shows the lit skull.
+    const mask = on(drop.add(pivot(hd, .5, .1, -.22), 3, .4, .7, -1, 2)); mask.add(wedge(.6, .26, .1, .1, .06), berg, 0, 0, 0, 0, .12, 0).add(cone(.07, .3, 4), WHITE, -.2, .16, 0, -.3, 0, .5);
+    for (const sd of [1, -1]) {
+      for (let q = 0; q < 5; q++) oh.add(cone(.035, .16 - q * .015, 4), WHITE, .44 + q * .11, -.12, sd * (.2 - q * .028), PI, 0, 0);
+      for (let q = 0; q < 4; q++) oj.add(cone(.03, .13, 4), WHITE, .36 + q * .12, .07, sd * (.17 - q * .028));
+      const e = pivot(hd, .46, .13, sd * .225); R.layer(1); on(e).add(box(.2, .08, .04), '#ffffff', 0, 0, 0, 0, sd * .2, -.2); R.layer(2); X.lamp(on(e), 0, .02, sd * .03, .05); R.layer(0);
+    }
+    oj.add(wedge(.78, .12, .44, .05, .14), berg, .42, 0, 0).add(rock(.16, 7, .2), NAVY, .02, -.02, 0, 0, 0, 0, [1.2, .7, 1.3]);
+    R.layer(1); for (let i = 0; i < 5; i++) oh.add(box(.07, .04, .26 - i * .03), '#ffffff', -.18 + i * .15, .285 - i * .012, 0, 0, i % 2 ? .25 : -.25, 0); R.layer(0);
+    const maw = pivot(hd, .34, -.04, 0); R.layer(1); on(maw).add(orb(.13, 6, 4), '#ffffff', 0, 0, 0, 0, 0, 0, [1.8, .6, 1.2]); R.layer(2); X.lamp(on(maw), .1, 0, 0, .16);
+    R.layer(1); for (let i = 0; i < 5; i++) o2.add(box(.14, .04, .05), '#ffffff', .1 + i * .12, .22 - i * .02, .14 + (i % 2) * .07, 0, i % 2 ? .7 : -.7, 0);
+    o3.add(rock(.15, 5, .3), '#ffffff', .46, .1, -.16, 0, 0, 0, [1.6, .8, .5]); for (let i = 0; i < 5; i++) o3.add(box(.15, .04, .06), '#ffffff', -.2 + i * .12, .24, -.1 - (i % 2) * .08, 0, i % 2 ? .7 : -.7, 0);
+    R.layer(0); R.build([K.flat, glowMat, haloMat]);
+    // Body: one spine, ringed white and navy, a ridge of shards down the back.
+    const SP = K.spines(), N = 30, NT = 17, sp = SP.spine(N), rad = t => t < .12 ? lerp(.03, .17, t / .12) : t < .55 ? lerp(.17, .23, (t - .12) / .43) : lerp(.23, .2, (t - .55) / .45);
+    SP.tube(sp, rad, 7, (t, ar, i) => i % 4 === 3 ? NAVY : ar < .22 || ar > .78 ? WHITE : ar > .36 && ar < .64 ? DEEP : MID);
+    for (let i = 2; i < N - 1; i++) { const h = (i % 2 ? .2 : .32) * (i < 5 ? .5 : 1), r = rad(i / (N - 1)); SP.piece(sp, i, cone(.07, h, 4), i % 4 === 3 ? MID : WHITE, 0, r + h * .4, 0, 0, i, (i % 2 ? .3 : -.2)); }
+    SP.piece(sp, 1, K.sheet([[[0, 0, 0], [-.4, .02, .3], [-.5, 0, 0]], [[0, 0, 0], [-.5, 0, 0], [-.4, .02, -.3]]]), MID, 0, 0, 0);
+    SP.build(root, [K.flat]);
+    const shards = K.motes(group, 12, new T.ConeGeometry(.05, .24, 4), shardMat), mouth = [0, 0, 0], H = [0, 0, 0], D = [0, 0, 0];
+    let turn = 0;
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, tx = a.dx, tz = a.dz;
+      // Where the head is and which way it looks; the neck is a curve from the water to it.
+      const sway = Math.sin(t * .6);
+      let hx = .78 + .05 * sway, hy = 1.18 + .07 * Math.sin(t * .9) + .1 * rage, hz = .16 * Math.sin(t * .37), dx = .8, dy = -.6 - .12 * rage, dz = 0, open = .1 + .06 * Math.sin(t * 1.3) + .3 * rage * (.5 + .5 * Math.sin(t * 3.1)), arch = 1.5, lureUp = 0;
+      // Slam: it goes down under the floes, a floe lifts where it is coming, and it breaks up through it.
+      if (k === 'slam') { hx = mix(hx, tx * .72, tx); hy = mix(hy, -.55, .62); hz = mix(hz, tz * .72, tz); dx = mix(dx, f.cy * .8, f.cy * .25); dz = mix(dz, f.sy * .8, f.sy * .25); dy = mix(dy, -.3, 1); arch = mix(arch, -.5, -.6); open = mix(open, .1, .9); lureUp = Math.max(w, h); }
+      // Beam: reared right back with the jaws wide and the furnace drawn bright, then thrust out behind the breath.
+      else if (k === 'beam') { hx = mix(hx, .15, .7); hy = mix(hy, 1.62, 1.25); hz = mix(hz, 0, 0); const l = Math.hypot(tx - .5, tz, 1.3) || 1; dx = mix(dx, (tx - .5) / l, (tx - .5) / l); dz = mix(dz, tz / l, tz / l); dy = mix(dy, -1.0 / l, -1.3 / l); open = mix(open, .75, 1.05); arch = mix(arch, 1.9, 1.5); }
+      // Whirl: the head is laid on the water and dragged round in a full circle, the neck after it.
+      else if (k === 'whirl') { turn += dt * (h > .05 ? 9 : 0); const th = a.yaw - 1.4 * w + turn, r = 1.25; hx = mix(hx, Math.cos(th) * r, Math.cos(th) * r); hz = mix(hz, Math.sin(th) * r, Math.sin(th) * r); hy = mix(hy, .42, .26); dx = mix(dx, -Math.sin(th), -Math.sin(th)); dz = mix(dz, Math.cos(th), Math.cos(th)); dy = mix(dy, -.1, 0); open = mix(open, .5, .8); arch = mix(arch, .9, .7); }
+      else if (k) { hx = mix(hx, .2, tx * .6); hy = mix(hy, 1.6, .4); hz = mix(hz, 0, tz * .6); dx = mix(dx, f.cy, f.cy); dz = mix(dz, f.sy, f.sy); open = mix(open, .7, .9); }
+      if (k !== 'whirl') turn = 0;
+      const tuck = 1 - up; hy = lerp(hy, .3, tuck); const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      const P = sp.pts, sp1 = 1 + mad;
+      for (let i = 0; i < NT; i++) { const q = i / (NT - 1); P[i * 3] = -1.95 + 1.8 * q; P[i * 3 + 1] = -.3 + (.2 + .42 * Math.sin(q * PI)) * Math.sin(i * .78 - t * .9 * sp1) - .25 * (1 - q) * (1 - q); P[i * 3 + 2] = .3 * Math.sin(i * .5 + t * .33) * (1 - q * .8); }
+      const o = (NT - 1) * 3, x0 = P[o], y0 = P[o + 1], z0 = P[o + 2], x1 = x0 + .35, y1 = y0 + arch, z1 = z0, rl = .75, x2 = hx - dx * rl, y2 = hy - dy * rl, z2 = hz - dz * rl;
+      for (let i = NT; i < N; i++) { const q = (i - NT + 1) / (N - NT), m = 1 - q, b0 = m * m * m, b1 = 3 * m * m * q, b2 = 3 * m * q * q, b3 = q * q * q; P[i * 3] = b0 * x0 + b1 * x1 + b2 * x2 + b3 * hx; P[i * 3 + 1] = b0 * y0 + b1 * y1 + b2 * y2 + b3 * hy; P[i * 3 + 2] = b0 * z0 + b1 * z1 + b2 * z2 + b3 * hz; }
+      SP.frame(sp); SP.update(); SP.place(hd, sp); hd.scale.setScalar(1.12);
+      jaw.rotation.z = -Math.max(.04, open) * up; maw.visible = open > .25 || mad > 0; maw.scale.setScalar(.6 + .5 * Math.min(1, open) + .2 * f.beat * mad);
+      floes.position.y = lure.position.y = -root.position.y * (1 - f.dead); floes.rotation.z = .01 * Math.sin(t * .8);
+      lure.visible = lureUp > .02 && h < .5; lure.position.x = tx; lure.position.z = tz; lure.position.y += .1 * w + .02 * Math.sin(t * 50) * w; lure.rotation.set(.12 * Math.sin(t * 31) * w, 0, .1 * Math.sin(t * 37) * w);
+      drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.15, up * (.55 + .3 * f.beat + .8 * act + .3 * mad));
+      K.tint(glowMat, g * lerp(.22, 1, mad), g * lerp(.82, .35, mad), g * lerp(1, .75, mad)); K.tint(haloMat, .7 * g * lerp(.22, 1, mad), .7 * g * lerp(.82, .35, mad), .7 * g * lerp(1, .75, mad));
+      const burst = k === 'slam' && a.after >= 0 && a.after < .7; shards.mesh.visible = burst;
+      if (burst) { const u = a.after / .7; for (let i = 0; i < 12; i++) { const an = i * TAU / 12 + i, r = (.2 + .9 * u) * (.6 + .5 * hash(i, 3)); shards.set(i, tx + Math.cos(an) * r, Math.sin(u * PI) * (.5 + .5 * hash(i, 5)) + .05, tz + Math.sin(an) * r, 1.2 * (1 - u * .6)); } shards.done(); }
+      st.fx(dt, s, f, { mouth: X.spot(hd, .5, -.06, 0, group, mouth), beamW: .17 });
+    };
+  };
+
+  // ---- Xuanwu of the Vents: the black tortoise of the north with its snake wound twice round it. The shell is a
+  //      smoking cone ringed in ash, a red gate and a lantern on its flank; the snake rears over the tortoise's head ----
+  info.xuanwu = { name: 'Xuanwu of the Vents', attacks: ['ring', 'charge', 'sweep', 'rain'] };
+  builders.xuanwu = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const BLACK = '#16181d', BASALT = '#3b424d', ASH = '#dccfb8', RED = '#c8331c', LAVA = '#ff6a1c';
+    const st = stage(K, group, { sleep: -.86, keel: .5, fx: { color: '#ff9a4a', r: 1.6, ring: '#ffd9a0', rage: '#ff3a1c' } }), root = st.root, body = pivot(root);
+    const glowMat = K.glow(LAVA), haloMat = K.shine(LAVA, .8), emberMat = K.glow('#ffb060');
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p)), ob = on(body);
+    const PROF = [[.97, -.14], [1.02, 0], [.9, .14], [.7, .34], [.5, .56], [.36, .78], [.3, .9], [.2, .86], [.1, .72]], ZS = .92;
+    const coneR = y => { for (let i = 1; i < 6; i++) if (y <= PROF[i + 1][1]) { const p = PROF[i], q = PROF[i + 1]; return lerp(p[0], q[0], clamp((y - p[1]) / (q[1] - p[1]))); } return .3; };
+    const onCone = (a, y, out = 0) => [Math.cos(a) * (coneR(y) + out), y, Math.sin(a) * (coneR(y) + out) * ZS];
+    // The cone: black, ringed with ash like the lines on a chart. The rim is a skirt of plates; three come off.
+    ob.add(X.lathe(PROF, 14, .075), (n, m) => m.y > .8 ? (Math.hypot(m.x, m.z) < .24 ? RED : BASALT) : Math.floor((m.y + 3) / .095) % 3 === 0 ? ASH : BLACK, 0, 0, 0, 0, 0, 0, [1, 1, ZS], .05);
+    for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * TAU, lost = i === 2 ? 2 : i === 3 ? 2 : i === 11 ? 3 : 0, p = onCone(a, .02, .05), pv = pivot(body, p[0], p[1], p[2]), o = on(lost ? drop.add(pv, lost, Math.cos(a) * .9, .6, Math.sin(a) * .9, 2) : pv); o.add(wedge(.34, .05, .4, .04, .2), i % 2 ? BASALT : BLACK, .02, 0, 0, 0, -a, -.5).add(cone(.05, .14, 4), ASH, .2, -.1, 0, 0, -a, -1.9); }
+    // The crater, its light, and the seams that open down the cone.
+    R.layer(1); ob.add(cyl(.2, .16, .04, 9), '#ffffff', 0, .8, 0); R.layer(2); X.lamp(ob, 0, .86, 0, .2, 1); R.layer(1);
+    const c2 = pivot(body), c3 = pivot(body), o2 = on(c2), o3 = on(c3), seam = (o, a, y0, y1, wd = .05) => { const n = Math.ceil((y0 - y1) / .1); for (let i = 0; i < n; i++) { const p = onCone(a + (i % 2 ? .05 : -.05), lerp(y0, y1, (i + .5) / n), .012); o.add(box(.03, .15, wd), '#ffffff', p[0], p[1], p[2], 0, -a, -.75 + (i % 2 ? .3 : -.3)); } };
+    seam(o2, .9, .2, -.05, .08); seam(o2, 1.25, .16, -.05, .07); seam(o2, 3.2, .7, .4);
+    seam(o3, .3, .86, .3, .07); seam(o3, -1.2, .86, .1, .07); seam(o3, 2.2, .86, .25, .06); seam(o3, -2.6, .8, .2, .06); seam(o3, 5.0, .18, -.05, .08);
+    R.layer(0);
+    // A gate, steps and a stone lantern on the flank; a small hall on the other side.
+    const shrine = (a, y, hall) => {
+      const p = onCone(a, y, .03), ca = Math.cos(a), sa = Math.sin(a), q = (u, v, w) => [p[0] + ca * u - sa * w, p[1] + v, p[2] + sa * u + ca * w];
+      ob.add(box(.2, .04, .3), BASALT, ...q(.02, 0, 0), 0, -a, 0);
+      if (hall) { ob.add(box(.1, .08, .14), ASH, ...q(0, .06, 0), 0, -a, 0).add(cone(.13, .07, 4), RED, ...q(0, .135, 0), 0, -a + PI / 4, 0, [1, 1, 1.2]); R.layer(1); ob.add(box(.02, .04, .03), '#ffd9a0', ...q(.052, .05, 0), 0, -a, 0); R.layer(0); return; }
+      for (const sd of [1, -1]) ob.add(cyl(.012, .014, .2, 5), RED, ...q(.06, .11, sd * .08));
+      ob.add(box(.03, .022, .26), RED, ...q(.06, .21, 0), 0, -a, 0).add(box(.022, .016, .2), RED, ...q(.06, .17, 0), 0, -a, 0).add(cyl(.016, .02, .08, 5), ASH, ...q(.1, .05, .12)).add(cone(.035, .03, 4), BASALT, ...q(.1, .125, .12));
+      R.layer(1); ob.add(box(.03, .03, .03), '#ffd9a0', ...q(.1, .1, .12)); R.layer(2); X.lamp(ob, ...q(.1, .1, .12), .03); R.layer(0);
+      for (let i = 0; i < 4; i++) ob.add(box(.05, .02, .12), ASH, ...q(.14 + i * .05, -.03 - i * .045, 0), 0, -a, 0);
+    };
+    shrine(.75, .32, false); shrine(-2.3, .4, true);
+    // The tortoise: a blunt beaked head marked with ash, and four broad feet.
+    const neck = pivot(body, .9, .1, 0), on2 = on(neck), jaw = pivot(neck, .5, -.04, 0);
+    on2.add(wedge(.5, .34, .42, .26, .34), BASALT, .2, 0, 0).add(rock(.25, 4, .1), BLACK, .58, .04, 0, 0, 0, 0, [1.35, .85, 1.12]).add(wedge(.26, .2, .32, .06, .1), BLACK, .92, .0, 0, 0, 0, -.25).add(cone(.05, .12, 4), ASH, 1.03, -.08, 0, 0, 0, PI);
+    for (const sd of [1, -1]) { on2.add(box(.44, .03, .07), ASH, .56, .245, sd * .1, 0, sd * .12, 0).add(box(.2, .03, .06), ASH, .5, .2, sd * .22, 0, sd * .4, 0); R.layer(1); on2.add(box(.1, .06, .03), '#ffffff', .72, .1, sd * .245, 0, sd * .2, 0); R.layer(2); X.lamp(on2, .72, .12, sd * .27, .045); R.layer(0); }
+    on(jaw).add(wedge(.44, .1, .34, .05, .1), BASALT, .22, -.03, 0);
+    const feet = [[.62, .78, .5], [.62, -.78, -.5], [-.6, .8, 2.5], [-.6, -.8, -2.5]].map(p => { const pv = pivot(body, p[0], -.06, p[1]); pv.rotation.y = -p[2]; on(pv).add(wedge(.56, .2, .34, .1, .46), BASALT, .28, 0, 0).add(box(.14, .21, .3), BLACK, .12, 0, 0); for (let i = 0; i < 3; i++) on(pv).add(cone(.05, .16, 4), ASH, .58, -.02, (i - 1) * .15, 0, 0, -PI / 2); return { pv, yaw: -p[2], front: p[0] > 0 }; });
+    ob.add(cone(.16, .5, 5), BASALT, -1.1, -.02, 0, 0, 0, PI / 2 + .2);
+    // The snake's head.
+    const sh = pivot(root), os = on(sh), sj = pivot(sh, .04, -.03, 0);
+    os.add(wedge(.46, .16, .2, .1, .3), BLACK, .2, .02, 0).add(wedge(.2, .1, .3, .04, .1), BLACK, .52, 0, 0).add(box(.3, .02, .06), ASH, .22, .1, 0).add(box(.12, .02, .2), ASH, .4, .09, 0);
+    on(sj).add(wedge(.5, .05, .2, .03, .12), RED, .26, -.03, 0).add(box(.2, .012, .03), RED, .6, -.03, 0);
+    for (const sd of [1, -1]) { os.add(cone(.02, .13, 4), ASH, .5, -.07, sd * .07, PI, 0, 0); R.layer(1); os.add(box(.08, .04, .03), '#ffffff', .36, .06, sd * .135, 0, sd * .5, 0); R.layer(0); }
+    R.build([K.flat, glowMat, haloMat]);
+    // The snake's body: black and ash rings, a red belly.
+    const SP = K.spines(), N = 34, NH = 24, sp = SP.spine(N), srad = t => t < .1 ? lerp(.03, .1, t / .1) : lerp(.1, .085, t);
+    SP.tube(sp, srad, 6, (t, ar, i) => ar > .34 && ar < .66 ? RED : i % 3 === 0 ? ASH : BLACK);
+    SP.build(root, [K.flat]);
+    const TURNS = 1.55, A1 = .5, helix = []; for (let i = 0; i < NH; i++) { const q = i / (NH - 1), p = onCone(A1 - (1 - q) * TURNS * TAU, lerp(.06, .66, q), .085); helix.push(p); }
+    const smoke = K.vent(body, [[0, .84, 0], [.08, .84, .05], [-.06, .84, -.06]], emberMat, { n: 14, size: .04, rise: 1.1, spread: .3, speed: .3 }), embers = K.motes(group, 14, new T.OctahedronGeometry(.055), emberMat);
+    let stomp = 0;
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, tx = a.dx, tz = a.dz, br = Math.sin(t * .8);
+      let pitch = .015 * br, lift = .02 * br, swell = 1, nod = -.06 + .05 * Math.sin(t * .5), draw = 1, gape = .05 + .2 * rage * (.5 + .5 * Math.sin(t * 2.7)), front = 0;
+      let hx = 1.3, hy = 1.0 + .06 * Math.sin(t * 1.1) + .12 * rage, hz = .42 + .12 * Math.sin(t * .43), dx = .8, dy = -.5, dz = -.15, bite = .08 + .25 * rage;
+      // Stomp: the whole tortoise rears, forefeet out of the sea, and drops.
+      if (k === 'ring') { pitch = mix(pitch, .3, -.07); lift = mix(lift, .2, -.1); front = mix(0, 1, -.3); nod = mix(nod, .3, -.2); hy = mix(hy, 1.5, 1.0); gape = mix(gape, .4, .1); }
+      // Strike: the snake is drawn back into an S over the crater and thrown at the boat.
+      else if (k === 'charge') { hx = mix(hx, .35, tx * .95); hy = mix(hy, 1.5, .22); hz = mix(hz, .1, tz * .95); dx = mix(dx, f.cy, f.cy); dz = mix(dz, f.sy, f.sy); dy = mix(dy, -.2, -.25); bite = mix(bite, .2, 1); pitch = mix(pitch, .06, -.05); }
+      // Sweep: the snake is laid out low to one side and dragged across the water in front.
+      else if (k === 'sweep') { const th = a.yaw + mix(0, 1.25, -1.25), r = Math.min(2.4, Math.max(1.5, a.dist)); hx = mix(hx, Math.cos(th) * r, Math.cos(th) * r); hz = mix(hz, Math.sin(th) * r, Math.sin(th) * r); hy = mix(hy, .34, .2); dx = mix(dx, Math.cos(th), Math.cos(th)); dz = mix(dz, Math.sin(th), Math.sin(th)); dy = mix(dy, -.1, 0); bite = mix(bite, .5, .8); }
+      // Rain: head and feet are pulled in, the cone swells and the crater throws.
+      else if (k) { swell = mix(1, 1.07, .97); draw = mix(1, .45, .8); hy = mix(hy, .75, 1.3); hx = mix(hx, .9, 1.2); lift = mix(lift, -.05, .05); gape = mix(gape, 0, .5); }
+      stomp += ((k === 'ring' ? h : 0) - stomp) * Math.min(1, dt * 12);
+      const tuck = 1 - up; draw = lerp(draw, .3, tuck); hy = lerp(hy, .2, tuck); hx = lerp(hx, 1.0, tuck);
+      body.position.y = lift; body.rotation.z = pitch; body.scale.set(swell, swell, swell);
+      neck.scale.x = draw; neck.rotation.set(0, lerp(.25 * Math.sin(t * .33), f.face * .5, act), nod); jaw.rotation.z = -gape;
+      feet.forEach((m, i) => { m.pv.rotation.set(0, m.yaw + .12 * Math.sin(t * .9 + i * 1.6), (m.front ? .5 * front : 0) + .06 * Math.sin(t * .9 + i * 1.6 + 1)); m.pv.scale.x = lerp(1, .5, k === 'rain' ? w : tuck); });
+      // The coils ride the shell (carried by its pitch and lift), then the neck leaves it for the head.
+      const P = sp.pts, cp = Math.cos(pitch), spn = Math.sin(pitch), dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      for (let i = 0; i < NH; i++) { const p = helix[i], x = p[0] * swell, y = p[1] * swell + .012 * Math.sin(t * 1.4 + i * .6); P[i * 3] = x * cp - y * spn; P[i * 3 + 1] = x * spn + y * cp + lift; P[i * 3 + 2] = p[2] * swell; }
+      const o = (NH - 1) * 3, o1 = (NH - 2) * 3, x0 = P[o], y0 = P[o + 1], z0 = P[o + 2], tl = Math.hypot(P[o] - P[o1], P[o + 1] - P[o1 + 1], P[o + 2] - P[o1 + 2]) || 1, reach = Math.hypot(hx - x0, hy - y0, hz - z0), c1 = Math.max(.35, reach * .4);
+      const x1 = x0 + (P[o] - P[o1]) / tl * c1, y1 = y0 + (P[o + 1] - P[o1 + 1]) / tl * c1 + c1 * .9, z1 = z0 + (P[o + 2] - P[o1 + 2]) / tl * c1, x2 = hx - dx * c1, y2 = hy - dy * c1 + .1, z2 = hz - dz * c1;
+      for (let i = NH; i < N; i++) { const q = (i - NH + 1) / (N - NH), m = 1 - q, b0 = m * m * m, b1 = 3 * m * m * q, b2 = 3 * m * q * q, b3 = q * q * q; P[i * 3] = b0 * x0 + b1 * x1 + b2 * x2 + b3 * hx; P[i * 3 + 1] = b0 * y0 + b1 * y1 + b2 * y2 + b3 * hy; P[i * 3 + 2] = b0 * z0 + b1 * z1 + b2 * z2 + b3 * hz; }
+      SP.frame(sp); SP.update(); SP.place(sh, sp); sh.scale.setScalar(1.25); sj.rotation.z = -bite * up;
+      drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.2, up * (.6 + .3 * f.beat + .7 * act + .3 * mad));
+      K.tint(glowMat, g, g * lerp(.42, .85, mad), g * lerp(.11, .55, mad)); K.tint(haloMat, .7 * g, .7 * g * lerp(.42, .8, mad), .7 * g * lerp(.11, .45, mad));
+      smoke(t, Math.max(.25, up * (.5 + .25 * f.ph * .66 + .5 * act)));
+      embers.mesh.visible = k === 'rain' && a.after > -.3 && a.after < 1.2; if (embers.mesh.visible) volley(embers, 14, f, [0, .9, 0], 1.6, .36);
+      st.fx(dt, s, f, { at: [0, 0] });
+    };
+  };
+
+  // ---- The Drowned King: the crowned head, the mantled shoulders and one arm of a stone-pale giant standing on the
+  //      sea floor. Barnacled, bearded in stripes, a lighthouse built on his shoulder; his ribs stand round him in the
+  //      water like the arches of a nave; he leans on a sceptre that was a ship's mast ----
+  info.drownedking = { name: 'The Drowned King', attacks: ['slam', 'sweep', 'beam'] };
+  builders.drownedking = (K, group) => {
+    const { T, pivot, rock, wedge, box, cyl, cone, orb, rnd, pick } = K, X = tools(K);
+    const PALE = '#dde2d8', SHADE = '#93aaa6', TEAL = '#3a686e', DARK = '#182a30', GOLD = '#f0b62e', GOLD2 = '#b9801c', WOOD = '#5b4330';
+    const st = stage(K, group, { sleep: -1.62, keel: -.35, list: .3, fx: { color: '#bff6ff', r: 1.6, beam: '#eaffff', rage: '#ffb23a' } }), root = st.root, body = pivot(root), headP = pivot(body, .06, .5, 0);
+    const glowMat = K.glow('#bff6ff'), haloMat = K.shine('#bff6ff', .8);
+    const R = K.rig(root), drop = K.shed(), on = p => X.on(R, R.bone(p)), ob = on(body), oh = on(headP);
+    const stoneC = (n, m) => n.y > .35 ? PALE : n.y < -.3 ? TEAL : n.x > .2 ? PALE : SHADE, barn = (o, x, y, z, n = 4, r = .05) => { for (let i = 0; i < n; i++) o.add(rock(r * (.6 + rnd() * .7), i + 30, .3), i % 3 ? DARK : TEAL, x + (rnd() - .5) * r * 4, y + (rnd() - .5) * r * 2, z + (rnd() - .5) * r * 4, 0, 0, 0, [1, .7, 1]); };
+    // Mantle: a collar in broad stripes over the shoulders, the stump of the lost arm on the left.
+    ob.add(X.lathe([[1.2, -.25], [1.15, -.02], [.98, .16], [.7, .3], [.42, .42], [.3, .5]], 16, .09), (n, m) => (Math.floor((Math.atan2(m.z, m.x) / TAU + .5) * 16) & 1) ? TEAL : PALE, 0, 0, 0, 0, 0, 0, [.72, 1, 1], .04);
+    ob.add(K.ring(.36, .05, 10), GOLD, .04, .5, 0, PI / 2, 0, 0, [1, 1, .9]).add(rock(.24, 2, .2), stoneC, -.05, .26, -.98, 0, 0, 0, [1, .8, 1]).add(rock(.13, 3, .3), DARK, -.05, .2, -1.2);
+    barn(ob, .3, .3, .6, 6); barn(ob, -.2, .34, -.5, 6); barn(ob, .45, .14, -.7, 5, .06);
+    // The lighthouse on the left shoulder, with its keeper's hut. For size.
+    ob.add(X.lathe([[.06, 0], [.045, .26], [.06, .27], [.06, .3]], 6), (n, m) => Math.floor(m.y / .065) & 1 ? '#c23a2e' : PALE, .12, .3, -.62).add(cone(.06, .06, 6), DARK, .12, .66, -.62).add(box(.09, .06, .08), PALE, .24, .3, -.6).add(cone(.075, .05, 4), '#c23a2e', .24, .355, -.6, 0, PI / 4, 0);
+    R.layer(1); ob.add(cyl(.04, .04, .05, 6), '#ffffff', .12, .61, -.62); R.layer(2); X.lamp(ob, .12, .62, -.62, .06, 1); R.layer(0);
+    // Ribs: pale arches standing out of the water on both sides, the nave he is the altar of.
+    for (const sd of [1, -1]) for (let i = 0; i < 5; i++) { const x = -.95 + i * .42, z = sd * (1.42 + .1 * Math.sin(i * 1.3)), hgt = .5 + .22 * Math.sin((i + .5) / 5 * PI); ob.add(K.tube([[x, -.5, z], [x, hgt * .5, z + sd * .08], [x + .03, hgt, z - sd * .1], [x + .05, hgt + .12, z - sd * .34]], u => .07 - u * .04, 5), i % 2 ? PALE : SHADE); }
+    // Head. The face is turned up to the light. Sockets under a heavy brow; the eyes open as he is hurt.
+    oh.add(rock(.42, 6, .05, 2), stoneC, 0, .5, 0, 0, 0, 0, [.95, 1.12, .92]).add(cyl(.2, .26, .34, 8), SHADE, -.04, .05, 0);
+    oh.add(wedge(.16, .12, .7, .1, .56), PALE, .34, .62, 0, 0, 0, .1).add(wedge(.3, .1, .14, .16, .2), PALE, .42, .47, 0, 0, 0, -1.25).add(box(.1, .14, .5), DARK, .345, .53, 0).add(box(.07, .03, .26), DARK, .4, .27, 0);
+    for (const sd of [1, -1]) oh.add(rock(.12, 8, .1), PALE, .3, .4, sd * .2, 0, 0, 0, [.7, 1, 1]).add(box(.1, .3, .05), TEAL, -.02, .5, sd * .385);
+    const cheek = on(drop.add(pivot(headP, .3, .42, -.24), 2, .6, .4, -.9, 2)); cheek.add(rock(.15, 9, .12), PALE, 0, 0, 0, 0, 0, 0, [.6, 1.3, 1]); barn(cheek, .06, 0, -.04, 4, .035);
+    const eyes = [1, -1].map(sd => { const p = pivot(headP, .385, .535, sd * .15); R.layer(1); on(p).add(box(.05, .09, .15), '#ffffff'); R.layer(2); X.lamp(on(p), .05, 0, 0, .06, 1); R.layer(0); return p; });
+    // Jaw and beard: seven long stripes hanging into the sea.
+    const jaw = pivot(headP, .1, .2, 0), oj = on(jaw); oj.add(wedge(.36, .16, .5, .12, .3), stoneC, .2, -.02, 0);
+    for (let i = 0; i < 7; i++) { const z = (i - 3) * .075, l = .95 - Math.abs(i - 3) * .12; oj.add(wedge(l, .08, .075, .03, .03), i % 2 ? TEAL : PALE, .34 - Math.abs(i - 3) * .02, -.08 - l / 2, z, 0, 0, -PI / 2 + .12); }
+    const maw = pivot(jaw, .22, .1, 0); R.layer(1); on(maw).add(box(.2, .08, .3), '#ffffff'); R.layer(0);
+    // Crown: a gold band and seven spikes. Four of them go in the fight. A ship hangs wrecked on one.
+    oh.add(cyl(.41, .41, .12, 12), (n, m) => (Math.floor((Math.atan2(m.z, m.x) / TAU + .5) * 12) & 1) ? GOLD2 : GOLD, -.02, .9, 0, 0, 0, .06, [.95, 1, .92]);
+    for (let i = 0; i < 7; i++) { const a = (i - 3) / 7 * TAU, hgt = i % 2 ? .44 : .7, lost = i === 1 ? 2 : i === 4 ? 2 : i === 2 ? 3 : i === 6 ? 3 : 0, x = Math.cos(a) * .36 - .02, z = Math.sin(a) * .35, pv = pivot(headP, x, .95, z), o = on(lost ? drop.add(pv, lost, Math.cos(a) * .7, .9, Math.sin(a) * .9, 2.5) : pv); o.add(cone(.085, hgt, 4), GOLD, Math.cos(a) * .05, hgt / 2, Math.sin(a) * .05, Math.sin(a) * .16, i, -Math.cos(a) * .16).add(orb(.045, 5, 3), i % 2 ? '#c23a2e' : PALE, Math.cos(a) * .1, hgt + .02, Math.sin(a) * .1); }
+    X.wreck(oh, .2, .96, .22, -.6, .5, .8); barn(oh, -.1, .8, .3, 5, .04); barn(oh, .1, .25, .32, 4, .04);
+    // Wounds: seams of light down the brow and cheek, a lit skull where the cheek was.
+    R.layer(1); const c2 = pivot(headP), c3 = pivot(headP), o2 = on(c2), o3 = on(c3);
+    o2.add(rock(.1, 5, .3), '#ffffff', .3, .42, -.23, 0, 0, 0, [.5, 1.2, 1]); for (let i = 0; i < 4; i++) o2.add(box(.05, .13, .04), '#ffffff', .2 + (i % 2) * .04, .86 - i * .1, -.2 - i * .04, i % 2 ? .5 : -.5, 0, 0);
+    for (let i = 0; i < 6; i++) o3.add(box(.13, .04, .05), '#ffffff', .2 - i * .1, .96 - Math.abs(i - 1) * .015, .1 + (i % 2) * .08, 0, i % 2 ? .7 : -.7, 0); for (let i = 0; i < 4; i++) o3.add(box(.05, .13, .04), '#ffffff', .36, .8 - i * .1, .22 + (i % 2) * .05, i % 2 ? .5 : -.5, 0, 0);
+    R.layer(0);
+    // The arm and the sceptre: a mast with its yard and top, a gold ring at the head, a lantern on a chain.
+    const sh = pivot(body, .05, .3, 1.0), el = pivot(sh, .62, 0, 0), hand = pivot(el, .66, 0, 0), oa = on(sh), oe = on(el), oha = on(hand), bx = X.bands([PALE, PALE, TEAL], .1, 'x');
+    oa.add(wedge(.62, .3, .3, .22, .22), bx, .31, 0, 0).add(rock(.2, 4, .15), stoneC, 0, 0, 0).add(K.ring(.17, .035, 8), GOLD, .4, 0, 0, 0, PI / 2, 0); barn(oa, .2, .12, .05, 4, .04);
+    oe.add(wedge(.66, .2, .2, .17, .17), bx, .33, 0, 0).add(rock(.13, 5, .2), SHADE, 0, 0, 0).add(K.ring(.12, .035, 8), GOLD, .52, 0, 0, 0, PI / 2, 0);
+    oha.add(rock(.17, 6, .12), stoneC, 0, 0, 0, 0, 0, 0, [1.1, .9, 1]).add(cyl(.032, .04, 2.5, 6), WOOD, 0, .35, 0).add(box(.03, .03, .5), WOOD, 0, 1.25, 0).add(cyl(.07, .05, .06, 6), WOOD, 0, 1.12, 0).add(K.ring(.15, .035, 10), GOLD, 0, 1.74, 0).add(cone(.05, .16, 4), GOLD, 0, 1.97, 0).add(box(.006, .2, .006), DARK, 0, 1.15, .22);
+    for (let i = 0; i < 4; i++) oha.add(box(.07, .09, .08), PALE, .1, -.1 + i * .075, .0, 0, 0, 0, 1, .1);
+    R.layer(1); oha.add(box(.05, .06, .05), '#ffffff', 0, 1.03, .22).add(orb(.05, 5, 3), '#ffffff', 0, 1.74, 0); R.layer(2); X.lamp(oha, 0, 1.03, .22, .05, 1); X.lamp(oha, 0, 1.74, 0, .08, .8); R.layer(0);
+    R.build([K.flat, glowMat, haloMat]);
+    const mouth = [0, 0, 0];
+    return (dt, s) => {
+      const f = st.frame(dt, s), { t, w, h, on: act, k, rage, up, mad, a } = f, mix = (b, wv, hv) => b + (wv - b) * w + (hv - b) * h, br = Math.sin(t * .7);
+      let lean = .02 * br, twist = .05 * Math.sin(t * .29), lunge = 0, nod = .34 + .04 * br - .3 * rage, look = .2 * Math.sin(t * .23), gape = .02 + .5 * rage + .06 * rage * Math.sin(t * 3), open = .25 + .75 * mad;
+      let raise = -1.0 + .03 * br, swing = -.25, bend = 1.85 - .04 * br, tilt = .08 + .04 * Math.sin(t * .5) + .25 * rage * Math.sin(t * 1.7);
+      // Slam: the mast goes up over the crown in his fist and comes down flat along the sea.
+      if (k === 'slam') { raise = mix(raise, 1.25, -.3); bend = mix(bend, .7, .08); tilt = mix(tilt, -.9, 1.42); swing = mix(swing, f.face * .5, f.face); lean = mix(lean, .2, -.26); twist = mix(twist, f.face * .4 - .2, f.face * .6); lunge = mix(0, -.12, .22); nod = mix(nod, .5, -.25); gape = mix(gape, .3, .1); open = Math.max(open, act); }
+      // Sweep: the sceptre is laid level and carried round behind the shoulder, then swung across the whole front.
+      else if (k === 'sweep') { raise = mix(raise, -.22, -.3); bend = mix(bend, .5, .08); tilt = mix(tilt, 1.45, 1.5); swing = mix(swing, -1.7, 1.1); twist = mix(twist, f.face - .5, f.face + .5); lean = mix(lean, .04, -.12); nod = mix(nod, .1, -.2); open = Math.max(open, act); }
+      // Stare: the chin goes up and the eyes shut; then the head comes down on you with both eyes wide.
+      else if (k) { nod = mix(nod, .7, -.42); look = mix(look, f.face * .5, f.face * .8); twist = mix(twist, f.face * .3, f.face * .4); open = mix(open, .05, 1.5); lean = mix(lean, .1, -.2); gape = mix(gape, 0, .55); tilt = mix(tilt, -.2, .2); }
+      const tuck = 1 - up;
+      body.position.set(f.cy * lunge, .02 * br, f.sy * lunge); body.rotation.set(0, twist, lean);
+      headP.rotation.set(0, look, lerp(nod, 0, tuck)); jaw.rotation.z = -gape * up; maw.visible = gape > .2;
+      sh.rotation.set(0, swing, lerp(raise, -1.4, tuck)); el.rotation.z = lerp(bend, .3, tuck); hand.rotation.z = -(sh.rotation.z + el.rotation.z) - lerp(tilt, 1.2, tuck);
+      for (const e of eyes) e.scale.y = Math.max(.08, open) * (1 - f.dead);
+      drop.update(dt, f.ph); c2.visible = f.ph >= 2; c3.visible = f.ph >= 3; R.update();
+      const g = Math.max(.15, up * (.5 + .25 * f.beat + .9 * act * (k === 'beam' ? 1 : .4) + .35 * mad));
+      K.tint(glowMat, g * lerp(.75, 1, mad), g * lerp(.96, .7, mad), g * lerp(1, .22, mad)); K.tint(haloMat, .7 * g * lerp(.75, 1, mad), .7 * g * lerp(.96, .7, mad), .7 * g * lerp(1, .22, mad));
+      st.fx(dt, s, f, { mouth: X.spot(headP, .42, .535, 0, group, mouth), beamW: .2 });
+    };
+  };
+
+  // ---- joining the family: the new ids answer has / build exactly as the old ones do ----
+  const HB = globalThis.HushBosses, hadHas = HB.has, hadBuild = HB.build, ids = Object.keys(builders);
+  function build(T, id, seed = 1, opts = {}) {
+    const make = builders[id]; if (!make) return hadBuild ? hadBuild.call(HB, T, id, seed, opts) : null;
+    const K = kit(T, seed, opts), group = new T.Group(); group.name = 'boss-' + id;
+    const run = make(K, group, seed) || (() => {});
+    const state = { time: 0, awake: 1, hp: 1, phase: 1, hurt: 0, attack: null, pace: 0, turn: 0 };
+    const body = { group, radius: 1, kind: id, update(dt, s) { run(Math.min(.1, dt || 0), Object.assign(state, s || {})); }, dispose() { K.dispose(); } };
+    body.update(0, {});
+    return body;
+  }
+  HB.has = id => !!builders[id] || (hadHas ? !!hadHas.call(HB, id) : false);
+  HB.build = build;
+  if (Array.isArray(HB.kinds)) { for (const id of ids) if (!HB.kinds.includes(id)) HB.kinds.push(id); } else HB.kinds = ids.slice();
+  if (typeof HB.info === 'function') { const had = HB.info; HB.info = id => info[id] || had.call(HB, id); }
+  else HB.info = Object.assign(HB.info && typeof HB.info === 'object' ? HB.info : {}, info);
+})();
