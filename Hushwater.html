@@ -38819,6 +38819,18 @@ function chart(){
         resultInfo(icons("heart"), fish.name, skill ? '<div class="hud-chips">' + skillChip(skill) + '</div>' : ''), "first", 3.4);
     }
 
+    // An egg lifted or hatched gets a card of its own, in the colour of its tier.
+    function eggNews(e) {
+      if (e.stage === "full") return say(e);
+      if (e.stage !== "found" && e.stage !== "hatch") return;
+      const color = (globalThis.HushWorld?.eggTiers || [])[e.tier]?.color || "#d9e2d2";
+      const shell = '<i style="display:block;width:46px;height:60px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:' + color + ';box-shadow:0 0 22px ' + color + ',inset -8px -10px 14px rgba(0,0,0,.28)"></i>';
+      const art = e.stage === "hatch" && e.species && catalog().species[e.species] ? picture(e.species) : shell;
+      const hours = e.minutes >= 60 ? e.minutes / 60 + " h" : e.minutes + " min";
+      showResult('<div class="hud-result-art">' + art + '</div>' +
+        resultInfo((e.tierName || "") + " egg", e.stage === "found" ? "Hatches in " + hours : e.name + " hatched", ""), "first", 4);
+    }
+
     // Something came off the forge: its glyph and its name.
     function forged(e) {
       const item = forgeList().find((entry) => entry.id === e.id);
@@ -38989,6 +39001,7 @@ function chart(){
       }
       if (e.type === "reel") return reelEvent(e);
       if (e.type === "spot") return spot(e);
+      if (e.type === "egg") return eggNews(e);
       if (e.type === "befriend") return befriended(e);
       if (e.type === "net") return haul(e);
       if (e.type === "excavate") return unearth(e);
