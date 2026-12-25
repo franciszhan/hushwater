@@ -29020,7 +29020,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
               float w = wide*(1. - .7*t)*(.75 + .5*strand);
               float edge = 1. - smoothstep(w*.45, w, d);
               float along = smoothstep(.06, .24, t)*pow(1. - t, .8)*step(t, .15 + strand*.85);
-              float k = edge*along*amt;
+              float k = edge*along*amt*(1. - smoothstep(.09, .15, length(p - A)));   // never further than a hand's width from the animal
               if(k > .01) {
                 float reach = (la + lb)*(.35 + .5*strand)*t;
                 float jit = hash21(gl_FragCoord.xy + uTime*37. + float(i)*9.);
@@ -30251,7 +30251,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 5 : 4));
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
           const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
-          if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
+          paintUniforms.uRush.value.set(0, 0);   // the owner: blur belongs to the fleeing animal only, never the whole frame
           // The three fastest animals in sight (gathered by the swimmer loop last frame) trail a streak along their own path.
           bolters.sort((p, q) => q.pace - p.pace);
           for (let i = 0; i < 3; i++) {
@@ -30263,8 +30263,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             rushA.set(m.x2, -m.deep, m.y2).project(camera); const cx = rushA.x * .5 + .5, cy = rushA.y * .5 + .5;
             rushB.set(tx + Math.sin(m.angle) * m.long * .5, -m.deep, ty - Math.cos(m.angle) * m.long * .5).project(camera);
             const wide = Math.hypot((rushB.x * .5 + .5 - ax) * camera.aspect, rushB.y * .5 + .5 - ay) * .55;
-            a.set(ax, ay, bx, by); c.set(cx, cy, wide, 0);
-            paintUniforms.uSmearR.value.setComponent(i, Math.abs(az) < 1 ? clamp((m.pace - 70) / 90, 0, 1) * m.show : 0);
+            // Kept small and local: a trail longer than a fifth of the screen, or one whose points fall outside the frame, is not drawn.
+            const asp = camera.aspect, span = Math.hypot((bx - ax) * asp, by - ay) + Math.hypot((cx - bx) * asp, cy - by);
+            const sane = Math.abs(az) < 1 && span < .2 && span > .004 && [ax, ay, bx, by, cx, cy].every(v => v > -.1 && v < 1.1);
+            a.set(ax, ay, bx, by); c.set(cx, cy, Math.min(wide, .03), 0);
+            paintUniforms.uSmearR.value.setComponent(i, sane ? clamp((m.pace - 70) / 90, 0, 1) * m.show * .8 : 0);
           }
           bolters.length = 0;
         }
@@ -33642,11 +33645,19 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       errandCard.classList.toggle('off', !errand);
       if (errand) {
         const b = state.boat, has = Number.isFinite(errand.x), dx = has ? errand.x - b.x : 0, dy = has ? errand.y - b.y : 0, far = Math.round(Math.hypot(dx, dy) / 10) * 10;
-        const turn = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 15) * 15, offer = errand.stage === 'offer';
-        const key = [errand.id, errand.stage, errand.text, errand.have, has ? far + '/' + turn : ''].join('|');
+        const turn = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 15) * 15, rescue = errand.kind === 'rescue';
+        // A netted animal needs no key: come close and the knife is out. Stopping beside it does the cutting.
+        if (rescue && errand.stage === 'offer' && has && Math.hypot(dx, dy) < 260) world.interact('errand', 'take');
+        const offer = errand.stage === 'offer', cutting = rescue && !offer && has && Math.hypot(dx, dy) < 150 && Math.hypot(b.vx, b.vy) < 70;
+        const key = [errand.id, errand.stage, errand.text, rescue ? Math.round((errand.have || 0) * 10) : errand.have, cutting, has ? far + '/' + turn : ''].join('|');
         if (key !== errandKey) {
           errandKey = key;
           const prog = errand.need > 1 || errand.kind === 'rescue' ? Math.min(errand.need, Math.floor(errand.have || 0)) + ' / ' + errand.need : errand.kind === 'escort' ? Math.round((errand.have || 0) * 100) + '%' : '';
+          if (rescue) {
+            const pct = Math.round(Math.min(1, (errand.have || 0) / Math.max(.1, errand.need || 1)) * 100);
+            errandCard.innerHTML = '<svg class="mark" viewBox="0 0 40 40"><path d="M20 33C9 25 6 18 9 12c3-5 9-4 11 0 2-4 8-5 11 0 3 6 0 13-11 21z"/></svg><div><div class="name">' + (cutting ? 'Cutting the net' : 'Caught in a net') + '</div><div class="say">' + (cutting ? 'Hold still beside it.' : offer ? 'Sail to it and stop alongside to cut it free. It joins your fleet.' : 'Stop the boat right beside it.') + '</div>'
+              + '<div class="deal" style="align-items:center;gap:10px"><span style="display:inline-block;width:150px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:#ffe27a"></i></span>' + (has && far > 60 ? '<b><svg class="way" viewBox="0 0 20 20" style="transform:rotate(' + turn + 'deg)"><path d="M3 10h12M10 4l6 6-6 6"/></svg>' + far + '</b>' : '') + '</div></div>';
+          } else
           errandCard.innerHTML = '<svg class="mark" viewBox="0 0 40 40"><path d="M20 33C9 25 6 18 9 12c3-5 9-4 11 0 2-4 8-5 11 0 3 6 0 13-11 21z"/></svg><div><div class="name">' + (offer ? 'Someone needs help' : 'Helping ' + (errand.name || '')) + '</div><div class="say">' + (errand.text || '') + '</div>'
             + (offer ? '<div class="deal"><span class="get"><b>Joins your fleet</b></span></div>' : '<div class="deal">' + (prog ? '<b>' + prog + '</b>' : '') + (has && far > 60 ? '<b><svg class="way" viewBox="0 0 20 20" style="transform:rotate(' + turn + 'deg)"><path d="M3 10h12M10 4l6 6-6 6"/></svg>' + far + '</b>' : '') + '</div>') + '</div>'
             + (offer ? '<div class="keys"><span><kbd>R</kbd>Help</span></div>' : '');

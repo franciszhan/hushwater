@@ -474,11 +474,19 @@
       errandCard.classList.toggle('off', !errand);
       if (errand) {
         const b = state.boat, has = Number.isFinite(errand.x), dx = has ? errand.x - b.x : 0, dy = has ? errand.y - b.y : 0, far = Math.round(Math.hypot(dx, dy) / 10) * 10;
-        const turn = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 15) * 15, offer = errand.stage === 'offer';
-        const key = [errand.id, errand.stage, errand.text, errand.have, has ? far + '/' + turn : ''].join('|');
+        const turn = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 15) * 15, rescue = errand.kind === 'rescue';
+        // A netted animal needs no key: come close and the knife is out. Stopping beside it does the cutting.
+        if (rescue && errand.stage === 'offer' && has && Math.hypot(dx, dy) < 260) world.interact('errand', 'take');
+        const offer = errand.stage === 'offer', cutting = rescue && !offer && has && Math.hypot(dx, dy) < 150 && Math.hypot(b.vx, b.vy) < 70;
+        const key = [errand.id, errand.stage, errand.text, rescue ? Math.round((errand.have || 0) * 10) : errand.have, cutting, has ? far + '/' + turn : ''].join('|');
         if (key !== errandKey) {
           errandKey = key;
           const prog = errand.need > 1 || errand.kind === 'rescue' ? Math.min(errand.need, Math.floor(errand.have || 0)) + ' / ' + errand.need : errand.kind === 'escort' ? Math.round((errand.have || 0) * 100) + '%' : '';
+          if (rescue) {
+            const pct = Math.round(Math.min(1, (errand.have || 0) / Math.max(.1, errand.need || 1)) * 100);
+            errandCard.innerHTML = '<svg class="mark" viewBox="0 0 40 40"><path d="M20 33C9 25 6 18 9 12c3-5 9-4 11 0 2-4 8-5 11 0 3 6 0 13-11 21z"/></svg><div><div class="name">' + (cutting ? 'Cutting the net' : 'Caught in a net') + '</div><div class="say">' + (cutting ? 'Hold still beside it.' : offer ? 'Sail to it and stop alongside to cut it free. It joins your fleet.' : 'Stop the boat right beside it.') + '</div>'
+              + '<div class="deal" style="align-items:center;gap:10px"><span style="display:inline-block;width:150px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><i style="display:block;height:100%;width:' + pct + '%;background:#ffe27a"></i></span>' + (has && far > 60 ? '<b><svg class="way" viewBox="0 0 20 20" style="transform:rotate(' + turn + 'deg)"><path d="M3 10h12M10 4l6 6-6 6"/></svg>' + far + '</b>' : '') + '</div></div>';
+          } else
           errandCard.innerHTML = '<svg class="mark" viewBox="0 0 40 40"><path d="M20 33C9 25 6 18 9 12c3-5 9-4 11 0 2-4 8-5 11 0 3 6 0 13-11 21z"/></svg><div><div class="name">' + (offer ? 'Someone needs help' : 'Helping ' + (errand.name || '')) + '</div><div class="say">' + (errand.text || '') + '</div>'
             + (offer ? '<div class="deal"><span class="get"><b>Joins your fleet</b></span></div>' : '<div class="deal">' + (prog ? '<b>' + prog + '</b>' : '') + (has && far > 60 ? '<b><svg class="way" viewBox="0 0 20 20" style="transform:rotate(' + turn + 'deg)"><path d="M3 10h12M10 4l6 6-6 6"/></svg>' + far + '</b>' : '') + '</div>') + '</div>'
             + (offer ? '<div class="keys"><span><kbd>R</kbd>Help</span></div>' : '');

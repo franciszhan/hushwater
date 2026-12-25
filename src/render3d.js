@@ -2173,7 +2173,7 @@
               float w = wide*(1. - .7*t)*(.75 + .5*strand);
               float edge = 1. - smoothstep(w*.45, w, d);
               float along = smoothstep(.06, .24, t)*pow(1. - t, .8)*step(t, .15 + strand*.85);
-              float k = edge*along*amt;
+              float k = edge*along*amt*(1. - smoothstep(.09, .15, length(p - A)));   // never further than a hand's width from the animal
               if(k > .01) {
                 float reach = (la + lb)*(.35 + .5*strand)*t;
                 float jit = hash21(gl_FragCoord.xy + uTime*37. + float(i)*9.);
@@ -3404,7 +3404,7 @@
           rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 5 : 4));
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
           const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
-          if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
+          paintUniforms.uRush.value.set(0, 0);   // the owner: blur belongs to the fleeing animal only, never the whole frame
           // The three fastest animals in sight (gathered by the swimmer loop last frame) trail a streak along their own path.
           bolters.sort((p, q) => q.pace - p.pace);
           for (let i = 0; i < 3; i++) {
@@ -3416,8 +3416,11 @@
             rushA.set(m.x2, -m.deep, m.y2).project(camera); const cx = rushA.x * .5 + .5, cy = rushA.y * .5 + .5;
             rushB.set(tx + Math.sin(m.angle) * m.long * .5, -m.deep, ty - Math.cos(m.angle) * m.long * .5).project(camera);
             const wide = Math.hypot((rushB.x * .5 + .5 - ax) * camera.aspect, rushB.y * .5 + .5 - ay) * .55;
-            a.set(ax, ay, bx, by); c.set(cx, cy, wide, 0);
-            paintUniforms.uSmearR.value.setComponent(i, Math.abs(az) < 1 ? clamp((m.pace - 70) / 90, 0, 1) * m.show : 0);
+            // Kept small and local: a trail longer than a fifth of the screen, or one whose points fall outside the frame, is not drawn.
+            const asp = camera.aspect, span = Math.hypot((bx - ax) * asp, by - ay) + Math.hypot((cx - bx) * asp, cy - by);
+            const sane = Math.abs(az) < 1 && span < .2 && span > .004 && [ax, ay, bx, by, cx, cy].every(v => v > -.1 && v < 1.1);
+            a.set(ax, ay, bx, by); c.set(cx, cy, Math.min(wide, .03), 0);
+            paintUniforms.uSmearR.value.setComponent(i, sane ? clamp((m.pace - 70) / 90, 0, 1) * m.show * .8 : 0);
           }
           bolters.length = 0;
         }
