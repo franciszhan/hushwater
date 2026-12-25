@@ -1300,6 +1300,35 @@
     HEAD_RISE = 2.5, HUMP_HURRY = 1.5, WORM_OVER = 4;
   // The eye under the boat: seconds to open and to shut, how fast it follows (a second), and its size beside the body.
   const GAZE_OPEN = 3, GAZE_SHUT = 0.7, GAZE_FOLLOW = 0.8, GAZE_SIZE = [300, 600];
+  // ---- recruits -----------------------------------------------------------------------------------------------------
+  // Up to ALLY_MAX craft and animals sail with the boat until it is wrecked (`state.allies`), apart from the one
+  // companion. Each is won by an errand (`state.errand`). Five kinds, one skill each. `hull` is its health as a share
+  // of a boat's hull at its level; `back` and `side` are its station behind the stern.
+  const ALLY_MAX = 3;
+  const ALLY_KINDS = {
+    angler: { skill: "shoot", species: "rivalangler", hull: 0.5, errand: "hunt", back: 80, side: 70, ask: "Land two of what I name, where I can watch, and I will fish in your wake instead of against you." },
+    mapmaker: { skill: "scout", species: "mapmaker", hull: 0.35, errand: "escort", back: -240, side: 0, ask: "There is a sounding I cannot reach alone. See me there, and my charts sail with you." },
+    ferryman: { skill: "heal", species: "ferryman", hull: 0.45, errand: "fetch", back: 60, side: -70, ask: "The shrine's lamp bottle has slipped its mooring. Bring it back and I will tend your hull." },
+    tinker: { skill: "carry", species: "tinker", hull: 0.7, errand: "fetch", back: 130, side: 0, ask: "A crate of mine went over the side. Fetch it, and my barge carries for you." },
+    animal: { skill: "ram", hull: 0.9, errand: "rescue", back: 20, side: 110, ask: "" },
+  };
+  // What each skill does. shoot: a light gun at the nearest enemy in `range` every `every` seconds, `harm` of a
+  // level's guns for a second. ram: charges an enemy in `range` and strikes it. heal: mends the hull and the others
+  // by `mend` of their whole a second. scout: sails ahead and puts a mark on the chart every `every` seconds. carry:
+  // every stack of things to use holds `stack` more, and it brings in what is adrift within `range`.
+  const ALLY_SKILLS = {
+    shoot: { name: "Gun", text: "Fires on the nearest enemy.", range: 340, every: 2.4, harm: 0.5 },
+    ram: { name: "Ram", text: "Charges an enemy and strikes it.", range: 420, every: 4.5, harm: 1.4, risk: 1.5 },
+    heal: { name: "Mender", text: "Mends your hull and the fleet.", mend: 0.004, fleet: 0.01 },
+    scout: { name: "Scout", text: "Sails ahead and marks the chart.", every: 90, reach: 4600 },
+    carry: { name: "Carrier", text: "Every stack holds two more; it brings in what is adrift.", stack: 2, range: 320 },
+  };
+  // A mark on the water takes ALLY_MARK of what it would take of the boat's hull; it sees three marks in four coming
+  // (ALLY_WARY) and gets out from under those; after one lands on it the rest pass over it for ALLY_MERCY seconds.
+  // How often something near an enemy is hit (seconds, least and most), how much of its health a hit takes, how long
+  // out of danger before it mends itself and how fast; an errand's time limit; how long a net takes to cut; how often
+  // an animal is found in a net (seconds, least and most) and the first time.
+  const ALLY_HIT = [2.5, 4.5], ALLY_HARM = 0.09, ALLY_MARK = 0.3, ALLY_WARY = 0.75, ALLY_MERCY = 6, ALLY_CALM = 10, ALLY_MEND = 0.006, ERRAND_SECONDS = 300, RESCUE_SECONDS = 4, SNARE_EVERY = [420, 720], SNARE_FIRST = 240;
   // What it says when a mark lands on the hull.
   const BLOW_TEXT = { haul: "turned on the rope and rammed the hull", slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
   const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
@@ -3624,11 +3653,13 @@
         if (!item.npc || !item.visible) continue;
         const off = distance(item, boat);
         if (item.waved && off > 420) item.waved = false;
+        if (item.asked && off > 420) item.asked = false;
         if (item.waved || marks.has("npc:" + item.id) || off > best) continue;
         near = item;
         best = off;
       }
       state.hail = near && state.wrecked <= 0 && !state.wager ? offerOf(near) : null;
+      offerErrand(state.hail ? near : null);
       // A mark comes off the chart once what it pointed at is dealt with.
       if (state.marks.length) state.marks = state.marks.filter((pin) => !(pin.kind === "lair" ? state.slain[pin.id.replace(/\/lair$/, "/boss")] : pin.kind === "trial" ? [0, 1, 2].every((n) => stageDone(pin.id, n)) :
         pin.kind === "chief" ? marks.has(pin.id) : marks.has("dig:" + pin.id)));
@@ -4004,6 +4035,8 @@
       state.sinking = false;
       state.net = null;
       towFresh = true;
+      // Whoever sailed with the boat is scattered by the wreck, and an errand in hand is forgotten.
+      loseFleet();
       state.biome = biomeAt(boat.x, boat.y);
       signal("adrift", state.level >= 4 ? "You wake adrift in water you do not know. The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
@@ -4586,6 +4619,314 @@
       gaze.look[1] = dy / far;
     }
 
+    // ---- recruits: errands and the fleet --------------------------------------------------------------------------------
+    // `state.allies` = [{ id, kind (a wanderer's kind, or a species), species (what is drawn), name, level, hp, maxHp,
+    // skill, x, y, angle, v, size, act ("follow" | "attack" | "fetch" | "scout"), target (an entity or flotsam id) }].
+    // `state.errand` = { id, stage ("offer" | "on"), from (entity id), kind ("fetch" | "escort" | "hunt" | "rescue"),
+    // ally (the kind that will join), name, text, need, have, x?, y?, want? (a species, for a hunt), left (seconds),
+    // reward: "ally" } or null. An offer rides with the hail (or with an animal seen in a net) and is taken with
+    // `interact("errand", "take")`. One errand at a time. Allies are saved; an errand is not.
+    function allySize(id) { const data = species[id]; return data.vessel || data.npc ? data.size : Math.min(150, Math.round(data.size * 0.8)); }
+    function hasSkill(skill) { return Boolean(state.allies) && state.allies.some((one) => one.skill === skill); }
+    // (A carrier in the fleet: every stack of things to use holds more.)
+    function stackMost(row) { return row.max + (hasSkill("carry") ? ALLY_SKILLS.carry.stack : 0); }
+    function carried(item) { return !item.errand && state.allies.some((one) => one.skill === "carry" && Math.hypot(one.x - item.x, one.y - item.y) < 34); }
+    const errandSay = (stage, text, more) => signal("errand", text, { stage, errand: state.errand ? { ...state.errand } : null, x: state.boat.x, y: state.boat.y, ...more });
+    const allySay = (stage, ally, text, more) => signal("ally", text, { stage, id: ally.id, kind: ally.kind, species: ally.species, name: ally.name, skill: ally.skill, hp: ally.hp, maxHp: ally.maxHp, x: ally.x, y: ally.y, ...more });
+    // Open water for something an errand needs: `least` to `most` from a point, off every shore and out of port.
+    function errandSpot(from, least, most) {
+      let x = from.x, y = from.y;
+      for (let k = 0; k < 14; k++) {
+        const a = random() * TAU, d = least + random() * (most - least);
+        x = from.x + Math.cos(a) * d; y = from.y + Math.sin(a) * d;
+        if (distance({ x, y }, state.port) > 360 && !state.islands.some((island) => Math.hypot(island.x - x, island.y - y) < islandR(island) + 60) && !solidAt(x, y, 30)) break;
+      }
+      return { x, y };
+    }
+    // Who is in hail may have an errand to give as well (never the castaway, who wants only a port).
+    function offerErrand(item) {
+      const now = state.errand;
+      if (now && (now.stage === "on" || now.kind === "rescue")) return;
+      const row = item && ALLY_KINDS[item.npc];
+      if (!item || !row || item.npc === "castaway" || item.asked || state.allies.length >= ALLY_MAX || state.wrecked > 0) { if (now) { state.errand = null; errandSay("gone", ""); } return; }
+      if (now && now.from === item.id) return;
+      const made = { id: "errand:" + item.id, stage: "offer", from: item.id, kind: row.errand, ally: item.npc, name: item.name, text: row.ask, need: 1, have: 0, left: ERRAND_SECONDS, reward: "ally" };
+      if (row.errand === "hunt") {
+        const want = askOf(item);
+        Object.assign(made, { want, need: 2, text: "Land two " + species[want].name + " where I can watch, and I will fish in your wake instead of against you." });
+      }
+      state.errand = made;
+      errandSay("offer", "");
+    }
+    function takeErrand() {
+      const errand = state.errand;
+      if (!errand || errand.stage !== "offer") return false;
+      if (state.allies.length >= ALLY_MAX) return refuse("The fleet is full: " + ALLY_MAX + " sail with you already.", { full: true });
+      const from = entities.get(errand.from);
+      if (!from) return false;
+      errand.stage = "on";
+      if (errand.kind === "fetch") {
+        // What was lost is adrift somewhere near: a bottle (the shrine's lamp) or a crate (the tinker's).
+        const spot = errandSpot(from, 620, 900);
+        state.flotsam.push({ id: "f" + flotsamId++, kind: errand.ally === "tinker" ? "crate" : "bottle", x: spot.x, y: spot.y, angle: random() * TAU, phase: random() * TAU, errand: errand.id });
+        Object.assign(errand, { x: spot.x, y: spot.y, need: 2 });
+      } else if (errand.kind === "escort") {
+        const spot = errandSpot(from, 900, 1200);
+        Object.assign(errand, { x: spot.x, y: spot.y, far: distance(from, spot), gx: from.x, gy: from.y });
+      } else if (errand.kind === "rescue") errand.need = RESCUE_SECONDS;
+      if (errand.kind !== "rescue") { from.waved = true; state.hail = null; }
+      errandSay("take", errand.kind === "fetch" ? "It went that way. Bring it back." : errand.kind === "escort" ? "Lead on. I will keep to your wake." : errand.kind === "hunt" ? "Lines in. I am watching." : "Hold alongside and cut the net.");
+      return true;
+    }
+    // Given up, failed or gone stale: who asked will not ask again until the boat has been away.
+    function dropErrand(stage, text) {
+      const errand = state.errand;
+      if (!errand) return false;
+      const from = entities.get(errand.from);
+      if (from) { from.asked = true; from.snared = false; }
+      state.flotsam = state.flotsam.filter((item) => item.errand !== errand.id);
+      errandSay(stage, text);
+      state.errand = null;
+      return true;
+    }
+    function errandCatch(target) {
+      const errand = state.errand;
+      if (!errand || errand.stage !== "on" || errand.kind !== "hunt" || target.species !== errand.want) return;
+      errand.have = Math.min(errand.need, errand.have + 1);
+      if (errand.have < errand.need) errandSay("step", errand.have + " of " + errand.need);
+    }
+    function errandFound(item) {
+      const errand = state.errand;
+      if (!errand || errand.id !== item.errand) return;
+      errand.have = 1;
+      const from = entities.get(errand.from);
+      if (from) { errand.x = from.x; errand.y = from.y; }
+      errandSay("step", "You have it. Take it back to " + errand.name + ".");
+    }
+    function join(kind, id, name, x, y, angle) {
+      const row = ALLY_KINDS[kind] || ALLY_KINDS.animal, level = state.level, maxHp = Math.max(20, Math.round(kitAt(level).hull * row.hull));
+      const ally = { id: "ally-" + Math.floor(random() * 2176782336).toString(36), kind, species: id, name, level, hp: maxHp, maxHp, skill: row.skill, x, y, angle, v: 0, size: allySize(id), act: "follow", target: null,
+        cool: 2, hitAt: 0, calm: 0 };
+      state.allies.push(ally);
+      allySay("join", ally, name + " joins the fleet \u00b7 " + ALLY_SKILLS[row.skill].name + ": " + ALLY_SKILLS[row.skill].text, { text: ALLY_SKILLS[row.skill].text, xp: gainXp(30 + state.level * 3) });
+      return ally;
+    }
+    function finishErrand() {
+      const errand = state.errand, from = entities.get(errand.from), boat = state.boat;
+      const at = from || { x: boat.x - Math.cos(boat.angle) * 90, y: boat.y - Math.sin(boat.angle) * 90, angle: boat.angle };
+      errand.have = errand.need;
+      errandSay("done", "");
+      state.errand = null;
+      if (errand.kind === "rescue") join(from.species, from.species, ["Scarback", "Old Netted", "Tatter", "Grateful", "Halfline"][Math.floor(random() * 5)] + " the " + species[from.species].name, at.x, at.y, at.angle);
+      else join(errand.ally, ALLY_KINDS[errand.ally].species, errand.name, at.x, at.y, at.angle || 0);
+      if (from) { from.snared = false; mark(from); }
+    }
+    // Every step of the errand in hand.
+    function maintainErrand(dt) {
+      const boat = state.boat;
+      let errand = state.errand;
+      // Now and then, well out from home, an animal is found fast in a drifting net.
+      if (!errand && state.time >= state.snareAt && state.allies.length < ALLY_MAX && state.wrecked <= 0 && !state.boss && !state.foe) {
+        state.snareAt = state.time + 20;
+        let pick = null, best = Infinity;
+        for (const item of state.creatures) {
+          const data = species[item.species];
+          if (!item.visible || data.hostile || data.boss || data.vessel || data.npc || data.rare || data.legend || data.machine || item.npc || item.chief || item.mark || item.buried || data.size < 70 || data.size > 260) continue;
+          const off = distance(item, boat);
+          if (off < 260 || off > 800 || distance(item, state.port) < 900 || off >= best) continue;
+          pick = item; best = off;
+        }
+        if (pick) {
+          state.snareAt = state.time + SNARE_EVERY[0] + random() * (SNARE_EVERY[1] - SNARE_EVERY[0]);
+          pick.snared = true;
+          errand = state.errand = { id: "errand:" + pick.id, stage: "offer", from: pick.id, kind: "rescue", ally: pick.species, name: the(species[pick.species]), text: the(species[pick.species]) + " is fast in a drifting net. Come alongside and cut it loose.",
+            need: RESCUE_SECONDS, have: 0, x: pick.x, y: pick.y, left: ERRAND_SECONDS, reward: "ally" };
+          errandSay("offer", errand.text);
+        }
+      }
+      if (!errand) return;
+      const from = entities.get(errand.from), there = from && from.visible;
+      if (errand.kind === "rescue") {
+        if (!there) return void dropErrand("gone", "");
+        // It cannot swim: it lies at the surface where the net holds it.
+        from.x = errand.x; from.y = errand.y; from.v = 0; from.shown = 1; from.buried = 0; from.act = "cruise";
+        errand.left -= dt;
+        if (distance(from, boat) > 1500 || errand.left <= 0) return void dropErrand(errand.stage === "on" ? "fail" : "gone", errand.stage === "on" ? "The net took it under before you came." : "");
+        if (errand.stage !== "on") return;
+        const near = distance(from, boat) < from.size * 0.3 + 80 && Math.hypot(boat.vx, boat.vy) < 70;
+        errand.have = clamp(errand.have + (near ? dt : -dt * 0.5), 0, errand.need);
+        if (errand.have >= errand.need) finishErrand();
+        return;
+      }
+      if (errand.stage !== "on") return;
+      errand.left -= dt;
+      if (errand.left <= 0) return void dropErrand("fail", errand.name + " has waited long enough.");
+      if (state.allies.length >= ALLY_MAX) return void dropErrand("fail", "");
+      if (errand.kind === "hunt") { if (errand.have >= errand.need) finishErrand(); return; }
+      if (errand.kind === "fetch") {
+        if (errand.have < 1) { if (!state.flotsam.some((item) => item.errand === errand.id)) dropErrand("fail", "It has drifted out of reach."); return; }
+        if (there ? distance(from, boat) < NPC_REACH : distance(errand, boat) < NPC_REACH) finishErrand();
+        return;
+      }
+      // An escort: it keeps to the boat's wake while the boat is in sight, and waits when it is not.
+      if (!there) return void dropErrand("fail", errand.name + " lost sight of you.");
+      const off = Math.hypot(boat.x - errand.gx, boat.y - errand.gy);
+      if (off > 1400) return void dropErrand("fail", errand.name + " lost sight of you.");
+      if (off < 520 && off > 70) {
+        const step = Math.min(off - 70, 150 * dt), a = Math.atan2(boat.y - errand.gy, boat.x - errand.gx);
+        errand.gx += Math.cos(a) * step; errand.gy += Math.sin(a) * step;
+        for (const island of state.islands) { const dx = errand.gx - island.x, dy = errand.gy - island.y, d = Math.hypot(dx, dy) || 1, clear = islandR(island) + 24; if (d < clear) { errand.gx = island.x + dx / d * clear; errand.gy = island.y + dy / d * clear; } }
+        from.angle = a;
+      }
+      from.x = errand.gx; from.y = errand.gy; from.v = 0;
+      errand.have = clamp(1 - Math.hypot(errand.x - errand.gx, errand.y - errand.gy) / errand.far, 0, 0.99);
+      if (Math.hypot(errand.x - errand.gx, errand.y - errand.gy) < 130) finishErrand();
+    }
+    function loseAlly(ally, why, text) {
+      state.allies = state.allies.filter((one) => one !== ally);
+      allySay("lost", ally, text, { why });
+    }
+    function loseFleet() {
+      for (const ally of [...state.allies]) loseAlly(ally, "wreck", "");
+      if (state.errand) dropErrand("fail", "");
+    }
+    function dismiss(id) {
+      const ally = state.allies.find((one) => one.id === id);
+      if (!ally) return false;
+      loseAlly(ally, "dismissed", ally.name + " turns for other water.");
+      return true;
+    }
+    // What a recruit may fight: a pirate that is not beaten or far beneath notice, a boss or chief in a fight.
+    function allyFoe(ally, range) {
+      let best = null, nearest = range;
+      for (const item of state.creatures) {
+        const data = species[item.species];
+        if (!item.visible || item.spent) continue;
+        if (!(data.hostile ? !item.routed && (item.alert || item.provoked || item.level - state.level > -THREAT_UNDER) : (data.boss || item.chief) && fighting(item) && !item.downed)) continue;
+        const off = distance(item, ally);
+        if (off < nearest) { best = item; nearest = off; }
+      }
+      return best;
+    }
+    function maintainAllies(dt) {
+      maintainErrand(dt);
+      const allies = state.allies;
+      if (!allies.length) return;
+      const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle), way = Math.hypot(boat.vx, boat.vy), docked = atPort();
+      let slot = 0;
+      for (const ally of [...allies]) {
+        const row = ALLY_KINDS[ally.kind] || ALLY_KINDS.animal, craft = ALLY_SKILLS[ally.skill], n = slot++;
+        // Its station: each kind has its own place, and a second of a kind falls in behind the first.
+        let tx = boat.x - cos * (row.back + n * 26) - sin * row.side, ty = boat.y - sin * (row.back + n * 26) + cos * row.side, most = Math.max(190, way * 1.15 + 70);
+        ally.act = "follow";
+        ally.cool = Math.max(0, ally.cool - dt);
+        const foe = craft.range && (ally.skill === "shoot" || ally.skill === "ram") && state.wrecked <= 0 ? allyFoe(ally, craft.range) : null;
+        ally.target = foe ? foe.id : null;
+        if (foe && ally.skill === "shoot") {
+          ally.act = "attack";
+          if (ally.cool <= 0) {
+            ally.cool = craft.every;
+            const harm = Math.max(1, Math.round(kitAt(ally.level).dps * craft.harm));
+            allySay("shot", ally, "", { tx: foe.x, ty: foe.y, target: foe.id, damage: harm });
+            wound(foe, species[foe.species], harm, "assist");
+          }
+        } else if (foe && ally.skill === "ram") {
+          if (ally.cool <= 0) {
+            ally.act = "attack"; tx = foe.x; ty = foe.y; most = Math.max(most, 300);
+            if (distance(ally, foe) < foe.size * 0.3 + ally.size * 0.3 + 14) {
+              ally.cool = craft.every;
+              const harm = Math.max(1, Math.round(kitAt(ally.level).dps * craft.harm));
+              allySay("ram", ally, "", { tx: foe.x, ty: foe.y, target: foe.id, damage: harm });
+              wound(foe, species[foe.species], harm, "assist");
+            }
+          }
+        } else if (ally.skill === "carry" && state.wrecked <= 0) {
+          let pick = null, best = craft.range;
+          for (const item of state.flotsam) { if (item.errand || item.taken) continue; const off = distance(item, boat); if (off < best) { pick = item; best = off; } }
+          if (pick) { ally.act = "fetch"; ally.target = pick.id; tx = pick.x; ty = pick.y; }
+        } else if (ally.skill === "scout") {
+          ally.act = "scout";
+          if (ally.cool <= 0 && state.wrecked <= 0 && !docked) {
+            ally.cool = craft.every;
+            const place = chartFor(ally);
+            if (place) {
+              state.marks.push({ id: place.id, kind: place.kind, x: place.x, y: place.y, name: place.name });
+              if (state.marks.length > 12) state.marks.shift();
+              if (place.kind === "dig") { charted.add(place.id); const dig = state.digs.find((one) => one.id === place.id); if (dig) dig.marked = dig.found = true; }
+              allySay("mark", ally, ally.name + " marks " + place.name + " on the chart.", { mark: { ...place } });
+            }
+          }
+        } else if (ally.skill === "heal" && state.wrecked <= 0) {
+          if (boat.hull > 0 && boat.hull < boat.maxHull) boat.hull = Math.min(boat.maxHull, boat.hull + boat.maxHull * craft.mend * dt);
+          for (const other of allies) if (other !== ally && other.hp < other.maxHp) other.hp = Math.min(other.maxHp, other.hp + other.maxHp * craft.fleet * dt);
+        }
+        // A mark it has seen coming: if its place or itself is under it, it goes to the nearest water that is not.
+        if (state.wrecked <= 0) for (const h of state.hazards) {
+          if (h.landed || !(h.harm > 0) || h.shape === "ring") continue;
+          const seen = ((h.wary ||= {})[ally.id] ??= random() < ALLY_WARY);
+          if (!seen || !(inHazard(h, tx, ty) || inHazard(h, ally.x, ally.y))) continue;
+          const ox = ally.x - h.x, oy = ally.y - h.y, off = Math.hypot(ox, oy) || 1;
+          if (h.shape === "circle") { tx = h.x + ox / off * (h.radius + 50); ty = h.y + oy / off * (h.radius + 50); }
+          else {
+            // (A line or a cone: out to whichever side of it is nearer.)
+            const ax = Math.cos(h.angle), ay = Math.sin(h.angle), along = Math.max(0, ox * ax + oy * ay), side = ox * ay - oy * ax >= 0 ? 1 : -1;
+            const half = h.shape === "cone" ? along * Math.tan(Math.min(1.4, h.spread / 2)) : h.width / 2;
+            tx = h.x + ax * along + ay * side * (half + 50); ty = h.y + ay * along - ax * side * (half + 50);
+          }
+          ally.act = "dodge";
+          most = Math.max(most, 320);
+          break;
+        }
+        // It goes to its place: fast when it is far, easing in, never through rock.
+        const dx = tx - ally.x, dy = ty - ally.y, far = Math.hypot(dx, dy);
+        if (far > 1500) { ally.x = tx; ally.y = ty; ally.v = 0; }
+        else {
+          // (Keeping station it matches the boat's own way, and closes what gap there is on top of that.)
+          const lead = ally.act === "follow" || ally.act === "scout" ? way : 0, want = far < 8 ? lead : Math.min(most, lead + far * 1.8);
+          ally.v += (want - ally.v) * (1 - Math.exp(-dt * 3));
+          if (far > 4) {
+            const aim = Math.atan2(dy, dx), turn = Math.atan2(Math.sin(aim - ally.angle), Math.cos(aim - ally.angle)), cap = 3.2 * dt;
+            ally.angle += clamp(turn, -cap, cap);
+            ally.x += Math.cos(ally.angle) * ally.v * dt;
+            ally.y += Math.sin(ally.angle) * ally.v * dt;
+          } else ally.angle += clamp(Math.atan2(Math.sin(boat.angle - ally.angle), Math.cos(boat.angle - ally.angle)), -dt, dt);
+          for (const island of state.islands) {
+            const ox = ally.x - island.x, oy = ally.y - island.y, d = Math.hypot(ox, oy) || 1, clear = islandR(island) + 18;
+            if (d < clear) { ally.x = island.x + ox / d * clear; ally.y = island.y + oy / d * clear; }
+          }
+        }
+        // Near an enemy it is hit now and then; a mark on the water that lands on it hurts it as it would the boat.
+        let by = null, share = 0;
+        if (state.wrecked <= 0) {
+          for (const h of state.hazards) {
+            if (!h.landed || h.t >= h.warn + h.live || !(h.harm > 0) || h.allies?.includes(ally.id) || state.time < (ally.mercy || 0) || !inHazard(h, ally.x, ally.y)) continue;
+            (h.allies ||= []).push(ally.id);
+            ally.mercy = state.time + ALLY_MERCY;
+            // (A mark's harm is in hull points of the boat's: the same share of its own health, eased.)
+            by = h.species; share = Math.max(share, h.harm / boat.maxHull * ALLY_MARK);
+          }
+          const threat = allyFoe(ally, 240);
+          if (threat) {
+            ally.calm = 0;
+            // (A boss hurts it only with its marks; pirates and chiefs trade blows with it.)
+            if (species[threat.species].boss) ally.hitAt = 0;
+            else if (!ally.hitAt) ally.hitAt = state.time + ALLY_HIT[0] + random() * (ALLY_HIT[1] - ALLY_HIT[0]);
+            else if (state.time >= ally.hitAt) {
+              ally.hitAt = state.time + ALLY_HIT[0] + random() * (ALLY_HIT[1] - ALLY_HIT[0]);
+              // (How hard depends on how far the enemy is above it, as for the boat; one that rams is hit harder.)
+              by = by || threat.species;
+              share = Math.max(share, ALLY_HARM * (craft.risk || 1) * clamp(1 + (( threat.level || species[threat.species].level || 1) - ally.level) * 0.12, 0.4, 2.5));
+            }
+          } else { ally.hitAt = 0; ally.calm += dt; }
+        }
+        if (share > 0) {
+          ally.hp = Math.max(0, ally.hp - Math.max(1, Math.round(ally.maxHp * share)));
+          if (ally.hp <= 0) { loseAlly(ally, "sunk", ally.name + " is lost."); continue; }
+          allySay("hurt", ally, "", { by, amount: Math.round(ally.maxHp * share) });
+        } else if ((ally.calm > ALLY_CALM || docked) && ally.hp < ally.maxHp) ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * (docked ? 0.2 : ALLY_MEND) * dt);
+      }
+    }
+
     function update(dt, axes = {}) {
       dt = clamp(Number(dt) || 0, 0, 0.12);
       // While the chests are up the sea waits: nothing moves and nothing can hurt the boat.
@@ -4598,6 +4939,7 @@
       else stopSprint();
       refreshNeighborhood();
       maintainEncounters(dt);
+      maintainAllies(dt);
       maintainWorm(dt);
       maintainGaze(dt);
       settleSolids(dt);
@@ -5155,7 +5497,9 @@
         state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
       }
       for (const item of state.flotsam) {
-        if (distance(item, boat) > 36 || state.wrecked > 0) continue;
+        if (state.wrecked > 0 || (distance(item, boat) > 36 && !carried(item))) continue;
+        // (What an errand was sent for is not opened: it goes back to who lost it.)
+        if (item.errand) { item.taken = true; errandFound(item); continue; }
         const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), gained = [];
         let crowns = 0, xp = 3, bait = null, curio = null;
         const basic = ["scale", "fiber", "plate", "salvage"];
@@ -5851,6 +6195,7 @@
         target.mark = target.name = undefined;
       }
       if (state.wager && !quiet) state.wager.mine++;
+      if (!quiet) errandCatch(target);
       const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
         mark: branded, name: called, crowns };
       if (quiet) return result;
@@ -5878,7 +6223,7 @@
       const row = itemById[id];
       if (!row) return 0;
       if (row.kind === "bait") { state.bait[id] += n; slotFor(id); return n; }
-      const took = Math.min(n, row.max - state.items[id]);
+      const took = Math.min(n, stackMost(row) - state.items[id]);
       if (took > 0) { state.items[id] += took; slotFor(id); }
       return Math.max(0, took);
     }
@@ -5954,7 +6299,7 @@
       if (!row || !row.recipe) return false;
       if (!atPort()) return refuse("That is made at a port.", { id });
       if (state.level < row.level) return refuse(row.name + " is made from level " + row.level + ".", { id, level: row.level });
-      if (state.items[id] >= row.max) return refuse("You have all the " + row.name + " the boat will carry.", { id, max: row.max });
+      if (state.items[id] >= stackMost(row)) return refuse("You have all the " + row.name + " the boat will carry.", { id, max: stackMost(row) });
       const short = Object.entries(row.recipe).find(([material, n]) => state.materials[material] < n);
       if (short) return refuse("Not enough " + materials[short[0]].name.toLowerCase() + " for " + row.name + ".", { id, material: short[0] });
       for (const [material, n] of Object.entries(row.recipe)) state.materials[material] -= n;
@@ -6136,6 +6481,10 @@
         // The wanderer in hail: no id takes what it offers, "no" waves it off.
         case "hail":
           return hail(id === "no" ? "no" : "yes");
+        case "errand":
+          return id === "drop" ? dropErrand("drop", "") : takeErrand();
+        case "dismiss":
+          return dismiss(id);
         case "dash":
           return dash();
         // Fast paddling: "on" while Shift is held, "off" when it is let go.
@@ -6307,6 +6656,7 @@
         // (`marks` below is the voyage's own record of what is done; the chart's marks are saved as `pins`.)
         pins: state.marks.map((pin) => ({ ...pin })), blessing: state.blessing ? { key: state.blessing.key, left: state.blessing.left } : null,
         passenger: state.passenger ? { ...state.passenger } : null,
+        allies: state.allies.map((one) => ({ id: one.id, kind: one.kind, species: one.species, name: one.name, level: one.level, hp: Math.round(one.hp) })),
         items: { ...state.items }, quick: [...state.quick], buffs: state.buffs.map((one) => ({ id: one.id, t: one.t })),
         passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
@@ -6324,6 +6674,13 @@
     // The worm near the boat and the eye under it (see `maintainWorm`, `maintainGaze`): neither is saved.
     state.worm = null;
     state.gaze = null;
+    // The fleet (saved) and the errand in hand (not saved); and when an animal is next found in a net.
+    state.allies = (Array.isArray(save?.allies) ? save.allies : []).filter((one) => one && typeof one.id === "string" && typeof one.kind === "string" && (ALLY_KINDS[one.kind] || species[one.kind]) && species[one.species]).slice(0, ALLY_MAX)
+      .map((one, n) => { const row = ALLY_KINDS[one.kind] || ALLY_KINDS.animal, level = clamp(Math.round(one.level) || 1, 1, MAX_LEVEL), maxHp = Math.max(20, Math.round(kitAt(level).hull * row.hull));
+        return { id: one.id, kind: one.kind, species: one.species, name: String(one.name || species[one.species].name).slice(0, 40), level, hp: clamp(Math.round(one.hp) || maxHp, 1, maxHp), maxHp, skill: row.skill,
+          x: state.boat.x - 60 - n * 40, y: state.boat.y + 40, angle: state.boat.angle, v: 0, size: allySize(one.species), act: "follow", target: null, cool: 0, hitAt: 0, calm: 0 }; });
+    state.errand = null;
+    state.snareAt = state.time + SNARE_FIRST;
     // The breath bar starts full, whatever size it is.
     state.sprint.energy = state.sprint.max = sprintMost();
     const seaAt = (x, y) => atlas.seaAt(x, y);
@@ -6332,7 +6689,7 @@
       slain: Boolean(state.slain[field.wormId]), wrecks: field.wrecks }));
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -6360,13 +6717,13 @@
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
-    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL,
+    items: ITEM_LIST, itemById, QUICK_SLOTS, PAL_SLOTS, USE_COOL, ALLY_MAX, allyKinds: ALLY_KINDS, allySkills: ALLY_SKILLS,
     // What a crew's flag can be made of (`sea.crew`, `entity.crewLook`, `world.crewOf(id)`).
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
     haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
     rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, SPRINT_SPEED, SPRINT_DRAIN, SPRINT_GAIN, SPRINT_REST, SPRINT_SPENT, SPRINT_BACK, SPRINT_MAX, SPRINT_KEEL, SPRINT_TEN, SPRINT_YANK,
-      GRAVE_R, GRAVE_FIRST, GRAVE_FAR, GRAVE_CELL, GRAVE_RATE, WORM_LEN, HUMP_EVERY, HUMP_RISE, HUMP_SINK, HUMP_MOST, HUMP_WAKE, HUMP_R, HUMP_SOLID, HUMP_HARD, HEAD_RISE, HUMP_HURRY, WORM_OVER,
+      ALLY_HIT, ALLY_HARM, ALLY_MARK, ALLY_WARY, ALLY_MERCY, ALLY_CALM, ALLY_MEND, ERRAND_SECONDS, RESCUE_SECONDS, SNARE_EVERY, SNARE_FIRST, GRAVE_R, GRAVE_FIRST, GRAVE_FAR, GRAVE_CELL, GRAVE_RATE, WORM_LEN, HUMP_EVERY, HUMP_RISE, HUMP_SINK, HUMP_MOST, HUMP_WAKE, HUMP_R, HUMP_SOLID, HUMP_HARD, HEAD_RISE, HUMP_HURRY, WORM_OVER,
       GAZE_OPEN, GAZE_SHUT, GAZE_FOLLOW, GAZE_SIZE, BOAT_R, SHIP_BEAM, SHIP_LEAST, TRADER_R, BIG_SIZE, BIG_SHOWN, BIG_BEAM, BIG_HALF, BUMP_SPEED, BUMP_EVERY, BUMP_FAST, BUMP_HARM, BUMP_MOST, SOFT_PUSH,RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.

@@ -2481,6 +2481,7 @@
     // Dread on the great scale (dread3d.js): an eye as wide as a bay that opens under the keel, and the back of the worm
     // under the graveyard, which comes up hump by hump and is taken for islands until one moves.
     let softTick = 0;
+    const allyStands = new Map();
     const deep = { eye: null, humps: [], maw: null, coil: null, seen: 0 };
     const deepMake = (kind, seed) => globalThis.HushDread ? globalThis.HushDread.build(T, kind, seed, { material: (k, m) => k === 'glow' ? m : aquatic(m) }) : null;
     function drawDread(state, dt) {
@@ -3573,6 +3574,15 @@
       const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
       const all = [...state.creatures, ...state.schools];
       for (const mate of state.escort || []) all.push(mate);
+      // Recruits (state.allies) are not entities: each gets a stand-in the usual drawing can take.
+      for (const a of state.allies || []) {
+        let stand = allyStands.get(a.id);
+        if (!stand) allyStands.set(a.id, stand = { id: 'ally-' + a.id, ally: true, baseX: a.x, baseY: a.y, phase: 1, shown: 1 });
+        const folkKind = ['angler', 'mapmaker', 'ferryman', 'tinker'].includes(a.kind);
+        Object.assign(stand, { species: a.species, npc: folkKind ? a.kind : undefined, x: a.x, y: a.y, angle: a.angle, v: a.v || 0, size: a.size || 60, shown: 1, visible: true, hp: a.hp, maxHp: a.maxHp });
+        all.push(stand);
+      }
+      if (allyStands.size > (state.allies || []).length) for (const id of [...allyStands.keys()]) if (!(state.allies || []).some(a => a.id === id)) allyStands.delete(id);
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
         if (e.species === 'fort') continue;

@@ -309,6 +309,17 @@
       #hud-foe img{position:absolute;left:-52px;top:-8px;width:46px;height:46px;border-radius:50%;object-fit:cover;background:rgba(10,22,26,.6);border:2px solid #f4d470}
       #hud-hail{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;align-items:center;gap:14px;max-width:min(560px,70vw);padding:10px 18px 10px 10px;border-radius:40px 14px 14px 40px;background:linear-gradient(100deg,rgba(14,28,32,.86),rgba(14,28,32,.62));backdrop-filter:blur(4px);border:1px solid rgba(244,220,150,.4);color:#f6ecd2;font-family:Georgia,serif;transition:opacity .35s,transform .35s cubic-bezier(.2,1.2,.4,1)}
       #hud-hail.off{opacity:0;transform:translateX(-50%) translateY(18px)}
+#hud-errand{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;align-items:center;gap:12px;max-width:min(520px,66vw);padding:8px 16px 8px 10px;border-radius:14px;background:linear-gradient(100deg,rgba(14,28,32,.86),rgba(14,28,32,.62));backdrop-filter:blur(4px);border:1px solid rgba(150,230,200,.5);color:#eafbf1;font-family:Georgia,serif;transition:opacity .3s,transform .3s}
+#hud-errand.off{opacity:0;transform:translateX(-50%) translateY(-14px)}
+#hud-errand .mark{width:34px;height:34px;flex:none;fill:rgba(150,230,200,.25);stroke:#9be6c8;stroke-width:2.2}
+#hud-errand .name{font-size:14px;font-weight:700;letter-spacing:.04em}
+#hud-errand .say{margin-top:2px;font-size:12.5px;line-height:1.35;opacity:.92;font-style:italic}
+#hud-errand .deal{margin-top:6px;display:flex;gap:6px;font:600 12px/1 system-ui,sans-serif}
+#hud-errand .deal b{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:10px;background:rgba(244,236,212,.12);font-weight:600}
+#hud-errand .get b{background:rgba(150,230,200,.26);color:#c9ffe8}
+#hud-errand .way{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hud-errand .keys{font:600 11px/1 system-ui,sans-serif;white-space:nowrap}
+#hud-errand kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
       #hud-hail .who{width:62px;height:62px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid currentColor;background:rgba(244,236,212,.08)}
       #hud-hail .who svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
       #hud-hail .name{font-size:16px;font-weight:700;letter-spacing:.04em}
@@ -424,6 +435,7 @@
     const p = h.pull || [0, -1];
     haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
+  let errandCard = null, errandKey = '';
   function drawEncounters(world, hud) {
     mountExtra();
     if (!extra) return;
@@ -455,6 +467,24 @@
           + '<div class="keys"><span' + (hail.can === false ? ' style="opacity:.45"' : '') + '><kbd>E</kbd>' + (hail.can === false ? 'Cannot pay' : cost ? 'Deal' : 'Greet') + '</span><span><kbd>N</kbd>Sail on</span></div>';
       }
     } else hailKey = '';
+    // An errand: someone asks for help (R takes it), then a line that says how far along it is and which way to go.
+    {
+      const errand = !quiet && !state.boss ? state.errand : null;
+      if (!errandCard) { errandCard = document.createElement('div'); errandCard.id = 'hud-errand'; errandCard.className = 'off'; hailCard.parentNode.appendChild(errandCard); }
+      errandCard.classList.toggle('off', !errand);
+      if (errand) {
+        const b = state.boat, has = Number.isFinite(errand.x), dx = has ? errand.x - b.x : 0, dy = has ? errand.y - b.y : 0, far = Math.round(Math.hypot(dx, dy) / 10) * 10;
+        const turn = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 15) * 15, offer = errand.stage === 'offer';
+        const key = [errand.id, errand.stage, errand.text, errand.have, has ? far + '/' + turn : ''].join('|');
+        if (key !== errandKey) {
+          errandKey = key;
+          const prog = errand.need > 1 || errand.kind === 'rescue' ? Math.min(errand.need, Math.floor(errand.have || 0)) + ' / ' + errand.need : errand.kind === 'escort' ? Math.round((errand.have || 0) * 100) + '%' : '';
+          errandCard.innerHTML = '<svg class="mark" viewBox="0 0 40 40"><path d="M20 33C9 25 6 18 9 12c3-5 9-4 11 0 2-4 8-5 11 0 3 6 0 13-11 21z"/></svg><div><div class="name">' + (offer ? 'Someone needs help' : 'Helping ' + (errand.name || '')) + '</div><div class="say">' + (errand.text || '') + '</div>'
+            + (offer ? '<div class="deal"><span class="get"><b>Joins your fleet</b></span></div>' : '<div class="deal">' + (prog ? '<b>' + prog + '</b>' : '') + (has && far > 60 ? '<b><svg class="way" viewBox="0 0 20 20" style="transform:rotate(' + turn + 'deg)"><path d="M3 10h12M10 4l6 6-6 6"/></svg>' + far + '</b>' : '') + '</div>') + '</div>'
+            + (offer ? '<div class="keys"><span><kbd>R</kbd>Help</span></div>' : '');
+        }
+      } else errandKey = '';
+    }
     // The dash: a ring that fills as the arms come back. Shown only while something is fighting, or while it is spent.
     {
       // Breath for the hard paddle: a yellow bar under the hull bar. It empties while Shift is held, turns red when he is winded.

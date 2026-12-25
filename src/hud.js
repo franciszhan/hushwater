@@ -36,12 +36,12 @@
   const trophyLook = { gallows: ["skull", "The Gallows Tide"], corsair: ["cannon", "Corsair Cutter"], fort: ["ruin", "Sea fort"] };
   // What the Lamplighter makes of what just happened: [icon, a word or three, tone]. Shown over the boat, one at a time.
   const REACTS = {
-    spot: ["eye", "Something rare", "gold"], legend: ["star", "A legend", "gold"], hunt: ["alert", "Hunter near", "warn"], omen: ["eye", "Being watched", "dread"],
+    spot: ["eye", "Rare catch nearby", "gold"], legend: ["star", "Legend nearby", "gold"], hunt: ["fish", "Predator feeding", "calm"], omen: ["skull", "Danger below", "danger"],
     discovery: ["book", "New find", "good"], boss: ["skull", "It wakes", "danger"], damage: ["hull", "Hull hit", "danger"], wreck: ["dive", "Sinking", "danger"],
     catch: ["fish", "Caught", "good"], first: ["book", "New catch", "gold"], shiny: ["spark", "Shiny", "gold"], trophy: ["trophy", "Trophy", "gold"],
     befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
     heavy: ["harpoon", "Needs harpoon", "warn"], early: ["early", "Too early", "calm"], late: ["clock", "Too late", "calm"], far: ["out", "Too far", "calm"],
-    pickup: ["crate", "Found crate", "good"], barrel: ["barrel", "Found barrel", "good"], bottle: ["bottle", "Found bottle", "good"], chest: ["chest", "Found chest", "gold"],
+    pickup: ["crate", "Loot: crate", "gold"], barrel: ["barrel", "Loot: barrel", "gold"], bottle: ["bottle", "Loot: bottle", "gold"], chest: ["chest", "Treasure chest", "gold"],
     treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Better rod", "gold"],
     excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: ["fish", "It fights", "warn"]
   };
