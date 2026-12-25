@@ -477,7 +477,7 @@
     rope.classList.toggle('hot', (h.rope || 0) > .7);
     haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
     // The mash: the key to hammer, the pulls so far, and the odds, big.
-    if (h.limit) haulBar.querySelector('.now').textContent = 'SPACE  ' + (h.mash | 0) + '  ·  ' + Math.round((h.chance || 0) * 100) + '%';
+    haulBar.querySelector('.now').textContent = 'IRONS  ' + (h.mash | 0) + ' / ' + (h.need | 0);
     haulBar.classList.toggle('dive', Boolean(h.dive));
     // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
     const p = h.pull || [0, -1];

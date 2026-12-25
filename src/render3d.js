@@ -3088,17 +3088,37 @@
     function drawHaulRing(state) {
       const h = state.haul;
       if (!h) { haulShown = 0; return; }
-      haulShown += (clamp(h.mash * (h.iron || 1) / Math.max(1, h.need), 0, 1) - haulShown) * .25;
+      haulShown += (clamp(h.mash / Math.max(1, h.need), 0, 1) - haulShown) * .25;
       projector.set(h.x, 6, h.y).project(camera);
       const x = (projector.x * .5 + .5) * view.width, y = (-projector.y * .5 + .5) * view.height;
-      const held = h.t - h.limit, waiting = held > 0, verdict = h.verdict === undefined ? null : h.verdict ? 'won' : 'lost';
-      const jolt = waiting && !verdict ? Math.max(0, Math.sin(held * TAU / .36)) ** 6 * 8 : haulPop * 4;
-      const beat = .5 + .5 * Math.sin(time * 22);
-      drawFocus({ x, y, radius: clamp(Math.min(view.width, view.height) * .15, 70, 135), fill: haulShown, pop: haulPop, shudder: jolt,
-        dark: clamp(h.t / .4, 0, 1), color: haulShown >= 1 ? '#ffe27a' : '#ff9a5c', time: waiting ? null : 1 - h.t / h.limit,
-        hot: !waiting && beat > .5, pulse: waiting ? 0 : beat,
-        prompt: verdict ? (verdict === 'won' ? 'IT IS YOURS' : 'IT TORE FREE') : waiting ? '. . .' : h.mash ? 'SLAM SPACE  ·  MORE IRONS' : 'SLAM SPACE',
-        done: verdict, burst: verdict ? clamp((held - 1.1) / .4, 0, 1) : 0 });
+      const radius = clamp(Math.min(view.width, view.height) * .14, 66, 128);
+      const over = h.done !== null && h.done !== undefined, held = over ? h.t - h.done : 0;
+      const to = h.at - h.t, hot = !over && Math.abs(to) <= h.window / 2, since = h.t - h.gradeAt;
+      const verdict = over && held > .3 ? (h.verdict ? 'won' : 'lost') : null;
+      drawFocus({ x, y, radius, fill: haulShown, pop: haulPop, shudder: h.grade === 'miss' && since < .3 ? 5 : haulPop * 3,
+        dark: clamp(h.t / .4, 0, 1), color: haulShown >= .99 ? '#ffe27a' : '#ff9a5c',
+        approach: !over && to < .9 ? clamp(1 - to / .9, 0, 1) : null, hot, pulse: hot ? 1 : .5 + .5 * Math.sin(time * 6),
+        prompt: verdict ? (verdict === 'won' ? 'HAUL IT IN' : 'IT TORE FREE') : over ? '. . .' : hot ? 'SPACE!' : 'THROW ON THE RING',
+        done: verdict, burst: verdict ? clamp((held - .3) / .5, 0, 1) : 0 });
+      // One notch for each iron wanted, one red mark for each beat lost.
+      overlay.save();
+      for (let i = 0; i < h.need; i++) {
+        const a = -Math.PI / 2 + (i - (h.need - 1) / 2) * .2;
+        overlay.fillStyle = i < h.mash ? '#ffe27a' : 'rgba(246,252,240,.3)';
+        overlay.beginPath(); overlay.arc(x + Math.cos(a) * (radius + 18), y + Math.sin(a) * (radius + 18), 4.5, 0, TAU); overlay.fill();
+      }
+      for (let i = 0; i < h.maxSlips; i++) {
+        overlay.fillStyle = i < h.slips ? '#ff8a70' : 'rgba(6,26,32,.6)';
+        overlay.fillRect(x - h.maxSlips * 9 + i * 18 + 3, y - 4, 12, 4);
+      }
+      if (h.grade && since >= 0 && since < .7) {
+        overlay.globalAlpha = clamp((.7 - since) * 4, 0, 1);
+        overlay.font = '700 22px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign = 'center';
+        overlay.fillStyle = h.grade === 'perfect' ? '#ffe292' : h.grade === 'good' ? '#f7fff9' : '#ffab92';
+        overlay.shadowBlur = 6; overlay.shadowColor = '#082630';
+        overlay.fillText(h.grade === 'perfect' ? 'PERFECT' : h.grade === 'good' ? 'IRON IN' : 'MISSED', x, y - 24 - since * 26);
+      }
+      overlay.restore();
     }
     function drawReelRing(state) {
       const r=state.reel;
@@ -3234,7 +3254,8 @@
         m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
-    let armShot = null, armModelNow = null, heroHeld = 1;
+    let armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
+    const LAND_PULL = 1.1, LAND_NET = .65;
     const armFlying = new Map(), armBursts = [];
     function armBurst(id, kind, x, y, z, dx, dz) {
       const b = globalThis.HushArms?.burst(T, id, kind);
@@ -3291,12 +3312,14 @@
       let face = b.angle - Math.PI / 2; face = Math.atan2(Math.sin(face), Math.cos(face));
       const s = { time, speed, turn: heroTurn, rowPhase, rowPower, pose: 'idle', wind: [0, 0], strain: 0, bigness: 0 };
       if (heroAct && time - heroAct.at > heroAct.life) heroAct = null;
-      if (cheer) {
+      if (cheer && time >= cheer.at) {
+        if (landNet) landNet.visible = false;
         const t = time - cheer.at;
         if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
         else { s.pose = cheer.big ? 'lift' : 'show'; s.poseT = t; s.faceYaw = face; s.bigness = clamp(cheer.long / 260, 0, 1); }
       }
-      if (state.sinking) { s.pose = 'swim'; }
+      if (state.sinking) { s.pose = 'swim'; if (landNet) landNet.visible = false; }
+      else if (cheer && time < cheer.at) { s.pose = 'fight'; s.pull = local(cheer.from.x, cheer.from.y); s.strain = .8; }
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) {
@@ -3344,8 +3367,34 @@
         heroHeld += dt;
         if (heroHeld >= 1 / 12 - .002) { hero.update(Math.min(heroHeld, .1), s); heroHeld = 0; }
       }
+      // First it is hauled in thrashing, then the net comes under it and lifts it clear.
+      if (cheer?.model && time < cheer.at) {
+        const t = time - cheer.started, g = cheer.model.group, b = state.boat;
+        const fx = cheer.from.x - b.x, fz = cheer.from.y - b.y, far = Math.hypot(fx, fz) || 1;
+        const side = 30 + Math.min(60, cheer.long * .3);
+        const ax = b.x + fx / far * side, az = b.y + fz / far * side;
+        const pull = clamp(t / LAND_PULL, 0, 1), ease = pull * pull * (3 - 2 * pull), scoop = clamp((t - LAND_PULL) / LAND_NET, 0, 1), up = scoop * scoop * (3 - 2 * scoop);
+        hero.hold.getWorldPosition(handAt);
+        const x = cheer.from.x + (ax - cheer.from.x) * ease, z = cheer.from.y + (az - cheer.from.y) * ease;
+        g.scale.setScalar(cheer.long);
+        g.position.set(x + (handAt.x - x) * up, 1.5 + Math.abs(Math.sin(t * 11)) * 3 * (1 - up) + (handAt.y + 6 - 1.5) * up, z + (handAt.z - z) * up);
+        g.rotation.order = 'YXZ';
+        g.rotation.set(-.2 * up, Math.atan2(-fz, -fx) * -1 + Math.sin(t * 13) * .35 * (1 - up), Math.sin(t * 17) * .3);
+        cheer.model.update(dt, { pace: 120, turn: Math.sin(t * 15) * 3, size: 30, time, hooked: true });
+        if (time > landSplash) { landSplash = time + .13; ripple(x, z, 24 + side * .4, 1.3, .9); if (up < .5) spray(x, z, 6, 1.1, 14, 0); }
+        if (!landNet) {
+          landNet = new T.Group();
+          const hoop = new T.Mesh(new T.TorusGeometry(1, .035, 6, 24).rotateX(Math.PI / 2), new T.MeshLambertMaterial({ color: '#8a5a30' }));
+          const bag = new T.Mesh(new T.SphereGeometry(1, 12, 6, 0, TAU, Math.PI / 2, Math.PI / 2), new T.MeshBasicMaterial({ color: '#e8dcb8', wireframe: true, transparent: true, opacity: .8 }));
+          landNet.add(hoop, bag); scene.add(landNet);
+        }
+        landNet.visible = scoop > 0;
+        landNet.scale.setScalar(Math.max(14, Math.min(70, cheer.long * .55)));
+        landNet.position.set(g.position.x, g.position.y - (1 - up) * 4, g.position.z);
+        if (scoop > 0 && !cheer.scooped) { cheer.scooped = true; spray(x, z, 26, 1.8, 26, 0); ripple(x, z, 60, 1.6, 1); shake = Math.max(shake, 2.2); }
+      }
       // The catch sits in his hands: held out for a small one, overhead for a giant.
-      if (cheer?.model) {
+      if (cheer?.model && time >= cheer.at) {
         const t = time - cheer.at, up = clamp(t / .3, 0, 1) * clamp((cheer.life - t) / .35, 0, 1), pop = up * (1 + Math.max(0, .3 - t) * .8);
         hero.hold.getWorldPosition(handAt);
         const g = cheer.model.group, sway = cheer.big ? Math.sin(t * 2.6) * .12 : Math.sin(t * 5) * .06;
@@ -3381,7 +3430,8 @@
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
         const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
         const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
-        cheer = { at: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        // It does not jump into his hands: it is drawn alongside, netted, and lifted out of the water.
+        cheer = { at: time + LAND_PULL + LAND_NET, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
         if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.

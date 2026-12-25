@@ -808,7 +808,7 @@
       if (e.type === "net") return haul(e);
       if (e.type === "excavate") return unearth(e);
       if (e.type === "levelup") return levelCard(e);
-      if (e.type === "catch") return celebrate(e);
+      if (e.type === "catch") return void setTimeout(() => celebrate(e), 1900);
       if (e.type === "quest") {
         if (e.quest) showResult('<div class="hud-result-quest">' + questCard(e.quest, true) + '</div>', "first", 4.4);
         return;

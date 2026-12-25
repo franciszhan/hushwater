@@ -6033,8 +6033,10 @@
         hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: target.tiredUntil>state.time?target.windLeft:1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
         // (its own: seconds left of this phase and spent in it, the bearing it is on and the one it is turning to, its top drag)
         left: 0.7, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0,
-        // (the mash: seconds allowed, presses so far, presses for the best odds, the odds now)
-        limit: HAUL_MASH, mash: 0, need: clamp(Math.round(9 + gap * 1.3 + under * 3 + (data.legend ? 4 : 0) + (target.age === "alpha" ? 2 : 0)), 9, 27), chance: 0.06 };
+        // (the rings: irons in so far and irons needed to haul it, when the next beat falls, how far apart and how wide,
+        // and how many beats may be lost)
+        mash: 0, need: clamp(Math.ceil((3 + gap * 0.3 + under + (data.legend ? 2 : 0) + (target.age === "alpha" ? 1 : 0)) / (harpoonById[state.harpoonId] || HARPOONS[0]).pull), 3, 8),
+        at: 1.4, interval: clamp(1.25 - gap * 0.025, 0.85, 1.25), window: clamp(0.38 - gap * 0.007, 0.24, 0.38), slips: 0, maxSlips: 3, grade: null, gradeAt: -9, done: null, chance: 0 };
       state.seen[target.species] = true;
       signal("haul", (target.name || the(data)) + " is on the iron",
         { stage: "start", id: target.id, species: target.species, name: state.haul.name, level, hp: maxHp, maxHp, pull: [...state.haul.pull], x: target.x, y: target.y });
@@ -6059,10 +6061,14 @@
       if (haul.phase === "tire") turned();
       haulPhase(haul, "surge", (1.2 + random()) * (0.6 + 0.4 * haul.wind));
     }
-    // The owner's rule: the iron holds, the animal tries to pull away, and for HAUL_MASH seconds every press of the
-    // space bar (or click) hauls on the rope. The more presses, the better the odds; the further it is above the
-    // boat, the more presses it takes. One roll at the end. (hp falls as the odds rise, so the bar empties; rope is the clock.)
-    const haulOdds = (haul) => clamp(0.06 + 0.89 * Math.min(1, haul.mash * (haul.iron || 1) / haul.need) + (1 - haul.wind) * 0.3, 0.05, 0.95);
+    // The owner's rule: the iron holds and the animal tries to pull away. A ring closes on a beat, as when landing a
+    // fish; Space (or a click) on the beat puts another iron in it. With enough irons it is hauled to the boat. Too
+    // many beats lost (or pressed out of time) and it tears free. (hp falls with each iron; rope is the strain.)
+    function haulBeat(haul, grade) {
+      haul.grade = grade;
+      haul.gradeAt = haul.t;
+      if (grade === "miss") haul.slips++;
+    }
     function maintainHaul(dt) {
       const haul = state.haul;
       if (!haul) return;
@@ -6075,40 +6081,45 @@
       const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
       haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
       haul.pull = [Math.cos(haul.heading), Math.sin(haul.heading)];
-      haul.chance = haulOdds(haul);
-      haul.speed = haul.top * (1 - 0.6 * haul.chance);
-      haul.rope = clamp(haul.t / haul.limit, 0, 1);
+      haul.chance = clamp(haul.mash / haul.need, 0, 1);
+      haul.speed = haul.top * (haul.done === null ? 1 - 0.6 * haul.chance : 0.1);
+      haul.rope = clamp(haul.slips / haul.maxSlips, 0, 1);
       haul.hp = Math.round(haul.maxHp * (1 - haul.chance));
       haul.open = true; haul.against = false; haul.cool = 0;
       haul.x = target.x;
       haul.y = target.y;
       target.shown = 1;
-      if (haul.t < haul.limit) return;
-      // A held breath: the throwing stops, the rope creaks, and only then does it give its answer.
-      haul.speed = haul.top * 0.12;
-      if (haul.t < haul.limit + 1.1) return;
-      if (haul.verdict === undefined) haul.verdict = random() < haul.chance;
-      if (haul.t < haul.limit + 1.6) return;
+      if (haul.done === null) {
+        if (haul.t > haul.at + haul.window / 2) { haulBeat(haul, "miss"); haul.at += haul.interval; }
+        if (haul.mash >= haul.need) { haul.done = haul.t; haul.verdict = true; }
+        else if (haul.slips >= haul.maxSlips) { haul.done = haul.t; haul.verdict = false; }
+        return;
+      }
+      // A held breath while the rope creaks, then the answer.
+      if (haul.t < haul.done + 0.8) return;
       const won = haul.verdict;
       state.hazards = state.hazards.filter((h) => h.from !== target.id);
       if (won) { endHaul(true, "landed", ""); land(target, 0.8); return; }
-      endHaul(false, "parted", "It tore free · throw faster, or forge a heavier harpoon");
+      endHaul(false, "parted", "It tore free · throw on the beat, or forge a heavier harpoon");
       if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
     }
-    // Another iron. A dive makes it miss; thrown as a sprint ends it is a crit; thrown while the boat pulls against
-    // the animal it counts double.
+    // Another iron, if it is thrown on the beat.
     function strike() {
       const haul = state.haul;
-      if (!haul || state.wrecked > 0 || haul.t >= haul.limit) return false;
+      if (!haul || state.wrecked > 0 || haul.done !== null) return false;
       const target = entities.get(haul.id), boat = state.boat;
       if (!target) return false;
+      // (A double tap is one press.)
+      if (haul.t - haul.gradeAt < 0.2) return false;
+      const off = Math.abs(haul.t - haul.at);
+      if (off > haul.window / 2) { haulBeat(haul, "miss"); return false; }
       haul.mash++;
-      haul.iron = (harpoonById[state.harpoonId] || HARPOONS[0]).pull;
       haul.hits++;
-      haul.chance = haulOdds(haul);
-      // Every press throws another iron.
+      haulBeat(haul, off < haul.window * 0.22 ? "perfect" : "good");
+      haul.at += haul.interval;
+      haul.chance = clamp(haul.mash / haul.need, 0, 1);
       signal("haul", "", { stage: "pull", id: haul.id, mash: haul.mash, need: haul.need, chance: haul.chance, x: target.x, y: target.y });
-      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.mash >= haul.need, against: false, miss: false });
+      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.grade === "perfect", against: false, miss: false });
       return true;
     }
     function endHaul(won, reason, message) {
