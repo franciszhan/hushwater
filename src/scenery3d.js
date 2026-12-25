@@ -168,9 +168,18 @@ globalThis.HushPuffMap ||= (() => {
           const w = 15 + r() * 15, h = (60 + r() * 95) * (1.08 - d / 300), round = r() < .4, turn = r() * TAU;
           put(round ? unit.column : unit.box, slate, x, 8, z, w, h, w, 0, turn);
           let top = 8 + h;
-          if (r() < .45) { put(round ? unit.column : unit.box, slate, x, top, z, w * .64, h * .32, w * .64, 0, turn); top += h * .32; put(round ? unit.spire : unit.pyramid, roof, x, top, z, w * .8, w * .9, w * .8, 0, turn); }
-          else if (r() < .7) put(round ? unit.spire : unit.pyramid, roof, x, top, z, w * 1.15, w * (.8 + r() * .9), w * 1.15, 0, turn);
-          else { put(unit.box, slate, x, top, z, w * 1.14, 3, w * 1.14, 0, turn); if (r() < .6) sprout(r, x, top + 2, z, w * .45); }
+          if (r() < .28) { put(round ? unit.column : unit.box, slate, x, top, z, w * .64, h * .32, w * .64, 0, turn); top += h * .32; put(round ? unit.spire : unit.pyramid, roof, x, top, z, w * .8, w * 1.3, w * .8, (r() - .5) * .3, turn); }
+          else {
+            // Fallen in: an open shell of broken walls, each its own height, with rubble and weed inside.
+            const c = Math.cos(turn), s = Math.sin(turn);
+            for (const [ox, oz, long] of [[0, .5, 1], [0, -.5, 1], [.5, 0, 0], [-.5, 0, 0]]) for (const half of [-.25, .25]) {
+              if (r() < .25) continue;
+              const lx = ox * w + (long ? half * w : 0), lz = oz * w + (long ? 0 : half * w);
+              put(unit.box, slate, x + lx * c + lz * s, top - 2, z - lx * s + lz * c, long ? w * (.3 + r() * .2) : 3, 4 + r() * r() * 26, long ? 3 : w * (.3 + r() * .2), 0, turn);
+            }
+            put(unit.rocks[0], stone, x + (r() - .5) * w * .4, top - 3, z + (r() - .5) * w * .4, w * .4, 7, w * .34, 0, r() * TAU);
+            if (r() < .6) sprout(r, x, top + 2, z, w * .45);
+          }
           towers.push([x, 8 + h, z, w]);
         }
         for (let k = 1; k < towers.length; k++) {
