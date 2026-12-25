@@ -45,6 +45,14 @@ Added after that note (all pushed):
   one at any port; reach replaces the fixed 300 and each pull counts `pull` times (`haul.iron`). `drawIron` in `stage.js` is one line at
   the foot of the yard (H forges). The hero and the thrown model use `state.harpoonId`.
 - `bosses3d-d.js` and `bossicons-d.js` are in the build, with four `THEMES`. Loaded without errors; none of the four seen in a fight.
+- Stalkers (`maintainStalker`, `stalk`, `startStalker`, `interact('stalker')` / `'off'`): a shark circles, charges and rams well away
+  from home; `item.stalker`, shown on the chief bar as `state.foe.kind = 'stalker'`; only the gun hurts it. Seen in game.
+- Rod salvage (`hookSunk`, `maintainSalvage`, `state.salvage`): a cast on floating flotsam drags it in, on a dig site winds it up.
+  Tested in the rules; the line to it has not been looked at.
+- Each rod casts with its own swing (`s.swing` = `HushTackle.swing(rod)`, read in the hero's `cast` pose). Runs without error; the
+  differences have not been judged by eye. Harpoon throws still share one motion.
+- Fixed: `breachPose` crashed on `run` beats (`burst` used before it was declared). A five-beat catch now lands in game.
+- Materials already are five basic kinds plus glimmer; nothing to cut.
 In flight when written (helpers; check for the result, then wire in): `src/trader3d.js` rebuilt as a hermit crab carrying a shell city
 (input `asleep`, seed variants); new `src/tackle3d.js` (`HushTackle`: 18 rod and 12 harpoon models, swing data, line path, effects) to be
 added to `build.cjs` before `hero3d.js` and driven from `heroFrame` / the cast and harpoon events; harpoons as a craftable ladder in the

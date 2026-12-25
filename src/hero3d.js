@@ -814,6 +814,16 @@
       P.rbx = 1.7 - 1.3 * back + 1.1 * fore; P.rby = 9.7 + P.py + 3.9 * back + 2.7 * fore; P.rbz = 1.5 + .8 * back + .3 * fore;
       P.bnx = -.6 * bump(thr) + .3 * bump(set); P.bny = .5 * bump(thr) - .35 * bump(set) - .14 * set;
       P.cyaw += -.45 * back + .3 * fore; P.slean = .08 - .2 * back + .3 * fore; P.px = -.6 * back + .8 * fore; P.flx += .5 * thr * (1 - set * .5); P.hpitch = .12 * back;
+      // Each rod has its own swing (HushTackle.pose: flick, overhead, side, roll, two-hand, spin): the rod's line through
+      // the air, the twist of the body and its lean follow it, easing in from the wait and back out to it.
+      const HT = globalThis.HushTackle;
+      if (s.swing && HT?.poseAt) {
+        const p = u < .42 ? u / .42 : u < .74 ? 1 + (u - .42) / .32 : 2 + (u - .74) / .26, k = HT.poseAt(s.swing, p), w = step(0, .16, u) * (1 - step(.82, 1, u));
+        const el = Math.PI / 2 - k.rodPitch, c = Math.cos(el);
+        const x = lerp(P.rdx, c * Math.cos(k.rodYaw), w), y = lerp(P.rdy, Math.sin(el), w), z = lerp(P.rdz, c * Math.sin(k.rodYaw), w), l = Math.hypot(x, y, z) || 1;
+        P.rdx = x / l; P.rdy = y / l; P.rdz = z / l;
+        P.cyaw += (k.torsoTwist || 0) * .6 * w; P.slean += (k.lean || 0) * .5 * w;
+      }
     },
     bite(P, s, t) {
       POSES.wait(P, s); const jerk = bump(clamp(t / .24, 0, 1)), brace = step(.12, .42, t), tr = Math.sin(s.time * 34) * .03;

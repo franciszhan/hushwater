@@ -3120,7 +3120,7 @@
       // His rod is the one he wears; his harpoon grows with his level until harpoons are forged like rods.
       heroHarp = state.harpoonId || 'h1';
       hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
-      if (s.pose === 'cast') s.castDur = .95;
+      if (s.pose === 'cast') { s.castDur = .95; s.swing = globalThis.HushTackle?.swing?.(state.worn?.rod || 'reed'); } else s.swing = null;
       hero.update(dt, s);
       // The catch sits in his hands: held out for a small one, overhead for a giant.
       if (cheer?.model) {
