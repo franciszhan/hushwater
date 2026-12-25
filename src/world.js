@@ -3629,7 +3629,7 @@
       if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100 && state.time >= lampRest) {
         keeper = entity("lamp" + n + "/keeper", spot.boss, spot.x, spot.y, 0, seed ^ (n + 1));
-        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.14, 0.28, 1));  // (the first few are short fights)
+        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.065, 0.28, 1));  // (the early ones are shorter fights, full strength by the twelfth)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
         guests.creatures.push(keeper);
         syncGuests();

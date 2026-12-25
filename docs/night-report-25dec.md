@@ -102,7 +102,13 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Traps: the next keeper surfaced on the heels of the last; early hand weapons were weaker than the gun they replaced;
   sprinting against a harpooned fish cost breath and did nothing; bait was eaten on fish too strong to hook.
 
+### After the two agents' last reports
+- In-game text now matches the rules (keys, story hints, rod and companion traits, hail prices). H forges in the yard;
+  3 picks the gun. Nothing answers under the chest screen; the intro pauses the sea.
+- A bot that dodges beat 21 of the 30 lamp keepers on a first try; losses bunched at levels 14 to 22, so the early
+  "shorter fight" ramp now reaches full strength at the twelfth lamp instead of the sixth.
+
 ### Still open
-- Balance past level 10 has not been played by hand. A boss can be fought only once a voyage, so its rare drops and its
+- Balance past level 10 has not been played by hand (the boss figures above are a bot's). A boss can be fought only once a voyage, so its rare drops and its
   taming are one roll. Hand weapon and ship's cannon fire together once the ship is up-gunned (left as designed).
 - Gemini's design suggestions (cut overlapping progression systems, repeatable bosses): `docs/gemini-critique.md`.
