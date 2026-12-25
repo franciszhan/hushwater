@@ -10430,7 +10430,10 @@ three/build/three.module.js:
     // What the player is doing now, kept current for the screen; a finished step pays and opens the next one.
     let storyAt = 0;
     function maintainStory() {
-      const story = state.story, step = STORY[story.step];
+      const story = state.story;
+      // (A keeper who has already lit a lamp is past the first lessons: the goal never lags behind the lamps.)
+      while (state.lamps > 0 && STORY[story.step] && STORY[story.step].chapter === 0) story.step++;
+      const step = STORY[story.step];
       if (!step) { story.now = null; return; }
       const chapter = CHAPTERS[step.chapter], have = Math.min(step.need, Number(step.at(state)) || 0);
       story.now = { chapter: step.chapter, title: chapter.name, text: step.text, hint: step.hint, have, need: step.need, pay: step.pay };
