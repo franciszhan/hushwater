@@ -550,7 +550,12 @@
       else { if (moving || hailIn > .05) act.still = 0; else act.still += dt; want = act.still < 8 ? 1 : 0; }
       const was = act.w;
       if (snap) { act.w = want; act.ry = group.rotation.y; plantAll(); } else act.w += clamp(want - act.w, -dt / 5, dt / 3);
-      const w = act.w, eyeOut = smooth(0, .24, w), clawOut = smooth(.12, .52, w), out = smooth(.28, .7, w), up = smooth(.58, 1, w);
+      const w = act.w;
+      const nap = t / 9 + seedA, peek = w < .02 && hash(Math.floor(nap), seed, 17) > .35 && fract(nap) < .3 ? Math.sin(PI * fract(nap) / .3) : 0;
+      const rest = t / 19 + seedB, squat = w > .99 && sm.hail < .1 && sm.walk < .1 && fract(rest) < .3 ? Math.sin(PI * fract(rest) / .3) : 0;
+      const stretch = w > was && w > .72 && w < 1 ? Math.sin(PI * (w - .72) / .28) : 0;
+      sm.stretch = (sm.stretch || 0) + (stretch - (sm.stretch || 0)) * k(5);
+      const eyeOut = Math.max(smooth(0, .24, w), peek * .62), clawOut = smooth(.12, .52, w), out = smooth(.28, .7, w), up = smooth(.58, 1, w) * (1 - .55 * squat);
       const hail = sm.hail * out;
       const ground = v * out, walkRate = ground / STRIDE;
       sm.walk += ((walkRate > .01 ? 1 : 0) - sm.walk) * k(2);
@@ -577,11 +582,11 @@
 
       // The shell: its back stays on the bed, the mouth end is lifted as the crab stands; with each pull it lurches forward
       // and rocks; asleep it only breathes.
-      const roll = c1 * .008 * mv;
+      const roll = c1 * .019 * mv, breath = Math.sin(t * .95) * (1 - up);
       {
-        const rz = PITCH * up + c2 * .008 * mv + Math.sin(t * .31) * .002, c = Math.cos(rz), sn = Math.sin(rz), qx = REAR[0], qy = REAR[1];
+        const rz = PITCH * up + c2 * .012 * mv + Math.sin(t * .31) * .002 + breath * .007, c = Math.cos(rz), sn = Math.sin(rz), qx = REAR[0], qy = REAR[1];
         act.surge += (c2 * 2.6 * mv - act.surge) * k(8);
-        pose(body, c1 * .022 * mv + Math.sin(t * .27 + 1) * .003 * up, c1 * .012 * mv, rz, -(qx * (c - 1) - qy * sn) + act.surge, -(qx * sn + qy * (c - 1)) + RISE * up + Math.sin(t * .55) * .5, 0);
+        pose(body, c1 * .034 * mv + Math.sin(t * .27 + 1) * .003 * up, c1 * .022 * mv, rz, -(qx * (c - 1) - qy * sn) + act.surge, -(qx * sn + qy * (c - 1)) + RISE * up + Math.sin(t * .55) * .5 + breath * 2.4 + Math.abs(c2) * 1.6 * mv, 0);
       }
       inv.copy(body.m).invert();
       pose(thorax, Math.sin(t * .5) * .01, 0, -PITCH * up * .6, -WITHDRAW * (1 - out), -5 * (1 - out) + Math.abs(c2) * .8 * mv, 5 * (1 - out), lerp(.8, 1, out));
@@ -617,7 +622,7 @@
       sm.gest += (Math.min(1, gNow * 1.6) * (1 - hail) - sm.gest) * k(4);
       const su = t / 6.3 + seedA, sf = fract(su) * 6.3, snapNow = sf < .9 && hash(Math.floor(su), seed, 7) > .4 ? Math.sin(PI * sf / .9) * clawOut : 0, fold = 1 - clawOut;
       for (let i = 0; i < 2; i++) {
-        const cl = claws[i], g = cl.big ? hail : hail * .2, drift = Math.sin(t * .43 + i * 2.2) * clawOut, pick = cl.big ? 0 : sm.gest;
+        const cl = claws[i], g = Math.min(1, (cl.big ? hail : hail * .2) + sm.stretch * .9), drift = Math.sin(t * .43 + i * 2.2) * clawOut, pick = cl.big ? 0 : sm.gest;
         pose(cl.arm, 0, cl.s * (drift * .05 - g * .3 + pick * .34 + fold * (cl.big ? .5 : 1.15)) + c1 * .03 * mv, drift * .03 + g * .55 + pick * .1 + Math.sin(t * .9 + i) * .015 * clawOut + fold * (cl.big ? .22 : -.25));
         pose(cl.hand, cl.s * g * -.25, cl.s * (Math.sin(t * .37 + i) * .07 * clawOut - g * .35 + g * Math.sin(t * 3.4) * .16 + pick * (.5 + Math.sin(t * 4.2) * .06) + fold * (cl.big ? 1.3 : 1.2)), g * .18 + pick * .12);
         pose(cl.blade, 0, cl.s * -((.06 + (cl.big ? snapNow * .42 : 0) + (.5 + .5 * Math.sin(t * .6 + i * 1.7)) * .12) * clawOut + g * (.3 + .2 * Math.sin(t * 5)) + pick * (.22 + .2 * Math.sin(t * 6.5))), 0);
