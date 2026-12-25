@@ -6290,7 +6290,7 @@ three/build/three.module.js:
   const STORY = [
     [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, then press Space when it leaps."],
     [0, "Know three kinds of animal", (s) => count(s.caught), 3, "Each new kind goes in your journal."],
-    [0, "Reach level 3 and take up the net", (s) => s.level, 3, "Every new kind caught is worth more."],
+    [0, "Reach level 3: your rod learns to net", (s) => s.level, 3, "Every new kind caught is worth more."],
     [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
     [0, "Build your first hunter's weapon", (s) => s.arms.length, 1, "At a port: Hunter's weapons. Hunt what it is made of first."],
     [0, "Bring in a heavy one with the harpoon", (s) => s.story.haul, 1, "From level 5. Slam Space when the iron holds."],
@@ -11895,6 +11895,21 @@ three/build/three.module.js:
       return true;
     }
 
+    // The rod throws the net by itself where a net is the better tool: on an egg, or on small fry crowded together.
+    function netWorthy(x, y) {
+      if (state.level < NET_LEVEL || state.line || state.reel || state.haul || state.net || state.time < netAt) return false;
+      const at = { x, y };
+      if (distance(state.boat, at) > NET_REACH + NET_RADIUS * 0.5) return false;
+      if (state.eggSites.some((site) => !site.taken && distance(site, at) <= NET_RADIUS)) return true;
+      let fry = 0;
+      for (const item of entities.values()) {
+        const data = species[item.species];
+        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > NET_RADIUS) continue;
+        fry += data.shoal || item.species === "reeffry" ? 2 : 1;
+      }
+      return fry >= 2;
+    }
+
     function maintainNet(dt) {
       const cast = state.net;
       if (!cast) return;
@@ -13716,7 +13731,7 @@ three/build/three.module.js:
       state.nearPort=atPort();state.dockAt=dockSpot();
       return true;
     }
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -38303,7 +38318,7 @@ function chart(){
     amphora: "h-icon-urn", coin: "h-curio-coin", lantern: "h-icon-lamp", idol: "h-curio-idol", chart: "h-curio-chart", hook: "h-icon-hook",
     crown: "h-curio-crown", glass: "h-curio-glass", horn: "h-curio-horn" };
   const toolLook = { rod: ["hook", "Rod"], net: ["net", "Net"], harpoon: ["harpoon", "Harpoon"], gun: ["cannon", "Gun"] };
-  const toolOrder = ["rod", "net", "harpoon", "gun"];
+  const toolOrder = ["rod", "harpoon", "gun"];
   const BOAT_LENGTH = 56;
 
   const use = (href, cls = "") => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><use href="#' + href + '"/></svg>';
@@ -41785,7 +41800,7 @@ function chart(){
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
-  const toolKeys = {Digit1:'rod', Digit2:'net', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'net', Numpad3:'harpoon', Numpad4:'gun'};
+  const toolKeys = {Digit1:'rod', Digit2:'harpoon', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'harpoon', Numpad3:'harpoon', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
@@ -42026,9 +42041,9 @@ function chart(){
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
-    else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
+    else if (world.netWorthy(at.x, at.y)) { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else world.cast(at.x, at.y);
   }
 
@@ -42052,7 +42067,7 @@ function chart(){
   }
   function switchTool(step = 1) {
     const need = toolLevels();
-    const tools = ['rod', 'net', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
+    const tools = ['rod', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
     takeTool(tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length]);
   }
 

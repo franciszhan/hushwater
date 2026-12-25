@@ -56,7 +56,7 @@
     amphora: "h-icon-urn", coin: "h-curio-coin", lantern: "h-icon-lamp", idol: "h-curio-idol", chart: "h-curio-chart", hook: "h-icon-hook",
     crown: "h-curio-crown", glass: "h-curio-glass", horn: "h-curio-horn" };
   const toolLook = { rod: ["hook", "Rod"], net: ["net", "Net"], harpoon: ["harpoon", "Harpoon"], gun: ["cannon", "Gun"] };
-  const toolOrder = ["rod", "net", "harpoon", "gun"];
+  const toolOrder = ["rod", "harpoon", "gun"];
   const BOAT_LENGTH = 56;
 
   const use = (href, cls = "") => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><use href="#' + href + '"/></svg>';

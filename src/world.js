@@ -536,7 +536,7 @@
   const STORY = [
     [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, then press Space when it leaps."],
     [0, "Know three kinds of animal", (s) => count(s.caught), 3, "Each new kind goes in your journal."],
-    [0, "Reach level 3 and take up the net", (s) => s.level, 3, "Every new kind caught is worth more."],
+    [0, "Reach level 3: your rod learns to net", (s) => s.level, 3, "Every new kind caught is worth more."],
     [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
     [0, "Build your first hunter's weapon", (s) => s.arms.length, 1, "At a port: Hunter's weapons. Hunt what it is made of first."],
     [0, "Bring in a heavy one with the harpoon", (s) => s.story.haul, 1, "From level 5. Slam Space when the iron holds."],
@@ -6141,6 +6141,21 @@
       return true;
     }
 
+    // The rod throws the net by itself where a net is the better tool: on an egg, or on small fry crowded together.
+    function netWorthy(x, y) {
+      if (state.level < NET_LEVEL || state.line || state.reel || state.haul || state.net || state.time < netAt) return false;
+      const at = { x, y };
+      if (distance(state.boat, at) > NET_REACH + NET_RADIUS * 0.5) return false;
+      if (state.eggSites.some((site) => !site.taken && distance(site, at) <= NET_RADIUS)) return true;
+      let fry = 0;
+      for (const item of entities.values()) {
+        const data = species[item.species];
+        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > NET_RADIUS) continue;
+        fry += data.shoal || item.species === "reeffry" ? 2 : 1;
+      }
+      return fry >= 2;
+    }
+
     function maintainNet(dt) {
       const cast = state.net;
       if (!cast) return;
@@ -7962,7 +7977,7 @@
       state.nearPort=atPort();state.dockAt=dockSpot();
       return true;
     }
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }

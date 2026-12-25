@@ -14,7 +14,7 @@
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
     KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0],
   };
-  const toolKeys = {Digit1:'rod', Digit2:'net', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'net', Numpad3:'harpoon', Numpad4:'gun'};
+  const toolKeys = {Digit1:'rod', Digit2:'harpoon', Digit3:'harpoon', Digit4:'gun', Numpad1:'rod', Numpad2:'harpoon', Numpad3:'harpoon', Numpad4:'gun'};
   const held = new Set();
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
@@ -255,9 +255,9 @@
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
-    else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
+    else if (world.netWorthy(at.x, at.y)) { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else world.cast(at.x, at.y);
   }
 
@@ -281,7 +281,7 @@
   }
   function switchTool(step = 1) {
     const need = toolLevels();
-    const tools = ['rod', 'net', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
+    const tools = ['rod', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
     takeTool(tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length]);
   }
 
