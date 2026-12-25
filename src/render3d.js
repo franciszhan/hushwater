@@ -863,7 +863,8 @@
     scene.add(sun, sun.target);
 
     // Seabed: a patch of real terrain that follows the boat.
-    const GRID = 45, STEP = 40, HALF = (GRID - 1) / 2 * STEP;
+    // (Twice as fine as it was, so the bed can carry ridges, gullies and shelves and not only slow swells of ground.)
+    const GRID = 89, STEP = 20, HALF = (GRID - 1) / 2 * STEP;
     const bedGeometry = new T.PlaneGeometry(HALF * 2, HALF * 2, GRID - 1, GRID - 1);
     bedGeometry.rotateX(-Math.PI / 2);
     const bed = new T.Mesh(bedGeometry, aquatic(new T.MeshLambertMaterial({ color: '#ffffff' }), { bed: true }));
@@ -945,6 +946,21 @@
     function seabed(x, z) {
       let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
       const k = climesAt(x, z), cinder = k[0], mire = k[1], stair = k[2];
+      {
+        // Relief. The bed is not one slow ramp: spines of rock climb toward the light, the tide has cut winding gullies
+        // that lie as dark ribbons through the shallows, the ground goes down in broad shelves with a slope between them,
+        // and the open sand is combed into dunes.
+        const base = depth;
+        const ridge = 1 - Math.abs(2 * smooth(x * .0047 + 31, z * .0047 - 17) - 1), spine = clamp((ridge - .70) / .30, 0, 1);
+        depth *= 1 - .44 * spine * spine * (3 - 2 * spine) * (.55 + .45 * smooth(x * .0019 + 5, z * .0019 + 50));
+        const cut = Math.abs(smooth(x * .0017 + 70, z * .0017 - 33) - .5 + (smooth(x * .006 + 3, z * .006 - 8) - .5) * .06);
+        const gully = 1 - clamp(cut / .05, 0, 1);
+        depth += (20 + base * .5) * gully * gully * (3 - 2 * gully);
+        const tread = depth / 46, level = Math.floor(tread), e = clamp((tread - level - .30) / .40, 0, 1);
+        depth += (46 * (level + e * e * (3 - 2 * e)) - depth) * .5;
+        depth += 2.6 * Math.sin(x * .071 + z * .043 + smooth(x * .004, z * .004) * 9) * clamp((70 - depth) / 45, 0, 1);
+        depth = Math.max(Math.min(base, 9), depth);
+      }
       if (stair > .01) {
         // The Sunken Stair: a winding chasm. From the rim the bed goes down in level treads and sheer risers to a floor
         // far below. The risers wander, so no step is a straight line.

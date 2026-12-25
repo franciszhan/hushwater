@@ -349,16 +349,38 @@ git push -u origin 3d-rebuild
 - Crew flags (done): `HushShips.build(..., { crew })` paints colours, pattern and emblem on all four kinds; `HushShips.flag(crew, w, h)`.
 - Ships under half strength burn (`burn`, `drawPyre` in `render3d.js`): black smoke down the wind, fire at the foot.
 
+- Stroke engine (`src/strokes3d.js`, `HushStrokes`, before `scenery3d.js` in the build): paint lives on the models, not only
+  in the frame filter. It rewrites three's shader chunks once at load (`common`: varying `vBrushAt` + `hbDabs`; `begin_vertex`
+  writes it in world units so dabs stick to a model; `opaque_fragment`: for Lambert/Phong/Standard/Toon the sun-to-sky ratio is cut
+  into bands .6 of a stop apart with every dab shifting the cut, shade goes cooler and richer, each dab has its own tone, one hard
+  rim accent). The bed uses world position (`vBrushAt = vWp` in `aquatic`). `?strokes=0` off, `?strokes=2` doubled. Study behind it:
+  Fortiche (hard painted light planes, coloured shadows, graphic rim lights and highlights, flat 2D effects, one hue per shot).
+- Paint filter: `FINE_FILTER` has two brushes (broad, loaded from a mip of the frame, on sea and bed; small on what is above water
+  or just under it). The easel texture keeps mipmaps. Motion blur only while sprinting.
+- Sun on the water: `ripples()` in `waterMaterial` is eight wind waves as slopes; a glint is where the slope mirrors the sun into
+  the eye (`need`), with a lobe widened by the pixel footprint, so glints slide with the waves and never blink. `glow` is the
+  sun's road. The blinking `sparkle` cells are no longer used.
+- Tiny Glade (installed at C:\games\steamapps\common\Tiny Glade; shaders are compiled, only data was read): time of day is
+  hand-set keys of sun tint, sky low/high colour and fog; grading is mild (ev +.3, contrast 1.05, saturation 1.02, a LUT at .4);
+  its pipeline has a sky-visibility volume, screen shadows, froxel fog, GI, and a painterly mode that generates and rasterises
+  strokes. Not copied; the sky ambient here is still one fixed hemisphere light.
+- Sprint: Shift held calls `world.sprint(true/false)` (`state.sprint = { on, want, energy, max, spent, rest }`); `#hud-breath` in
+  `stage.js` is the yellow bar under the vitals (red and pulsing when winded); the item `tonic` (Ginger Fizz) restores it.
+- Solid things: `world.setSolids(key, circles)` / `world.solidAt`; `keepWaters` in `scenery3d.js` registers icebergs, big floes,
+  basalt stacks, standing pillars, snags and mangrove trunks under the key `waters`. The renderer answers a `bump` event with spray
+  and a jolt. A depth-only lid across the gunwale (`parts.lid`) keeps the sea from drawing inside the hull.
+- The trader is the wading elephant (`src/trader3d.js`, `HushTrader`); the camera stands back near it.
+- Seabed relief in `seabed()`: rock spines, tide gullies, shelves, dunes; the bed grid is 89 x 89 at 20 units.
+
 ## Next up (asked for by the owner on 24 Dec 2026, not done yet; continue here)
 
-1. Wire the elephant trader. `src/trader3d.js` exists (`HushTrader.build(T, seed, { material(kind, m) })` -> group, length (about
-   320), dock, `update(dt, { time, speed, step(lx, lz), night, hail, faceYaw, wind })` returning the roll; y = 0 is the waterline,
-   head toward +x) but is NOT in `build.cjs` and NOT committed: check it with `node --check`, add it to the list in `build.cjs`
-   before `render3d.js`, build it for `e.species === 'merchant'` in place of `buildEatery()` (keep the step-ring callback; scale
-   about `e.size * 1.6 / length`, position y 0, no swell), look at it in the game, commit.
-2. `src/world.js` and `src/boats.js` in the working folder are ahead of the commit only by the rules helper's last edits (tests and
-   `docs/ecosystem.md` sections for items, crews and the haul were still being written): run `node --check`, then commit them
-   and the doc normally.
+1. Owner's newest asks (24 Dec, evening), partly done: check with them that the painted look is now right (broad strokes back,
+   detail kept); stroke engine second pass (stepped animation on twos for characters, hand-drawn style effects for fire, smoke
+   and splashes, painted specular shapes, per-model stroke size); sky ambient by time of day (authored keys like Tiny Glade's)
+   and sea-colour bounce on hulls; caustics from the same waves as the glints; contact shadows; more water dynamics.
+2. The rules helper was still finishing collisions (ships steering round islands, vessels and big animals as solids) and the
+   docs: `src/world.js` in the folder may be ahead of the commit; run `node --check`, play it, commit it with `docs/ecosystem.md`.
+   The elephant has no collision yet and its landing stage drags through the water.
 3. More of Ran: a storm sky (black cloud, lightning) over fights, bigger brushed title cards with a red seal for bosses, seas
    and crews, interface icons redrawn as brush strokes, tall vertical banners in the crew colour on forts and flagships.
 4. Open deep water still breaks into square blocks under the paint filter (`hard` in `FINE_FILTER` softened it only partly):
