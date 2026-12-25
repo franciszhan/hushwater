@@ -5771,7 +5771,7 @@ three/build/three.module.js:
   const ITEM_LIST = [
     { id: "tar", name: "Hull Tar", kind: "heal", glyph: "tar", tint: "#4a382c", max: 5, level: 1, recipe: { fiber: 2, scale: 2 }, seconds: 6, heal: 0.35, text: "Mends 35% of the hull over six seconds." },
     { id: "tea", name: "Kettle Tea", kind: "buff", glyph: "tea", tint: "#c98a3a", max: 5, level: 2, recipe: { fiber: 2 }, seconds: 45, stats: { speed: 0.2 }, text: "+20% speed for 45 seconds." },
-    { id: "tonic", name: "Ginger Fizz", kind: "buff", glyph: "flask", tint: "#f0a23c", max: 5, level: 2, recipe: { fiber: 1, scale: 1 }, seconds: 40, energy: 0.5, drain: 0.5, gain: 2, text: "Half the breath back at once. For 40 seconds fast paddling costs half and breath returns twice as fast." },
+    { id: "tonic", name: "Ginger Fizz", kind: "buff", glyph: "flask", tint: "#f0a23c", max: 5, level: 2, recipe: { fiber: 1, scale: 1 }, seconds: 40, energy: 0.5, drain: 0.5, gain: 2, text: "Half the breath back at once. For 40 seconds sprinting costs half, rest gives double." },
     { id: "baitoil", name: "Bait Oil", kind: "buff", glyph: "oil", tint: "#e8c85a", max: 5, level: 3, recipe: { scale: 3 }, seconds: 90, stats: { luck: 0.15 }, text: "Hooks hold better for 90 seconds." },
     { id: "chum", name: "Chum", kind: "tool", glyph: "chum", tint: "#b4504a", max: 5, level: 4, recipe: { scale: 4 }, seconds: 25, radius: 460, text: "Brings the fish nearby up and in for 25 seconds." },
     { id: "powder", name: "Gunner's Powder", kind: "buff", glyph: "powder", tint: "#5a5f6a", max: 5, level: 5, recipe: { plate: 2, salvage: 1 }, seconds: 40, stats: { damage: 0.25 }, text: "+25% shot damage for 40 seconds." },
@@ -5977,6 +5977,15 @@ three/build/three.module.js:
     size: 320, level: 45, hp: 30, plan: "robot", motion: undefined, pace: 22,
     strike: { every: 2.8, count: 3, radius: 50, warn: 1.3, harm: 26 },
     palette: ["#6f7f8a", "#232c36", "#b9c7c9", "#ff5a3a"],
+  };
+  // The thing under the graveyard of ships. It is never seen whole: `state.worm` is its back and its head, and this
+  // is only the head, which exists as an animal while it fights.
+  legacySpecies.abyssworm = {
+    ...legacySpecies.knotmother, name: "The Fathomless", rarity: "Apex",
+    description: "Something as long as a harbour lies coiled under the graveyard of ships. The wrecks are what it has finished with.",
+    habitat: "The Graveyard of Ships", water: [], material: "pearl", amount: 16, value: 400, salvage: 120,
+    size: 520, level: 40, hp: 40, plan: "eel", motion: "eel", pace: 30, worm: true,
+    palette: ["#2a3340", "#0e1218", "#7f8fa0", "#d8f24a"],
   };
   // Lair bosses: found by chance, each in a place made for it. They are meant to be hard.
   legacySpecies.keptone = {
@@ -6994,6 +7003,24 @@ three/build/three.module.js:
     const [first, second] = BOSSES[id].combos[0];
     BOSSES[id].combos[0] = [first, second, [first[0], second[0]]];
   }
+  // The worm (see `maintainWorm`): not one of the bosses the atlas deals. Its back arches over the boat and comes
+  // down along a line (`beam`, drawn as "arch"), its maw lunges in a cone (`sweep`, "maw"), and a hump slammed down
+  // sends a ring out (`ring`, "slam"). A mark carries the name in `as`.
+  BOSSES.abyssworm = { lair: "graveyard", water: [], ring: 9, secs: 130, pace: 30, keep: 260, far: "beam",
+    moves: { beam: { length: 780, width: 96, warn: 1.5, live: 0.5, harm: 0.34 }, sweep: { spread: 1.1, radius: 430, warn: 1.35, harm: 0.32 }, ring: { radius: 430, width: 56, warn: 1.4, live: 1.7, harm: 0.27 } },
+    names: { beam: "arch", sweep: "maw", ring: "slam" },
+    combos: [[["beam"], ["sweep"], ["beam", "sweep"]], [["beam", "sweep"], ["ring"], ["beam", "beam"]], [["beam", "ring", "sweep"], ["sweep", "sweep"], ["ring", "beam"]]] };
+  BOSSES.abyssworm.kinds = Object.keys(BOSSES.abyssworm.moves);
+  // The graveyard: its radius, how far from the mooring the first one lies, how far out the rest begin, the size of
+  // the squares they are dealt in and how many squares in a hundred hold one.
+  const GRAVE_R = 900, GRAVE_FIRST = 2600, GRAVE_FAR = 4000, GRAVE_CELL = 4200, GRAVE_RATE = 0.22;
+  // The worm: its length (never seen whole); seconds between humps (least, most), to rise, to sink; how many are up
+  // at once; which hump wakes it; a hump's radius (least, most) and the share of it that is solid; seconds the head
+  // takes to come up; seconds a bump brings the next hump forward to; levels over the water's boss level.
+  const WORM_LEN = 2400, HUMP_EVERY = [6, 9], HUMP_RISE = 3, HUMP_SINK = 3.5, HUMP_MOST = 7, HUMP_WAKE = 5, HUMP_R = [60, 120], HUMP_SOLID = 0.8, HUMP_HARD = 0.55,
+    HEAD_RISE = 2.5, HUMP_HURRY = 1.5, WORM_OVER = 4;
+  // The eye under the boat: seconds to open and to shut, how fast it follows (a second), and its size beside the body.
+  const GAZE_OPEN = 3, GAZE_SHUT = 0.7, GAZE_FOLLOW = 0.8, GAZE_SIZE = [300, 600];
   // What it says when a mark lands on the hull.
   const BLOW_TEXT = { haul: "turned on the rope and rammed the hull", slam: "came down on the hull", sweep: "swept the boat aside", beam: "burned across the deck", charge: "went through the boat", rain: "fell on the deck", ring: "broke over the boat", whirl: "ground the hull", spit: "burst against the hull" };
   const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
@@ -7658,6 +7685,16 @@ three/build/three.module.js:
     const chunks = new Map();
     // Things an event has put in the water: they are not part of any chunk and go when the event has gone.
     const guests = { schools: [], creatures: [], digs: [] };
+    // (The graveyards' own tables: declared here because the first look round happens before the rules below are reached.)
+    const graveClear = (x, y) => { const near = atlas.around(x, y, GRAVE_R + 500); return !near.lairs.length && !near.ports.length && !near.forts.length; };
+    const graveMake = (id, x, y, n) => ({ id, kind: "graveyard", x, y, angle: hash(n, 5, seed ^ 0x51ab) * TAU, scale: 1, radius: GRAVE_R, name: "The Graveyard of Ships", wormId: id + "/worm",
+      level: clamp(bossLevelAt(biomeAt(x, y), Math.hypot(x, y)) + WORM_OVER, 24, MAX_LEVEL),
+      wrecks: Array.from({ length: 16 }, (_, k) => {
+        const a = hash(k, n + 1, seed ^ 0x77a1) * TAU, r = GRAVE_R * (0.15 + 0.8 * Math.sqrt(hash(k, n + 2, seed ^ 0x13c7)));
+        return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, angle: hash(k, n + 3, seed ^ 0x2be9) * TAU, size: 90 + hash(k, n + 4, seed ^ 0x4d05) * 120 };
+      }) });
+    let graveOne = null;
+    const graveCells = new Map();
     // Sites a message in a bottle has pointed out.
     const charted = new Set();
     const entities = new Map();
@@ -7977,7 +8014,7 @@ three/build/three.module.js:
       const here = (spot) => Math.floor(spot.x / CHUNK) === cx && Math.floor(spot.y / CHUNK) === cy;
       const crowds = (x, y, pad = 0) => fixed.lairs.some((lair) => Math.hypot(lair.x - x, lair.y - y) < (lair.kind === "metropolis" ? 780 : LAIR_CLEAR) + pad) ||
         fixed.ports.some((port) => port.kind !== "home" && Math.hypot(port.x - x, port.y - y) < 330 + pad) ||
-        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad);
+        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad) || gravesNear(x, y, GRAVE_R + 80 + pad).length > 0;
       for (const port of fixed.ports) {
         if (!here(port) || port.kind === "home") continue;
         if (port.kind === "island") cells.islands.push({ id: port.id, x: port.x, y: port.y, size: 176, angle: port.angle, radius: 176 * 0.33, variant: 0, feature: "trader", port: true });
@@ -8164,7 +8201,7 @@ three/build/three.module.js:
       state.schools = [...fixedSchools];
       state.creatures = [...fixedCreatures];
       state.islands = [...ISLANDS];
-      state.landmarks = [...fixedLandmarks];
+      state.landmarks = [...fixedLandmarks, ...gravesNear(state.boat.x, state.boat.y, (SCENERY_REACH + 1) * CHUNK + GRAVE_R)];
       state.digs = [...fixedDigs, ...guests.digs];
       state.schools.push(...guests.schools);
       state.creatures.push(...guests.creatures);
@@ -8530,7 +8567,7 @@ three/build/three.module.js:
     const fighting = (item) => (item.chief ? Boolean(item.engaged) : Boolean(species[item.species].boss) && !item.asleep);
     function hazard(item, kind, shape, spec) {
       const made = { id: ++hazardId, kind, shape, x: item.x, y: item.y, radius: 0, angle: 0, length: 0, width: 0, spread: 0, warn: 1, t: 0, live: 0.25, harm: 0, from: item.id, species: item.species,
-        name: item.chief ? item.name : undefined, born: state.time, ...spec };
+        name: item.chief ? item.name : undefined, born: state.time, as: BOSSES[item.species]?.names?.[kind], ...spec };
       state.hazards.push(made);
       return made;
     }
@@ -8830,7 +8867,8 @@ three/build/three.module.js:
         (shot.hit ||= []).push(first.id);
         signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck: true, through: true, blast: shot.radius * 0.5 });
       }
-      if (shot.gone < shot.range - 0.01) return false;
+      // (A hump of the worm's back stops it, and wakes what it belongs to.)
+      if (shot.gone < shot.range - 0.01 && !wormStruck(shot.x, shot.y)) return false;
       burst(shot, null);
       return true;
     }
@@ -8839,6 +8877,7 @@ three/build/three.module.js:
     // whatever is living nearby.
     function burst(shot, direct) {
       let struck = Boolean(direct);
+      if (!shot.enemy && wormStruck(shot.x, shot.y)) struck = true;
       for (const item of [...entities.values()]) {
         const data = species[item.species];
         if (!item.visible || item === direct) continue;
@@ -9588,7 +9627,7 @@ three/build/three.module.js:
         }
       }
       // A chief roused is not on the boss bar (it has `state.foe`), but the sea darkens for it a little.
-      dread = Math.max(dread, maintainChiefs(dt));
+      dread = Math.max(dread, maintainChiefs(dt), wormDread());
       maintainTrial();
       state.dread += (dread - state.dread) * (1 - Math.exp(-dt * (dread > state.dread ? 0.9 : 0.5)));
       const data = foe && species[foe.species];
@@ -9841,7 +9880,7 @@ three/build/three.module.js:
       const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
       let newX = boat.x + stepX;
       let newY = boat.y + stepY;
-      // The hull slides along rock instead of stopping dead. (Ships, big animals and scenery are dealt with in `settle`.)
+      // The hull slides along rock instead of stopping dead. (Ships, big animals and scenery are dealt with in `settleSolids`.)
       if (state.islands.some((island) => touchesIsland(island, newX, newY))) {
         const way = Math.hypot(boat.vx, boat.vy);
         if (way > BUMP_SPEED && state.time >= islandBump) signal("bump", "", { x: newX, y: newY, with: "island", speed: way, damage: 0 });
@@ -9950,7 +9989,7 @@ three/build/three.module.js:
     // are up, out of scenery, and last out of islands. If rock put the boat back, whatever is still into it is moved
     // instead, so nothing is ever pressed into rock by something else.
     const craft = [];
-    function settle(dt) {
+    function settleSolids(dt) {
       const boat = state.boat;
       craft.length = 0;
       for (const item of state.creatures) {
@@ -10041,7 +10080,7 @@ three/build/three.module.js:
           boat.x += nx * overlap;
           boat.y += ny * overlap;
           rocked = true;
-          bump("solid:" + one.key, "solid", one.x + nx * one.r, one.y + ny * one.r, own, { key: one.key });
+          if (bump("solid:" + one.key, "solid", one.x + nx * one.r, one.y + ny * one.r, own, { key: one.key }) && one.key === "worm" && state.worm) state.worm.next = Math.min(state.worm.next, state.time + HUMP_HURRY);
         });
         // Islands last: whatever the pushes above did, the boat does not end inside one.
         for (const island of state.islands) {
@@ -10056,6 +10095,218 @@ three/build/three.module.js:
       }
     }
 
+    // ---- the graveyard of ships, and what sleeps under it ---------------------------------------------------------
+    // A graveyard is a landmark (`kind: "graveyard"`, `radius`, `wrecks`, `level`, `wormId`): the first lies
+    // GRAVE_FIRST from the mooring, the rest are dealt one to a square of GRAVE_CELL past GRAVE_FAR. None stands on a
+    // lair, a port or a pirate base.
+    function graveFirst() {
+      if (graveOne) return graveOne;
+      const turn0 = hash(11, 23, seed ^ 0x6a7e) * TAU;
+      for (let k = 0; k < 16; k++) {
+        const a = turn0 + k * 0.4, x = Math.round(PORT.x + Math.cos(a) * GRAVE_FIRST), y = Math.round(PORT.y + Math.sin(a) * GRAVE_FIRST);
+        if (k === 15 || graveClear(x, y)) return (graveOne = graveMake("grave:first", x, y, 0));
+      }
+      return graveOne;
+    }
+    function graveIn(i, j) {
+      const key = i + "," + j;
+      if (graveCells.has(key)) return graveCells.get(key);
+      let made = null;
+      if (hash(i * 31 + 7, j * 17 - 3, seed ^ 0x6a7e) < GRAVE_RATE) {
+        const x = Math.round((i + 0.25 + 0.5 * hash(i, j, seed ^ 0x1f3d)) * GRAVE_CELL), y = Math.round((j + 0.25 + 0.5 * hash(j, i, seed ^ 0x2c5b)) * GRAVE_CELL), first = graveFirst();
+        if (Math.hypot(x - PORT.x, y - PORT.y) > GRAVE_FAR && Math.hypot(x - first.x, y - first.y) > GRAVE_R * 2 + 600 && graveClear(x, y)) made = graveMake("grave:" + key, x, y, Math.abs(i * 131 + j * 17) + 1);
+      }
+      if (graveCells.size > 400) graveCells.clear();
+      graveCells.set(key, made);
+      return made;
+    }
+    // Every graveyard whose middle is within `reach` of a point.
+    function gravesNear(x, y, reach) {
+      const list = [], first = graveFirst();
+      if (Math.hypot(first.x - x, first.y - y) <= reach) list.push(first);
+      for (let j = Math.floor((y - reach) / GRAVE_CELL); j <= Math.floor((y + reach) / GRAVE_CELL); j++) {
+        for (let i = Math.floor((x - reach) / GRAVE_CELL); i <= Math.floor((x + reach) / GRAVE_CELL); i++) {
+          const one = graveIn(i, j);
+          if (one && Math.hypot(one.x - x, one.y - y) <= reach) list.push(one);
+        }
+      }
+      return list;
+    }
+    // `state.worm` while a graveyard is near, null otherwise: { id, field, x, y (the middle of the field), radius,
+    // stage ("sleep" | "stir" | "rise" | "fight" | "gone"), humps: [{ n, x, y, r, up (0..1), angle, at, sinking }],
+    // head: { x, y, up, angle } | null, hp, maxHp, level, name, length, count (humps so far), next (when the next comes) }.
+    // Inside the field its back comes up one hump at a time along the boat's course. A hump that is up is rock
+    // (`setSolids("worm", ...)`). After the fifth has risen, or a cast or a shot into one, the head comes up ahead
+    // of the boat and it fights as a boss (`state.boss`); the head is then an animal in `state.creatures` with the
+    // worm's id. Leave the field and all of it sinks back to sleep. Never saved, except that it has been killed.
+    let wormBody = null, wormSolid = "", wormLook = 0, wormField = null;
+    const wormSay = (stage, text, more) => signal("worm", text, { stage, id: state.worm.id, x: state.worm.x, y: state.worm.y, level: state.worm.level, ...more });
+    function wormHump() {
+      const worm = state.worm, boat = state.boat, speed = Math.hypot(boat.vx, boat.vy), heading = speed > 20 ? Math.atan2(boat.vy, boat.vx) : boat.angle;
+      const n = worm.count + 1, side = n % 2 ? 1 : -1, r = HUMP_R[0] + random() * (HUMP_R[1] - HUMP_R[0]);
+      let x = 0, y = 0;
+      for (let k = 0; k < 8; k++) {
+        // Ahead of where the boat will be when it has risen, a little to one side and then the other: a winding line.
+        const ahead = r + BOAT_R + 80 + random() * 70 + speed * (0.9 - k * 0.1), aside = side * (30 + random() * 60) * (k % 2 ? -1 : 1), a = heading + (k > 3 ? (random() - 0.5) * 2.4 : 0);
+        x = boat.x + Math.cos(a) * ahead - Math.sin(a) * aside;
+        y = boat.y + Math.sin(a) * ahead + Math.cos(a) * aside;
+        const out = Math.hypot(x - worm.x, y - worm.y), most = worm.radius - r - 20;
+        if (out > most) { x = worm.x + (x - worm.x) / out * most; y = worm.y + (y - worm.y) / out * most; }
+        const clear = Math.hypot(x - boat.x, y - boat.y) > r + BOAT_R + 40 && !worm.humps.some((other) => Math.hypot(other.x - x, other.y - y) < other.r + r + 16) &&
+          !state.islands.some((island) => Math.hypot(island.x - x, island.y - y) < islandR(island) + r + 30);
+        if (clear) break;
+      }
+      const hump = { n, x, y, r, up: 0, angle: heading + side * 0.5, at: state.time, sinking: false };
+      worm.count = n;
+      worm.humps.push(hump);
+      const up = worm.humps.filter((one) => !one.sinking);
+      if (up.length > HUMP_MOST) up[0].sinking = true;
+      worm.next = state.time + HUMP_EVERY[0] + random() * (HUMP_EVERY[1] - HUMP_EVERY[0]);
+      wormSay("hump", n === 1 ? "Something breaks the surface ahead. It was not there before." : "", { hump: { n, x, y, r, angle: hump.angle }, count: n });
+    }
+    // A cast or a shot that lands on a hump wakes it at once.
+    function wormStruck(x, y) {
+      const worm = state.worm;
+      if (!worm || worm.stage !== "stir") return false;
+      if (!worm.humps.some((hump) => hump.up > 0.3 && Math.hypot(hump.x - x, hump.y - y) < hump.r + 30)) return false;
+      worm.struck = true;
+      return true;
+    }
+    function wormSink(text) {
+      const worm = state.worm;
+      for (const hump of worm.humps) hump.sinking = true;
+      if (wormBody) {
+        state.hazards = state.hazards.filter((h) => h.from !== wormBody.id);
+        guests.creatures = guests.creatures.filter((item) => item !== wormBody);
+        wormBody = null;
+        syncGuests();
+      }
+      Object.assign(worm, { stage: "sleep", head: null, count: 0, next: 0, struck: false, hp: worm.maxHp });
+      wormSay("sleep", text);
+    }
+    const wormDread = () => {
+      const worm = state.worm;
+      return !worm ? 0 : worm.stage === "stir" ? Math.min(0.9, 0.45 + 0.09 * worm.count) : worm.stage === "rise" ? 0.95 : 0;
+    };
+    function maintainWorm(dt) {
+      const boat = state.boat;
+      // Which field is near is looked up twice a second.
+      wormLook -= dt;
+      if (wormLook <= 0) {
+        wormLook = 0.5;
+        wormField = null;
+        let least = GRAVE_R + 700;
+        for (const field of gravesNear(boat.x, boat.y, least)) { const off = distance(field, boat); if (off < least) { least = off; wormField = field; } }
+      }
+      const field = wormField;
+      let worm = state.worm;
+      if (!field || (worm && worm.field !== field.id)) {
+        if (worm) {
+          if (wormBody) wormSink("");
+          if (wormSolid) { setSolids("worm", null); wormSolid = ""; }
+          state.worm = worm = null;
+        }
+        if (!field) return;
+      }
+      if (!worm) {
+        const health = bossHealth("abyssworm", field.level);
+        worm = state.worm = { id: field.wormId, field: field.id, x: field.x, y: field.y, radius: field.radius, stage: state.slain[field.wormId] ? "gone" : "sleep", humps: [], head: null,
+          hp: health, maxHp: health, level: field.level, name: species.abyssworm.name, length: WORM_LEN, count: 0, next: 0, struck: false };
+      }
+      // Its back rises and sinks whatever else is going on.
+      for (const hump of worm.humps) hump.up = clamp(hump.up + (hump.sinking ? -dt / HUMP_SINK : dt / HUMP_RISE), 0, 1);
+      if (worm.humps.some((hump) => hump.sinking && hump.up <= 0)) worm.humps = worm.humps.filter((hump) => !(hump.sinking && hump.up <= 0));
+      const inside = distance(boat, worm) < worm.radius && state.wrecked <= 0 && !state.sinking;
+      if (worm.stage === "sleep") {
+        if (!inside) worm.next = 0;
+        else if (!worm.next) worm.next = state.time + 2.5;
+        else if (state.time >= worm.next) { worm.stage = "stir"; wormSay("stir", "The water under the wrecks is moving."); wormHump(); }
+      } else if (worm.stage === "stir") {
+        if (!inside) wormSink("It sinks back among the wrecks.");
+        else {
+          if (state.time >= worm.next) wormHump();
+          if (worm.struck || worm.humps.some((hump) => hump.n >= HUMP_WAKE && hump.up >= 1)) {
+            // The head comes up ahead of the boat, inside the field, looking at it.
+            const speed = Math.hypot(boat.vx, boat.vy), heading = speed > 20 ? Math.atan2(boat.vy, boat.vx) : boat.angle;
+            let x = boat.x + Math.cos(heading) * 280, y = boat.y + Math.sin(heading) * 280;
+            const out = Math.hypot(x - worm.x, y - worm.y), most = worm.radius - 220;
+            if (out > most) { x = worm.x + (x - worm.x) / out * most; y = worm.y + (y - worm.y) / out * most; }
+            worm.stage = "rise";
+            worm.head = { x, y, up: 0, angle: Math.atan2(boat.y - y, boat.x - x) };
+            wormSay("rise", "The islands were its back.", { head: { x, y }, count: worm.count });
+          }
+        }
+      } else if (worm.stage === "rise") {
+        if (!inside) wormSink("It sinks back among the wrecks.");
+        else {
+          const head = worm.head;
+          head.up = Math.min(1, head.up + dt / HEAD_RISE);
+          head.angle = Math.atan2(boat.y - head.y, boat.x - head.x);
+          if (head.up >= 1) {
+            const body = entity(worm.id, "abyssworm", head.x, head.y, head.angle, seed);
+            Object.assign(body, { level: worm.level, hp: worm.maxHp, maxHp: worm.maxHp, worm: true, shown: 1, name: worm.name });
+            wormBody = body;
+            guests.creatures.push(body);
+            syncGuests();
+            worm.stage = "fight";
+            provoke(body);
+            wormSay("fight", "", { head: { x: head.x, y: head.y } });
+          }
+        }
+      } else if (worm.stage === "fight") {
+        const body = wormBody;
+        if (state.slain[worm.id]) {
+          // Dead: what was up goes down for good, and the wrecks give up what they held.
+          const crowns = 1500 + 50 * worm.level;
+          state.credits += crowns;
+          for (const hump of worm.humps) hump.sinking = true;
+          guests.creatures = guests.creatures.filter((item) => item !== body);
+          wormBody = null;
+          Object.assign(worm, { stage: "gone", head: null, hp: 0 });
+          wormSay("gone", "The Fathomless is dead. The graveyard gives up its dead men's money \u00b7 +" + crowns + " crowns", { crowns });
+        } else if (!body || body.asleep || !inside || !entities.has(body.id)) wormSink("It sinks back among the wrecks.");
+        else {
+          worm.hp = body.hp;
+          Object.assign(worm.head, { x: body.x, y: body.y, angle: body.angle, up: 1 });
+        }
+      }
+      // What is up is rock.
+      const hard = worm.humps.filter((hump) => hump.up >= HUMP_HARD), sig = hard.map((hump) => hump.n).join(",");
+      if (sig !== wormSolid) {
+        wormSolid = sig;
+        setSolids("worm", hard.map((hump) => ({ x: hump.x, y: hump.y, r: hump.r * HUMP_SOLID })));
+      }
+    }
+    // The gaze: before a great boss shows itself (`state.boss.stage === "stalk"`) and while the worm stirs, an eye
+    // opens under the boat and follows it. `state.gaze` = { id, x, y, size, open (0..1), look: [dx, dy] (-1..1: where
+    // the pupil is turned), closing } or null. Never saved.
+    function maintainGaze(dt) {
+      const boat = state.boat, boss = state.boss, worm = state.worm;
+      let id = null, size = 0;
+      if (boss && boss.stage === "stalk" && state.wrecked <= 0) { id = boss.id; size = clamp((entities.get(boss.id)?.size || 300) * 1.4, GAZE_SIZE[0], GAZE_SIZE[1]); }
+      else if (worm && worm.stage === "stir" && state.wrecked <= 0) { id = worm.id; size = GAZE_SIZE[1]; }
+      let gaze = state.gaze;
+      if (id) {
+        if (!gaze || gaze.id !== id) {
+          gaze = state.gaze = { id, x: boat.x, y: boat.y, size, open: 0, look: [0, 0], closing: false };
+          signal("gaze", "", { open: true, id, x: gaze.x, y: gaze.y, size });
+        }
+        gaze.closing = false;
+        gaze.open = Math.min(1, gaze.open + dt / GAZE_OPEN);
+        const k = 1 - Math.exp(-dt * GAZE_FOLLOW);
+        gaze.x += (boat.x - gaze.x) * k;
+        gaze.y += (boat.y - gaze.y) * k;
+      } else if (gaze) {
+        if (!gaze.closing) { gaze.closing = true; signal("gaze", "", { open: false, id: gaze.id, x: gaze.x, y: gaze.y, size: gaze.size }); }
+        gaze.open -= dt / GAZE_SHUT;
+        if (gaze.open <= 0) { state.gaze = null; return; }
+      } else return;
+      // The pupil turns to the boat: all the way when the boat is a third of the eye's width from its middle.
+      const dx = (boat.x - gaze.x) / (gaze.size * 0.33), dy = (boat.y - gaze.y) / (gaze.size * 0.33), far = Math.max(1, Math.hypot(dx, dy));
+      gaze.look[0] = dx / far;
+      gaze.look[1] = dy / far;
+    }
+
     function update(dt, axes = {}) {
       dt = clamp(Number(dt) || 0, 0, 0.12);
       // While the chests are up the sea waits: nothing moves and nothing can hurt the boat.
@@ -10068,7 +10319,9 @@ three/build/three.module.js:
       else stopSprint();
       refreshNeighborhood();
       maintainEncounters(dt);
-      settle(dt);
+      maintainWorm(dt);
+      maintainGaze(dt);
+      settleSolids(dt);
       maintainHazards(dt);
       maintainShots(dt);
       maintainWeapon();
@@ -11018,6 +11271,7 @@ three/build/three.module.js:
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
+      if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       const target = chooseTarget(x, y);
       const maxRange = 250 + state.equippedRod * 29;
       const point = { x, y };
@@ -11788,12 +12042,18 @@ three/build/three.module.js:
     enterSea(false);
     // An empty quick wheel is filled with whatever is aboard, in the order of the list.
     if (state.quick.every((one) => !one)) for (const row of ITEM_LIST) if (itemCount(row.id) > 0) slotFor(row.id);
+    // The worm near the boat and the eye under it (see `maintainWorm`, `maintainGaze`): neither is saved.
+    state.worm = null;
+    state.gaze = null;
     // The breath bar starts full, whatever size it is.
     state.sprint.energy = state.sprint.max = sprintMost();
     const seaAt = (x, y) => atlas.seaAt(x, y);
+    // The graveyards whose middle is within `radius` of a point: { id, x, y, radius, level, name, wormId, slain, wrecks }.
+    const graveyards = (x, y, radius = 3000) => gravesNear(x, y, radius).map((field) => ({ id: field.id, x: field.x, y: field.y, radius: field.radius, level: field.level, name: field.name, wormId: field.wormId,
+      slain: Boolean(state.slain[field.wormId]), wrecks: field.wrecks }));
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, itemCount, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -11827,7 +12087,8 @@ three/build/three.module.js:
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
     haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
     rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, SPRINT_SPEED, SPRINT_DRAIN, SPRINT_GAIN, SPRINT_REST, SPRINT_SPENT, SPRINT_BACK, SPRINT_MAX, SPRINT_KEEL, SPRINT_TEN, SPRINT_YANK,
-      BOAT_R, SHIP_BEAM, SHIP_LEAST, TRADER_R, BIG_SIZE, BIG_SHOWN, BIG_BEAM, BIG_HALF, BUMP_SPEED, BUMP_EVERY, BUMP_FAST, BUMP_HARM, BUMP_MOST, SOFT_PUSH,RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+      GRAVE_R, GRAVE_FIRST, GRAVE_FAR, GRAVE_CELL, GRAVE_RATE, WORM_LEN, HUMP_EVERY, HUMP_RISE, HUMP_SINK, HUMP_MOST, HUMP_WAKE, HUMP_R, HUMP_SOLID, HUMP_HARD, HEAD_RISE, HUMP_HURRY, WORM_OVER,
+      GAZE_OPEN, GAZE_SHUT, GAZE_FOLLOW, GAZE_SIZE, BOAT_R, SHIP_BEAM, SHIP_LEAST, TRADER_R, BIG_SIZE, BIG_SHOWN, BIG_BEAM, BIG_HALF, BUMP_SPEED, BUMP_EVERY, BUMP_FAST, BUMP_HARM, BUMP_MOST, SOFT_PUSH,RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),
@@ -11851,13 +12112,18 @@ three/build/three.module.js:
 //    it moves and are the same size on everything) and the dab functions.
 //  - `begin_vertex` writes that varying.
 //  - `opaque_fragment` repaints the light of Lambert, Phong, Standard and Toon materials just before it is written out.
-// `?strokes=0` in the address turns it off; `?strokes=2` doubles it (for judging what it does).
+//  - `normal_fragment_maps` bends the surface normal dab by dab: a painted normal map. Each dab is one flat plane of the
+//    brush, tilted its own way, so light falls on a smooth simple mesh in angular painted facets and the form looks cut
+//    and rich where the model itself is plain. (This is the hand-painted normal map trick of painterly 3D, generated.)
+// `?strokes=0` in the address turns it off; `?strokes=2` doubles it (for judging what it does). `?normals=0` leaves the
+// painted normals out, `?normals=2` doubles them. A page may set `globalThis.HushStrokesOptions = { amount, normals }` first.
 (() => {
   const T = globalThis.THREE;
   if (!T || !T.ShaderChunk) return;
-  const asked = new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('strokes');
-  const amount = asked === null ? 1 : Math.max(0, Math.min(2, Number(asked) || 0));
-  const api = { amount, on: amount > 0 };
+  const query = new URLSearchParams(globalThis.location ? globalThis.location.search : ''), given = globalThis.HushStrokesOptions || {};
+  const pick = (name, preset) => { const asked = query.get(name); return Math.max(0, Math.min(2, Number.isFinite(preset) ? preset : asked === null ? 1 : Number(asked) || 0)); };
+  const amount = pick('strokes', given.amount), relief = pick('normals', given.normals);
+  const api = { amount, normals: relief, on: amount > 0 || relief > 0 };
   globalThis.HushStrokes = api;
   if (!api.on) return;
   const f = v => v.toFixed(3);
@@ -11911,16 +12177,6 @@ vec3 hbDabs(vec2 p, float seed) {
   const PAINT = `
 #if defined(HB_STROKES) && (defined(LAMBERT) || defined(PHONG) || defined(STANDARD) || defined(TOON))
 {
-  // The facet this fragment lies on decides which way the paint is projected onto it.
-  vec3 hbFx = dFdx(vBrushAt), hbFy = dFdy(vBrushAt);
-  vec3 hbG = abs(cross(hbFx, hbFy));
-  vec2 hbUv = hbG.y >= hbG.x && hbG.y >= hbG.z ? vBrushAt.xz : (hbG.x >= hbG.z ? vBrushAt.zy + 37. : vBrushAt.xy + 91.);
-  float hbPx = max(length(fwidth(hbUv)), 1e-4);
-  // Two coats: broad dabs for the masses, small ones for what is seen close. A coat too fine for the screen is left off.
-  vec3 hbBig = hbDabs(hbUv / 10.5, 3.), hbSmall = hbDabs(hbUv / 3.6 + 40., 11.);
-  float hbFine = smoothstep(4., 9., 3.6 / hbPx), hbBroad = smoothstep(3., 8., 10.5 / hbPx);
-  float hbTone = .5 + ((hbBig.x - .5) * .62 * hbBroad + (hbSmall.x - .5) * .38 * hbFine);
-  float hbHair = hbBig.y * .6 * hbBroad + hbSmall.y * .4 * hbFine;
 
   // Light in steps. How much of this point's light comes straight from the sun, against what the sky gives it, is cut
   // into bands six tenths of a stop apart; each dab shifts the cut, so a band ends along the edges of dabs.
@@ -11955,9 +12211,36 @@ vec3 hbDabs(vec2 p, float seed) {
 #endif
 `;
 
+  // The coats of paint at this fragment, worked out once (before the light is) and used twice: to bend the normal, and
+  // later to step and tint the light.
+  const COATS = `
+#ifdef HB_STROKES
+  // The facet this fragment lies on decides which way the paint is projected onto it.
+  vec3 hbFx = dFdx(vBrushAt), hbFy = dFdy(vBrushAt);
+  vec3 hbG = abs(cross(hbFx, hbFy));
+  vec2 hbUv = hbG.y >= hbG.x && hbG.y >= hbG.z ? vBrushAt.xz : (hbG.x >= hbG.z ? vBrushAt.zy + 37. : vBrushAt.xy + 91.);
+  float hbPx = max(length(fwidth(hbUv)), 1e-4);
+  // Two coats: broad dabs for the masses, small ones for what is seen close. A coat too fine for the screen is left off.
+  vec3 hbBig = hbDabs(hbUv / 10.5, 3.), hbSmall = hbDabs(hbUv / 3.6 + 40., 11.);
+  float hbFine = smoothstep(4., 9., 3.6 / hbPx), hbBroad = smoothstep(3., 8., 10.5 / hbPx);
+  float hbTone = .5 + ((hbBig.x - .5) * .62 * hbBroad + (hbSmall.x - .5) * .38 * hbFine) * ${f(Math.min(1, amount))};
+  float hbHair = hbBig.y * .6 * hbBroad + hbSmall.y * .4 * hbFine;
+  ${relief > 0 ? `{
+    // The painted normal map: every dab is one flat plane of the brush and leans its own way.
+    vec3 hbT = normalize(cross(normal, vec3(.13, .97, .21))), hbB = cross(normal, hbT);
+    float hbA1 = hbBig.x * 43.7, hbA2 = hbSmall.x * 61.3;
+    vec2 hbLean = vec2(cos(hbA1), sin(hbA1)) * (.25 + .75 * fract(hbBig.x * 7.31)) * hbBig.z * hbBroad * ${f(.46 * relief)}
+      + vec2(cos(hbA2), sin(hbA2)) * (.25 + .75 * fract(hbSmall.x * 5.17)) * hbSmall.z * hbFine * ${f(.26 * relief)};
+    // Along the bristles the paint stands in fine ridges.
+    hbLean += vec2(hbHair, -hbHair) * ${f(.035 * relief)};
+    normal = normalize(normal + hbT * hbLean.x + hbB * hbLean.y);
+  }` : ''}
+#endif
+`;
+  T.ShaderChunk.normal_fragment_maps = T.ShaderChunk.normal_fragment_maps + COATS;
   T.ShaderChunk.common = T.ShaderChunk.common + DABS;
   T.ShaderChunk.begin_vertex = T.ShaderChunk.begin_vertex + PLACE;
-  T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
+  if (amount > 0) T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
 })();
 
 // PROTOTYPE - NOT FOR PRODUCTION

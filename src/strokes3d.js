@@ -11,13 +11,18 @@
 //    it moves and are the same size on everything) and the dab functions.
 //  - `begin_vertex` writes that varying.
 //  - `opaque_fragment` repaints the light of Lambert, Phong, Standard and Toon materials just before it is written out.
-// `?strokes=0` in the address turns it off; `?strokes=2` doubles it (for judging what it does).
+//  - `normal_fragment_maps` bends the surface normal dab by dab: a painted normal map. Each dab is one flat plane of the
+//    brush, tilted its own way, so light falls on a smooth simple mesh in angular painted facets and the form looks cut
+//    and rich where the model itself is plain. (This is the hand-painted normal map trick of painterly 3D, generated.)
+// `?strokes=0` in the address turns it off; `?strokes=2` doubles it (for judging what it does). `?normals=0` leaves the
+// painted normals out, `?normals=2` doubles them. A page may set `globalThis.HushStrokesOptions = { amount, normals }` first.
 (() => {
   const T = globalThis.THREE;
   if (!T || !T.ShaderChunk) return;
-  const asked = new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('strokes');
-  const amount = asked === null ? 1 : Math.max(0, Math.min(2, Number(asked) || 0));
-  const api = { amount, on: amount > 0 };
+  const query = new URLSearchParams(globalThis.location ? globalThis.location.search : ''), given = globalThis.HushStrokesOptions || {};
+  const pick = (name, preset) => { const asked = query.get(name); return Math.max(0, Math.min(2, Number.isFinite(preset) ? preset : asked === null ? 1 : Number(asked) || 0)); };
+  const amount = pick('strokes', given.amount), relief = pick('normals', given.normals);
+  const api = { amount, normals: relief, on: amount > 0 || relief > 0 };
   globalThis.HushStrokes = api;
   if (!api.on) return;
   const f = v => v.toFixed(3);
@@ -71,16 +76,6 @@ vec3 hbDabs(vec2 p, float seed) {
   const PAINT = `
 #if defined(HB_STROKES) && (defined(LAMBERT) || defined(PHONG) || defined(STANDARD) || defined(TOON))
 {
-  // The facet this fragment lies on decides which way the paint is projected onto it.
-  vec3 hbFx = dFdx(vBrushAt), hbFy = dFdy(vBrushAt);
-  vec3 hbG = abs(cross(hbFx, hbFy));
-  vec2 hbUv = hbG.y >= hbG.x && hbG.y >= hbG.z ? vBrushAt.xz : (hbG.x >= hbG.z ? vBrushAt.zy + 37. : vBrushAt.xy + 91.);
-  float hbPx = max(length(fwidth(hbUv)), 1e-4);
-  // Two coats: broad dabs for the masses, small ones for what is seen close. A coat too fine for the screen is left off.
-  vec3 hbBig = hbDabs(hbUv / 10.5, 3.), hbSmall = hbDabs(hbUv / 3.6 + 40., 11.);
-  float hbFine = smoothstep(4., 9., 3.6 / hbPx), hbBroad = smoothstep(3., 8., 10.5 / hbPx);
-  float hbTone = .5 + ((hbBig.x - .5) * .62 * hbBroad + (hbSmall.x - .5) * .38 * hbFine);
-  float hbHair = hbBig.y * .6 * hbBroad + hbSmall.y * .4 * hbFine;
 
   // Light in steps. How much of this point's light comes straight from the sun, against what the sky gives it, is cut
   // into bands six tenths of a stop apart; each dab shifts the cut, so a band ends along the edges of dabs.
@@ -115,7 +110,34 @@ vec3 hbDabs(vec2 p, float seed) {
 #endif
 `;
 
+  // The coats of paint at this fragment, worked out once (before the light is) and used twice: to bend the normal, and
+  // later to step and tint the light.
+  const COATS = `
+#ifdef HB_STROKES
+  // The facet this fragment lies on decides which way the paint is projected onto it.
+  vec3 hbFx = dFdx(vBrushAt), hbFy = dFdy(vBrushAt);
+  vec3 hbG = abs(cross(hbFx, hbFy));
+  vec2 hbUv = hbG.y >= hbG.x && hbG.y >= hbG.z ? vBrushAt.xz : (hbG.x >= hbG.z ? vBrushAt.zy + 37. : vBrushAt.xy + 91.);
+  float hbPx = max(length(fwidth(hbUv)), 1e-4);
+  // Two coats: broad dabs for the masses, small ones for what is seen close. A coat too fine for the screen is left off.
+  vec3 hbBig = hbDabs(hbUv / 10.5, 3.), hbSmall = hbDabs(hbUv / 3.6 + 40., 11.);
+  float hbFine = smoothstep(4., 9., 3.6 / hbPx), hbBroad = smoothstep(3., 8., 10.5 / hbPx);
+  float hbTone = .5 + ((hbBig.x - .5) * .62 * hbBroad + (hbSmall.x - .5) * .38 * hbFine) * ${f(Math.min(1, amount))};
+  float hbHair = hbBig.y * .6 * hbBroad + hbSmall.y * .4 * hbFine;
+  ${relief > 0 ? `{
+    // The painted normal map: every dab is one flat plane of the brush and leans its own way.
+    vec3 hbT = normalize(cross(normal, vec3(.13, .97, .21))), hbB = cross(normal, hbT);
+    float hbA1 = hbBig.x * 43.7, hbA2 = hbSmall.x * 61.3;
+    vec2 hbLean = vec2(cos(hbA1), sin(hbA1)) * (.25 + .75 * fract(hbBig.x * 7.31)) * hbBig.z * hbBroad * ${f(.46 * relief)}
+      + vec2(cos(hbA2), sin(hbA2)) * (.25 + .75 * fract(hbSmall.x * 5.17)) * hbSmall.z * hbFine * ${f(.26 * relief)};
+    // Along the bristles the paint stands in fine ridges.
+    hbLean += vec2(hbHair, -hbHair) * ${f(.035 * relief)};
+    normal = normalize(normal + hbT * hbLean.x + hbB * hbLean.y);
+  }` : ''}
+#endif
+`;
+  T.ShaderChunk.normal_fragment_maps = T.ShaderChunk.normal_fragment_maps + COATS;
   T.ShaderChunk.common = T.ShaderChunk.common + DABS;
   T.ShaderChunk.begin_vertex = T.ShaderChunk.begin_vertex + PLACE;
-  T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
+  if (amount > 0) T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
 })();
