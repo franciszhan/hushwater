@@ -10,6 +10,33 @@ See [equipment](docs/equipment.md) and [the current catch rules](docs/ecosystem.
 The deprecated sprite renderer is removed. The 3D renderer still uses a canvas overlay, creature palette sources and portraits.
 The offline art editors and field guide remain separate tools.
 
+## December 25, later (rainyang3's session, on top of the Breach commit)
+
+Rules (`world.js`), all passing `node tools/check-game.cjs`:
+- Catch ladder: `reelPlan` gives 1 to 3 beats for fish at or under the player's level, 4 / 5 / 6 above it; over 5 levels above every
+  beat must be clean (`need = beats`); over 10 the gaps between beats are uneven and the window tighter (`hard`); over 15 the bite is
+  refused ("Too strong for this rod"). `state.reel.times[]` are the beat peaks (no longer `first + n * interval`) and
+  `state.reel.moves[]` is what the animal does on each: `leap`, `dive` (pulls under) or `run` (streaks away). `breachPose` and
+  `drawReelRing` in `render3d.js` draw the three moves, a chevron for the move coming, and a pip per beat.
+- Harpoon: `state.haul` is now a `HAUL_MASH` (3 s) space-bar haul: `mash`, `need` (9 to 27 by level gap), `chance`; `strike()` is one
+  pull (Space or click); one roll at the end. `hp` falls as the odds rise and `rope` is the clock, so the old bar still reads.
+- Boss tiers: `BOSS_TIER`, `BOSS_BANDS` (10-25, 25-35, 35-45, 50), `BOSS_REACH` (distance from home per tier), `bossLevelFor`;
+  a sea prefers a boss of its own tier; `LAIR_RATE[1]` raised to 0.36 so the near seas hold first-tier lairs.
+- Net: also takes anything 3 levels under the player (`netable`). `HushWorld.ladder` / `nextRung`; the level card shows the next rung.
+- Shell-town shop: one port in eight (`< 0.88` is a landing); the `merchant` entity sleeps (`item.asleep`), wakes inside 620, walks to
+  the boat, stops alongside, never turns on the spot, goes home after 14 s alone. The renderer passes `asleep` to `HushTrader.update`.
+- Yard camera: orbit counted from docking and wrapped to half a turn (`yardAt`), so no spin on entering.
+- `bosses3d-b.js` is in `build.cjs`.
+
+In flight when written (helpers; check for the result, then wire in): `src/trader3d.js` rebuilt as a hermit crab carrying a shell city
+(input `asleep`, seed variants); new `src/tackle3d.js` (`HushTackle`: 18 rod and 12 harpoon models, swing data, line path, effects) to be
+added to `build.cjs` before `hero3d.js` and driven from `heroFrame` / the cast and harpoon events; harpoons as a craftable ladder in the
+rules and the yard (not started; do not restyle the partner's interface).
+Not yet seen on screen: the dive and run beats, the space-bar haul bar, a first-tier boss fight, the shop waking and walking.
+Still open from before: stalking sharks fought with the gun, rod salvage of sunk treasure, materials cut to 3-5 kinds (a half-written
+diff of the old rules is in the session scratch only), radiant catch end to end, escape streak seen on a fish, a hand-played session,
+performance pass, WebGPU trial, Tiny Glade lighting order, notice icons, soft puffs for all smoke and spray, worm fight HUD and music.
+
 ## First-time setup (do this before anything else)
 
 This folder holds the project files but is **not a git repository yet**: it was copied here from a cloud session

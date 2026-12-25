@@ -472,6 +472,11 @@
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
   const HAUL_MASH = 3;
+  // The ladder: the rungs a player climbs toward, so there is always a next thing in sight (level, what it brings).
+  const LADDER = [[2, "Stronger arm"], [3, "Fishing net"], [4, "Second gun"], [5, "Harpoon"], [6, "Stronger arm"], [8, "Third gun"], [10, "First bosses · near seas"],
+    [13, "Fourth gun"], [14, "Stronger arm"], [19, "Fifth gun · fires by itself"], [24, "Stronger arm"], [25, "Second bosses · middle seas"], [26, "Sixth gun"],
+    [35, "Third bosses · far seas"], [45, "Last gun"], [50, "The last bosses"]];
+  const nextRung = (level) => { const r = LADDER.find((rung) => rung[0] > level); return r ? { level: r[0], text: r[1] } : null; };
   const HAUL_EASE = 0.3, HAUL_SLACK = 0.06, HAUL_DIVE = 0.25, HAUL_SIZE = 70;
   const HAUL_PHASES = {
     surge: { drag: 1, strain: 0.26, wear: 1.5 },
@@ -2567,7 +2572,7 @@
         state.level = level;
         signal("levelup", "Level " + level + (net ? " · You have a fishing net: it takes anything 3 levels under you at once, no fight" : "") +
           (opened.length ? " · " + opened.slice(0, 3).join(", ") + (opened.length > 3 ? " and more" : "") + " can now be built" : ""),
-          { level, net, harpoon: spear, opened, x: state.boat.x, y: state.boat.y });
+          { level, net, harpoon: spear, opened, next: nextRung(level), x: state.boat.x, y: state.boat.y });
         syncRod(true);
       }
       return amount;
@@ -7370,7 +7375,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { ladder: LADDER, nextRung, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).

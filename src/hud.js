@@ -756,7 +756,9 @@
     function levelCard(e) {
       const opened = Array.isArray(e.opened) ? e.opened : [];
       const tools = (e.net ? '<span class="hud-chip">' + icons("net") + '<b>Net</b></span>' : '') + (e.harpoon ? '<span class="hud-chip">' + icons("harpoon") + '<b>Harpoon</b></span>' : '') +
-        (opened.length ? '<span class="hud-chip" title="' + attr(opened.join(", ")) + '">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '');
+        (opened.length ? '<span class="hud-chip" title="' + attr(opened.join(", ")) + '">' + icons("anchor") + '<b>+' + opened.length + '</b></span>' : '') +
+        // The next rung of the ladder, so there is always something in sight to level toward.
+        (e.next ? '<span class="hud-chip" style="opacity:.8"><b>Next · Lv ' + attr(e.next.level) + ' · ' + attr(e.next.text) + '</b></span>' : '');
       showResult('<div class="hud-result-find hud-result-level"><b>' + attr(e.level ?? "") + '</b></div>' + resultInfo("Level up", "Level " + (e.level ?? ""),
         tools ? '<div class="hud-chips">' + tools + '</div>' : ''), "first", 4.2);
     }
