@@ -1300,6 +1300,14 @@
     HEAD_RISE = 2.5, HUMP_HURRY = 1.5, WORM_OVER = 4;
   // The eye under the boat: seconds to open and to shut, how fast it follows (a second), and its size beside the body.
   const GAZE_OPEN = 3, GAZE_SHUT = 0.7, GAZE_FOLLOW = 0.8, GAZE_SIZE = [300, 600];
+  // ---- wreckage and things adrift -------------------------------------------------------------------------------------
+  // A ship that goes down leaves its goods on the water: this many pieces (least, most), scattered WRECK_NEAR to
+  // WRECK_FAR from where it sank, drifting at WRECK_DRIFT a second, gone after WRECK_SECONDS. The big ones leave a chest.
+  const WRECK_PIECES = { raider: [2, 3], corsair: [4, 5], flagship: [7, 9], fort: [5, 6] }, WRECK_CHEST = { flagship: true, fort: true }, WRECK_ITEM = { raider: 0.15, corsair: 0.35, flagship: 1, fort: 1 };
+  const WRECK_NEAR = 60, WRECK_FAR = 140, WRECK_DRIFT = [3, 9], WRECK_SECONDS = 90;
+  // Things adrift: dealt this far from the boat (ahead of it when it is under way), one every FLOTSAM_EVERY seconds
+  // until FLOTSAM_MOST are about (quiet water, lively water); one left more than FLOTSAM_GONE behind is forgotten.
+  const FLOTSAM_NEAR = [380, 560], FLOTSAM_EVERY = [15, 30], FLOTSAM_MOST = [3, 4], FLOTSAM_GONE = 750, LABEL_MOST = 24;
   // ---- recruits -----------------------------------------------------------------------------------------------------
   // Up to ALLY_MAX craft and animals sail with the boat until it is wrecked (`state.allies`), apart from the one
   // companion. Each is won by an errand (`state.errand`). Five kinds, one skill each. `hull` is its health as a share
@@ -3307,20 +3315,24 @@
         if (fight) signal("fought", "", { species: item.species, seconds: Math.round((state.time - fight.began) * 10) / 10, dealt: Math.round(fight.dealt), assisted: Math.round(fight.assisted), guarded: fight.guarded });
         return signal("slain", the(data) + " sinks, and the water goes quiet · +3 pearls · +4 plates · a trophy", { x: item.x, y: item.y, species: item.species, trophy, size: item.size });
       }
-      const loot = data.loot;
-      const parts = [];
-      for (const [id, n] of Object.entries(loot)) {
-        // (Its purse is fatter the further out it sailed: 6% a level over the weakest of its kind.)
-        if (id === "credits") { const crowns = Math.round(n * (1 + (level - data.level) * 0.06)); state.credits += crowns; parts.push("+" + crowns + " crowns"); }
-        else { state.materials[id] += n; parts.push("+" + n + " " + materials[id].name.toLowerCase()); }
+      // What it carried goes into the water with it (`wreckage`): its purse (fatter the further out it sailed: 6% a
+      // level over the weakest of its kind), its stores, a marked one's own drop, a trophy, and a base's flag and hoard.
+      const hold = [];
+      for (const [id, n] of Object.entries(data.loot)) hold.push(id === "credits" ? found.crowns(Math.round(n * (1 + (level - data.level) * 0.06))) : found.material(id, n));
+      if (item.mark) {
+        const [id, n] = MARKS[item.mark].drop;
+        if (id === "crowns") { const crowns = state.time <= (item.gildUntil ?? Infinity) ? 150 + (item.level || 1) * 12 : 0; item.paid = { crowns }; if (crowns) hold.push(found.crowns(crowns)); }
+        else { item.paid = { gained: [[id, n]] }; hold.push(found.material(id, n)); }
       }
-      if (item.mark) parts.push(markDrop(item));
-      const prize = TROPHY_OF_WRECK[item.species] ? giveTrophy(TROPHY_OF_WRECK[item.species]) : undefined;
-      if (prize) parts.push("a trophy");
+      const prize = TROPHY_OF_WRECK[item.species];
+      if (prize) hold.push(found.trophy(prize));
+      const extra = rollItem(WRECK_ITEM[item.species] || 0);
+      if (extra) hold.push(found.item(extra, 1));
       // The last ship of an announced fleet: the sea pays for the whole of it.
       const fleet = state.event?.kind === "fleet" && state.event.foes.includes(item.id) ? state.event : null;
-      signal("sunk", (item.name || data.name) + " sunk · " + parts.join(" · "), { x: item.x, y: item.y, species: item.species, size: item.size, trophy: prize, level, mark: item.mark, crew: item.crew });
-      if (item.base && item.crewLook) breakCrew(item);
+      signal("sunk", (item.name || data.name) + " sunk \u00b7 its goods are in the water", { x: item.x, y: item.y, species: item.species, size: item.size, trophy: prize, level, mark: item.mark, crew: item.crew, wreckage: true });
+      if (item.base && item.crewLook) hold.push(...breakCrew(item));
+      scatter(item, hold);
       if (fleet && --fleet.left <= 0) {
         const crowns = 200 + state.level * 20;
         state.credits += crowns;
@@ -3335,13 +3347,98 @@
       const crew = item.crewLook, level = item.level || 1;
       marks.add("broken:" + crew.id);
       const crowns = 300 + level * 25, gained = [["salvage", 6], ["plate", 4]];
-      state.credits += crowns;
-      for (const [id, n] of gained) state.materials[id] += n;
-      if (!state.flags.some((flag) => flag.id === crew.id)) state.flags.push({ id: crew.id, name: crew.name, colors: [...crew.colors], emblem: crew.emblem, pattern: crew.pattern });
       for (const other of state.creatures) if (other.crew === crew.id && other !== item) { other.routed = true; other.alert = true; }
       const xp = gainXp(xpFor(120 + 10 * level, level) * firstOf("base"));
-      signal("crew", crew.baseName + " is broken. " + crew.name + " will not sail this water again · +" + crowns + " crowns · +6 salvage · +4 plates · their flag",
-        { stage: "broken", id: crew.id, name: crew.name, crew, crowns, gained, xp, flag: true, x: item.x, y: item.y });
+      signal("crew", crew.baseName + " is broken. " + crew.name + " will not sail this water again \u00b7 their hoard and their flag are in the water",
+        { stage: "broken", id: crew.id, name: crew.name, crew, crowns, gained, xp, flag: true, wreckage: true, x: item.x, y: item.y });
+      return [found.crowns(crowns), ...gained.map(([id, n]) => found.material(id, n)), found.flag(crew)];
+    }
+    // ---- what is found: one shape for everything ---------------------------------------------------------------------
+    // Every find (a thing adrift, wreckage, a chest on a shore, a dig, a bird's parcel) is a list of
+    // { id, n, kind ("crowns" | "material" | "item" | "curio" | "trophy" | "flag" | "spoil"), name }, sent with the
+    // event as `loot`, and a `label` of at most LABEL_MOST characters ("+40 crowns, 2 plate").
+    const found = {
+      crowns: (n) => ({ id: "crowns", n, kind: "crowns", name: "crowns" }),
+      material: (id, n) => ({ id, n, kind: "material", name: materials[id].name }),
+      item: (id, n) => ({ id, n, kind: "item", name: itemById[id].name }),
+      curio: (id) => ({ id, n: 1, kind: "curio", name: curios[id].name }),
+      trophy: (id) => ({ id, n: 1, kind: "trophy", name: "trophy" }),
+      flag: (crew) => ({ id: crew.id, n: 1, kind: "flag", name: crew.name, flag: { id: crew.id, name: crew.name, colors: [...crew.colors], emblem: crew.emblem, pattern: crew.pattern } }),
+    };
+    // (What was already handed over, as that list: for the finds that pay at once.)
+    function lootList({ crowns = 0, gained = [], item = null, bait = null, curio = null }) {
+      const list = [];
+      if (crowns > 0) list.push(found.crowns(crowns));
+      for (const [id, n] of gained) list.push(found.material(id, n));
+      if (bait) list.push(found.item(bait[0], bait[1]));
+      if (item) list.push(found.item(item[0], item[1]));
+      if (curio) list.push(found.curio(curio));
+      return list;
+    }
+    const lootPlain = (list) => list.map((one) => ({ id: one.id, n: one.n, kind: one.kind, name: one.name }));
+    function lootLabel(list) {
+      // (What matters most is said first: a flag, a trophy, a curio, then the purse, things to use, stores.)
+      const rank = { flag: 0, trophy: 1, curio: 2, spoil: 3, crowns: 4, item: 5, material: 6 };
+      const words = [...list].sort((p, q) => rank[p.kind] - rank[q.kind]).map((one) => (one.kind === "crowns" ? "+" + one.n + " crowns" : one.kind === "trophy" ? "a trophy" : one.kind === "flag" ? "their flag" : one.kind === "material" ? one.n + " " + one.name.toLowerCase() :
+        (one.n > 1 ? one.n + " " : "") + one.name));
+      if (!words.length) return "Nothing";
+      let text = words[0].length > LABEL_MOST ? words[0].slice(0, LABEL_MOST - 1) + "\u2026" : words[0], n = 1;
+      for (; n < words.length && text.length + 2 + words[n].length <= LABEL_MOST - (n < words.length - 1 ? 3 : 0); n++) text += ", " + words[n];
+      return n < words.length && text.length + 3 <= LABEL_MOST ? text + " +" + (words.length - n) : text;
+    }
+    // Hand a find over. Returns what was really taken (a thing there is no room for is left behind).
+    function takeLoot(list) {
+      const got = [];
+      for (const one of list) {
+        if (!(one.n > 0)) continue;
+        if (one.kind === "crowns") state.credits += one.n;
+        else if (one.kind === "material") state.materials[one.id] += one.n;
+        else if (one.kind === "item") { const took = giveItem(one.id, one.n); if (!took) continue; if (took !== one.n) { got.push({ ...one, n: took }); continue; } }
+        else if (one.kind === "curio") { if (state.curios[one.id]) continue; state.curios[one.id] = true; }
+        else if (one.kind === "trophy") giveTrophy(one.id);
+        else if (one.kind === "flag") { if (state.flags.some((flag) => flag.id === one.id)) continue; state.flags.push({ ...one.flag, colors: [...one.flag.colors] }); }
+        got.push(one);
+      }
+      return got;
+    }
+    // Something to use that might be in a find: an id, or null. (Nothing is handed over here.)
+    function rollItem(odds) {
+      if (random() >= odds) return null;
+      const pool = ITEM_LIST.filter((row) => row.kind !== "bait" && row.level <= state.level + 3);
+      return pool[Math.floor(random() * pool.length)].id;
+    }
+    // A ship's goods, scattered on the water where it sank: `state.flotsam` entries { id, kind ("wreck" | "crate" |
+    // "barrel" | "chest"), x, y, angle, phase, wreck: true, from (species), crew, name, loot, label, vx, vy, left, life }.
+    function scatter(item, hold) {
+      const [least, most] = WRECK_PIECES[item.species] || WRECK_PIECES.raider, count = least + Math.floor(random() * (most - least + 1)), chest = Boolean(WRECK_CHEST[item.species]);
+      const pieces = Array.from({ length: count }, () => []);
+      const put = (n, one) => { const had = pieces[n].find((other) => other.id === one.id && other.kind === one.kind); if (had) had.n += one.n; else pieces[n].push({ ...one }); };
+      for (const one of hold) {
+        if (one.kind === "crowns") {
+          // The purse is split among all the pieces, the chest (the first) taking the biggest share.
+          const weights = pieces.map((_, n) => (chest && n === 0 ? 2.5 : 0.6 + random() * 0.8)), total = weights.reduce((sum, w) => sum + w, 0);
+          let left = one.n;
+          for (let n = count - 1; n >= 0; n--) { const share = n === 0 ? left : Math.min(left, Math.round(one.n * weights[n] / total)); left -= share; if (share > 0) put(n, found.crowns(share)); }
+        } else if (one.kind === "material") for (let k = 0; k < one.n; k++) put(Math.floor(random() * count), { ...one, n: 1 });
+        // (A trophy, a flag, something to use: in the chest if there is one, else in the first piece.)
+        else put(0, one);
+      }
+      const filled = pieces.filter((loot) => loot.length), ids = [];
+      const island = state.islands.find((one) => Math.hypot(one.x - item.x, one.y - item.y) < islandR(one) + 40);
+      filled.forEach((loot, n) => {
+        const a = random() * TAU, d = WRECK_NEAR + random() * (WRECK_FAR - WRECK_NEAR), speed = WRECK_DRIFT[0] + random() * (WRECK_DRIFT[1] - WRECK_DRIFT[0]);
+        let x = item.x + Math.cos(a) * d, y = item.y + Math.sin(a) * d;
+        // (A fort stands on rock: its goods come down in the water at the shore.)
+        if (island) { const off = Math.hypot(x - island.x, y - island.y) || 1, need = islandR(island) + 34; if (off < need) { x = island.x + (x - island.x) / off * need; y = island.y + (y - island.y) / off * need; } }
+        const keeps = loot.some((one) => one.kind === "trophy" || one.kind === "flag");
+        const kind = chest && loot === pieces[0] ? "chest" : n === filled.length - 1 && !keeps ? "wreck" : loot.some((one) => one.kind === "material") ? "crate" : loot.some((one) => one.kind === "crowns") ? "barrel" : "wreck";
+        const piece = { id: "f" + flotsamId++, kind, x, y, angle: random() * TAU, phase: random() * TAU, wreck: true, from: item.species, crew: item.crew || null, name: item.name || species[item.species].name, loot, label: lootLabel(loot),
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: WRECK_SECONDS, life: WRECK_SECONDS, keeps };
+        state.flotsam.push(piece);
+        ids.push(piece.id);
+      });
+      signal("wreckage", "", { x: item.x, y: item.y, from: item.species, crew: item.crew || null, name: item.name || species[item.species].name, count: ids.length, ids });
+      return ids.length;
     }
     // What a marked thing leaves when it is sunk or landed: its mark's own drop. A gilded one pays in crowns, and only
     // if it was stopped inside thirty seconds of first being seen. Returns the words for the message.
@@ -5009,9 +5106,10 @@
         let extra = "";
         if (random() < 0.25) { state.materials.glimmer++; extra = " · +1 glimmer"; }
         gainXp(20);
-        const found = looseItem(0.5);
-        if (found) extra += " · " + itemById[found[0]].name;
-        signal("treasure", "A chest on the shore · +" + crowns + " crowns · +" + n + " " + materials[id].name.toLowerCase() + extra, { x: island.x, y: island.y, item: found });
+        const stowed = looseItem(0.5);
+        if (stowed) extra += " · " + itemById[stowed[0]].name;
+        const got = lootList({ crowns, gained: extra.includes("glimmer") ? [[id, n], ["glimmer", 1]] : [[id, n]], item: stowed });
+        signal("treasure", "A chest on the shore · +" + crowns + " crowns · +" + n + " " + materials[id].name.toLowerCase() + extra, { x: island.x, y: island.y, kind: "chest", from: "island", item: stowed, crowns, loot: lootPlain(got), label: lootLabel(got) });
       }
     }
 
@@ -5319,8 +5417,8 @@
       }
       state.credits += crowns;
       const xp = gainXp(20 + tier * 18);
-      const found = looseItem(0.4);
-      signal("excavate", (site.ghost ? "Derelict searched" : digKinds[site.kind].name + " raised"), { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, item: found, xp, marked: Boolean(site.marked), ghost: Boolean(site.ghost) });
+      const stowed = looseItem(0.4), got = lootList({ crowns, gained, item: stowed, curio });
+      signal("excavate", (site.ghost ? "Derelict searched" : digKinds[site.kind].name + " raised"), { x: site.x, y: site.y, id: site.id, kind: site.kind, tier, crowns, gained, curio, item: stowed, xp, from: "dig", loot: lootPlain(got), label: lootLabel(got), marked: Boolean(site.marked), ghost: Boolean(site.ghost) });
       charted.delete(site.id);
       if (state.event?.site === site.id) {
         if (ambush) {
@@ -5483,56 +5581,81 @@
       signal("gift", "", { x, y });
       return true;
     }
+    let flotsamAt = 0, flotsamClock = 0;
     function maintainFlotsam() {
-      const boat = state.boat;
-      state.flotsam = state.flotsam.filter((item) => distance(item, boat) < 1500);
-      // Three things adrift near the boat (it was five), one in quiet water.
-      const adrift = livelyAt(boat.x, boat.y) < 0.6 ? 1 : 3;
-      for (let tries = 0; state.flotsam.length < adrift && tries < 4; tries++) {
-        // Out of sight when it is put down (past 760), and more often ahead of the bow than astern, so it is come upon.
-        const moving = Math.hypot(boat.vx, boat.vy) > 30;
-        const a = moving ? Math.atan2(boat.vy, boat.vx) + (random() - 0.5) * 2.6 : random() * TAU, d = 760 + random() * 320, x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
-        if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40)) continue;
-        const pick = random();
-        state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
+      const boat = state.boat, dt = clamp(state.time - flotsamClock, 0, 0.25);
+      flotsamClock = state.time;
+      let about = 0;
+      for (const item of state.flotsam) {
+        const off = distance(item, boat), plain = !item.wreck && !item.gift && !item.errand;
+        if (item.wreck) {
+          // Wreckage drifts, slowing (50 to 150 in all), and goes under when its time is up (`left` counts down from `life`).
+          item.left -= dt;
+          item.x += item.vx * dt; item.y += item.vy * dt;
+          const slow = Math.exp(-dt * 0.06); item.vx *= slow; item.vy *= slow;
+          if (item.left <= 0 || off > 1500) item.gone = true;
+        } else if (off > (plain ? FLOTSAM_GONE : 1500)) item.gone = true;
+        if (plain && !item.gone) about++;
+        // (A trophy or a flag is never lost with a piece nobody came for: it is kept for the boat.)
+        if (item.gone && item.keeps) {
+          const got = takeLoot(item.loot.filter((one) => one.kind === "trophy" || one.kind === "flag"));
+          if (got.length) signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, from: item.from, crew: item.crew, loot: lootPlain(got), label: lootLabel(got), crowns: 0, gained: [], bait: null, curio: null, item: null, xp: 0, wreck: true, late: true });
+        }
+      }
+      // One more thing adrift, when it is time and there is room: near enough to be come upon, ahead of a boat under way.
+      if (state.time >= flotsamAt && about < FLOTSAM_MOST[livelyAt(boat.x, boat.y) < 0.6 ? 0 : 1]) {
+        for (let tries = 0; tries < 4; tries++) {
+          const moving = Math.hypot(boat.vx, boat.vy) > 30;
+          const a = moving ? Math.atan2(boat.vy, boat.vx) + (random() - 0.5) * 1.8 : random() * TAU, d = FLOTSAM_NEAR[0] + random() * (FLOTSAM_NEAR[1] - FLOTSAM_NEAR[0]), x = boat.x + Math.cos(a) * d, y = boat.y + Math.sin(a) * d;
+          if (distance({ x, y }, state.port) < 320 || state.islands.some((island) => distance(island, { x, y }) < island.size * 0.5 + 40) || solidAt(x, y, 30)) continue;
+          const pick = random();
+          state.flotsam.push({ id: "f" + flotsamId++, kind: pick < 0.4 ? "barrel" : pick < 0.7 ? "crate" : pick < 0.9 ? "bottle" : "chest", x, y, angle: random() * TAU, phase: random() * TAU });
+          flotsamAt = state.time + FLOTSAM_EVERY[0] + random() * (FLOTSAM_EVERY[1] - FLOTSAM_EVERY[0]);
+          break;
+        }
       }
       for (const item of state.flotsam) {
-        if (state.wrecked > 0 || (distance(item, boat) > 36 && !carried(item))) continue;
+        if (item.gone || state.wrecked > 0 || (distance(item, boat) > 36 && !carried(item))) continue;
         // (What an errand was sent for is not opened: it goes back to who lost it.)
         if (item.errand) { item.taken = true; errandFound(item); continue; }
-        const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), gained = [];
-        let crowns = 0, xp = 3, bait = null, curio = null;
-        const basic = ["scale", "fiber", "plate", "salvage"];
-        const give = (material, n) => { state.materials[material] += n; gained.push([material, n]); };
-        if (item.kind === "barrel") crowns = 4 + Math.floor(random() * (9 + far * 10));
-        else if (item.kind === "crate") give(basic[Math.floor(random() * basic.length)], 1 + Math.floor(random() * (2 + far)));
-        else if (item.kind === "bottle") { crowns = 2 + Math.floor(random() * 6); xp = 14 + Math.floor(far * 10); }
-        else if (item.kind === "parcel") {
-          // What a carrier bird let fall: a purse, a few baits, sometimes glimmer, rarely a curio nobody has yet.
-          crowns = GIFT_CROWNS[0] + Math.floor(random() * (GIFT_CROWNS[1] + far * 40));
-          const which = ["worm", "shrimp", "glow"][Math.floor(random() * 3)], n = 2 + Math.floor(random() * 3);
-          state.bait[which] += n;
-          bait = [which, n];
-          if (random() < GIFT_GLIMMER) give("glimmer", 1);
-          if (random() < GIFT_CURIO) {
-            const missing = Object.keys(curios).filter((key) => !state.curios[key]);
-            if (missing.length) { curio = missing[Math.floor(random() * missing.length)]; state.curios[curio] = true; }
+        // What is in it: wreckage was filled when the ship went down, the rest is decided as it is opened.
+        let loot = item.loot, xp = item.wreck ? 4 : 3;
+        if (!loot) {
+          const far = clamp(Math.hypot(item.x, item.y) / 2500, 0, 2), basic = ["scale", "fiber", "plate", "salvage"];
+          loot = [];
+          if (item.kind === "barrel") loot.push(found.crowns(4 + Math.floor(random() * (9 + far * 10))));
+          else if (item.kind === "crate") loot.push(found.material(basic[Math.floor(random() * basic.length)], 1 + Math.floor(random() * (2 + far))));
+          else if (item.kind === "bottle") { loot.push(found.crowns(2 + Math.floor(random() * 6))); xp = 14 + Math.floor(far * 10); }
+          else if (item.kind === "parcel") {
+            // What a carrier bird let fall: a purse, a few baits, sometimes glimmer, rarely a curio nobody has yet.
+            loot.push(found.crowns(GIFT_CROWNS[0] + Math.floor(random() * (GIFT_CROWNS[1] + far * 40))));
+            loot.push(found.item(["worm", "shrimp", "glow"][Math.floor(random() * 3)], 2 + Math.floor(random() * 3)));
+            if (random() < GIFT_GLIMMER) loot.push(found.material("glimmer", 1));
+            if (random() < GIFT_CURIO) {
+              const missing = Object.keys(curios).filter((key) => !state.curios[key]);
+              if (missing.length) loot.push(found.curio(missing[Math.floor(random() * missing.length)]));
+            }
+            xp = 12;
+          } else {
+            loot.push(found.crowns(30 + Math.floor(random() * (50 + far * 60))));
+            loot.push(found.material(random() < 0.5 ? "pearl" : "plate", 1 + Math.floor(random() * 2)));
+            if (random() < 0.12) loot.push(found.material("glimmer", 1));
+            xp = 20;
           }
-          xp = 12;
-        } else {
-          crowns = 30 + Math.floor(random() * (50 + far * 60));
-          give(random() < 0.5 ? "pearl" : "plate", 1 + Math.floor(random() * 2));
-          if (random() < 0.12) give("glimmer", 1);
-          xp = 20;
+          // Now and then there is something to use in it: often in a chest or a parcel, seldom in a barrel.
+          const extra = rollItem(item.kind === "chest" || item.kind === "parcel" ? 0.5 : item.kind === "crate" ? 0.25 : 0.12);
+          if (extra) loot.push(found.item(extra, 1));
         }
+        const got = takeLoot(loot);
         if (item.message) openBottle(item);
-        state.credits += crowns;
         item.taken = true;
-        // Now and then there is something to use in it: often in a chest or a parcel, seldom in a barrel.
-        const found = looseItem(item.kind === "chest" || item.kind === "parcel" ? 0.5 : item.kind === "crate" ? 0.25 : 0.12);
-        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, crowns, gained, bait, curio, item: found, xp: gainXp(xp) });
+        // (The older fields are kept beside `loot`: crowns, gained, bait, curio, item.)
+        const baitOf = got.find((one) => one.kind === "item" && itemById[one.id].kind === "bait"), thing = got.find((one) => one.kind === "item" && itemById[one.id].kind !== "bait");
+        signal("pickup", "", { x: item.x, y: item.y, kind: item.kind, from: item.from || (item.gift ? "bird" : "sea"), crew: item.crew || null, name: item.name, loot: lootPlain(got), label: lootLabel(got),
+          crowns: got.reduce((sum, one) => sum + (one.kind === "crowns" ? one.n : 0), 0), gained: got.filter((one) => one.kind === "material").map((one) => [one.id, one.n]), bait: baitOf ? [baitOf.id, baitOf.n] : null,
+          curio: got.find((one) => one.kind === "curio")?.id ?? null, item: thing ? [thing.id, thing.n] : null, xp: gainXp(xp), wreck: Boolean(item.wreck) });
       }
-      state.flotsam = state.flotsam.filter((item) => !item.taken);
+      state.flotsam = state.flotsam.filter((item) => !item.taken && !item.gone);
     }
 
     // The moment worth the whole voyage: something rare comes up where you can see it. And the sea feeds on itself:
@@ -6537,7 +6660,8 @@
           loot.item = grantSpoil(spoilAt(loot.boss, random(), loot.top || 1));
           // Under the prize, more often than not, something from its stores: a thing to use, and tar for the hull.
           loot.extras = [looseItem(0.6), giveItem("tar", 1) ? ["tar", 1] : null].filter(Boolean);
-          signal("spoil", loot.item.name, { item: loot.item, boss: loot.boss, chest: loot.picked, extras: loot.extras, x: state.boat.x, y: state.boat.y });
+          signal("spoil", loot.item.name, { item: loot.item, boss: loot.boss, chest: loot.picked, extras: loot.extras, x: state.boat.x, y: state.boat.y, kind: "chest", from: loot.boss,
+            loot: [{ id: loot.item.id || loot.item.name, n: 1, kind: "spoil", name: loot.item.name }], label: loot.item.name.length > LABEL_MOST ? loot.item.name.slice(0, LABEL_MOST - 1) + "\u2026" : loot.item.name });
           return true;
         }
         case "forge": {
@@ -6723,7 +6847,7 @@
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
     haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
     rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, SPRINT_SPEED, SPRINT_DRAIN, SPRINT_GAIN, SPRINT_REST, SPRINT_SPENT, SPRINT_BACK, SPRINT_MAX, SPRINT_KEEL, SPRINT_TEN, SPRINT_YANK,
-      ALLY_HIT, ALLY_HARM, ALLY_MARK, ALLY_WARY, ALLY_MERCY, ALLY_CALM, ALLY_MEND, ERRAND_SECONDS, RESCUE_SECONDS, SNARE_EVERY, SNARE_FIRST, GRAVE_R, GRAVE_FIRST, GRAVE_FAR, GRAVE_CELL, GRAVE_RATE, WORM_LEN, HUMP_EVERY, HUMP_RISE, HUMP_SINK, HUMP_MOST, HUMP_WAKE, HUMP_R, HUMP_SOLID, HUMP_HARD, HEAD_RISE, HUMP_HURRY, WORM_OVER,
+      WRECK_PIECES, WRECK_NEAR, WRECK_FAR, WRECK_DRIFT, WRECK_SECONDS, FLOTSAM_NEAR, FLOTSAM_EVERY, FLOTSAM_MOST, FLOTSAM_GONE, LABEL_MOST, ALLY_HIT, ALLY_HARM, ALLY_MARK, ALLY_WARY, ALLY_MERCY, ALLY_CALM, ALLY_MEND, ERRAND_SECONDS, RESCUE_SECONDS, SNARE_EVERY, SNARE_FIRST, GRAVE_R, GRAVE_FIRST, GRAVE_FAR, GRAVE_CELL, GRAVE_RATE, WORM_LEN, HUMP_EVERY, HUMP_RISE, HUMP_SINK, HUMP_MOST, HUMP_WAKE, HUMP_R, HUMP_SOLID, HUMP_HARD, HEAD_RISE, HUMP_HURRY, WORM_OVER,
       GAZE_OPEN, GAZE_SHUT, GAZE_FOLLOW, GAZE_SIZE, BOAT_R, SHIP_BEAM, SHIP_LEAST, TRADER_R, BIG_SIZE, BIG_SHOWN, BIG_BEAM, BIG_HALF, BUMP_SPEED, BUMP_EVERY, BUMP_FAST, BUMP_HARM, BUMP_MOST, SOFT_PUSH,RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.

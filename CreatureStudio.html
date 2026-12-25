@@ -3902,6 +3902,186 @@ three/build/three.module.js:
   };
   const blend = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(lerp(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
 
+  // >>> motion engine ====================================================================================================
+  // A stroke is paid for in ground covered, never in wall time. Swimmers hold a Strouhal number St = f * A / U between
+  // about .2 and .4 (f strokes a second, A the sideways travel of the tail tip or wing tip, U the speed), so
+  //     strokes a second = body lengths a second / stride,   stride = A / St   (body lengths gained by one stroke).
+  // Below a slow drift the stroke gets smaller, not slower (the same St with a smaller A), and an animal that is not going
+  // anywhere only sculls at its idle rate with the little `still` share of its reach.
+  // GAIT holds the live numbers each kind's update reads every frame (MotionStudio.html moves them with sliders):
+  //   stride  body lengths gained per full stroke at cruise        idle   strokes a second when hanging still (at size 30)
+  //   still   share of the full reach left when hanging still       top    most strokes a second (at size 30)
+  //   amp     reach of the stroke, 1 = as modelled                  lag    phase lag along the body (wavelength), 1 = as modelled
+  //   coast   share of a burst-and-coast cycle spent gliding        sized  how fast the rate falls with size: rate ~ (30 / size) ^ sized
+  //   surge   how deep the speed pulses on each stroke (0 none, 1 = stops dead between strokes)
+  const GAIT = {
+    fish: { stride: .66, idle: .45, still: .2, top: 7, amp: 1, lag: 1, coast: .34, sized: .2, surge: 0 },
+    serpent: { stride: .42, idle: .25, still: .25, top: 4, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
+    shark: { stride: .72, idle: .32, still: .45, top: 5, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
+    whale: { stride: .8, idle: .22, still: .35, top: 3, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
+    ray: { stride: 1.15, idle: .28, still: .4, top: 4, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
+    cephalopod: { stride: .8, idle: 1.1, still: 1, top: 3, amp: 1, lag: 1, coast: 0, sized: .5, surge: .8, squeeze: 1, cone: 1, fin: 1, finRate: 1, wrap: 1 },
+    jelly: { stride: .42, idle: .75, still: .7, top: 2.4, amp: 1, lag: 1, coast: 0, sized: .5, surge: .9 },
+    croc: { stride: .55, idle: .2, still: .15, top: 4, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
+    frog: { stride: 1.3, idle: .3, still: 1, top: 3.5, amp: 1, lag: 1, coast: 0, sized: .2, surge: .8 },
+    newt: { stride: .45, idle: .3, still: .3, top: 5, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
+    shrimp: { stride: .24, idle: 1.6, still: .5, top: 8, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
+    turtle: { stride: 1.05, idle: .22, still: .12, top: 3, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
+    nautilus: { stride: .5, idle: .7, still: .6, top: 2.2, amp: 1, lag: 1, coast: 0, sized: .5, surge: .6 },
+  };
+  // What each slider is, for the studio: [key, label, low, high].
+  const GAITSPEC = [['stride', 'Stride (body lengths per stroke)', .1, 2.5], ['idle', 'Idle strokes a second', 0, 3], ['still', 'Reach left when still', 0, 1], ['top', 'Most strokes a second', 1, 12],
+    ['amp', 'Reach of the stroke', .2, 2], ['lag', 'Phase lag along the body', .4, 2], ['coast', 'Glide share (burst and coast)', 0, .7], ['sized', 'Rate falls with size', 0, .8], ['surge', 'Speed pulse depth', 0, 1],
+    ['squeeze', 'Mantle squeeze', 0, 2], ['cone', 'Arm spread', 0, 3], ['fin', 'Fin wave height', 0, 2], ['finRate', 'Fin wave rate', 0, 3], ['wrap', 'Fins wrap at speed', 0, 1]];
+  // Offset of a body that goes in pulses, as a share of the ground one pulse covers: speed jumps over the first `r` of the
+  // cycle (the power stroke) and dies away over the rest. Zero mean, so the animal stays where the rules put it.
+  const surgeTab = {};
+  const surgeAt = (b, r = .24) => {
+    const key = Math.round(r * 100), k = 4 / (1 - r), mean = r / 2 + (1 - Math.exp(-4)) / k, at = x => (x < r ? x * x / (2 * r) : r / 2 + (1 - Math.exp(-k * (x - r))) / k) - mean * x;
+    if (surgeTab[key] === undefined) { let lo = 0, hi = 0; for (let i = 0; i <= 48; i++) { const v = at(i / 48); lo = Math.min(lo, v); hi = Math.max(hi, v); } surgeTab[key] = (lo + hi) / 2; }
+    return at(((b % 1) + 1) % 1) - surgeTab[key];
+  };
+  // One animal's stroke clock. step() takes what the game gives (pace in world units a second and size, or the old 0..1
+  // `walk`) and returns how far the stroke phase moves this frame, in radians. Afterwards: amp (reach to use, 0..about 1),
+  // U (body lengths a second), freq (strokes a second), cycles (strokes so far), gliding, k (the size factor on rates).
+  function strider(kind, seed = 0) {
+    const s = { kind, cycles: 0, freq: 0, U: 0, amp: GAIT[kind].still, a: 0, go: 0, env: 1, gate: (seed % 5) / 5, gliding: false, k: 1 };
+    s.step = (dt, o, rush = 1, strideMul = 1) => {
+      const G = GAIT[kind], size = +o.size > 0 ? +o.size : 0;
+      const U = size && o.pace !== undefined ? Math.max(0, +o.pace || 0) / size : Math.max(0, +o.walk || 0) / (kind === 'serpent' ? .8 : 1.4);
+      const k = size ? clamp(Math.pow(30 / size, G.sized || 0), .3, 1.8) : 1, go = sstep(0, .3, U), a = lerp(G.still, 1, go);
+      const f = Math.min(G.top * (1 + k) / 2, Math.max(G.idle * k, U / Math.max(.02, G.stride * strideMul * a)));
+      // Burst and coast: a few strokes, then the tail is held straight and the body glides on.
+      const c = (G.coast || 0) * sstep(.08, .3, U) * (1 - sstep(.9, 1.8, U)) * (o.hooked ? 0 : 1);
+      let rate = f, env = 1;
+      if (c > .02) { s.gate = (s.gate + dt * f * rush / 3) % 1; if (s.gate < 1 - c) rate = f / (1 - c); else { rate = 0; env = 0; } }
+      s.env += (env - s.env) * (1 - Math.exp(-dt * (env ? 16 : 6) * Math.max(.7, f)));
+      const d = rate * rush * dt;
+      s.cycles += d; s.freq = rate * rush; s.U = U; s.a = a; s.go = go; s.k = k; s.gliding = c > .02 && !env; s.amp = (G.amp ?? 1) * a * lerp(.1, 1, s.env);
+      return TAU * d;
+    };
+    // Where the body is ahead of or behind its mean place at `beat` (0..1) of a pulse, in body lengths.
+    s.surge = (beat, depth, r) => clamp(s.U / Math.max(.08, s.freq) * depth * surgeAt(beat, r), -.14, .14);
+    return s;
+  }
+  // The motion sheet of every kind: the living animal to look at, how it swims, what moves and where it hinges, and the
+  // numbers the stroke should hold. stride and strouhal are the healthy ranges MotionStudio.html checks a body against.
+  // Sources, by number: [1] Sfakiotakis, Lane & Davies 1999, Review of fish swimming modes for aquatic locomotion (IEEE J.
+  // Oceanic Eng. 24). [2] Lighthill 1960/1971, elongated-body theory. [3] Webb 1984, body form, locomotion and foraging
+  // (BCF / MPF transients, cruisers, manoeuvrers). [4] Bainbridge 1958, speed against tail-beat frequency and amplitude
+  // (stride about .6 to .8 body lengths, amplitude about .2 L above a few beats a second). [5] Triantafyllou et al. 1993 and
+  // Taylor, Nudds & Thomas 2003 (Strouhal .2 to .4 across fish, cetaceans, birds). [6] Videler & Weihs 1982, burst and
+  // coast. [7] Anderson & Grosenbaugh 2005, jet flow in steadily swimming adult squid. [8] Bartol, Krueger et al. 2001 to
+  // 2009, squid fins and jet across sizes and speeds. [9] O'Dor 1988, forces on swimming squid. [10] Dabiri, Colin &
+  // Costello 2005 to 2010, jellyfish rowing and jetting, passive energy recapture. [11] Rosenberger 2001, pectoral fin
+  // locomotion in batoids (undulation to oscillation). [12] Fish 1998 and Rohr & Fish 2004, cetacean fluke kinematics.
+  // [13] Wyneken 1997 and Davenport et al. 1984, sea turtle flipper strokes. [14] Fish 1984, alligator swimming.
+  // [15] Gillis 1996 and Tytell & Lauder 2004, eel swimming. [16] Gal & Blake 1988 and Richards 2010, frog kicks.
+  // [17] Murphy et al. 2011, metachronal swimming in krill. [18] Chamberlain 1987 and Neil & Askew 2018, nautilus jetting.
+  // [19] Blickhan & Full 1987, Martinez et al. 1998, crab walking on land and under water.
+  const MOTION = {
+    crab: { name: 'Crab', mode: 'Drag-based walk, sideways (eight legs, alternating fours)', gait: null, axis: null, stride: [.5, 1.4], strouhal: null,
+      refs: ['Sally Lightfoot crab (Grapsus grapsus)', 'Blue swimming crab (Portunus pelagicus)', 'Ghost crab (Ocypode) for the fast run'],
+      footage: 'Tide-pool crabs filmed from above and from the front at shell height: watch the trailing legs push and the leading legs pull, and the pause-and-go.',
+      parts: [['Eight walking legs', 'at the shell edge, three joints each (hip, knee, tip)', 'step in two sets of four, neighbours half a cycle apart; leading side pulls, trailing side pushes'], ['Claws', 'shoulder and elbow', 'held folded in front, opened when it stops'], ['Eye stalks', 'base', 'flick and fold'], ['Shell', 'whole body', 'rides level, small bob per step']],
+      law: 'One step cycle covers about one shell width; cycle rate = speed / stride. Under water the stride is longer and floatier than on land [19].',
+      envelope: 'Leg tips swing most; the shell hardly moves.', duty: 'Each foot is on the ground more than half the cycle (duty about .6) at a walk.',
+      idle: 'Stands, claws and eyes move, legs still.', cruise: 'Sideways walk with pauses.', flee: 'Fast sideways run, then backs under a stone or digs in.', turn: 'Pivots on the spot between runs.', sources: [19] },
+    serpent: { name: 'Eel and sea serpent', mode: 'Anguilliform (whole-body wave)', gait: 'serpent', axis: 'z', stride: [.3, .6], strouhal: null,
+      refs: ['European eel (Anguilla anguilla)', 'Moray eel (Gymnothorax) free swimming', 'Banded sea krait (Laticauda) for the flat tail'],
+      footage: 'Eels in a flume or over sand from directly above: more than one full wave is on the body at once, and it travels backward faster than the eel goes forward.',
+      parts: [['Spine', 'a joint every body segment from behind the head to the tail', 'a sideways wave runs head to tail; each joint lags the one before'], ['Head', 'neck', 'yaws a little against the wave'], ['Fins', 'base', 'ripple'], ['Jaw', 'hinge', 'gapes slowly']],
+      law: 'Wave speed is about 1.4 to 1.7 times the swimming speed (slip .6 to .7); with a wavelength of .6 to .75 L one stroke gains .35 to .5 L [15]. The serpents of the game carry coils about three times as deep as those of an eel (a dragon, not an eel), so the Strouhal band is not applied; instead one stroke gains just under one wavelength, so the body threads the path its head drew.',
+      envelope: 'Amplitude grows almost evenly from just behind the head (about .03 L) to the tail tip (about .1 L each side).', duty: 'Continuous.',
+      idle: 'Rests in a curve, slow small wave.', cruise: 'Steady wave, about 1.5 waves on the body.', flee: 'Bigger and faster wave, or backs into a hole.', turn: 'Bends the front third, the wave follows the curve.', sources: [1, 2, 15] },
+    fish: { name: 'Fish', mode: 'Carangiform / subcarangiform (body and tail fin); side fins scull when hovering (labriform)', gait: 'fish', axis: 'z', stride: [.5, .9], strouhal: [.2, .4],
+      refs: ['Koi and goldfish from above (the game camera)', 'Reef wrasse and damselfish hovering on their side fins', 'Trout or mackerel holding in a current for steady cruise'],
+      footage: 'Pond koi filmed from above; trout in a flume from above. Count tail beats against body lengths travelled: about three beats for two lengths.',
+      parts: [['Trunk', 'spine joints from the gills back', 'wave grows toward the tail, about one wavelength on the body'], ['Tail fin', 'tail stalk', 'swings widest, lags the trunk'], ['Head', 'neck', 'small recoil yaw the other way'], ['Side fins', 'shoulder', 'scull in turn when hovering, folded back at speed'], ['Jaw', 'hinge', 'breathes']],
+      law: 'Tail-beat rate rises in a straight line with speed and the reach stays near .2 L, so one beat gains .6 to .8 L (St about .3) [4, 5].',
+      envelope: 'Head about .03 L, least just behind the head, rising steeply over the last third to .1 L each side at the tail tip.', duty: 'Continuous at a cruise; slow fish beat two or three times and glide (burst and coast saves up to half the cost) [6].',
+      idle: 'Hangs on its side fins; the tail is nearly still.', cruise: 'Steady beat, or beat-beat-glide when slow.', flee: 'C-start: the body bends hard one way, then a few big fast beats.', turn: 'Bends the body into the turn and beats on the outside.', sources: [1, 3, 4, 5, 6] },
+    shark: { name: 'Shark', mode: 'Subcarangiform to thunniform (stiff front, sweeping tail)', gait: 'shark', axis: 'z', stride: [.55, .95], strouhal: [.2, .4],
+      refs: ['Blacktip reef shark from above', 'Blue shark cruising', 'Leopard shark for the slow, more eel-like stroke'],
+      footage: 'Reef sharks over a shallow sand flat filmed by drone: the head sweeps slightly, the tail carries the stroke, and they never stop.',
+      parts: [['Spine', 'from the gills back', 'slow wave, a bit less than one wavelength'], ['Tail fin', 'tail stalk', 'wide sweep, long upper lobe trails'], ['Side fins', 'shoulder', 'held out as planes, tilt in turns'], ['Jaw', 'hinge', 'hangs slightly open']],
+      law: 'f = St * U / A with St about .25 to .35 and A about .2 L: one beat gains .6 to .9 L. Big sharks beat under once a second [1, 5].',
+      envelope: 'Head .02 to .04 L, tail tip about .1 L each side.', duty: 'Continuous; most sharks must keep moving.',
+      idle: 'Slow cruise, never a stop.', cruise: 'Lazy even sweep.', flee: 'Fast stiff beats, tight banking turn.', turn: 'Curls the whole body, inside fin drops.', sources: [1, 3, 5] },
+    whale: { name: 'Whale, dolphin and seal', mode: 'Thunniform, up and down (flukes); seals sweep the hind flippers sideways', gait: 'whale', axis: 'y', stride: [.6, 1.1], strouhal: [.2, .35],
+      refs: ['Humpback whale from above and the side', 'Bottlenose dolphin', 'Harbour seal for the sideways hind-flipper stroke'],
+      footage: 'Drone film of humpbacks and dolphins: the back third pumps up and down, the head barely nods; one fluke beat carries about three quarters of a body length.',
+      parts: [['Tail stock', 'spine from the back fin to the flukes', 'pumps up and down'], ['Flukes', 'fluke joint', 'pitch to hold their angle through the stroke'], ['Side flippers', 'shoulder', 'steer, scull at rest'], ['Blowhole', '-', 'spout at the surface'], ['Jaw', 'hinge', 'opens to feed']],
+      law: 'St .2 to .3 at cruise with a fluke travel near .2 L, so one beat gains .7 to 1 L; a 12 m whale beats about once every 4 to 6 seconds [12, 5].',
+      envelope: 'Front two thirds nearly rigid; all the travel is in the tail stock and flukes.', duty: 'Continuous, with long glides on the way down.',
+      idle: 'Logs at the surface, flippers scull.', cruise: 'Slow even pumping, breath every few beats.', flee: 'Hard fast beats, dives.', turn: 'Banks on the flippers and curls the tail.', sources: [12, 5] },
+    ray: { name: 'Ray', mode: 'Rajiform (wave along the wing edge) to mobuliform (flapping flight)', gait: 'ray', axis: 'y', stride: [.4, 1.6], strouhal: [.2, .45],
+      refs: ['Blue-spotted ribbontail ray and stingrays for the rippling edge', 'Manta and mobula rays for the flap', 'Cownose ray in between'],
+      footage: 'Stingray over sand from above and the side: the wave starts at the snout edge and runs back to the trailing tips. Manta from the front: the tips lag the wing roots, a wave travels out the span.',
+      parts: [['Wings', 'the wing root along the body, bending all the way out the span', 'wave travels front to back along the edge (ripplers) and root to tip (flappers)'], ['Tail', 'base', 'trails, sways late'], ['Head lobes', '-', 'unrolled to feed']],
+      law: 'Ripplers carry more than one wave on the fin at 1 to 3 Hz and gain .3 to .5 L a wave; flappers beat .3 to 1 Hz with under half a wave on the fin and gain 1 to 1.6 L a beat [11].',
+      envelope: 'Nothing at the body, greatest at the wing tip; the downstroke is quicker than the upstroke in flappers.', duty: 'Continuous; mantas glide between beats.',
+      idle: 'Lies on the sand, edges ripple, or glides.', cruise: 'Even waves or slow flaps.', flee: 'Deep fast flaps, lifts off in a puff of sand.', turn: 'Banks; the inside wing beats smaller.', sources: [11, 1] },
+    cephalopod: { name: 'Squid, cuttlefish and octopus', mode: 'Jet in pulses plus fins; mantle tip first, arms trailing in a tight cone', gait: 'cephalopod', axis: null, stride: [.15, .9], strouhal: null,
+      refs: ['Bigfin reef squid (Sepioteuthis) hovering and cruising', 'Humboldt squid for the fast jet', 'Giant squid (the 2012 and 2019 deep-sea films): slow, arms together, two long tentacles trailing', 'Common cuttlefish hovering', 'Day octopus jetting with its arms streaming behind'],
+      footage: 'Reef squid side-on: the fins ripple all the time, the mantle swells slowly and snaps shut, the animal lurches ahead on each snap and coasts. At speed the fins are wrapped flat against the mantle.',
+      parts: [['Mantle', 'whole wall, most at mid length', 'fills slowly (three quarters of the cycle), shuts fast (one quarter); the body surges on the shut'], ['Fins', 'along the mantle sides', 'a wave runs from the leading tip back; held out and rippling when slow, wrapped round the mantle when fast'], ['Eight arms', 'ring round the mouth', 'pressed together into a cone behind the head, steer like a rudder, never splayed while swimming'], ['Two tentacles', 'same ring', 'trail longest, straight'], ['Head', 'neck', 'tucks slightly into the mantle on the shut']],
+      law: 'Pulse rate falls with size: about 1 to 2 a second for a hand-sized squid, .3 to .6 for a giant. One pulse gains at most .5 to .9 mantle-plus-arm lengths; slower than that the fins do the work and the jet only breathes [7, 8, 9].',
+      envelope: 'Mantle width changes 5 to 20 per cent; fin wave height about a quarter of the fin width.', duty: 'Power stroke about a quarter of the cycle; speed swings widely within each pulse.',
+      idle: 'Hovers on its fins, arms together and slightly drooped; an octopus sits with arms curled.', cruise: 'Fins plus gentle pulses.', flee: 'Fins wrapped, hard fast pulses, arms a tight spike.', turn: 'Arms bend as a rudder, the funnel swivels.', sources: [7, 8, 9] },
+    jelly: { name: 'Jellyfish', mode: 'Bell pulse (rowing for flat bells, jetting for tall ones)', gait: 'jelly', axis: null, stride: [.15, .6], strouhal: null,
+      refs: ['Moon jelly (Aurelia) for the rowing stroke', 'Sea nettle (Chrysaora) for trailing arms', 'Box jelly for the fast jet'],
+      footage: 'Moon jellies side-on in a tank: the rim snaps in, the bell lurches forward, then drifts and slows while it opens; arms and threads follow a beat late.',
+      parts: [['Bell', 'the rim bends about the shoulder of the bell', 'shuts fast (a third of the cycle), opens slowly'], ['Mouth arms', 'under the bell', 'stretch on the surge, bunch on the refill, wave late'], ['Threads', 'rim', 'trail, each link later than the last']],
+      law: 'Pulse rate falls with size (a thumbnail bell about 2 to 3 a second, a dinner plate about .5). One pulse gains .2 to .5 bell lengths; speed nearly stops between pulses, with a small second push as the bell reopens [10].',
+      envelope: 'Rim moves most (bell width shrinks 15 to 40 per cent); the top hardly at all.', duty: 'Power stroke about a third.',
+      idle: 'Keeps pulsing, slower and shallower.', cruise: 'Even pulses.', flee: 'Cannot; a little faster.', turn: 'One side of the rim shuts earlier.', sources: [10] },
+    croc: { name: 'Crocodile and monitor', mode: 'Tail sculling (axial), legs folded; paddles with its legs when slow', gait: 'croc', axis: 'z', stride: [.4, .7], strouhal: [.25, .5],
+      refs: ['Saltwater crocodile swimming from above', 'American alligator in clear springs', 'Water monitor'],
+      footage: 'Alligators in a clear spring from above: front half dead straight, legs flat against the body, only the tail sweeps.',
+      parts: [['Tail', 'from the hips back, many joints', 'wide sideways wave growing to the tip'], ['Legs', 'shoulder, elbow, wrist', 'held back along the body at speed; paddle in diagonal pairs when slow or walking the bottom'], ['Jaw', 'hinge', 'cracks open; gapes and rolls when hooked'], ['Trunk', '-', 'nearly rigid']],
+      law: 'f = U / stride with one tail beat gaining about half a body length [14].',
+      envelope: 'Almost nothing ahead of the hips; the tail tip sweeps about .12 to .2 L each side.', duty: 'Continuous, long glides at the surface.',
+      idle: 'Floats, legs hang, tail still.', cruise: 'Slow tail sweep, legs back.', flee: 'Fast hard sweeps, dives.', turn: 'Curls the trunk, drops one hind leg as a brake.', sources: [14, 1] },
+    frog: { name: 'Frog and toad', mode: 'Kick and glide (both hind legs together)', gait: 'frog', axis: null, stride: [.8, 2], strouhal: null,
+      refs: ['African clawed frog (Xenopus) under water', 'Leopard frog', 'Bullfrog from above'],
+      footage: 'Frogs filmed from above in clear water: legs snap straight, the body shoots forward and glides with the legs trailing, then they fold slowly.',
+      parts: [['Hind legs', 'hip, knee, ankle, webbed foot', 'extend together in the first sixth of the cycle, hold straight for the glide, fold slowly'], ['Front legs', 'shoulder', 'pressed to the sides in the kick, reach forward as it slows'], ['Throat', '-', 'pumps']],
+      law: 'One kick carries one to two body lengths; kicks a second = speed / stride. Speed peaks at the end of the kick and falls through the glide [16].',
+      envelope: 'Feet travel most; the trunk is rigid.', duty: 'Power stroke about 15 per cent, glide 40, recovery 45.',
+      idle: 'Hangs at the surface, legs half folded.', cruise: 'Kick, glide, fold.', flee: 'Kicks back to back with almost no glide.', turn: 'One leg kicks earlier or harder.', sources: [16] },
+    newt: { name: 'Newt, axolotl and tadpole', mode: 'Anguilliform tail wave, legs folded back', gait: 'newt', axis: 'z', stride: [.3, .6], strouhal: [.25, .5],
+      refs: ['Axolotl swimming', 'Great crested newt', 'Tadpoles for the pure tail wave'],
+      footage: 'Axolotls from above: legs flat to the body, the tail and hind body throw a wave; they walk the bottom when slow.',
+      parts: [['Trunk and tail', 'spine joints, more toward the tail', 'sideways wave'], ['Legs', 'shoulder, hip', 'walk in diagonal pairs when slow, fold back when swimming'], ['Gills', 'base', 'wave slowly']],
+      law: 'As the eel: one wave gains about .4 to .5 L [15].', envelope: 'Small at the head, about .12 L each side at the tail tip.', duty: 'Bursts with long rests.',
+      idle: 'Sits on the bottom or hangs.', cruise: 'Walks, or a slow tail wave.', flee: 'Legs back, fast wave.', turn: 'Bends the trunk.', sources: [15, 1] },
+    shrimp: { name: 'Shrimp, krill and lobster', mode: 'Metachronal paddling (swimmerets one after another); tail-flip escape backward', gait: 'shrimp', axis: null, stride: [.12, .4], strouhal: null,
+      refs: ['Antarctic krill hovering and cruising', 'Cleaner shrimp', 'Spiny lobster walking; the tail-flip escape'],
+      footage: 'Krill side-on in slow motion: five pairs of swimmerets beat back to front, each a fifth of a cycle after the one behind it.',
+      parts: [['Swimmerets', 'under each tail segment', 'beat in a wave from the last pair forward; flat on the push, folded on the return'], ['Tail fan and abdomen', 'every segment', 'snaps under for the escape, opens again'], ['Walking legs', 'hip', 'step on the bottom'], ['Feelers', 'base', 'sweep, streamed back at speed']],
+      law: 'One swimmeret cycle gains about .2 to .3 body lengths; the beat runs 3 to 10 a second and neighbours are a fifth to a quarter of a cycle apart. A hovering shrimp keeps beating: it is heavier than water [17].',
+      envelope: 'The swimmerets swing about 100 degrees; the body is rigid apart from the tail flip.', duty: 'Push about half the cycle.',
+      idle: 'Hovers on a quick small beat, or stands.', cruise: 'Even beat.', flee: 'Tail flips, shooting backward.', turn: 'Fan and feelers steer.', sources: [17] },
+    turtle: { name: 'Sea turtle and terrapin', mode: 'Underwater flight (front flippers together); terrapins row with all four legs in diagonal pairs', gait: 'turtle', axis: null, stride: [.7, 1.6], strouhal: [.2, .45],
+      refs: ['Green turtle cruising over a reef', 'Hawksbill', 'Red-eared slider for the four-legged row'],
+      footage: 'Green turtles side-on and from above: both front flippers sweep down and back together, twist, and come up edge-on; the hind flippers only steer.',
+      parts: [['Front flippers', 'shoulder (sweep, lift and twist), a little at the elbow and wrist', 'figure-of-eight: quick downstroke, slower feathered upstroke'], ['Hind flippers', 'hip', 'rudders, paddle only when slow'], ['Neck and head', 'neck', 'reach out, look into the turn, draw in'], ['Shell', '-', 'pitches a little with each stroke']],
+      law: 'One stroke gains about one shell length; a cruising green turtle beats once every 2 to 4 seconds [13].',
+      envelope: 'Flipper tips sweep through about 100 degrees at a cruise, far less when idling.', duty: 'Downstroke about 40 per cent of the cycle.',
+      idle: 'Hangs or rests on the bottom, flippers barely scull.', cruise: 'Slow full strokes with glides.', flee: 'Fast deep strokes.', turn: 'Banks; hind flippers steer.', sources: [13] },
+    nautilus: { name: 'Nautilus and whelk', mode: 'Jet in pulses, rocking (nautilus); gliding on a foot (whelk)', gait: 'nautilus', axis: null, stride: [.15, .6], strouhal: null,
+      refs: ['Chambered nautilus in open water', 'Whelk crawling on sand'],
+      footage: 'Nautilus side-on: it bobs and rocks with every pulse of the funnel, tentacles trailing loosely.',
+      parts: [['Shell', 'rocks about its centre of buoyancy', 'pitches back on each pulse and settles'], ['Tentacles', 'base', 'trail and sway'], ['Hood and funnel', '-', 'pulse']],
+      law: 'About one pulse a second for a hand-sized animal, each gaining a third to a half of a shell length; an efficient, slow jet [18].',
+      envelope: 'Rocking of 5 to 10 degrees.', duty: 'Power stroke about a third.', idle: 'Hangs, slow pulses.', cruise: 'Even rocking pulses.', flee: 'Faster pulses, pulls in.', turn: 'Swivels the funnel.', sources: [18] },
+    star: { name: 'Sea star, urchin, slug, clam (old plans)', mode: 'Creep on tube feet or a foot; scallops clap', gait: null, axis: null, stride: [.1, .5], strouhal: null,
+      refs: ['Sunflower star time-lapse', 'Nudibranch crawling', 'Scallop swimming by clapping'], footage: 'Time-lapse of stars and urchins: arms ripple at the tips, the body glides; a scallop claps and hops.',
+      parts: [['Arms or spines', 'base', 'ripple in turn'], ['Foot', '-', 'a wave runs along the sole']], law: 'Step wave rate = speed / stride.', envelope: 'Tips move most.', duty: 'Always in contact.',
+      idle: 'Still.', cruise: 'Slow glide.', flee: 'None to speak of.', turn: 'Any arm can lead.', sources: [] },
+  };
+
   // ---- the crab's genes ----
   const CRAB = {
     numbers: [
@@ -4512,16 +4692,18 @@ three/build/three.module.js:
     }
 
     let phase = g.seed % 7;
+    const MV = strider('serpent', g.seed);
     return {
-      group, shell: first, materials: k.materials, genes: g,
-      update(dt, { walk = 0, time = 0 } = {}) {
+      motion: MV, group, shell: first, materials: k.materials, genes: g,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0 } = inp;
         // Eel swimming (anguilliform): the whole body carries the wave, more than one wavelength of it, and the swing
         // grows steadily from just behind the head to the tail tip.
-        phase += dt * (1.1 + walk * 5.5);
-        const amp = .21 * g.coil * (.85 + .3 * walk);
+        phase += MV.step(dt, inp); const lag = .55 * GAIT.serpent.lag;
+        const amp = .21 * g.coil * .95 * MV.amp;
         for (let i = 1; i < N; i++) {
           const env = Math.min(1, i / 4) * (.62 + .6 * i / N);
-          joints[i].rotation.y = amp * env * Math.sin(phase - i * .55);
+          joints[i].rotation.y = amp * env * Math.sin(phase - i * lag);
           joints[i].rotation.z = .035 * env * Math.sin(phase * .7 - i * .4);
         }
         root.rotation.y = -amp * .9 * Math.cos(phase - .5);
@@ -4529,7 +4711,7 @@ three/build/three.module.js:
         jaw.rotation.z = -(.06 + .16 * Math.max(0, Math.sin(time * .9 + g.seed)) ** 4);
         for (const f of fins) f.fp.rotation.x = f.side * (1.15 + .3 * Math.sin(phase * 1.3 - f.p * 1.2));
         for (const w of whiskers) w.w.rotation.y = w.side * .15 * Math.sin(time * 1.4 + w.side);
-        if (tail) tail.rotation.y = .35 * Math.sin(phase - N * .55);
+        if (tail) tail.rotation.y = .35 * Math.sin(phase - N * lag);
       },
       dispose() { k.dispose(); },
     };
@@ -4724,17 +4906,19 @@ three/build/three.module.js:
     finish(tailP, tail);
 
     let phase = g.seed % 7;
+    const MV = strider('fish', g.seed);
     return {
-      group, shell, materials: [material], genes: g,
-      update(dt, { walk = 0, time = 0 } = {}) {
+      motion: MV, group, shell, materials: [material], genes: g,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0 } = inp;
         // Body and tail fin swimming of the usual kind (carangiform): the head and shoulders are held nearly still, the bend
         // is small in the trunk and grows fast toward the tail stalk, and the wave runs back about one body length long. The
         // beat quickens with speed and so does its reach, so the tail's sideways travel per stroke keeps step with the ground
         // covered (a Strouhal number that stays put). The head yaws a little the other way: the recoil of the tail.
-        phase += dt * (2.2 + walk * 11);
-        const amp = .06 + walk * .14, fast = Math.min(1, walk * 1.6);
-        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.1 + 1.15 * Math.pow((i + 1) / N, 1.6)) * Math.sin(phase - i * .75);
-        tail.rotation.y = amp * 2 * Math.sin(phase - N * .75);
+        phase += MV.step(dt, inp); const lag = .75 * GAIT.fish.lag;
+        const amp = .14 * MV.amp, fast = Math.min(1, walk * 1.6);
+        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.1 + 1.15 * Math.pow((i + 1) / N, 1.6)) * Math.sin(phase - i * lag);
+        tail.rotation.y = amp * 2 * Math.sin(phase - N * lag);
         root.rotation.y = -amp * .32 * Math.sin(phase + .4);
         jaw.rotation.z = -(.05 + g.jaw * .1 + .14 * Math.max(0, Math.sin(time * 1.1 + g.seed)) ** 6);
         // Side fins: hovering or idling, they scull in turn and hold the fish; at speed they are laid back along the flanks.
@@ -4849,14 +5033,17 @@ three/build/three.module.js:
       chains.push({ links, lag: 1.2, amp: .22, off: rs() * 6, axis: 'z' });
     }
     let phase = g.seed % 5;
+    const MV = strider('jelly', g.seed);
     return {
-      group, shell, materials: k.materials, genes: g,
-      update(dt, { walk = 0, time = 0 } = {}) {
-        phase += dt * (1.6 + walk * 3);
+      motion: MV, group, shell, materials: k.materials, genes: g,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0 } = inp;
+        phase += MV.step(dt, inp);
         // Shut fast, open slowly.
         const c = (phase / TAU) % 1, shut = c < .3 ? Math.sin(c / .3 * Math.PI * .5) : Math.cos((c - .3) / .7 * Math.PI * .5);
-        bell.scale.set(1 + shut * .22, 1 - shut * .16, 1 - shut * .16);
-        for (const ch of chains) ch.links.forEach((l, j) => { l.rotation.z = ch.amp * (j ? 1 : .4) * Math.sin(phase - j * ch.lag + ch.off) + (j === 0 ? -shut * .25 : 0); });
+        const pull = shut * MV.amp, ahead = MV.surge(c, GAIT.jelly.surge, .3);
+        bell.scale.set(1 + pull * .24, 1 - pull * .2, 1 - pull * .2); bell.position.x = .05 + ahead * .35; group.position.x = ahead;
+        for (const ch of chains) ch.links.forEach((l, j) => { l.rotation.z = ch.amp * (j ? 1 : .4) * (.35 + .65 * MV.amp) * Math.sin(phase - j * ch.lag * GAIT.jelly.lag + ch.off) + (j === 0 ? -pull * .3 : 0); });
       },
       dispose() { k.dispose(); },
     };
@@ -5175,13 +5362,15 @@ three/build/three.module.js:
     const soft = B.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(); group.add(soft.mesh);
     const NJ = 12, NK = 5, core = Math.min(.5, (sh.hw + .03) / span), tabs = [0, 1].map(() => Array.from({ length: NK }, () => ({ Z: new Float32Array(NJ + 2), Y: new Float32Array(NJ + 2), A: new Float32Array(NJ + 2) })));
     let phase = g.seed % 7, bank = 0;
+    const MV = strider('ray', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false } = {}) {
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
         const rush = hooked ? 1.7 : 1;
-        phase += dt * (1.5 + walk * 5.5) * rush;
+        phase += MV.step(dt, inp, rush, lerp(1, .42, g.ripple));
         bank += (clamp(turn * .09, -.28, .28) - bank) * (1 - Math.exp(-dt * 3));
-        const A = (.42 + walk * .5) * (1 - g.ripple * .4) * (hooked ? 1.25 : 1), kS = lerp(1.5, .5, g.ripple), kC = lerp(.9, 5.2, g.ripple), pw = lerp(1, 1.9, g.ripple), step = span / NJ;
+        const A = .92 * MV.amp * (1 + g.ripple * .6) * (hooked ? 1.25 : 1), kS = lerp(1.5, .5, g.ripple) * GAIT.ray.lag, kC = lerp(.9, 5.2, g.ripple) * GAIT.ray.lag, pw = lerp(1, 1.9, g.ripple), step = span / NJ;
         for (let side = 0; side < 2; side++) for (let k = 0; k < NK; k++) {
           const tab = tabs[side][k]; let z = 0, y = 0;
           for (let j = 0; j <= NJ + 1; j++) {
@@ -5393,18 +5582,20 @@ three/build/three.module.js:
     if (g.crust > .3) for (let k = 0, m = Math.round(4 + g.crust * 6); k < m; k++) { const t = .14 + rs() * .58, a = (rs() - .5) * 1.5, r = (.012 + rs() * .014) * g.crust, c = [xAt(t), midY(t) + top(t) * Math.cos(a) * .96, wide(t) * Math.sin(a) * .96]; if (k % 3 === 2) B.spike(c, [c[0] - r, c[1] + r * 3, c[2] + Math.sin(a) * r * 2], r * .8, U.ice, 4); else B.gem(c, [r * 1.3, r * .8, r * 1.1], k % 2 ? U.stone : U.white); }
     const soft = B.finish(skin.material), { rest, P, part, n } = soft, group = new T.Group(), tab = spineTable(); group.add(soft.mesh);
     let phase = g.seed % 7, gape = 0, curl = 0;
+    const MV = strider('shark', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false } = {}) {
-        phase += dt * (2 + walk * 9) * (hooked ? 1.6 : 1);
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
+        phase += MV.step(dt, inp, hooked ? 1.6 : 1); const lag = 5.6 * GAIT.shark.lag;
         curl += (clamp(turn * .11, -.2, .2) - curl) * (1 - Math.exp(-dt * 4));
-        const amp = (.03 + walk * .055) * (hooked ? 1.5 : 1);
+        const amp = .085 * MV.amp * (hooked ? 1.5 : 1);
         // The head hardly moves; the swing grows toward the tail.
-        spineWave(tab, phase, amp, 5.6, t => .1 + .9 * Math.pow(t, 1.7), curl);
+        spineWave(tab, phase, amp, lag, t => .1 + .9 * Math.pow(t, 1.7), curl);
         // The jaw hangs a little open, snaps now and then, and gapes when hooked.
         const snap = Math.max(0, Math.sin(time * .9 + g.seed)) ** 10, want = hooked ? .55 : .05 + g.jaw * .09 + snap * .3 * Math.min(1, g.jaw);
         gape += (want - gape) * (1 - Math.exp(-dt * 9));
-        const cg = Math.cos(-gape), sg = Math.sin(-gape), tail = Math.tan(clamp(amp * 5.5 * Math.sin(phase - 5.6 - .9), -.6, .6)), pec = Math.sin(.1 * Math.sin(phase * .5) - .06 * walk), wag = .25 * Math.sin(time * 2.1 + g.seed);
+        const cg = Math.cos(-gape), sg = Math.sin(-gape), tail = Math.tan(clamp(amp * 5.5 * Math.sin(phase - lag - .9), -.6, .6)), pec = Math.sin(.1 * Math.sin(phase * .5) - .06 * walk), wag = .25 * Math.sin(time * 2.1 + g.seed);
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px = rest[i], py = rest[i + 1], pz = rest[i + 2]; const kind = part[v];
           if (kind === 1) { const dx = px - jx, dy = py - jy; px = jx + dx * cg - dy * sg; py = jy + dx * sg + dy * cg; }
@@ -5601,13 +5792,15 @@ three/build/three.module.js:
       for (let k = 0; k < 7; k++) B.gem([bp[0] + (rs() - .5) * .11 + lean * .15, bp[1] + .09 + rs() * .13, bp[2] + (rs() - .5) * .13], [.01, .013, .01], U.white); });
     const soft = B.finish(skin.material), { rest, P, part, n } = soft, group = new T.Group(), tab = spineTable(); group.add(soft.mesh);
     let phase = g.seed % 7, gape = 0, curl = 0, breath = 2, wait = 1.5 + (g.seed % 5);
+    const MV = strider('whale', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       // up: how far it has come up (0..1); depth: how far its middle is under the surface, in its own units.
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, up = 1, depth = 0 } = {}) {
-        phase += dt * (1.3 + walk * 5) * (hooked ? 1.6 : 1) * (seal ? 1.6 : 1);
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, up = 1, depth = 0 } = inp;
+        phase += MV.step(dt, inp, hooked ? 1.6 : 1, seal ? .6 : 1);
         curl += (clamp(turn * .11, -.2, .2) - curl) * (1 - Math.exp(-dt * 3));
-        const amp = (.022 + walk * .05) * (hooked ? 1.5 : 1), k = 4.3;
+        const amp = .072 * MV.amp * (hooked ? 1.5 : 1), k = 4.3 * GAIT.whale.lag;
         spineWave(tab, phase, amp, k, t => .07 + .93 * t * t, seal ? curl : 0);
         const want = hooked ? .5 : .04 + .2 * Math.max(0, Math.sin(time * .5 + g.seed)) ** 8;
         gape += (want - gape) * (1 - Math.exp(-dt * 6));
@@ -5748,8 +5941,9 @@ three/build/three.module.js:
   };
 
   // =====================================================================================================================
-  // Cephalopod: squid, cuttlefish and octopus. It swims mantle first (+x) by squeezing the mantle (fast in, slow out); the
-  // arms close on the stroke and trail, and open and curl when it hangs still. Fins ripple. The skin is unrolled (ridge
+  // Cephalopod: squid, cuttlefish and octopus. It swims mantle first (+x) in jet pulses (the mantle fills slowly, shuts fast,
+  // and the body surges on each shut); the arms are held together in a cone and trail; the fins ripple all the time when it
+  // is slow and are wrapped round the mantle when it is fast. Pulse rate falls with size. See MOTION.cephalopod. The skin is unrolled (ridge
   // of the back along the top edge); arms and fins have their own strips on the same sheet.
   // =====================================================================================================================
   const CEPH = {
@@ -5908,32 +6102,60 @@ three/build/three.module.js:
     const soft = B.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(); group.add(soft.mesh);
     for (let v = 0; v < n; v++) if (part[v] === 9) part[v] = 10 + (wa[v] - 100);
     const rig = rigOf(soft, limbs), who = rig.who;
-    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0;
+    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0, finPh = g.seed % 5, jetNow = 0, fastNow = 0;
+    // Where each fin vertex is rooted on the mantle, so the fin can be wrapped round it at speed.
+    const finRoot = new Float32Array(n); if (!ears) { const arrow = g.fin === 'arrow', t0 = arrow ? 0 : .05, t1 = arrow ? clamp(g.finLen, .25, 1) * .94 : .95; for (let v = 0; v < n; v++) if (part[v] === 2) finRoot[v] = W * prof(lerp(t0, t1, wa[v])) * .9; }
+    const MV = strider('cephalopod', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
-        const rush = hooked ? 2 : 1;
-        beat = (beat + dt * (.4 + walk * 1.5) * rush) % 1; phase += dt * (1.2 + walk * 2.4) * rush;
-        // The stroke: the mantle shuts fast and fills slowly.
-        const c = beat < .24 ? Math.sin(beat / .24 * Math.PI / 2) : Math.pow(Math.cos((beat - .24) / .76 * Math.PI / 2), 1.6), squeeze = (.07 + walk * .14) * (hooked ? 1.3 : 1) * c;
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
+        const G = GAIT.cephalopod, rush = hooked ? 2 : 1, reach = cuttle ? .45 : octo ? .8 : 1;
+        // One pulse of the mantle per cycle. The rate is the resting (breathing) rate for its size, or faster when the
+        // ground to cover asks for more than one pulse can give.
+        // A cuttlefish is the exception: its stroke is the wave of its fin skirt (one wave gains about a third of a length),
+        // and the mantle only breathes.
+        const cyc = MV.step(dt, inp, rush, cuttle ? .3 / Math.max(.05, G.stride) : reach) / TAU;
+        if (cuttle) { finPh += cyc * TAU; beat = (beat + dt * G.idle * MV.k * .6 * rush) % 1; } else beat = (beat + cyc) % 1;
+        const U = MV.U, f = Math.max(.08, MV.freq / rush);
+        // How hard the jet works: the ground gained per pulse against the most a pulse can give. A cuttlefish, and any
+        // squid going slowly, is carried by its fins; the jet then only breathes.
+        const jetWant = hooked ? 1 : cuttle ? .2 : clamp(U / f / Math.max(.05, G.stride * reach), 0, 1), fastWant = hooked ? 1 : sstep(.3, 1.1, U);
+        jetNow += (jetWant - jetNow) * (1 - Math.exp(-dt * 4)); fastNow += (fastWant - fastNow) * (1 - Math.exp(-dt * 3));
+        const jet = jetNow, fast = fastNow, still = 1 - sstep(.02, .3, U);
+        // The stroke: the mantle shuts fast (a quarter of the cycle) and fills slowly.
+        const c = beat < .24 ? Math.sin(beat / .24 * Math.PI / 2) : Math.pow(Math.cos((beat - .24) / .76 * Math.PI / 2), 1.6), squeeze = (.035 + .17 * jet) * G.squeeze * (hooked ? 1.3 : 1) * c;
         bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4));
-        const still = 1 - Math.min(1, walk * 1.4), open = (lerp(.16, octo ? 1 : .85, still) * (1 - c * (.25 + walk * .35)) + buried * .4) * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
+        // Fins: a wave from the leading tip back, all the time. A squid's fins beat at about twice its pulse rate and fold away at speed.
+        const finHz = clamp(cuttle ? 0 : ears ? Math.max(.5 * MV.k, U / .5) : 1.6 * MV.k + U * .7, 0, 5) * G.finRate;
+        finPh += dt * TAU * finHz * rush; phase += dt * (1 + Math.min(1.2, U) * 2.2) * rush;
+        const wrap = cuttle || ears ? 0 : fast * G.wrap;
+        // Arms: pressed together into a cone behind the head. They tighten on every shut and at speed, bend as a rudder in
+        // a turn, and only an octopus that is not going anywhere lets them spread and curl.
+        const open = (lerp(.1, octo ? 1 : .3, still) * (1 - c * (.2 + .5 * jet)) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
         for (const l of limbs) {
-          const wav = (l.tent ? .1 : octo ? .26 : .13) * (hooked ? 3 : 1) * (.45 + still * .55), cu = l.twist * g.curl * (l.tent ? .8 : octo ? 2.8 : 1.3) * (.2 + still * .8);
+          const wav = (l.tent ? .05 : octo ? .08 + .18 * still : .06) * (hooked ? 3 : 1) * (.5 + still * .5), cu = l.twist * g.curl * (l.tent ? .3 : octo ? .25 + 2.55 * still : .16 + .34 * still);
           for (let k = 0; k <= l.K; k++) {
             const t = k / l.K;
-            l.yaw[k] = l.fan * open * (1 - walk * .5 * t) + l.side * bend * t * 1.6 + wav * t * Math.sin(phase * (hooked ? 2.2 : 1) - t * 4.2 + l.ph) + cu * t * t;
-            l.pitch[k] = l.up * (l.lift * open * 2.4 + .1 * t * Math.sin(phase * .7 - t * 3 + l.ph * 1.7) - buried * .2 * t);
+            l.yaw[k] = l.fan * open * (1 - fast * .6 * t) + l.side * bend * t * 1.6 + wav * t * Math.sin(phase * (hooked ? 2.2 : 1) - t * 4.2 + l.ph) + cu * t * t;
+            l.pitch[k] = l.up * (l.lift * open * 2.4 + wav * .7 * t * Math.sin(phase * .7 - t * 3 + l.ph * 1.7) - buried * .2 * t);
           }
           rig.pose(l);
         }
         rig.apply();
-        const sq = 1 - squeeze, fa = W * (ears ? 1.3 : .6) * (1 - walk * .3) * (hooked ? 1.6 : 1), fk = ears ? 0 : 6, flat = 1 - buried * .4;
+        // The whole animal lurches ahead on the shut and coasts while the mantle fills.
+        group.position.x = cuttle ? 0 : MV.surge(beat, G.surge * (.2 + .8 * jet), .24) * (1 - buried);
+        const fa = W * (ears ? 1.3 : .6) * G.fin * (1 - wrap * .85) * (hooked ? 1.6 : 1), fk = ears ? 0 : 6 * G.lag, flat = 1 - buried * .4;
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           if (who[v] >= 0) { P[i + 1] *= flat; continue; }
           let px = rest[i], py = rest[i + 1], pz = rest[i + 2]; const kind = part[v];
           if (kind === 1) { const k = 1 - squeeze * wa[v]; py *= k; pz *= k; px += (px - xC) * squeeze * .22 * wa[v]; }
-          else if (kind === 2) py += fa * wb[v] * Math.sin(phase * 2.3 - wa[v] * fk + (ears ? 0 : pz > 0 ? 0 : 1.1));
+          else if (kind === 2) {
+            const w = wb[v];
+            py += fa * w * Math.sin(finPh - wa[v] * fk + (ears ? 0 : pz > 0 ? 0 : 1.1));
+            // Wrapped: the fin is rolled down round the side of the mantle, the edge furthest.
+            if (wrap > .01 && w > 0) { const sg = pz < 0 ? -1 : 1, r0 = finRoot[v], ext = Math.abs(pz) - r0, an = wrap * (1.1 + .8 * w); const e2 = ext * (1 - .5 * wrap); pz = sg * (r0 * (1 - squeeze * .6) + e2 * Math.cos(an)); py -= e2 * Math.sin(an); }
+          }
           P[i] = px; P[i + 1] = py * flat; P[i + 2] = pz;
         }
         soft.cut();
@@ -6114,14 +6336,16 @@ three/build/three.module.js:
     const soft = B.finish(skin.material), { rest, P, part, n } = soft, group = new T.Group(), tab = spineTable(); group.add(soft.mesh);
     const rig = rigOf(soft, limbs), who = rig.who;
     let phase = g.seed % 7, gape = 0, curl = 0, roll = 0, tuck = 0;
+    const MV = strider('croc', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
-        phase += dt * (1.5 + walk * 7) * (hooked ? 1.7 : 1);
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
+        phase += MV.step(dt, inp, hooked ? 1.7 : 1);
         curl += (clamp(turn * .12, -.3, .3) - curl) * (1 - Math.exp(-dt * 4));
         // The tail sculls; the front of the animal hardly moves.
-        const amp = (.02 + walk * .1) * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
-        spineWave(tab, phase, amp, mon ? 8 : 6.4, t => .03 + .97 * Math.pow(sstep(tS * .8, 1, t), 1.35), curl);
+        const amp = .12 * MV.amp * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
+        spineWave(tab, phase, amp, (mon ? 8 : 6.4) * GAIT.croc.lag, t => .03 + .97 * Math.pow(sstep(tS * .8, 1, t), 1.35), curl);
         // The jaw hangs a little open, snaps now and then, gapes wide on the hook.
         const snap = Math.max(0, Math.sin(time * .7 + g.seed)) ** 12, want = hooked ? .7 : .03 + snap * .5 * Math.min(1, .4 + g.jaw);
         gape += (want - gape) * (1 - Math.exp(-dt * 10));
@@ -6329,20 +6553,22 @@ three/build/three.module.js:
     const soft = B.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(), tab = spineTable(); group.add(soft.mesh);
     const rig = rigOf(soft, limbs), who = rig.who, ease = v => v * v * (3 - 2 * v);
     let beat = (g.seed % 10) / 10, phase = g.seed % 7, curl = 0, tuck = 0, live = 0;
+    const MV = strider(kick ? 'frog' : 'newt', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const rush = hooked ? 2.2 : 1;
-        phase += dt * (1.6 + walk * 8) * rush;
+        const adv = MV.step(dt, inp, rush); phase += kick ? adv * .6 : adv;
         curl += (clamp(turn * .12, -.3, .3) - curl) * (1 - Math.exp(-dt * 4));
         live += ((hooked ? 1 : sstep(.03, .2, walk)) - live) * (1 - Math.exp(-dt * 6));
         tuck += (sstep(.1, .5, walk) - tuck) * (1 - Math.exp(-dt * 5));
-        beat = (beat + dt * (.5 + walk * 2.1) * rush) % 1;
+        if (kick) beat = (beat + adv / TAU) % 1;
         // The kick: snap straight, glide, fold slowly.
         const cyc = beat < .15 ? 1 - ease(beat / .15) : beat < .55 ? 0 : ease((beat - .55) / .45), late = beat < .2 ? 1 - ease(beat / .2) : beat < .6 ? 0 : ease((beat - .6) / .4);
         const fold = lerp(.6 + .05 * Math.sin(time * .9 + g.seed), cyc, live) * (1 - buried * .2) + buried * .2, foot = lerp(.6, late, live);
-        const amp = kick ? (TL ? .02 + walk * .04 : 0) : (.03 + walk * .07) * (hooked ? 1.8 : 1);
-        spineWave(tab, phase, amp, kick ? 5 : 7.5, kick ? t => sstep(BL * .8, 1, t) : t => .16 + .84 * Math.pow(t, 1.5), curl * (kick ? .4 : 1));
+        const amp = kick ? (TL ? .06 * MV.amp : 0) : .1 * MV.amp * (hooked ? 1.8 : 1);
+        spineWave(tab, phase, amp, kick ? 5 : 7.5 * GAIT.newt.lag, kick ? t => sstep(BL * .8, 1, t) : t => .16 + .84 * Math.pow(t, 1.5), curl * (kick ? .4 : 1));
         for (const l of limbs) {
           if (l.kicker) {
             l.yaw[0] = lerp(.3, 2.05, fold); l.yaw[1] = lerp(.1, -.6, fold); l.yaw[2] = l.yaw[3] = lerp(-.05, 1.9, foot);
@@ -6358,6 +6584,7 @@ three/build/three.module.js:
           rig.pose(l);
         }
         rig.apply();
+        group.position.x = kick ? MV.surge(beat, GAIT.frog.surge * live, .15) : 0;
         const puff = .78 + .22 * Math.sin(time * 2.3 + g.seed), wag = .25 * Math.sin(time * 1.9 + g.seed), flat = 1 - buried * .3, stiff = kick ? 0 : 1;
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz, bend = 1;
@@ -6533,10 +6760,12 @@ three/build/three.module.js:
     const soft = B.finish(skin.material), { rest, P, part, n } = soft, group = new T.Group(), N = 32, CX = new Float32Array(N + 1), CY = new Float32Array(N + 1), SN = new Float32Array(N + 1), CS = new Float32Array(N + 1); group.add(soft.mesh);
     const rig = rigOf(soft, limbs), who = rig.who, tJ = xF - xAt(tC) + .05;
     let phase = g.seed % 7, flick = 0, bend = 0, cool = 0;
+    const MV = strider('shrimp', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
-        phase += dt * (3 + walk * 10) * (hooked ? 1.6 : 1);
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
+        phase += MV.step(dt, inp, hooked ? 1.6 : 1);
         bend += (clamp(turn * .1, -.4, .4) - bend) * (1 - Math.exp(-dt * 4));
         // The tail flick: the abdomen snaps under and opens again. Often when it is hooked or bolting, seldom otherwise.
         cool -= dt; if (cool <= 0) { flick = 1; cool = hooked ? .28 : walk > .7 ? .5 : 3 + ((g.seed + Math.floor(time)) % 5); }
@@ -6554,8 +6783,8 @@ three/build/three.module.js:
           rig.pose(l);
         }
         rig.apply();
-        const beatA = (.35 + walk * .5) * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
-        for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
+        const beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
+        for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05 * GAIT.shrimp.lag); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz;
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
@@ -6824,11 +7053,13 @@ three/build/three.module.js:
     const loc = new Float32Array(n * 3);
     for (let v = 0, i = 0; v < n; v++, i += 3) { const w = fins[part[v] - 2]; if (!w) continue; const qx = rest[i] - w.root[0], qy = rest[i + 1] - w.root[1], qz = rest[i + 2] - w.root[2]; loc[i] = (qx * w.a0[0] + qz * w.a0[2]) / w.seg; loc[i + 1] = qx * w.c0[0] + qz * w.c0[2]; loc[i + 2] = qy; }
     let phase = g.seed % 5, bank = 0, tuck = 0, look = 0;
+    const MV = strider('turtle', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
-        const fast = hooked ? 1 : walk, ease = 1 - Math.exp(-dt * 4);
-        phase += dt * (1.5 + fast * 5) * (hooked ? 1.5 : 1);
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
+        const adv = MV.step(dt, inp, hooked ? 1.5 : 1, legs ? .5 : 1), fast = hooked ? 1 : clamp(MV.amp, 0, 1.25), ease = 1 - Math.exp(-dt * 4);
+        phase += adv;
         bank += (clamp(turn * .12, -.45, .45) - bank) * ease; look += (clamp(turn * .1, -.5, .5) - look) * ease; tuck += (buried - tuck) * ease;
         // The stroke runs quicker down than up: a power stroke and a slow recovery.
         const th = phase - .4 * Math.sin(phase), open = 1 - tuck, E = lerp(.1, .72, fast) * open, Sw = lerp(.05, .38, fast) * open, Fe = lerp(.12, .62, fast) * open;
@@ -7018,13 +7249,15 @@ three/build/three.module.js:
     }
     const soft = M.finish(skin.material), { P, rest, n } = soft, group = new T.Group(), rig = rigOf(soft, limbs), who = rig.who; group.add(soft.mesh);
     let phase = g.seed % 7, draw = 0;
+    const MV = strider('nautilus', g.seed);
     return {
-      group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
-      update(dt, { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = {}) {
-        phase += dt * (1.3 + walk * 4) * (hooked ? 2 : 1); draw += (Math.max(buried, hooked ? .35 : 0) - draw) * (1 - Math.exp(-dt * 5));
+      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      update(dt, inp = {}) {
+        const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
+        phase += MV.step(dt, inp, hooked ? 2 : 1, whelk ? .5 : 1); draw += (Math.max(buried, hooked ? .35 : 0) - draw) * (1 - Math.exp(-dt * 5));
         // It jets in pulses: the shell rocks back on each one and settles, and the whole animal bobs.
         const beat = Math.pow(.5 + .5 * Math.sin(phase), 3), rock = (whelk ? .04 : .1) * Math.sin(phase * .5) * (.4 + walk) + (whelk ? 0 : -.14 * beat * walk) + (hooked ? .25 * Math.sin(time * 9) : 0) - buried * .3;
-        const bob = (whelk ? 0 : .014 * Math.sin(phase * .5 + 1) * (.5 + walk)) - buried * .05, cr = Math.cos(rock), sr = Math.sin(rock), sway = (hooked ? .9 : .3) * (1 - draw);
+        const bob = (whelk ? 0 : .014 * Math.sin(phase * .5 + 1) * (.5 + walk)) - buried * .05, cr = Math.cos(rock), sr = Math.sin(rock), sway = (hooked ? .9 : .3) * (1 - draw), ahead = whelk ? 0 : MV.surge(phase / TAU, GAIT.nautilus.surge, .25) * (1 - draw); group.position.x = ahead;
         for (const l of limbs) { for (let k = 0; k <= l.K; k++) { const t = k / l.K; l.yaw[k] = sway * t * Math.sin(phase * .7 + l.ph + t * 2) + clamp(turn * .08, -.4, .4) * t; l.pitch[k] = sway * .7 * t * Math.cos(phase * .6 + l.ph * 1.3 + t * 2) - walk * .25 * t * l.up * Math.sign(l.root[1] - hc[1] || 1); } rig.pose(l); }
         rig.apply();
         for (let v = 0, i = 0; v < n; v++, i += 3) {
@@ -7066,6 +7299,7 @@ three/build/three.module.js:
   // <<< small kinds
   globalThis.HushLab = { jelly, jellyFor, randomJelly, turtle, turtleFor, randomTurtle, CRAB, SERPENT, kinds, kindOf, build, defaults, presets, crab, serpent, randomCrab, randomSerpent, mutate, crabFor, serpentFor, fishFor, fish, randomFish, paintShell, paintSkin, paintFish };
   Object.assign(globalThis.HushLab, { ray, rayFor, randomRay, shark, sharkFor, randomShark, whale, whaleFor, randomWhale });
+  Object.assign(globalThis.HushLab, /* motion engine */ { motion: MOTION, gait: GAIT, gaitSpec: GAITSPEC, strider, surgeAt });
   Object.assign(globalThis.HushLab, /* small kinds */ { cephalopod, cephalopodFor, randomCephalopod, croc, crocFor, randomCroc, frog, frogFor, randomFrog, shrimp, shrimpFor, randomShrimp, nautilus, nautilusFor, randomNautilus });
 })();
 

@@ -657,7 +657,7 @@
           return ["escape", 1];
         case "notice": return (e.reason || e.why) === "heavy" || /too heavy/i.test(e.message || "") ? ["heavy", 1] : null;
         case "reel": return e.stage === "start" ? ["fight", 2] : null;
-        case "pickup": return [["barrel", "bottle", "chest"].includes(e.kind) ? e.kind : "pickup", 1];
+        case "pickup": return [["barrel", "bottle", "chest"].includes(e.kind) ? e.kind : "pickup", e.wreck ? 2 : 1];
         case "excavate": return [e.curio ? "curio" : "excavate", 2];
         case "sunk": case "slain": return e.trophy ? ["trophy", 3] : null;
         case "hunt": case "omen": case "discovery": case "treasure": case "quest": case "rod": return [e.type, e.type === "hunt" || e.type === "omen" ? 1 : 2];
@@ -671,7 +671,8 @@
       const [kind, rank] = found;
       if (reactNow?.kind === kind && uiTime < reactEnds - 0.6) { reactEnds = Math.max(reactEnds, uiTime + 1.4); return; }
       if (reacts.some((entry) => entry.kind === kind)) return;
-      reacts.push({ kind, rank });
+      // A find says what was in it (the rules' short label), not only that something was found.
+      reacts.push({ kind, rank, note: e && e.label && ['pickup', 'treasure', 'excavate', 'spoil'].includes(e.type) ? e.label : null });
       // The most pressing goes first; of the same weight, the oldest.
       reacts.sort((a, b) => b.rank - a.rank);
       if (reacts.length > 4) reacts.length = 4;
@@ -683,7 +684,7 @@
       if (!reactNow) { node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
       const [icon, note, tone] = REACTS[reactNow.kind];
       el("hud-react-icon").setAttribute("href", "#h-icon-" + icon);
-      el("hud-react-note").textContent = note;
+      el("hud-react-note").textContent = reactNow.note || note;
       node.dataset.tone = tone;
       node.dataset.kind = reactNow.kind;
       node.dataset.state = "in";

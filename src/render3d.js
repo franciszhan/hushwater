@@ -3010,6 +3010,15 @@
       if (kind === 'barrel') {
         add(new T.Mesh(new T.CylinderGeometry(4.2, 4.2, 9, 12), wood)).rotation.z = Math.PI / 2;
         for (const x of [-2.6, 2.6]) add(new T.Mesh(new T.CylinderGeometry(4.5, 4.5, .9, 12), band), x).rotation.z = Math.PI / 2;
+      } else if (kind === 'wreck') {
+        // A piece of a sunk ship: a raft of broken planking, a stump of mast with a rag, a hoop of a barrel, still smoking.
+        const dark = new T.MeshLambertMaterial({ color: '#5b3d26' }), rag = new T.MeshLambertMaterial({ color: '#b8352a', side: T.DoubleSide });
+        for (let i = 0; i < 5; i++) { const plank = add(new T.Mesh(new T.BoxGeometry(15 - i * 1.6, 1.1, 2.6), i % 2 ? dark : wood), (i % 2 - .5) * 2.4, 0, (i - 2) * 2.8); plank.rotation.y = (i % 3 - 1) * .12; }
+        add(new T.Mesh(new T.BoxGeometry(2.2, 1.2, 15), dark), -2, .9, 0).rotation.y = .2;
+        add(new T.Mesh(new T.CylinderGeometry(.9, 1.2, 13, 6), dark), 3, 6, -2).rotation.z = -.34;
+        add(new T.Mesh(new T.PlaneGeometry(6, 4), rag), 7.4, 10.4, -2).rotation.z = -.5;
+        add(new T.Mesh(new T.TorusGeometry(2.6, .5, 5, 10), band), -4.6, 1.6, 3.6).rotation.x = 1.2;
+        group.userData.smokes = true;
       } else if (kind === 'crate') {
         add(new T.Mesh(new T.BoxGeometry(8, 6, 8), wood));
         add(new T.Mesh(new T.BoxGeometry(8.4, 1, 8.4), band), 0, 2);
@@ -3545,6 +3554,13 @@
           thing.rotation.set(Math.sin(time * 1.3 + item.phase) * .16, item.angle + time * .05, Math.cos(time * 1.1 + item.phase) * .14);
           if (thing.userData.glint) thing.userData.glint.scale.setScalar(.6 + Math.max(0, Math.sin(time * 2.4 + item.phase)) ** 6 * 2.2);
           if (time > (thing.userData.ringAt || 0)) { thing.userData.ringAt = time + 2.6; ripple(item.x, item.y, 16, 1.6, .5); }
+          // Wreckage goes under in its last seconds, and smokes while it floats, so a sinking can be found from afar.
+          if (item.wreck) {
+            const left = item.life ? clamp((item.left ?? item.life) / item.life, 0, 1) : 1;
+            thing.position.y -= (1 - clamp(left / .12, 0, 1)) * 9;
+            if (!thing.userData.grew) { thing.userData.grew = true; thing.scale.setScalar(1.35); }
+            if (thing.userData.smokes && left > .35 && Math.random() < dt * 2.2) burn(item.x, item.y, 9, false);
+          }
         }
         for (const [id, thing] of adrift) if (!live.has(id)) { scene.remove(thing); adrift.delete(id); }
         // What sleeps in the trench is not seen. Its eye is.

@@ -987,7 +987,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       body.group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
       const wrap = new T.Group();
       body.group.scale.setScalar(long ? 1.05 / body.genes.length : swims ? 1 : 1.1); body.group.position.y = swims ? 0 : .1; wrap.add(body.group);
-      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab,
+      // motion: the body's stroke clock (HushLab.strider): cycles, freq, U, amp. The crab keeps its own.
+      return { group: wrap, mesh: body.shell, material: body.shell.material, plan, gait: GAITS[plan] || GAITS.crab, motion: body.motion || null, labKind: genes.kind,
         // The big soft bodies are moved vertex by vertex, so one that is out of sight is left alone.
         update(dt, { pace, turn = 0, size, time, buried = 0, hooked = false }) { if (big && !wrap.visible) return; body.update(dt, { walk: clamp(pace / Math.max(8, size) * (long ? .8 : 1.4), 0, 1) * (1 - buried), time, turn, hooked, buried, pace, size, up: shownNow, depth: -wrap.position.y / Math.max(.001, wrap.scale.y) });
           // A crab's update sets its own height every frame (the bob of its walk), which used to throw away the lift given
@@ -1011,9 +1012,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       group.add(mesh);
       const u = material.userData, gait = shape.gait;
       let stroke = (entity.phase || 0) * 3, step = stroke, power = .5, lastPace = 0, curl = 0, coast = 0;
+      // The stroke clock, as the lab bodies report theirs: strokes so far, strokes a second, body lengths a second.
+      const motion = { kind: shape.plan, cycles: 0, freq: 0, U: 0, amp: .5, old: true };
       if (entity.shiny) u.uGlow.value.y = .1;
       return {
-        group, mesh, material, plan: shape.plan, gait,
+        group, mesh, material, plan: shape.plan, gait, motion,
         // pace: world units a second. turn: radians a second. size: body length in world units.
         update(dt, { pace, turn, size, time, buried = 0, hooked = false }) {
           const lengths = pace / Math.max(8, size);                      // body lengths a second
@@ -1021,7 +1024,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           lastPace = pace;
           const beats = Math.max(gait.idle, lengths / gait.stride) * (hooked ? 1.8 : 1);
           stroke += TAU * Math.min(beats, 7) * dt;
-          const want = clamp(.34 + lengths * .9 + surge * .6, .34, 1.5) * (hooked ? 1.5 : 1) * (1 - buried * .9);
+          // Hanging still, only a small scull is left of the stroke.
+          const want = clamp(.2 + lengths * 1.1 + surge * .6, .2, 1.5) * (hooked ? 1.5 : 1) * (1 - buried * .9);
           power += (want - power) * (1 - Math.exp(-dt * 5));
           curl += (clamp(turn * .11, -.2, .2) - curl) * (1 - Math.exp(-dt * 4));
           u.uSwim.value.set(stroke, power, curl, 0);
@@ -1029,15 +1033,19 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             // Shut fast, open slowly: the power stroke is a third of the cycle.
             const c = (stroke / TAU) % 1, shut = c < .3 ? Math.sin(c / .3 * Math.PI * .5) : Math.cos((c - .3) / .7 * Math.PI * .5);
             u.uSwim.value.w = shut * gait.pulse * clamp(power * 1.4, .5, 1.3);
+            // It goes in pulses: ahead on the shut, slowing while it opens.
+            if (globalThis.HushLab?.surgeAt) mesh.position.x = clamp(lengths / Math.max(.1, Math.min(beats, 7)) * .8 * globalThis.HushLab.surgeAt(c, .3), -.14, .14) * (1 - buried);
           }
           if (gait.walker) {
-            step += TAU * clamp(lengths / gait.stride, 0, 5) * dt;
+            step += TAU * clamp(lengths / gait.stride, 0, 5) * dt; motion.cycles += clamp(lengths / gait.stride, 0, 5) * dt; motion.freq = clamp(lengths / gait.stride, 0, 5);
             u.uLimb.value.set(clamp(lengths * 4, 0, 1), step, buried, 0);
           } else if (gait.limbs) {
             // Rowers and kickers stroke, then hold the limbs back and glide.
             coast = pace > 4 ? 0 : coast + dt;
             u.uLimb.value.set(clamp(.35 + lengths * 1.2, .35, 1.1) * (1 - buried), stroke, buried, 0);
           } else u.uLimb.value.set(clamp(power, .4, 1.2), stroke, Math.max(buried, clamp(lengths - 1.2, 0, .8)), 0);
+          if (!gait.walker) { motion.cycles += Math.min(beats, 7) * dt; motion.freq = Math.min(beats, 7); }
+          motion.U = lengths; motion.amp = power;
           u.uGlow.value.x = .75 + .25 * Math.sin(time * 1.7 + stroke * .1);
         },
         fade(amount) { u.uFade.value = amount; },
@@ -1047,5 +1055,5 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     return { make, paletteFrom, design, needsArt: data => !data.palette };
   }
 
-  globalThis.HushCreatures = { create };
+  globalThis.HushCreatures = { create, GAITS };
 })();
