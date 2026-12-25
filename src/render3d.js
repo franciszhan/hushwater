@@ -286,13 +286,13 @@
   // One wind for everything (`shared.uWind`: direction x, z and strength). It comes in gusts: fronts that travel downwind
   // over the sea. The water darkens and ruffles under a gust, and what floats or flies answers as the front reaches it.
   const GUST_GLSL = `float gustAt(vec2 p, vec3 wind, float t) {
-      vec2 W = wind.xy, Wp = vec2(-W.y, W.x);
+      vec2 W = vec2(.8,.6), Wp = vec2(-W.y, W.x);   // gust fronts keep one heading; see ripples()
       float a = dot(p,W)/360. - t*.22, c = dot(p,Wp)/150.;
       float n = sin(a*6.2831 + sin(c*4.1)*1.3)*.5 + sin(a*14.7 + c*9.2 + 1.7)*.3 + sin(c*6. + a*3.3)*.2;
       return smoothstep(-.1,.75,n)*wind.z;
     }`;
   const gustAt = (x, z, t) => {
-    const w = shared.uWind.value, a = (x * w.x + z * w.y) / 360 - t * .22, c = (-x * w.y + z * w.x) / 150;
+    const w = shared.uWind.value, a = (x * .8 + z * .6) / 360 - t * .22, c = (-x * .6 + z * .8) / 150;
     const n = Math.sin(a * 6.2831 + Math.sin(c * 4.1) * 1.3) * .5 + Math.sin(a * 14.7 + c * 9.2 + 1.7) * .3 + Math.sin(c * 6 + a * 3.3) * .2;
     const k = Math.min(1, Math.max(0, (n + .1) / .85));
     return k * k * (3 - 2 * k) * w.z;
@@ -319,8 +319,8 @@
             // A gust reaches it: it is pushed a little downwind, its windward rim lifts and it flutters, then it settles back.
             float gust = gustAt(home, uWind, uTime);
             vec2 rim = mvPosition.xz - home;
-            mvPosition.y += (dot(rim,-uWind.xy)*.085 + sin(uTime*7.3 + home.x*.7 + home.y*.4)*length(rim)*.035)*gust;
-            mvPosition.xz += uWind.xy*gust*3.4;
+            mvPosition.y += (dot(rim,-uWind.xy)*.03 + sin(uTime*1.7 + home.x*.7 + home.y*.4)*length(rim)*.008)*gust;
+            mvPosition.xz += uWind.xy*gust*1.6;
           #endif
           mvPosition = modelViewMatrix * mvPosition;
           gl_Position = projectionMatrix * mvPosition;`);
@@ -788,15 +788,15 @@
         ${noiseGLSL}
         ${GUST_GLSL}
         float swell(vec2 p) {
-          return vnoise(p*.030+vec2(uTime*.30,uTime*.17))*.62 + vnoise(p*.083-vec2(uTime*.42,-uTime*.26))*.30
-            + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22
-            + uStorm*(sin(dot(p,vec2(.021,-.013))-uTime*1.7)*.75 + vnoise(p*.05+vec2(-uTime*.9,uTime*.6))*.9);
+          return vnoise(p*.030-vec2(uTime*.20,uTime*.15))*.62 + vnoise(p*.083-vec2(uTime*.50,uTime*.38))*.30
+            + sin(dot(p,vec2(.019,.014))-uTime*.55)*.22
+            + uStorm*(sin(dot(p,vec2(.021,.013))-uTime*1.7)*.75 + vnoise(p*.05-vec2(uTime*.9,uTime*.6))*.9);
         }
         // The small wind waves, as slopes. Sunlight comes back to the eye only from the places where the water is tilted just so,
         // and those places are lines that ride along with the waves: glints slide, stretch into crescents, meet and part.
         // Nothing here blinks. spread is how wide the slopes range (the variance), which is how wide the sun's road is.
         vec2 ripples(vec2 p, float rough, out float spread) {
-          vec2 W = normalize(uWind.xy + vec2(.0001,0.)), Wp = vec2(-W.y,W.x);
+          vec2 W = vec2(.8,.6), Wp = vec2(-W.y,W.x);
           vec2 q = p + 3.2*vec2(vnoise(p*.021+vec2(uTime*.03,0.)),vnoise(p*.021+7.-vec2(0.,uTime*.03)));
           vec2 s = vec2(0.); spread = 0.;
           { vec2 D = W*0.6428 + Wp*-0.7660; float S = 0.0500*rough; s += D*S*cos(dot(D,q)*0.8976 - uTime*6.1655 + 1.3000); spread += .5*S*S; }
@@ -1364,7 +1364,10 @@
     }
 
     const cityKey = state => (state.landmarks || []).filter(m => m.kind === 'metropolis' || m.kind === 'graveyard').map(m => m.id).join();
+    // The lie of the bed never changes, and most of each new patch overlaps the last: keep what has been worked out.
+    const bedSeen = new Map();
     function rebuildBed(world, state, cx, cz) {
+      if (world !== bedWorld || bedSeen.size > 60000) bedSeen.clear();
       const cities = (state.landmarks || []).filter(m => m.kind === 'metropolis'), pits = (state.landmarks || []).filter(m => m.kind === 'graveyard');
       bedX = cx; bedZ = cz; bedWorld = world;
       bedIslands = state.islands.map(i => i.id).join() + cityKey(state);
@@ -1372,7 +1375,7 @@
       const at = bedGeometry.attributes.position;
       for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
         const x = cx - HALF + i * STEP, z = cz - HALF + j * STEP;
-        let depth = seabed(x, z);
+        const key = x + ',' + z; let depth = bedSeen.get(key); if (depth === undefined) bedSeen.set(key, depth = seabed(x, z));
         // The old city stands in a basin: its streets are a long way down.
         for (const city of cities) depth = Math.max(depth, 310 * clamp((1050 - Math.hypot(x - city.x, z - city.y)) / 330, 0, 1));
         // The graveyard of ships lies over a pit with no floor to be seen: the bed falls away at its rim and is gone.
@@ -2269,7 +2272,8 @@
           color.r += uDread*uDread*.035*(.5+.5*sin(uTime*1.3));
           // Cloud shadow drifts over the sea: big soft shapes that give the water scale, with sun between them.
           {
-            vec2 sea = (uDrift + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*mix(1.,1.9,sun);
+            vec3 eye0 = worldAt(vUv,0.), eye1 = worldAt(vUv,1.); vec2 under = mix(eye0, eye1, eye0.y/max(1e-3, eye0.y-eye1.y)).xz/780.;
+            vec2 sea = (under + uDrift)*mix(1.,1.9,sun);
             float cloud = smoothstep(mix(.50,.56,sun),mix(.80,.72,sun), vnoise(sea*1.1)+vnoise(sea*2.6+7.)*.42);
             // In the fine look the sun falls in pools: warm where it lands, cool and deeper in the shade between.
             color *= mix(mix(vec3(1.035),vec3(1.32,1.23,1.05),sun*uSunAmt), mix(vec3(.865),vec3(.80,.87,.98),sun), cloud*(1.-uNight*.7));
@@ -2292,7 +2296,7 @@
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
-          { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); vec2 bw = (uDrift*2.2 + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*vec2(1.5,3.2); float bank = smoothstep(.55,1.05, vnoise(bw)+vnoise(bw*2.3+3.)*.45); color = mix(color, uFog*(.42+fl*1.05), min(.8, uFogAmt*(.34+bank*1.15))*(1.-lit)); color += color*lit*uFogAmt*.25; }
+          { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); vec3 far0 = worldAt(vUv,0.), far1 = worldAt(vUv,1.); vec2 bw = (mix(far0, far1, far0.y/max(1e-3, far0.y-far1.y)).xz/780. + uDrift*2.2)*vec2(1.5,3.2); float bank = smoothstep(.55,1.05, vnoise(bw)+vnoise(bw*2.3+3.)*.45); color = mix(color, uFog*(.42+fl*1.05), min(.8, uFogAmt*(.34+bank*1.15))*(1.-lit)); color += color*lit*uFogAmt*.25; }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
           if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
@@ -4134,7 +4138,7 @@
         sky.set(k0[1] + (k1[1] - k0[1]) * ks, k0[2] + (k1[2] - k0[2]) * ks, k0[3] + (k1[3] - k0[3]) * ks);
         paint.uniforms.uNight.value = (k0[4] + (k1[4] - k0[4]) * ks) * (1 - pale) * (yardOn ? .4 : 1);
         paint.uniforms.uSpan.value = 1.15 * zoom;
-        paint.uniforms.uDrift.value.set(b.x / 780 + time * .011, b.y / 780 + time * .004);
+        paint.uniforms.uDrift.value.set(-time * .008, -time * .006);
         nightNow = paint.uniforms.uNight.value;
         {
           // The sun engine. One sun for everything: where it stands (the hour; lower over the ice), how much of it gets through

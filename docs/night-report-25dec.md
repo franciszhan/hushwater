@@ -120,3 +120,11 @@ Running report: what was done, what failed, what is left. Test build: `node buil
   to confirm in screenshots. Schools of fish never streak.
 - A sunken city tower seen from above can read as a column of black blocks, like a rendering fault.
 - Gemini's design suggestions (cut overlapping progression systems, repeatable bosses): `docs/gemini-critique.md`.
+
+## 25 Dec, morning: owner's play notes
+
+- Wave, gust and glint patterns no longer swing with the turning wind (far from home they swept fast and ran backwards); cloud shadows and fog banks lie on the sea itself.
+- Lily pads flutter slower and less; seabed rebuilds reuse depths.
+- Loading or waking after a wreck in water more than 8 levels above you puts you at the home mooring.
+- Great frogs keep to Reedmere and Rootwater and only lunge at a boat that is in them.
+- Not reproduced: a long 15 fps stretch seen once right after loading; later loads held 57 to 60 fps.

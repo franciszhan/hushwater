@@ -5018,6 +5018,8 @@
     }
 
     // After a wreck the sea puts the boat down somewhere else, whole. Nothing is taken.
+    const TOO_FAR_OVER = 8;
+    const beyondMe = (x, y) => Math.hypot(x, y) > HOME_CALM && dangerAt(biomeAt(x, y), Math.hypot(x, y)) > state.level + TOO_FAR_OVER;
     function washUp(paid = false) {
       const boat = state.boat;
       const from = { x: boat.x, y: boat.y };
@@ -5042,6 +5044,9 @@
         if (room > most) { most = room; best = { x, y }; }
         if (room >= 0) break;
       }
+      // Nobody wakes in water far above them: if the best place found is, the boat is brought home.
+      const tooStrong = beyondMe(best.x, best.y);
+      if (tooStrong) best = { x: state.port.x, y: state.port.y };
       boat.x = best.x;
       boat.y = best.y;
       currentChunk = "";
@@ -5060,7 +5065,8 @@
       // Whoever sailed with the boat is scattered by the wreck, and an errand in hand is forgotten.
       loseFleet();
       state.biome = biomeAt(boat.x, boat.y);
-      signal("adrift", state.level >= 4 ? "You wake adrift in water you do not know. The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y, lost });
+      const woke = tooStrong ? "You wake at the home mooring." : "You wake adrift in water you do not know.";
+      signal("adrift", state.level >= 4 ? woke + " The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : woke + " The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
 
     // The sprint: while it is wanted (Shift held: `world.sprint(true)`) and the boat is being steered, the Lamplighter
@@ -6049,7 +6055,7 @@
     // ---- the great frogs ----------------------------------------------------------------------------------------
     // Frogs as big as a boat sit on pads in the lily waters. They hop; the bold ones leap over the boat or come down
     // on it, and some lash with the tongue. Irons wear one down; a small or spent one goes in the net.
-    const FROG_WATERS = { marsh: 1, mangrove: 1, kelp: 0.7, shelf: 0.3 };
+    const FROG_WATERS = { marsh: 1, mangrove: 1 };   // the lily waters only: shallow, and nowhere a frog could surprise you in the deep
     let frogAt_ = 4, frogId = 0, frogMet = false;
     const frogNetable = (frog) => frog.size < 38 || frog.hp <= 1;
     const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
@@ -6070,7 +6076,7 @@
     }
     function frogChoose(frog) {
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
-      if (far < 430 && frog.temper !== "shy" && !state.sinking) {
+      if (far < 430 && frog.temper !== "shy" && !state.sinking && FROG_WATERS[eggWater(boat.x, boat.y)]) {
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         if (frog.temper === "hunter") return frogCrouch(frog, boat.x + boat.vx * 0.6, boat.y + boat.vy * 0.6, true, 90 + frog.size);
         // Clean over the boat, to the other side of it.
@@ -8235,6 +8241,12 @@
     // (A keeper that had been called back, and paid for, is waiting again.)
     if (Number.isInteger(save?.echo) && save.echo >= 0 && save.echo < state.lamps) callEcho(save.echo, state.echoes);
     if (save?.adrift) washUp(true);
+    // A voyage saved far out in water much too strong for this hand picks up at home instead of beside it.
+    else if (save && beyondMe(state.boat.x, state.boat.y)) {
+      state.boat.x = state.port.x; state.boat.y = state.port.y; state.boat.vx = state.boat.vy = 0;
+      openWater.x = state.boat.x; openWater.y = state.boat.y; currentChunk = ""; refreshNeighborhood();
+      signal("notice", "Those waters were far above you: you are back at the home mooring", { x: state.boat.x, y: state.boat.y });
+    }
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The graveyards whose middle is within `radius` of a point: { id, x, y, radius, level, name, wormId, slain, wrecks }.
     const graveyards = (x, y, radius = 3000) => gravesNear(x, y, radius).map((field) => ({ id: field.id, x: field.x, y: field.y, radius: field.radius, level: field.level, name: field.name, wormId: field.wormId,
