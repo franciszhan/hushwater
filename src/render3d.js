@@ -469,11 +469,40 @@
     return { hull, deck, rim, foam, lid };
   }
 
+  // Planks for a hull and a deck: seams, grain, chipped paint down to pale wood, nail heads. White, so the hull's own colour tints it.
+  let plankArt = null;
+  function planks() {
+    if (plankArt) return plankArt;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+    let n = 7; const r = () => (n = (n * 48271) % 2147483647) / 2147483647;
+    g.fillStyle = '#eee6da'; g.fillRect(0, 0, 512, 128);
+    for (let row = 0; row < 5; row++) {
+      const y = row * 25.6;
+      g.fillStyle = 'rgba(120,80,45,' + (.04 + r() * .14).toFixed(3) + ')'; g.fillRect(0, y, 512, 25.6);
+      for (let i = 0; i < 44; i++) { const x = r() * 512, yy = y + 3 + r() * 20; g.strokeStyle = r() < .5 ? 'rgba(90,55,30,.22)' : 'rgba(255,250,235,.4)'; g.lineWidth = .8 + r() * 1.4; g.beginPath(); g.moveTo(x, yy); g.quadraticCurveTo(x + 22, yy + (r() - .5) * 4, x + 30 + r() * 40, yy + (r() - .5) * 3); g.stroke(); }
+      g.fillStyle = 'rgba(48,26,14,.62)'; g.fillRect(0, y, 512, 2.2);
+      g.fillStyle = 'rgba(255,240,215,.5)'; g.fillRect(0, y + 2.2, 512, 1.2);
+      const joint = r() * 440 + 30; g.fillStyle = 'rgba(48,26,14,.55)'; g.fillRect(joint, y, 2, 25.6);
+      for (const x of [joint - 7, joint + 9]) for (const dy of [8, 18]) { g.fillStyle = 'rgba(40,28,20,.7)'; g.beginPath(); g.arc(x, y + dy, 2, 0, Math.PI * 2); g.fill(); }
+    }
+    for (let i = 0; i < 46; i++) { const x = r() * 512, y = r() * 128; g.fillStyle = r() < .7 ? 'rgba(255,244,218,.75)' : 'rgba(60,34,18,.4)'; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) g.lineTo(x + (r() - .5) * 16, y + (r() - .5) * 6); g.fill(); }
+    plankArt = new T.CanvasTexture(c); plankArt.colorSpace = T.SRGBColorSpace; plankArt.wrapS = plankArt.wrapT = T.RepeatWrapping; plankArt.anisotropy = 4;
+    return plankArt;
+  }
+  // Give a hull shape without texture coordinates a set laid along its length.
+  function alongPlanks(geo, across) {
+    if (!geo || geo.getAttribute('uv')) return;
+    const p = geo.getAttribute('position'), uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / 62; uv[i * 2 + 1] = across === 'z' ? p.getZ(i) / 24 : (p.getY(i) + Math.abs(p.getZ(i)) * .25) / 15; }
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  }
   function buildBoat(parts, palette) {
     const group = new T.Group();
     const wood = aquatic(new T.MeshLambertMaterial({ color: palette.hull, side: T.DoubleSide }));
     const plank = new T.MeshLambertMaterial({ color: palette.deck, side: T.DoubleSide });
     const trim = new T.MeshLambertMaterial({ color: palette.trim });
+    alongPlanks(parts.hull, 'y'); alongPlanks(parts.deck, 'z');
+    wood.map = planks(); plank.map = planks();
     const shell = [];
     const add = (mesh, shadow = true) => { mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); shell.push(mesh); return mesh; };
     add(new T.Mesh(parts.hull, wood));
@@ -497,6 +526,27 @@
     for (const x of [-20, 6]) {
       const bench = add(new T.Mesh(new T.BoxGeometry(6, 1.4, 26), plank));
       bench.position.set(x, 5.4, 0);
+    }
+    {
+      // Brass, rope and iron: cleats, a coil on the foredeck and studs round the rail.
+      const brass = new T.MeshLambertMaterial({ color: '#e0b04a', emissive: '#5a3c0c', emissiveIntensity: .5 }), hemp = new T.MeshLambertMaterial({ color: '#cbb078' });
+      const coil = new T.Group(); coil.position.set(17, 5.6, -4);
+      for (let k = 0; k < 4; k++) { const turn = new T.Mesh(new T.TorusGeometry(4.6 - k * .8, .55, 5, 20), hemp); turn.rotation.x = Math.PI / 2; turn.position.y = k * .28; coil.add(turn); }
+      const tail = new T.Mesh(new T.CylinderGeometry(.5, .5, 9, 5), hemp); tail.rotation.z = Math.PI / 2; tail.position.set(6, 0, 3.6); tail.rotation.y = -.5; coil.add(tail);
+      group.add(coil); shell.push(coil);
+      parts.rim.computeBoundingBox();
+      const box = parts.rim.boundingBox, pos = parts.rim.getAttribute('position'), studs = [];
+      for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 90))) studs.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
+      const stud = new T.InstancedMesh(new T.SphereGeometry(.55, 6, 5), brass, studs.length), at = new T.Object3D();
+      studs.forEach(([x, y, z], i) => { at.position.set(x, box.max.y + .15, z); at.updateMatrix(); stud.setMatrixAt(i, at.matrix); });
+      group.add(stud); shell.push(stud);
+      for (const [x, side] of [[14, -1], [14, 1], [-12, -1], [-12, 1]]) {
+        let z = 0; for (const s of studs) if (Math.abs(s[0] - x) < 5 && s[2] * side > z * side) z = s[2];
+        if (!z) continue;
+        const horn = new T.Mesh(new T.CapsuleGeometry(.6, 3.4, 3, 6), brass); horn.rotation.z = Math.PI / 2; horn.position.set(x, box.max.y + 1.3, z - side * .8);
+        const foot = new T.Mesh(new T.CylinderGeometry(.8, 1, 1.2, 6), brass); foot.position.set(x, box.max.y + .5, z - side * .8);
+        group.add(horn, foot); shell.push(horn, foot);
+      }
     }
     const crew = {};
     if (palette.crew) {
@@ -2284,6 +2334,15 @@
           float lod = log2(max(1., r*1.45));
           // Under water the strokes lie on the sea, so they travel with it and do not slide over it as the boat sails; on the boat they lie on the canvas.
           float lean = mix((vnoise(W.xz*.012)+vnoise(W.xz*.031+4.)*.5)*4.2, (vnoise(canvasAt*5.5)+vnoise(canvasAt*13.+4.)*.5)*4.2, above);
+          // Strokes follow the forms: along the contour where the picture has a shape, with the slow current where it has none.
+          {
+            vec2 reach = uTexel*7.; vec3 lum = vec3(.3,.6,.1);
+            float gx = dot(textureLod(tScene,vUv+vec2(reach.x,0.),3.).rgb - textureLod(tScene,vUv-vec2(reach.x,0.),3.).rgb, lum);
+            float gy = dot(textureLod(tScene,vUv+vec2(0.,reach.y),3.).rgb - textureLod(tScene,vUv-vec2(0.,reach.y),3.).rgb, lum);
+            float flow = above > .5 ? lean : vnoise(W.xz*.004+11.)*2.4 - .6 + (vnoise(W.xz*.02)-.5)*.7;
+            float form = atan(-gx, -gy), turnBy = form - flow; turnBy -= 3.14159265*floor(turnBy/3.14159265+.5);
+            lean = flow + turnBy*smoothstep(.025,.16,length(vec2(gx,gy)));
+          }
           mat2 turn = mat2(cos(lean),-sin(lean),sin(lean),cos(lean));
           vec3 m0 = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), m3 = vec3(0.);
           vec3 s0 = vec3(0.), s1 = vec3(0.), s2 = vec3(0.), s3 = vec3(0.);
