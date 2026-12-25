@@ -323,6 +323,15 @@
       "She writes in the water with eight arms, and what she writes is the end of whoever reads it.");
     lord("mirrorkoi", "The Mirror Koi", 30, 290, "fish", "scale", ["#e8eef4","#8a98a8","#ffffff","#ff9a3a"], "Still water far from any shore",
       "Every scale shows the boat, and none of them shows it sinking yet.");
+    // Four from the owner's sketches (bodies: bosses3d-d.js).
+    lord("wreckbearer", "The Wreckbearer", 40, 350, "robot", "salvage", ["#cfe0e6","#3a3f48","#8a6a44","#5af0e0"], "Where a ghost ship lists and never sinks",
+      "A drowned giant who wades with his own ship chained to his back. The guns still fire.");
+    lord("hulkclaw", "Hulkclaw", 30, 340, "crab", "plate", ["#5a3a6a","#2a2030","#8a8a90","#c8b060"], "A grounded warship that has moved since yesterday",
+      "It outgrew every shell in the sea and took a man-of-war instead.");
+    lord("tidepaladin", "The Tide Paladin", 18, 300, "crab", "plate", ["#3a78d0","#f0ece0","#d8b060","#e84a8a"], "A reef rock with a scallop on top, too regular",
+      "A crab in full plate, kneeling under its scallop hood until something comes close enough to cut.");
+    lord("lanternwarden", "The Lantern Warden", 42, 360, "crab", "plate", ["#8a9070","#3a4030","#ffb84a","#7af0a0"], "A ridge of spines on the trench floor, and lights",
+      "Plates like a wall, and rows of lamps for eyes. Amber when it is calm.");
     lord("reefcolossus", "The Walking Reef", 24, 360, "crab", "plate", ["#e06a5a","#5a2a3a","#ffd0b0","#4ae0d0"], "A reef that was somewhere else yesterday",
       "A reef got up. Everything that lived on it came along, and all of it is angry.");
     lord("rimefang", "Rimefang", 40, 340, "shark", "plate", ["#dfeef6","#4a7a9a","#ffffff","#6ad8ff"], "Under the floes, where the ice is blue",
@@ -956,7 +965,47 @@
       p.relic("mythic", "hat", "relic-mirrorkoi-hat", "The Unbroken Mirror", { hull: 480, armor: 0.29 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
       p.gun("fine", "gun-mirrorkoi", "Mirror Shot", { damage: 0.14 }, "Shot made from what the Koi left.");
     });
-    pool("reefcolossus", (p) => {
+    pool("wreckbearer", (p) => {
+    p.bundle("wreckbearer-hoard", "Hoard of The Wreckbearer", { crowns: 700 }, "What The Wreckbearer had gathered, or swallowed.");
+    p.bundle("wreckbearer-remains", "Remains of The Wreckbearer", { salvage: 26, salvage: 14 }, "What was left of The Wreckbearer when the water cleared.");
+    p.bundle("wreckbearer-lights", "Lights of The Wreckbearer", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+    p.relic("fine", "hat", "relic-wreckbearer-hat", "Captain's Drowned Hat", { hull: 210, armor: 0.12 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
+    p.relic("rare", "robe", "relic-wreckbearer-robe", "Sailcloth Coat", { speed: 0.1, damage: 0.28 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
+    p.relic("epic", "rod", "relic-wreckbearer-rod", "Anchor-chain Rod", { reel: 0.72, luck: 0.14 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
+    p.relic("mythic", "mask", "relic-wreckbearer-mask", "The Tentacled Beard", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#cfe0e6","#5af0e0"], "Taken from The Wreckbearer.");
+    p.gun("fine", "gun-wreckbearer", "Ghost Broadside", { reload: 0.15 }, "Shot made from what Wreckbearer left.");
+  });
+  pool("hulkclaw", (p) => {
+    p.bundle("hulkclaw-hoard", "Hoard of Hulkclaw", { crowns: 700 }, "What Hulkclaw had gathered, or swallowed.");
+    p.bundle("hulkclaw-remains", "Remains of Hulkclaw", { plate: 26, salvage: 14 }, "What was left of Hulkclaw when the water cleared.");
+    p.bundle("hulkclaw-lights", "Lights of Hulkclaw", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+    p.relic("fine", "hat", "relic-hulkclaw-hat", "Crow's-nest Cap", { hull: 210, armor: 0.12 }, ["#5a3a6a","#c8b060"], "Taken from Hulkclaw.");
+    p.relic("rare", "robe", "relic-hulkclaw-robe", "Shroud-rope Robe", { speed: 0.1, damage: 0.28 }, ["#5a3a6a","#c8b060"], "Taken from Hulkclaw.");
+    p.relic("epic", "rod", "relic-hulkclaw-rod", "Mainmast Rod", { reel: 0.72, luck: 0.14 }, ["#5a3a6a","#c8b060"], "Taken from Hulkclaw.");
+    p.relic("mythic", "mask", "relic-hulkclaw-mask", "The Figurehead's Face", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#5a3a6a","#c8b060"], "Taken from Hulkclaw.");
+    p.gun("fine", "gun-hulkclaw", "Deck-gun Shot", { reload: 0.15 }, "Shot made from what Hulkclaw left.");
+  });
+  pool("tidepaladin", (p) => {
+    p.bundle("tidepaladin-hoard", "Hoard of The Tide Paladin", { crowns: 700 }, "What The Tide Paladin had gathered, or swallowed.");
+    p.bundle("tidepaladin-remains", "Remains of The Tide Paladin", { plate: 26, salvage: 14 }, "What was left of The Tide Paladin when the water cleared.");
+    p.bundle("tidepaladin-lights", "Lights of The Tide Paladin", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+    p.relic("fine", "hat", "relic-tidepaladin-hat", "Scallop Hood", { hull: 210, armor: 0.12 }, ["#3a78d0","#e84a8a"], "Taken from The Tide Paladin.");
+    p.relic("rare", "robe", "relic-tidepaladin-robe", "Sea-fan Kilt", { speed: 0.1, damage: 0.28 }, ["#3a78d0","#e84a8a"], "Taken from The Tide Paladin.");
+    p.relic("epic", "rod", "relic-tidepaladin-rod", "Blade-claw Rod", { reel: 0.72, luck: 0.14 }, ["#3a78d0","#e84a8a"], "Taken from The Tide Paladin.");
+    p.relic("mythic", "mask", "relic-tidepaladin-mask", "The Paladin's Visor", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#3a78d0","#e84a8a"], "Taken from The Tide Paladin.");
+    p.gun("fine", "gun-tidepaladin", "Coral Bolt", { reload: 0.15 }, "Shot made from what Tide Paladin left.");
+  });
+  pool("lanternwarden", (p) => {
+    p.bundle("lanternwarden-hoard", "Hoard of The Lantern Warden", { crowns: 700 }, "What The Lantern Warden had gathered, or swallowed.");
+    p.bundle("lanternwarden-remains", "Remains of The Lantern Warden", { pearl: 26, salvage: 14 }, "What was left of The Lantern Warden when the water cleared.");
+    p.bundle("lanternwarden-lights", "Lights of The Lantern Warden", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+    p.relic("fine", "hat", "relic-lanternwarden-hat", "Tergite Helm", { hull: 210, armor: 0.12 }, ["#8a9070","#ffb84a"], "Taken from The Lantern Warden.");
+    p.relic("rare", "robe", "relic-lanternwarden-robe", "Plate-scale Robe", { speed: 0.1, damage: 0.28 }, ["#8a9070","#ffb84a"], "Taken from The Lantern Warden.");
+    p.relic("epic", "rod", "relic-lanternwarden-rod", "Lantern-dome Rod", { reel: 0.72, luck: 0.14 }, ["#8a9070","#ffb84a"], "Taken from The Lantern Warden.");
+    p.relic("mythic", "mask", "relic-lanternwarden-mask", "The Amber Eye", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#8a9070","#ffb84a"], "Taken from The Lantern Warden.");
+    p.gun("fine", "gun-lanternwarden", "Lantern Shot", { reload: 0.15 }, "Shot made from what Lantern Warden left.");
+  });
+  pool("reefcolossus", (p) => {
       p.bundle("reefcolossus-hoard", "Hoard of The Reef", { crowns: 620 }, "What the Reef had gathered, or swallowed.");
       p.bundle("reefcolossus-remains", "Remains of The Reef", { plate:26, salvage: 13 }, "What was left of the Reef when the water cleared.");
       p.bundle("reefcolossus-lights", "Lights of The Reef", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
@@ -1637,6 +1686,18 @@
     mirrorkoi: { lair: "lilycourt", water: ["marsh","shelf"], ring: 2, secs: 90, pace: 104, keep: 240, far: "charge",
       moves: { charge: { width: 84, warn: 1.1, reach: 620, harm: 0.3 }, beam: { length: 640, width: 46, warn: 1.05, harm: 0.29 }, ring: { closing: true, radius: 260, width: 46, warn: 1.4, live: 1.5 } },
       combos: [[["charge"], ["beam"]], [["charge", "beam"], ["ring"], ["charge", "charge"]], [["charge", "ring", "beam"], ["ring", "charge"], ["beam", "ring", "charge"]]] },
+    wreckbearer: { lair: "bones", water: ["trench", "current"], ring: 2, secs: 110, pace: 30, keep: 250, far: "rain",
+      moves: { sweep: { spread: 2.6, radius: 340, warn: 1.4, harm: 0.33 }, rain: { count: 8, radius: 50, warn: 1.3 }, slam: { radius: 112, warn: 1.6, harm: 0.37 } },
+      combos: [[["sweep"], ["rain"]], [["sweep", "rain"], ["slam"], ["sweep", "sweep"]], [["sweep", "slam", "rain"], ["rain", "slam"], ["slam", "sweep", "rain"]]] },
+    hulkclaw: { lair: "reefthrone", water: ["reef", "shelf", "shoal", "kelp"], ring: 1, secs: 95, pace: 46, keep: 210, far: "spit",
+      moves: { charge: { width: 120, warn: 1.3, reach: 560, harm: 0.34 }, spit: { count: 5, radius: 56, warn: 1.1, gap: 0.16 }, ring: { radius: 400, width: 54, warn: 1.55, live: 1.8 } },
+      combos: [[["charge"], ["spit"]], [["charge", "spit"], ["ring"], ["charge", "charge"]], [["charge", "ring", "spit"], ["ring", "charge"], ["spit", "ring", "charge"]]] },
+    tidepaladin: { lair: "watchers", water: SHALLOWS, ring: 1, secs: 80, pace: 54, keep: 180, far: "charge",
+      moves: { sweep: { spread: 1.9, radius: 280, warn: 1.25, harm: 0.3 }, charge: { width: 90, warn: 1.2, reach: 520, harm: 0.3 }, slam: { leap: true, hop: 420, radius: 96, warn: 1.45, harm: 0.33 } },
+      combos: [[["sweep"], ["charge"]], [["sweep", "charge"], ["slam"], ["sweep", "sweep"]], [["sweep", "slam", "charge"], ["slam", "sweep"], ["charge", "slam", "sweep"]]] },
+    lanternwarden: { lair: "spiralpit", water: ["trench", "canyon"], ring: 2, secs: 105, pace: 70, keep: 260, far: "beam",
+      moves: { charge: { width: 130, warn: 1.35, reach: 700, harm: 0.36 }, beam: { length: 700, width: 64, warn: 1.3, harm: 0.32 }, whirl: { radius: 360, core: 110, pull: 130, warn: 1.3, live: 3.2 } },
+      combos: [[["charge"], ["beam"]], [["charge", "beam"], ["whirl"], ["charge", "charge"]], [["charge", "whirl", "beam"], ["whirl", "charge"], ["beam", "whirl", "charge"]]] },
     reefcolossus: { lair: "reefthrone", water: ["reef"], ring: 1, secs: 90, pace: 20, keep: 190, far: "slam",
       moves: { slam: { radius: 110, warn: 1.65, harm: 0.35 }, sweep: { spread: 2.2, radius: 300, warn: 1.5 }, rain: { count: 6, radius: 56, warn: 1.45 } },
       combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "rain", "sweep"], ["rain", "slam"], ["sweep", "rain", "slam"]]] },
@@ -1738,7 +1799,7 @@
   const BOSS_TIER = { hundredth: 0, gravecrab: 0, hearthback: 0, lilyking: 0, thousandeyes: 0, reefcolossus: 0, rootmother: 0, bellmother: 0, knotmother: 0,
     palewalker: 1, hydra: 1, spiralking: 1, mirrorkoi: 1, inkempress: 1, mooneel: 1, hermitcathedral: 1, stormroc: 1, taotiemaw: 1,
     frostwing: 2, rimefang: 2, kunwhale: 2, lanternwidow: 2, boneferry: 2, xuanwu: 2, teethchoir: 2, custodian: 2,
-    keptone: 3, drownedking: 3, theveil: 3, abyssworm: 3 };
+    keptone: 3, drownedking: 3, theveil: 3, abyssworm: 3, tidepaladin: 0, hulkclaw: 1, wreckbearer: 2, lanternwarden: 2 };
   const bossBand = (id) => BOSS_BANDS[BOSS_TIER[id] ?? 1];
   // Where each tier lives, by distance from home, and the level inside the band by how far along that stretch it is.
   const BOSS_REACH = [[2000, 8000], [6500, 11500], [10000, 16000], [14000, 30000]];
