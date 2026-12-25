@@ -728,3 +728,7 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 
 #hud-vitals, #hud-kit { transition: opacity 1.2s ease; }
 body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
+
+/* the voyage chart and its button speak in the same sans */
+.sea-chart, .sea-chart *, #chart-button, #chart-note { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
+.sea-chart h2, .sea-chart h3 { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; }

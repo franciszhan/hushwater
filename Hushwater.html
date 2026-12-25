@@ -745,6 +745,10 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 #hud-vitals, #hud-kit { transition: opacity 1.2s ease; }
 body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
 
+/* the voyage chart and its button speak in the same sans */
+.sea-chart, .sea-chart *, #chart-button, #chart-note { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
+.sea-chart h2, .sea-chart h3 { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; }
+
 </style>
 </head>
 <body>
@@ -39058,13 +39062,13 @@ function chart(){
  c.fillStyle='#07393e40';c.fillRect(0,0,1080,460);c.restore();
  c.strokeStyle='#c5dbd31c';c.lineWidth=1;for(let x=0;x<1080;x+=68)for(let y=0;y<460;y+=68)c.strokeRect(x,y,68,68);
  c.beginPath();for(const p of trail.path){if(p.skip)c.moveTo(...loc(p));else c.lineTo(...loc(p))}c.strokeStyle='#ffdf84';c.lineWidth=3;c.stroke();
- function pin(p,t,clr,align='left'){c.fillStyle=clr;c.font='bold 19px Georgia';c.textAlign=align;c.shadowBlur=4;c.shadowColor='#052731';c.fillText(t,...loc(p));c.shadowBlur=0}
+ function pin(p,t,clr,align='left'){c.fillStyle=clr;c.font='600 17px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.textAlign=align;c.shadowBlur=4;c.shadowColor='#052731';c.fillText(t,...loc(p));c.shadowBlur=0}
  for(const p of trail.ports)pin(p,'◆','#fdf2d1','center');
  for(const p of s.marks||[])if(Number.isFinite(p.x)&&Number.isFinite(p.y))pin(p,'✦','#9fdfff','center');
  pin(home,'◆ Mosslight','#ffe191',off<600?'right':'left');if(trail.base)pin(trail.base,'◆ Second home','#ffe191','right');
  pin(b,'▲ You','#fff','left');
  if(trail.pin){pin(trail.pin,'✦','#ffbb75','center');c.setLineDash([6,6]);c.beginPath();c.moveTo(...loc(b));c.lineTo(...loc(trail.pin));c.strokeStyle='#fff4d5';c.stroke();c.setLineDash([])}
- const length=10**Math.floor(Math.log10(span/5));c.fillStyle='#fff5d4';c.fillRect(26,430,length*u,3);c.font='16px sans-serif';c.fillText(length+' units',26,420);c.fillText('N ↑',1018,38);
+ const length=10**Math.floor(Math.log10(span/5));c.fillStyle='#fff5d4';c.fillRect(26,430,length*u,3);c.font='15px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.fillText(length+' units',26,420);c.fillText('N ↑',1018,38);
  text('#distance',trail.pin?'Waypoint '+bearing(b,trail.pin)+' '+Math.round(dist(b,trail.pin))+' units':'');
  const area=q=>[b,home,...trail.path].some(p=>dist(p,q)<=820)?HushWorld.biomes[w.biomeAt(q.x,q.y)].name:'Uncharted water';
  const point=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/460);return worldAt((e.clientX-r.left-r.width/2)/k+540,(e.clientY-r.top-r.height/2)/k+230)};
