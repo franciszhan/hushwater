@@ -2480,6 +2480,7 @@
     }
     // Dread on the great scale (dread3d.js): an eye as wide as a bay that opens under the keel, and the back of the worm
     // under the graveyard, which comes up hump by hump and is taken for islands until one moves.
+    let softTick = 0;
     const deep = { eye: null, humps: [], maw: null, coil: null, seen: 0 };
     const deepMake = (kind, seed) => globalThis.HushDread ? globalThis.HushDread.build(T, kind, seed, { material: (k, m) => k === 'glow' ? m : aquatic(m) }) : null;
     function drawDread(state, dt) {
@@ -3946,7 +3947,7 @@
       drawPuffs(dt);
       drawSpray(dt);
       drawPyre(dt);
-      globalThis.HushStrokes?.soften?.(scene, 3);   // round off the edges of anything new (a few a frame)
+      if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {
         const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;

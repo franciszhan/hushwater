@@ -3948,7 +3948,7 @@ three/build/three.module.js:
     const [rx, rz] = rim(g, th), x = rx * rho, z = rz * rho;
     const h = (1 - rho ** 2.6) ** .55;
     const lump = g.lumps * .2 * (Math.cos(x * 7.5 + .6) * Math.cos(Math.abs(z) * 6.2 / g.width + .4) + .5 * Math.cos(x * 15) * Math.cos(Math.abs(z) * 13 / g.width)) * (1 - rho * rho);
-    return [x, g.dome * (h + lump * h), z];
+    return [x, g.dome * 1.45 * (h + lump * h), z];                              // a crab's back is a deep box, not a plate
   }
 
   // ---- painting the skin ----
@@ -4114,9 +4114,9 @@ three/build/three.module.js:
     const shellGeo = new T.BufferGeometry();
     shellGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); shellGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); shellGeo.setIndex(idx); shellGeo.computeVertexNormals();
     const shell = mesh(shellGeo, shellMat);
-    // Underside: a shallow pale bowl.
+    // Underside: a deep pale box with a flat breastplate, about as deep as the back is high.
     const under = [], uidx = [];
-    for (let r = 0; r <= 8; r++) for (let s = 0; s <= 48; s++) { const rho = r / 8, q = rim(g, s / 48 * TAU); under.push(q[0] * rho * K * .985, -g.dome * .42 * Math.sqrt(1 - rho * rho) * K - .001, q[1] * rho * K * .985); }
+    for (let r = 0; r <= 8; r++) for (let s = 0; s <= 48; s++) { const rho = r / 8, q = rim(g, s / 48 * TAU); under.push(q[0] * rho * K * .985, -(.16 + g.dome * .5) * Math.pow(1 - rho * rho * rho, .6) * K - .001, q[1] * rho * K * .985); }
     for (let r = 0; r < 8; r++) for (let s = 0; s < 48; s++) { const a = r * 49 + s, b = a + 49; uidx.push(a, b, a + 1, b, b + 1, a + 1); }
     const underGeo = new T.BufferGeometry(); underGeo.setAttribute('position', new T.Float32BufferAttribute(under, 3)); underGeo.setIndex(uidx); underGeo.computeVertexNormals();
     mesh(underGeo, paleMat);
@@ -4143,19 +4143,21 @@ three/build/three.module.js:
     // and splayed so the whole leg reads from above.
     const legs = [], thick = .024 * g.legThick;
     for (const side of [1, -1]) for (let i = 0; i < 4; i++) {
-      const th = (1.6 + i * .34) * side, at = edge(th, .8), fan = (-.5 + i * .4), L = g.leg * [.94, 1.06, 1, .84][i], sweep = side * (.1 + i * .08);
-      const hip = pivot(group, at.x, -.004, at.z); hip.rotation.y = -(side * (Math.PI / 2 + fan));
-      const lift = pivot(hip); lift.rotation.z = .3;
+      const th = (1.6 + i * .34) * side, at = edge(th, .8), fan = (-.5 + i * .4), L = g.leg * [.94, 1.06, 1, .84][i] * .88, sweep = side * (.1 + i * .08);
+      // The thigh climbs from under the rim to a knee about as high as the back, and the leg comes down steeply from there:
+      // the arch a crab stands in.
+      const hip = pivot(group, at.x, -.014, at.z); hip.rotation.y = -(side * (Math.PI / 2 + fan));
+      const lift = pivot(hip); lift.rotation.z = .8;
       mesh(segment(.2 * L, thick * 1.2, thick, legMat), legMat, lift);
-      const knee = pivot(lift, .2 * L); knee.rotation.z = -.62; knee.rotation.y = -sweep;
+      const knee = pivot(lift, .2 * L); knee.rotation.z = -1.25; knee.rotation.y = -sweep;
       mesh(ball(thick * .98, 1, .66, 1), jointMat, knee);
       mesh(segment(.08 * L, thick * .95, thick * .88, legMat), legMat, knee);
-      const shin = pivot(knee, .08 * L); shin.rotation.z = -.2; shin.rotation.y = -sweep;
+      const shin = pivot(knee, .08 * L); shin.rotation.z = -.35; shin.rotation.y = -sweep;
       mesh(ball(thick * .86, 1, .66, 1), jointMat, shin);
       mesh(segment(.14 * L, thick * .86, thick * .62, legMat), legMat, shin);
       // Bristles along the back edge of the shin.
       for (let q = 0; q < 3; q++) { const h = mesh(horn([[0, 0, 0], [.009, 0, 0], [.02, 0, 0]], thick * .22, .6, 3), legTip, shin); h.position.set((.03 + q * .035) * L, 0, side * thick * .7); h.rotation.y = -side * 1.2; }
-      const ankle = pivot(shin, .14 * L); ankle.rotation.z = -.25; ankle.rotation.y = -sweep * 1.4;
+      const ankle = pivot(shin, .14 * L); ankle.rotation.z = -.35; ankle.rotation.y = -sweep * 1.4;
       if (g.paddle > .5 && i === 3) mesh(ball(.055 * L, 1, .14, .6), legMat, ankle).position.x = .05 * L;
       else mesh(horn([[0, 0, 0], [.06 * L, 0, 0], [.115 * L, -.012 * L, -side * .02 * L]], thick * .6, .62), legTip, ankle);
       legs.push({ hip, lift, knee, side, i, yaw: hip.rotation.y });
@@ -4186,7 +4188,7 @@ three/build/three.module.js:
     // Eyes on stalks, with a spark in each; two feelers between them.
     const eyes = [];
     for (const side of [1, -1]) {
-      const at = edge(.34 * side, .93), stalk = pivot(group, at.x, g.dome * K * .2, at.z); stalk.rotation.z = -.5; stalk.rotation.y = -side * .3;
+      const at = edge(.34 * side, .93), stalk = pivot(group, at.x, g.dome * K * .3, at.z); stalk.rotation.z = -.5; stalk.rotation.y = -side * .3;
       const len = .03 * g.stalk, r = .017 * g.eyeSize;
       mesh(new T.CylinderGeometry(.006, .008, len, 8).translate(0, len / 2, 0), jointMat, stalk);
       mesh(ball(r, 1, 1.15, 1), eyeMat, stalk).position.y = len + r * .6;
@@ -4206,25 +4208,37 @@ three/build/three.module.js:
       for (const side of [1, -1]) { const q = shellPoint(g, rho, th * side); mesh(ball(r, 1, .7, 1), knobMat).position.set(q[0] * K, q[1] * K, q[2] * K); }
     }
 
-    let walked = 0;
+    let walked = 0, gait = 0;
     return {
       group, shell, materials, genes: g,
       // walk: 0 standing .. 1 hurrying. Each call advances the animal's own clock.
+      // A crab goes sideways (the game turns it so that -z leads). The legs do not swing fore and aft: each works in its own
+      // plane, out from the body and back. The four leading legs reach out, plant and pull the body to them by bending;
+      // the four trailing legs plant close in and push by straightening. Neighbours on a side step in turn and each leg is
+      // opposite in step to its partner across the body (the alternating tetrapod), so four feet are always down. A foot
+      // is lifted only on its way back to where the next step starts.
       update(dt, { walk = 0, time = 0 } = {}) {
-        walked += dt * (2 + walk * 9) * (walk > .02 ? 1 : 0);
+        walked += dt * (2.4 + walk * 9) * (walk > .02 ? 1 : 0);
+        gait += ((walk > .02 ? Math.min(1, .35 + walk * 2) : 0) - gait) * (1 - Math.exp(-dt * 8));
+        const w = gait;
         for (const leg of legs) {
-          const ph = walked + (leg.i % 2 ? Math.PI : 0) + (leg.side > 0 ? 0 : Math.PI), up = Math.max(0, Math.cos(ph)), w = Math.min(1, walk * 3);
-          leg.hip.rotation.y = leg.yaw + Math.sin(ph) * .26 * w + Math.sin(time * .6 + leg.i) * .015;
-          leg.lift.rotation.z = .3 + up * .34 * w + Math.sin(time * 1.1 + leg.i * 1.7) * .012;
-          leg.knee.rotation.z = -.62 - up * .2 * w;
+          const ph = walked + (leg.i % 2 ? Math.PI : 0) + (leg.side > 0 ? 0 : Math.PI), sn = Math.sin(ph), up = Math.max(0, -sn);
+          // reach: +1 foot far out, -1 foot drawn in. Feet on the ground (sn > 0) move against the way the crab is going.
+          const reach = (leg.side < 0 ? 1 : -1) * Math.cos(ph) * w, air = up * up * (3 - 2 * up) * w;
+          leg.hip.rotation.y = leg.yaw + Math.cos(ph) * .05 * w * (leg.i - 1.5) + Math.sin(time * .6 + leg.i) * .015;
+          leg.lift.rotation.z = .8 - reach * .22 + air * .26 + Math.sin(time * 1.1 + leg.i * 1.7) * .012;
+          leg.knee.rotation.z = -1.25 + reach * .4 - air * .12;
         }
+        // Claws are carried folded in front of the face; in a hurry they are drawn in tighter. The fingers work now and then.
         for (const c of claws) {
-          c.shoulder.rotation.y = c.yaw + Math.sin(time * .7 + c.side) * .07;
-          c.elbow.rotation.y = c.bend + Math.sin(time * .5 + c.side * 2) * .08;
+          c.shoulder.rotation.y = c.yaw + Math.sin(time * .7 + c.side) * .07 * (1 - w * .6) + c.side * .1 * w;
+          c.elbow.rotation.y = c.bend + Math.sin(time * .5 + c.side * 2) * .08 * (1 - w * .6) + c.side * .12 * w;
           c.thumb.rotation.y = c.side * (.12 + .45 * Math.max(0, Math.sin(time * 1.3 + c.side * 2.2)) ** 3);
         }
         for (const e of eyes) e.stalk.rotation.z = -.5 + Math.sin(time * 2.3 + e.side) * .05 + (Math.sin(time * .37 + e.side * 3) > .96 ? .5 : 0);
-        group.position.y = Math.sin(time * 1.8) * .003 + Math.abs(Math.sin(walked)) * .006 * Math.min(1, walk * 3);
+        // The body rides level, dipping a little twice a stride as the sets change over, and leans into the way it is going.
+        group.position.y = Math.sin(time * 1.8) * .003 + (1 - Math.abs(Math.cos(walked))) * .005 * w;
+        group.rotation.x = -.05 * w + Math.sin(walked * 2) * .012 * w;
       },
       dispose() { for (const d of disposables) d.dispose(); for (const m of materials) m.dispose(); },
     };
@@ -4501,10 +4515,12 @@ three/build/three.module.js:
     return {
       group, shell: first, materials: k.materials, genes: g,
       update(dt, { walk = 0, time = 0 } = {}) {
+        // Eel swimming (anguilliform): the whole body carries the wave, more than one wavelength of it, and the swing
+        // grows steadily from just behind the head to the tail tip.
         phase += dt * (1.1 + walk * 5.5);
-        const amp = .21 * g.coil;
+        const amp = .21 * g.coil * (.85 + .3 * walk);
         for (let i = 1; i < N; i++) {
-          const env = Math.min(1, i / 4);
+          const env = Math.min(1, i / 4) * (.62 + .6 * i / N);
           joints[i].rotation.y = amp * env * Math.sin(phase - i * .55);
           joints[i].rotation.z = .035 * env * Math.sin(phase * .7 - i * .4);
         }
@@ -4628,7 +4644,7 @@ three/build/three.module.js:
     const g = { ...fishDefaults(), ...genes }, group = new T.Group(), made = [];
     const map = new T.CanvasTexture(paintFish(g)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; made.push(map);
     const material = opts.material ? opts.material('skin', { map, gloss: g.gloss, glow: g.glow }) : new T.MeshLambertMaterial({ map });
-    const BL = .82, Hh = .17 * g.depth, Wd = .075 * g.width, VS = Hh * 1.5, TOT = 320;
+    const BL = .82, Hh = .17 * g.depth, Wd = .09 * g.width, VS = Hh * 1.5, TOT = 320;      // seen from above a fish is its back: wide enough to read
     const chip = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + g.seed) * 43758.5453; return v - Math.floor(v); };
     const uvSkin = (px, py) => [clamp(.5 - px, 0, 1), 1 - (128 - clamp(py / VS, -1, 1) * 126) / TOT];
     const uvSw = name => [(SW[name] + .5) * 64 / 512, .1];
@@ -4711,13 +4727,18 @@ three/build/three.module.js:
     return {
       group, shell, materials: [material], genes: g,
       update(dt, { walk = 0, time = 0 } = {}) {
+        // Body and tail fin swimming of the usual kind (carangiform): the head and shoulders are held nearly still, the bend
+        // is small in the trunk and grows fast toward the tail stalk, and the wave runs back about one body length long. The
+        // beat quickens with speed and so does its reach, so the tail's sideways travel per stroke keeps step with the ground
+        // covered (a Strouhal number that stays put). The head yaws a little the other way: the recoil of the tail.
         phase += dt * (2.2 + walk * 11);
-        const amp = .07 + walk * .13;
-        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.35 + i / N) * Math.sin(phase - i * .75);
+        const amp = .06 + walk * .14, fast = Math.min(1, walk * 1.6);
+        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.1 + 1.15 * Math.pow((i + 1) / N, 1.6)) * Math.sin(phase - i * .75);
         tail.rotation.y = amp * 2 * Math.sin(phase - N * .75);
-        root.rotation.y = -amp * .55 * Math.sin(phase + .4);
+        root.rotation.y = -amp * .32 * Math.sin(phase + .4);
         jaw.rotation.z = -(.05 + g.jaw * .1 + .14 * Math.max(0, Math.sin(time * 1.1 + g.seed)) ** 6);
-        for (const o of oars) { o.o.rotation.x = o.side * (1.05 + .35 * Math.sin(phase * .8 + o.side)); o.o.rotation.y = o.side * .25 * Math.sin(phase * .8 + 1); }
+        // Side fins: hovering or idling, they scull in turn and hold the fish; at speed they are laid back along the flanks.
+        for (const o of oars) { const scull = 1 - fast * .8; o.o.rotation.x = o.side * (1.05 - .7 * fast + .38 * scull * Math.sin(time * 3.1 + o.side * 1.4)); o.o.rotation.y = o.side * (.28 * scull * Math.sin(time * 3.1 + o.side * 1.4 + 1) - .2 * fast); }
       },
       dispose() { for (const m of made) m.dispose(); material.dispose(); },
     };
@@ -5990,11 +6011,12 @@ three/build/three.module.js:
     const F = { croc: [1, 1, 1, 0, 1], gharial: [1.42, .42, .92, 0, 1], caiman: [.78, 1.3, 1.08, 0, 1], monitor: [.8, .7, .68, .8, 1.15] }[g.form] || [1, 1, 1, 0, 1], mon = g.form === 'monitor';
     const raw = [.105 * F[0] * g.snoutLen, .085 * (mon ? .8 : 1), .03 + .06 * (g.neck + F[3]), mon ? .26 : .3, .42 * g.tailLen * F[4]], S = 1 / raw.reduce((a, b) => a + b, 0);
     const Ls = raw[0] * S, Lk = raw[1] * S, Ln = raw[2] * S, Lt = raw[3] * S, Ll = raw[4] * S, tE = Ls, tJ = Ls + Lk, tS = tJ + Ln, tH = tS + Lt;
-    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .062 : .08) * g.girth, top = (mon ? .036 : .039) * g.girth, bot = .034 * g.girth, yS = top - .034 * F[2] - .004;
+    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .056 : .068) * g.girth, top = (mon ? .045 : .052) * g.girth, bot = .042 * g.girth, yS = top * .84 - .034 * F[2] - .004;   // a barrel, not a plank: the trunk is about two thirds as deep as it is wide
     // t, half width, height above the middle line, depth below it, how far the middle line is lifted
     const rows = [[0, sw * .72, .01, .006, yS], [Ls * .14, sw * (g.form === 'gharial' ? 1.25 : 1.02), .013, .007, yS], [Ls * .5, sw * (g.form === 'gharial' ? .8 : .95), .013, .007, yS], [Ls * .9, lerp(sw, KW, .6), .02 * F[2], .008, yS],
-      [tE + Lk * .3, KW, .034 * F[2], .009, yS], [tJ, KW * 1.06, .034 * F[2], .014, yS], [tJ + Ln * .5, lerp(KW, BW, .3), top * .82, bot * .8, yS * .3], [tS, BW * .86, top, bot, 0], [tS + Lt * .45, BW, top * 1.06, bot * 1.1, 0], [tH, BW * .82, top, bot * .92, 0],
-      [tH + Ll * .16, BW * .52, top * .96, bot * .8, 0], [tH + Ll * .45, BW * (mon ? .22 : .27), top * (mon ? .6 : .86), bot * .68, 0], [tH + Ll * .8, BW * .12, top * (mon ? .3 : .6), bot * .45, 0], [1, .004, top * .2, .008, 0]];
+      [tE + Lk * .3, KW, .034 * F[2], .009, yS], [tJ, KW * 1.06, .034 * F[2], .014, yS], [tJ + Ln * .5, lerp(KW, BW, .3), top * .82, bot * .8, yS * .3], [tS, BW * .86, top, bot, 0], [tS + Lt * .45, BW, top * 1.08, bot * 1.28, 0], [tH, BW * .82, top, bot * .92, 0],
+      // The tail is the oar: thick at the root, then a blade taller than it is wide all the way to the tip.
+      [tH + Ll * .16, BW * .56, top * .96, bot * .84, 0], [tH + Ll * .45, BW * (mon ? .22 : .27), top * (mon ? .6 : .92), bot * .74, 0], [tH + Ll * .8, BW * .1, top * (mon ? .32 : .74), bot * .56, 0], [1, .004, top * (mon ? .12 : .36), bot * .22, 0]];
     const at = (t, k) => { for (let i = 0; i < rows.length - 1; i++) if (t <= rows[i + 1][0]) { const f = clamp((t - rows[i][0]) / (rows[i + 1][0] - rows[i][0]), 0, 1); return lerp(rows[i][k], rows[i + 1][k], f); } return rows[rows.length - 1][k]; };
     return { mon, F, Ls, Lk, Ln, Lt, Ll, tE, tJ, tS, tH, sw, KW, BW, top, bot, yS, rows, at };
   }
@@ -6098,7 +6120,7 @@ three/build/three.module.js:
         phase += dt * (1.5 + walk * 7) * (hooked ? 1.7 : 1);
         curl += (clamp(turn * .12, -.3, .3) - curl) * (1 - Math.exp(-dt * 4));
         // The tail sculls; the front of the animal hardly moves.
-        const amp = (.016 + walk * .075) * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
+        const amp = (.02 + walk * .1) * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
         spineWave(tab, phase, amp, mon ? 8 : 6.4, t => .03 + .97 * Math.pow(sstep(tS * .8, 1, t), 1.35), curl);
         // The jaw hangs a little open, snaps now and then, gapes wide on the hook.
         const snap = Math.max(0, Math.sin(time * .7 + g.seed)) ** 12, want = hooked ? .7 : .03 + snap * .5 * Math.min(1, .4 + g.jaw);
@@ -6200,10 +6222,11 @@ three/build/three.module.js:
   // head, trunk, hind leg, front leg (lengths); half width, height, depth (parts of the body length); head width (part of the
   // body's), neck, hips; kicks or not; eye size, how far out the eyes sit, how far up they look.
   const FROGFORM = {
-    frog: [.2, .25, .56, .2, .34, .17, .13, .84, .96, .62, 1, .07, .58, 1],
-    toad: [.2, .29, .4, .19, .4, .2, .14, .8, .98, .7, 1, .056, .56, 1],
-    newt: [.15, .33, .125, .11, .125, .1, .09, 1.2, .8, .86, 0, .03, .78, .45],
-    axolotl: [.2, .3, .115, .1, .15, .1, .09, 1.5, .76, .86, 0, .021, .64, .8],
+    // A frog seen from the front is a hump, not a shield: about three fifths as deep as it is wide, deepest at the shoulders.
+    frog: [.2, .25, .56, .2, .29, .215, .15, .9, .96, .62, 1, .07, .58, 1],
+    toad: [.2, .29, .4, .19, .35, .25, .17, .86, .98, .7, 1, .056, .56, 1],
+    newt: [.15, .33, .125, .11, .12, .11, .1, 1.2, .8, .86, 0, .03, .78, .45],
+    axolotl: [.2, .3, .115, .1, .14, .115, .1, 1.5, .76, .86, 0, .021, .64, .8],
   };
   function frogShape(g) {
     const K = FROGFORM[g.form] || FROGFORM.frog, kick = !!K[10], body = K[0] + K[1], tail = .5 * g.tailLen * (kick ? .6 : 1), leg = K[2] * g.legs, S = 1 / Math.max(body + tail + (tail ? 0 : .008), body * .9 + (kick ? leg : 0));
