@@ -417,7 +417,7 @@
     const h = world.state.haul;
     if (!haulBar) {
       haulBar = document.createElement('div'); haulBar.id = 'hud-haul'; haulBar.className = 'off';
-      haulBar.innerHTML = '<div class="top"></div><div class="hp"><i></i></div><div class="rope"><i></i></div><div class="row"><svg class="way" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(10,22,26,.55)" stroke="rgba(244,236,212,.4)"/><path d="M15 5l6 9h-4v9h-4v-9H9Z" fill="#f4d470"/></svg><span class="now">STRIKE</span></div>';
+      haulBar.innerHTML = '<div class="top"></div><div class="hp"><i></i></div><div class="rope"><i></i></div><div class="row"><svg class="way" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(10,22,26,.55)" stroke="rgba(244,236,212,.4)"/><path d="M15 5l6 9h-4v9h-4v-9H9Z" fill="#f4d470"/></svg><span class="now">SPACE</span></div>';
       document.body.appendChild(haulBar);
     }
     const on = Boolean(h) && !hud?.isPaused?.();
@@ -430,6 +430,8 @@
     rope.firstChild.style.width = Math.round(Math.min(1, h.rope || 0) * 100) + '%';
     rope.classList.toggle('hot', (h.rope || 0) > .7);
     haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
+    // The mash: the key to hammer, the pulls so far, and the odds, big.
+    if (h.limit) haulBar.querySelector('.now').textContent = 'SPACE  ' + (h.mash | 0) + '  ·  ' + Math.round((h.chance || 0) * 100) + '%';
     haulBar.classList.toggle('dive', Boolean(h.dive));
     // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
     const p = h.pull || [0, -1];

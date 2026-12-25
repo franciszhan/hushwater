@@ -471,6 +471,7 @@
   //   HAUL_PHASES    what each phase does: share of its top drag, rope strain a second while the boat pulls against
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
+  const HAUL_MASH = 3;
   const HAUL_EASE = 0.3, HAUL_SLACK = 0.06, HAUL_DIVE = 0.25, HAUL_SIZE = 70;
   const HAUL_PHASES = {
     surge: { drag: 1, strain: 0.26, wear: 1.5 },
@@ -1713,13 +1714,26 @@
   const the = (data) => (data.name.startsWith("The ") ? data.name : "The " + data.name);
   // A boss is as strong as the water it sleeps in: five levels over the danger of the place, never under 14.
   const bossLevelAt = (biome, far) => clamp(Math.round(dangerAt(biome, far)) + 5, 14, MAX_LEVEL);
+  // Four tiers (owner's ladder): alphas of the near seas 10 to 25, the middle seas 25 to 35, the far seas 35 to 45,
+  // and the last few at 50. Inside its band a boss is as strong as the water it sleeps in.
+  const BOSS_BANDS = [[10, 25], [25, 35], [35, 45], [50, 50]];
+  const BOSS_TIER = { hundredth: 0, gravecrab: 0, hearthback: 0, lilyking: 0, thousandeyes: 0, reefcolossus: 0, rootmother: 0, bellmother: 0, knotmother: 0,
+    palewalker: 1, hydra: 1, spiralking: 1, mirrorkoi: 1, inkempress: 1, mooneel: 1, hermitcathedral: 1, stormroc: 1, taotiemaw: 1,
+    frostwing: 2, rimefang: 2, kunwhale: 2, lanternwidow: 2, boneferry: 2, xuanwu: 2, teethchoir: 2, custodian: 2,
+    keptone: 3, drownedking: 3, theveil: 3, abyssworm: 3 };
+  const bossBand = (id) => BOSS_BANDS[BOSS_TIER[id] ?? 1];
+  // Where each tier lives, by distance from home, and the level inside the band by how far along that stretch it is.
+  const BOSS_REACH = [[2000, 8000], [6500, 11500], [10000, 16000], [14000, 30000]];
+  const bossTierAt = (far) => (far < 7600 ? 0 : far < 11000 ? 1 : far < 15500 ? 2 : 3);
+  const bossLevelFor = (id, biome, far) => { const tier = BOSS_TIER[id] ?? 1, [lo, hi] = BOSS_BANDS[tier], [a, b] = BOSS_REACH[tier];
+    return Math.round(lo + (hi - lo) * clamp((far - a) / (b - a), 0, 1) * 0.85 + (WATER_SHIFT[biome] > 0 ? (hi - lo) * 0.15 : 0)); };
   // Health: `secs` seconds of a hull of its level firing without a pause, times BOSS_TOUGH. In a real fight the
   // stagger bonus and the companion take some of it off and dodging puts some back; it comes out at 60 to 120 seconds.
   const BOSS_TOUGH = 2.1; // it was 0.85: two and a half times the health
   const bossHealth = (id, level) => Math.max(60, Math.round(kitAt(level).dps * (BOSSES[id]?.secs ?? 85) * BOSS_TOUGH / 10) * 10);
   // The table the interface and the tests read: for each boss its lair, waters, moves and combos.
   const bossTable = Object.fromEntries(bossIds.map((id) => [id, { id, lair: BOSSES[id].lair, water: BOSSES[id].water, ring: BOSSES[id].ring, kinds: BOSSES[id].kinds,
-    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos, weather: BOSSES[id].weather || null, name: legacySpecies[id].name, level: legacySpecies[id].level, secs: BOSSES[id].secs }]));
+    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos, weather: BOSSES[id].weather || null, name: legacySpecies[id].name, level: bossBand(id)[0], band: bossBand(id), tier: (BOSS_TIER[id] ?? 1) + 1, secs: BOSSES[id].secs }]));
 
   // ---- how hard a thing is: levels -------------------------------------------------------------------------------
   // Level matters in every fight. For each level a boss, a chief or a pirate is above the player its blows do 6% more
@@ -1868,7 +1882,7 @@
   // (the first Watchers, kraken, Pale Gate and Drowned City are placed on top of this, so ring 1 comes out near 35 in
   // 100 and ring 2 near 55; some rolls find no room and are lost).
   const RING_AT = [5000, 8300, 11600];
-  const LAIR_RATE = [0, 0.12, 0.47, 0.76, 0.72];
+  const LAIR_RATE = [0, 0.36, 0.5, 0.76, 0.72];   // the near seas hold the first-tier bosses (levels 10 to 25): it was 0.12
   const SEA_FIRST = ["Hollow", "Saltmother", "Lantern", "Gull", "Quiet", "Amber", "Widow's", "Thousand-Oar", "Tallow", "Moss", "Bell", "Heron", "Sleeping", "Glass", "Ninefold", "Wicker",
     "Longshadow", "Honeyed", "Old Man's", "Cormorant", "Paper", "Low Sun", "Threadbare", "Whistling", "Black Kettle", "Drowned Kite", "Seven Lamps", "Foxfire", "Slow", "Unmended",
     "Grey Mare's", "Candlewick", "Half-Moon", "Tinker's", "Sorrel", "Blind Pilot's"];
@@ -1977,11 +1991,13 @@
         }
         // Which boss: each sea has its own order of preference, and would rather not repeat a neighbour.
         const order = must ? [must] : bossIds.filter((id) => BOSSES[id].ring <= base.ring)
-          .map((id, k) => [id, hash(i * 31 + k, j * 37 - k, seed ^ 81053) + (taken.some((other) => other.boss === id) ? 1 : 0)]).sort((a, b) => a[1] - b[1]).map((pair) => pair[0]);
+          .map((id, k) => { const want = bossTierAt(Math.hypot(base.site.x, base.site.y)), off = Math.abs((BOSS_TIER[id] ?? 1) - want) * (want === 3 && (BOSS_TIER[id] ?? 1) === 2 ? 0.2 : 1);
+            // (A sea would rather hold a boss of its own tier: two tiers off is a last resort.)
+            return [id, hash(i * 31 + k, j * 37 - k, seed ^ 81053) + (taken.some((other) => other.boss === id) ? 1 : 0) + off * 2]; }).sort((a, b) => a[1] - b[1]).map((pair) => pair[0]);
         pick: for (const boss of order) for (const spot of spotsOf(base)) {
           if (!fits(boss, spot.biome) || taken.some((other) => Math.hypot(other.x - spot.x, other.y - spot.y) < LAIR_APART)) continue;
           lair = { id: "sea:" + key + "/lair", bossId: "sea:" + key + "/boss", sea: key, boss, kind: BOSSES[boss].lair, x: spot.x, y: spot.y, biome: spot.biome,
-            angle: hash(i * 41 + 5, j * 43 - 9, seed ^ 81061) * TAU, level: bossLevelAt(spot.biome, Math.hypot(spot.x, spot.y)) };
+            angle: hash(i * 41 + 5, j * 43 - 9, seed ^ 81061) * TAU, level: bossLevelFor(boss, spot.biome, Math.hypot(spot.x, spot.y)), tier: (BOSS_TIER[boss] ?? 1) + 1 };
           break pick;
         }
       }
@@ -2021,7 +2037,8 @@
         const lair = lairOf(i, j), site = base.site;
         const good = (x, y, margin) => Math.hypot(x, y) > 1500 && locate(x, y) === site && edgeAt(x, y, site) >= margin && !(lair && Math.hypot(lair.x - x, lair.y - y) < PORT_FROM_LAIR);
         const make = (x, y, k) => {
-          const island = SHALLOWS.includes(biomeAt(x, y)) && hash(i * 47 + k, j * 53 - k, seed ^ 81071) < 0.6;
+          // One port in five is the walking shell-town; the rest are landings.
+          const island = hash(i * 47 + k, j * 53 - k, seed ^ 81071) < 0.88;
           return { id: "sea:" + key + "/port", sea: key, x, y, kind: island ? "island" : "teahouse", angle: hash(i * 59 - 3, j * 61 + 4, seed ^ 81073) * TAU };
         };
         for (let k = 0; k < 24 && !port; k++) {
@@ -2548,7 +2565,7 @@
         for (const kit of Object.values(gear)) if(kit!==gear.rod)for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
         const net = within(NET_LEVEL), spear = within(HARPOON_LEVEL);
         state.level = level;
-        signal("levelup", "Level " + level + (net ? " · You have a fishing net. Scroll to it and click to throw it over small fish" : "") +
+        signal("levelup", "Level " + level + (net ? " · You have a fishing net: it takes anything 3 levels under you at once, no fight" : "") +
           (opened.length ? " · " + opened.slice(0, 3).join(", ") + (opened.length > 3 ? " and more" : "") + " can now be built" : ""),
           { level, net, harpoon: spear, opened, x: state.boat.x, y: state.boat.y });
         syncRod(true);
@@ -3015,6 +3032,21 @@
     // Life wanders its own patch of water. It notices a hull bearing down on it.
     function moveEntity(item, dt) {
       const data = species[item.species];
+      if (item.species === "merchant" && !(state.event?.kind === "merchantInTrouble")) {
+        // It sleeps in its shell where it stands. A boat inside 620 wakes it; it gets up and walks slowly to the
+        // boat, stops alongside and never turns on the spot; left alone for a while it walks home and sleeps again.
+        const boat = state.boat, d = distance(item, boat), wake = d < 620 && !(state.wrecked > 0);
+        item.calm = wake ? 0 : (item.calm || 0) + dt;
+        if (wake) item.roused = true; else if (item.calm > 14) item.roused = false;
+        item.wakeT = clamp((item.wakeT || 0) + (item.roused ? dt / 3 : -dt / 5), 0, 1);
+        let gx = 0, gy = 0, go = false;
+        if (item.roused && item.wakeT >= 1 && d > 150 + item.size * TRADER_R) { gx = boat.x - item.x; gy = boat.y - item.y; go = true; }
+        else if (!item.roused && Math.hypot(item.baseX - item.x, item.baseY - item.y) > 40) { gx = item.baseX - item.x; gy = item.baseY - item.y; go = true; item.wakeT = Math.max(item.wakeT, 1); }
+        item.asleep = !item.roused && !go;
+        if (go) swim(item, roundRock(item, Math.atan2(gy, gx), data.speed, Math.hypot(gx, gy)), data.speed, dt, 0.35, 0.8);
+        else { item.v *= Math.exp(-dt * 2.5); if (item.v > 0.5) { item.x += Math.cos(item.angle) * item.v * dt; item.y += Math.sin(item.angle) * item.v * dt; } else item.v = 0; }
+        return;
+      }
       if (data.vessel) {
         const a = state.time * 0.02 + item.phase, near = distance(item, state.boat) < 260;
         const gx = item.baseX + Math.cos(a) * 280 - item.x, gy = item.baseY + Math.sin(a) * 280 - item.y;
@@ -5500,7 +5532,9 @@
     // Small plain animals need no hook: anything a Reed Rod would hold, under about 70 across, and not rare.
     function netable(item) {
       const data = species[item.species];
-      return data.requiredRod === 1 && !data.rare && !data.boss && !data.hostile && !data.legend && item.size < 70 && !item.chief && !item.mark;
+      if (data.rare || data.boss || data.hostile || data.legend || data.vessel || data.machine || item.chief || item.mark || item.radiant) return false;
+      // The old rule (small plain animals) still holds; and anything three levels under the boat goes in without a fight.
+      return (data.requiredRod === 1 && item.size < 70) || ((item.level || data.level || 1) <= state.level - 3 && item.size < 120 && !heavy(data));
     }
 
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
@@ -5555,9 +5589,11 @@
       state.haul = { id: target.id, species: target.species, name: target.name || data.name, level, gap, hp: maxHp, maxHp, pull: [Math.cos(away), Math.sin(away)], rope: 0, speed: 0, t: 0,
         hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: target.tiredUntil>state.time?target.windLeft:1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
         // (its own: seconds left of this phase and spent in it, the bearing it is on and the one it is turning to, its top drag)
-        left: 1.4 + random() * 0.8, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0 };
+        left: 0.7, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0,
+        // (the mash: seconds allowed, presses so far, presses for the best odds, the odds now)
+        limit: HAUL_MASH, mash: 0, need: clamp(Math.round(9 + gap * 1.3 + under * 3 + (data.legend ? 4 : 0) + (target.age === "alpha" ? 2 : 0)), 9, 27), chance: 0.06 };
       state.seen[target.species] = true;
-      signal("haul", (target.name || the(data)) + " is on the iron. Strike again, and sail against it when it tires.",
+      signal("haul", (target.name || the(data)) + " is on the iron",
         { stage: "start", id: target.id, species: target.species, name: state.haul.name, level, hp: maxHp, maxHp, pull: [...state.haul.pull], x: target.x, y: target.y });
       return true;
     }
@@ -5580,75 +5616,49 @@
       if (haul.phase === "tire") turned();
       haulPhase(haul, "surge", (1.2 + random()) * (0.6 + 0.4 * haul.wind));
     }
+    // The owner's rule: the iron holds, the animal tries to pull away, and for HAUL_MASH seconds every press of the
+    // space bar (or click) hauls on the rope. The more presses, the better the odds; the further it is above the
+    // boat, the more presses it takes. One roll at the end. (hp falls as the odds rise, so the bar empties; rope is the clock.)
+    const haulOdds = (haul) => clamp(0.06 + 0.89 * Math.min(1, haul.mash / haul.need) + (1 - haul.wind) * 0.3, 0.05, 0.95);
     function maintainHaul(dt) {
       const haul = state.haul;
       if (!haul) return;
-      const target = entities.get(haul.id), boat = state.boat, data = species[haul.species];
+      const target = entities.get(haul.id), data = species[haul.species];
       if (state.wrecked > 0 || state.sinking) return void endHaul(false, "wrecked", "");
       if (!visible(target)) return void endHaul(false, "gone", "It tore free and is gone");
       haul.t += dt;
-      haul.cool = Math.max(0, haul.cool - dt / HAUL_COOL);
       haul.left -= dt;
-      if (haul.left <= 0) nextHaulPhase(haul);
-      haul.spent += dt;
-      // It comes round to its new bearing; it does not snap to it.
+      if (haul.left <= 0) { haul.want = haul.heading + (random() - 0.5) * 1.8; haul.left = 0.6 + random() * 0.5; }
       const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
       haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
       haul.pull = [Math.cos(haul.heading), Math.sin(haul.heading)];
-      // The tug of war: how squarely the boat's own way is set against the pull.
-      const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
-      const along = moving ? (boat.vx * haul.pull[0] + boat.vy * haul.pull[1]) / speed : 0;
-      const grip = moving ? clamp((-along - 0.3) / 0.5, 0, 1) : 0;
-      const rule = HAUL_PHASES[haul.phase];
-      haul.against = grip > 0.5;
-      haul.open = haul.phase === "tire" && haul.spent <= HAUL_OPEN;
-      haul.speed = haul.top * rule.drag * (0.55 + 0.45 * haul.wind) * (1 - HAUL_SLOW * grip);
-      // The rope: pulling against it loads it (most of all against a sprint), going with it eases it.
-      if (grip > 0) haul.rope += dt * grip * rule.strain * (1 + 0.04 * Math.min(10, haul.gap));
-      else haul.rope -= dt * (along > 0.3 ? HAUL_EASE : HAUL_SLACK);
-      haul.rope = clamp(haul.rope, 0, 1);
-      haul.wind = clamp(haul.wind + dt * (grip > 0 ? -0.1 * grip * rule.wear : 0.02), 0, 1);
+      haul.chance = haulOdds(haul);
+      haul.speed = haul.top * (1 - 0.6 * haul.chance);
+      haul.rope = clamp(haul.t / haul.limit, 0, 1);
+      haul.hp = Math.round(haul.maxHp * (1 - haul.chance));
+      haul.open = true; haul.against = false; haul.cool = 0;
       haul.x = target.x;
       haul.y = target.y;
-      // A fierce one works itself up, turns on the rope and comes for the hull: a line on the water says where.
-      if (haul.fierce && haul.phase !== "ram" && haul.phase !== "stun") {
-        haul.rage = Math.min(1, haul.rage + dt * (0.04 + 0.02 * haul.fierce));
-        if (haul.rage >= 1) {
-          const range = distance(target, boat), warn = 1.1;
-          haulPhase(haul, "ram", warn + 0.4);
-          hazard(target, "charge", "line", { x: target.x, y: target.y, angle: Math.atan2(boat.y - target.y, boat.x - target.x), length: range + 150, width: 64 + Math.min(60, target.size * 0.12), warn, live: 0.3,
-            harm: Math.max(1, Math.round(kitAt(haul.level).hull * (0.1 + 0.03 * haul.fierce) * levelEdge(haul.level, state.level).harm)), name: target.name || the(data), blow: "haul" });
-        }
-      }
-      if (haul.rope >= 1) {
-        endHaul(false, "parted", "The rope parted" + (haul.gap > 0 ? ". It is " + haul.gap + (haul.gap === 1 ? " level" : " levels") + " above you." : ""));
-        if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
-      }
+      if (haul.t < haul.limit) return;
+      const odds = haul.chance, won = random() < odds, pct = Math.round(odds * 100);
+      state.hazards = state.hazards.filter((h) => h.from !== target.id);
+      if (won) { endHaul(true, "landed", ""); land(target, 0.8); return; }
+      endHaul(false, "parted", "It tore free · " + haul.mash + " pulls of " + haul.need + " · " + pct + "%");
+      if (data.fierce) damage(Math.max(1, Math.round(kitAt(haul.level).hull * 0.04 * data.fierce * levelEdge(haul.level, state.level).harm)), target, the(data) + " turned on the boat", "haul");
     }
     // Another iron. A dive makes it miss; thrown as a sprint ends it is a crit; thrown while the boat pulls against
     // the animal it counts double.
     function strike() {
       const haul = state.haul;
-      if (!haul || haul.cool > 0 || state.wrecked > 0) return false;
+      if (!haul || state.wrecked > 0) return false;
       const target = entities.get(haul.id), boat = state.boat;
       if (!target) return false;
-      haul.cool = 1;
-      if (haul.dive) {
-        signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 0, hp: haul.hp, crit: false, against: false, miss: true });
-        return true;
-      }
-      const crit = haul.open, against = haul.against;
-      const dealt = Math.max(1, Math.round(haulIron(state.level, state.gear.cannon) * (1 + perks().damage) * levelEdge(haul.level, state.level).gun * (against ? HAUL_AGAINST : 1) * (crit ? HAUL_CRIT : 1)));
-      haul.hp = Math.max(0, haul.hp - dealt);
+      haul.mash++;
       haul.hits++;
-      if (crit) haul.crits++;
-      if (haul.fierce) haul.rage = Math.min(1, haul.rage + 0.02);
-      signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: dealt, hp: haul.hp, crit, against, miss: false });
-      if (haul.hp <= 0) {
-        state.hazards = state.hazards.filter((h) => h.from !== target.id);
-        endHaul(true, "landed", "");
-        land(target, 0.8);
-      }
+      haul.chance = haulOdds(haul);
+      // (Every pull is told; one in four also throws an iron, for the eye.)
+      signal("haul", "", { stage: "pull", id: haul.id, mash: haul.mash, need: haul.need, chance: haul.chance, x: target.x, y: target.y });
+      if (haul.mash % 4 === 1) signal("strike", "", { kind: "iron", shape: "iron", x: target.x, y: target.y, fromX: boat.x, fromY: boat.y, damage: 1, hp: haul.hp, crit: haul.mash >= haul.need, against: false, miss: false });
       return true;
     }
     function endHaul(won, reason, message) {
@@ -6560,6 +6570,10 @@
       if (line.phase !== "bite") return false;
       const age = line.elapsed - line.biteAt;
       const quality = clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
+      {
+        const far = (target.level || species[target.species].level || 1) - state.level;
+        if (far > 15) { scare(target, 4); return endLine("Too strong for this rod · it is " + far + " levels above you", "refuse"); }
+      }
       spill(target);
       if (target.radiant) radiantNote("hooked", target);
       return startReel(target, quality, line.rod ?? state.equippedRod);
@@ -6576,10 +6590,17 @@
       // legend, one for a rare one or a marked one, two for every rod rank short.
       const score = Math.max(0, Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under -
         (data.rare&&["deep","relic-lanternwidow-rod"].includes(state.worn.rod)?2:0));
-      const beats = clamp(3 + Math.floor(score / 3), target.radiant ? RADIANT_BEATS : 3, 5);
-      const interval=clamp(2.14-score*.052,1.62,2.14);
-      const window=clamp(.68-score*.027,.41,.68);
-      return {gap,under,score,beats,interval,window};
+      // The ladder (owner's rule): small fry 1 to 3 beats; above the player 4, 5, then 6. Over five levels above, every
+      // beat must be clean; over ten the rhythm breaks up and tightens; over fifteen this rod cannot hold it at all.
+      const below = state.level - level;
+      let beats = gap > 5 ? 6 : gap >= 3 ? 5 : gap >= 1 ? 4 : below >= 3 ? 1 : below >= 1 ? 2 : 3;
+      if (gap < 1 && (alpha || legend || giant || data.rare || under)) beats = Math.min(6, beats + 1 + (legend ? 1 : 0));
+      if (target.radiant) beats = Math.max(beats, RADIANT_BEATS);
+      const hard = gap > 10;
+      const interval=clamp(2.14-score*.052,1.62,2.14)*(hard?.82:1);
+      const window=clamp(.68-score*.027,.41,.68)*(hard?.82:1);
+      const need = gap > 5 ? beats : Math.max(1, beats - 1);
+      return {gap,under,score,beats,interval,window,need,hard,blocked:gap>15};
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -6598,15 +6619,25 @@
       const related=id==="glass"&&["reef","kelp"].includes(state.biome) ||
         ["rod-sailspear","relic-stormroc-rod"].includes(id)&&distance(b,target)>300;
       const help=timing+lucky+quality*.03+(line.bait===data.bait?.05:0)+(inFrenzy(target)?.05:0);
-      const window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
+      let window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
+      // When each beat peaks, and what the animal does on it: the first is always a leap; after that it may leap, pull
+      // under (dive) or run along the surface. Far above the player the gaps between beats are uneven.
+      const first=1.65, times=[first], moves=["leap"];
+      for(let i=1;i<plan.beats;i++){
+        const swing=plan.hard?(random()<.5?.62:1.3):plan.gap>5?.88+random()*.28:1;
+        times.push(times[i-1]+plan.interval*swing);
+        const roll=random();
+        moves.push(roll<(plan.hard?.3:.42)?"leap":roll<.72?"dive":"run");
+      }
+      for(let i=1;i<times.length;i++)window=Math.min(window,(times[i]-times[i-1])*.78);
       rouse(target);
       stopSprint();
       b.vx=b.vy=0;
       line.phase="towing"; line.quality=quality;
-      const first=1.65, duration=first+(plan.beats-1)*plan.interval+window/2+.52;
+      const duration=times[times.length-1]+window/2+.52;
       state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
-        x:target.x,y:target.y,angle:target.angle||0,time:0,first,window,quality,duration,beat:0,hits:[],
-        need:plan.beats-1,clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
+        x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,window,quality,duration,beat:0,hits:[],
+        clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
       reelNote(state.reel,"start",{name:data.name,seconds:duration,window});
       return true;
     }
@@ -6640,7 +6671,7 @@
     function reel() {
       const r=state.reel;
       if(!r || r.hits.length!==r.beat)return false;
-      const off=r.time-(r.first+r.beat*r.interval);
+      const off=r.time-r.times[r.beat];
       if(off < -r.window/2-.32)return false;
       return gradeReel(r,Math.abs(off)>r.window/2?"miss":Math.abs(off)<=r.window*.18?"perfect":"good");
     }
@@ -6648,7 +6679,7 @@
       const r=state.reel,target=entities.get(r.id);
       if(!target||!state.line)return bolt("The fish has gone under.");
       r.time+=dt;
-      const off=r.time-(r.first+r.beat*r.interval);
+      const off=r.time-r.times[r.beat];
       r.tension=clamp(1-Math.abs(off)*1.4,0,1);
       if(off>=-r.window/2&&!r.armed&&r.hits.length===r.beat){
         r.armed=true;reelNote(r,"cue");
@@ -6660,7 +6691,7 @@
       if(r.time<r.duration)return;
       const landed=r.clean>=r.need;
       reelNote(r,"end",{landed,hits:[...r.hits]});
-      if(!landed)return bolt("It got away · click while the animal is above water.");
+      if(!landed)return bolt(r.need>=r.beats?"It got away · this one needs every beat":"It got away");
       const id=state.worn.rod, bait=state.line.bait, flawless=r.clean===r.beats;
       if(bait!=="none"&&((r.gold&&["trade","relic-kunwhale-rod"].includes(id))||(r.gold>=2&&id==="rod-tassel")))state.bait[bait]++;
       const gift=id==="rod-tassel"&&r.gold>=2?"fiber":flawless&&hasSet(state,sets[1])?"scale":null;

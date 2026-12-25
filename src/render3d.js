@@ -2861,8 +2861,12 @@
     let breach=null;
     function breachPose(r,b) {
       if(!r){ breach=null; return null; }
-      const cycle=(r.time-r.first)/r.interval, beat=clamp(Math.round(cycle),0,r.beats-1);
-      const delta=r.time-r.first-beat*r.interval, u=2*delta/r.window;
+      // Beats need not be evenly spaced: find the nearest one, and a smooth count of beats for the weave.
+      const ts=r.times||Array.from({length:r.beats},(_,i)=>r.first+i*r.interval);
+      let beat=0; for(let i=1;i<ts.length;i++) if(Math.abs(r.time-ts[i])<Math.abs(r.time-ts[beat])) beat=i;
+      const delta=r.time-ts[beat], u=2*delta/r.window;
+      const gapT=delta<0?(beat>0?ts[beat]-ts[beat-1]:r.interval):(beat<ts.length-1?ts[beat+1]-ts[beat]:r.interval);
+      const cycle=beat+delta/gapT, move=r.moves?.[beat]||'leap';
       const animal=speciesInfo()[r.species], size=clamp(r.size||24,16,160);
       const shell=['crab','star','slug','clam','urchin','jelly','nautilus'].includes(animal.plan) || ['crab','shell'].includes(animal.motion);
       const ray=animal.plan==='ray'||animal.motion==='ray';
@@ -2876,22 +2880,27 @@
       const distance=Math.hypot(r.x-b.x,r.y-b.y);
       const shift=Math.max(0,100-distance), side=r.y>=b.y?1:-1;
       const cx=r.x, cz=r.y+side*shift*blend;
-      const x=cx+left*span*blend, z=cz+side*left*left*18*blend;
+      const flee=move==='run'?burst*(40+size*.35)*blend:0, away=Math.atan2(cz-b.y,cx-b.x);
+      const x=cx+left*span*blend+Math.cos(away)*flee, z=cz+side*left*left*18*blend+Math.sin(away)*flee;
       // Ballistic arc. The nose follows the velocity and softens as the tail submerges.
-      const high=height*(1-u*u);
+      // A leap is an arc into the air. A dive is the same beat turned over: it rolls at the surface and pulls under.
+      // A run stays at the surface, back out, and streaks away from the boat.
+      const arc=1-u*u, burst=Math.max(0,arc);
+      const high=move==='dive'?(arc>0?2.5-burst*(depth*1.5+height*.35):height*arc*.2):move==='run'?(arc>0?2+burst*2.5:height*arc*.2):height*arc;
       const dunk=high<0?-depth*Math.tanh(-high/depth):high;
       const y=-depth+(dunk+depth)*blend;
       const yaw=Math.atan2(side*36*left*forward+side*left*16,span*forward);
-      const tilt=Math.atan2(-4*u*height/r.window,span*Math.PI/r.interval)*(shell?.1:ray?.43:.82)*smooth((1.48-Math.abs(u))/.55);
+      const tilt=(move==='dive'?-1:move==='run'?.12:1)*Math.atan2(-4*u*height/r.window,span*Math.PI/r.interval)*(shell?.1:ray?.43:.82)*smooth((1.48-Math.abs(u))/.55);
       const angle=r.angle+Math.atan2(Math.sin(yaw-r.angle),Math.cos(yaw-r.angle))*blend;
       const airborne=Math.abs(u)<=1;
       if(breach?.r===r && airborne!==breach.airborne){
-        const count=Math.round(7+size*.13)*(airborne?1:2);
+        const count=Math.round(7+size*.13)*(airborne?1:2)*(move==='leap'?1:1.6);
         spray(x,z,count,airborne?30:45,Math.max(6,size*.16),[Math.cos(angle)*18,Math.sin(angle)*18]);
         ripple(x,z,18+size*.26,1.05,.83);
       }
       if(breach?.r===r && delta>-.64 && breach.delta<=-.64)ripple(x,z,15+size*.18,.7,.5);
-      return breach={r,x,y,z,cx,cz,delta,angle,tilt,bank:bank*blend,airborne,blend,shell};
+      if(move==='run'&&airborne&&Math.random()<.5)spray(x,z,3,22,Math.max(5,size*.12),[-Math.cos(away)*26,-Math.sin(away)*26]);
+      return breach={r,x,y,z,cx,cz,delta,angle,tilt,bank:bank*blend,airborne,blend,shell,move,beat,away};
     }
     function poseBody(group,pose,ox=0,oy=0,oz=0,crab=false) {
       group.position.set(pose.x-ox,pose.y-oy,pose.z-oz);
@@ -2913,6 +2922,20 @@
       overlay.strokeStyle=p.airborne?'rgba(255,225,145,.68)':'rgba(248,255,246,.28)';
       overlay.lineWidth=p.airborne?2:1.25;overlay.stroke();
       const [px,py]=project(p.x,Math.max(0,p.y),p.z);
+      {
+        const [mx,my]=project(p.x,1,p.z), glow=p.airborne?1:.5, col=p.airborne?'rgba(255,225,145,'+(.95*glow)+')':'rgba(248,255,246,.55)';
+        overlay.save(); overlay.translate(mx,my-radius*.9-30); overlay.strokeStyle=col; overlay.lineWidth=p.airborne?4:2.5; overlay.lineCap='round'; overlay.lineJoin='round';
+        const rot=p.move==='dive'?Math.PI:p.move==='run'?Math.atan2(Math.sin(p.away),Math.cos(p.away))+Math.PI/2:0;
+        overlay.rotate(rot);
+        const s2=p.airborne?13:10;
+        for(const dy of p.move==='run'?[-7,3]:[0]){ overlay.beginPath(); overlay.moveTo(-s2,dy+s2*.55); overlay.lineTo(0,dy-s2*.55); overlay.lineTo(s2,dy+s2*.55); overlay.stroke(); }
+        overlay.restore();
+        // Beat pips under the ring: gold perfect, white good, red miss, hollow to come; the ones that must be clean are all of them when need = beats.
+        const n=r.beats, gap=13, x0=mx-(n-1)*gap/2, y0=my+radius*.62+22;
+        for(let i=0;i<n;i++){ const g=r.hits[i]; overlay.beginPath(); overlay.arc(x0+i*gap,y0,i===p.beat&&!g?4.6:3.4,0,TAU);
+          if(g){ overlay.fillStyle=g==='perfect'?'#ffe292':g==='good'?'#f7fff9':'#ff8d72'; overlay.fill(); }
+          else { overlay.strokeStyle=r.need>=n?'rgba(255,190,150,.85)':'rgba(248,255,246,.6)'; overlay.lineWidth=1.4; overlay.stroke(); } }
+      }
       const since=r.time-r.feedbackAt,grade=r.hits.at(-1);
       if(since<.72){
         overlay.globalAlpha=clamp((.72-since)*4,0,1);
@@ -3213,6 +3236,7 @@
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }
 
+    let yardAt = 0, yardWas = false;
     function draw(world, dt) {
       time += dt;
       shared.uTime.value = time;
@@ -3234,7 +3258,10 @@
       shake *= Math.exp(-8 * dt);
       const jx = Math.sin(time * 58) * shake, jz = Math.cos(time * 45) * shake * .8;
       yardView += ((yardOn ? 1 : 0) - yardView) * (1 - Math.exp(-2.6 * Math.max(dt, .016)));
-      const yv = yardView * yardView * (3 - 2 * yardView), around = yv * (time * .09 + .6);
+      // The orbit is counted from the moment of docking and wrapped to half a turn either way, so coming in or out of
+      // the yard is at most one smooth part-turn however long the game has run.
+      if (yardOn && !yardWas) yardAt = time; yardWas = yardOn;
+      const yardTurn = .6 + (time - yardAt) * .05, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
         let want = 1, tx2 = 0, tz2 = 0;
@@ -3914,7 +3941,7 @@
             craft.rotation.order = 'YXZ';
             craft.position.set(e.x, 0, e.y);
             craft.rotation.set(0, -(e.angle || 0), 0);
-            const roll = tr.update(dt, { time, speed: pace, night: nightNow, hail: clamp(1 - (near - 280) / 320, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
+            const roll = tr.update(dt, { time, speed: pace, asleep: e.asleep ? 1 : 0, night: nightNow, hail: clamp(1 - (near - 280) / 320, 0, 1), faceYaw: (e.angle || 0) - Math.atan2(b.y - e.y, b.x - e.x), wind: [w.x * w.z, w.y * w.z],
               step: (lx, lz) => { const fx = e.x + (ca * lx - sa * lz) * S, fz = e.y + (sa * lx + ca * lz) * S; ripple(fx, fz, 46 * S, 2, .8); spray(fx, fz, 9, 1.1, 18, 0); } });
             craft.rotation.set(roll || 0, -(e.angle || 0), 0);
             continue;

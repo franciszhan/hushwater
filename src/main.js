@@ -384,6 +384,8 @@
       if(event.code==="Space"){event.preventDefault();if(!event.repeat)world.reel();}
       return;
     }
+    // On the iron: the space bar hauls. Every press counts; a held key does not.
+    if(world.state.haul&&event.code==="Space"){event.preventDefault();if(!event.repeat){world.strike();playSound?.('reel');}return;}
     if(Object.hasOwn(direction,event.code)){event.preventDefault();held.add(event.code);}
     // Q held is the item wheel; letting go picks what the cursor was moved toward.
     if (event.code === 'KeyQ') {
