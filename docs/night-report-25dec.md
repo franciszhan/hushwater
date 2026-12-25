@@ -35,10 +35,15 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Lamp lit now gets its own card; name cards are shorter. Drowned towns have broken roofs and walls.
 - 59 fps at 1366 x 970, pixel ratio 1.25, on this machine.
 
+- Played since: the sixth lamp (both guardians, both islands, the Drowned Bell) and the worm up to its fight.
+- The worm (and any strong boss) could end a small hull in one blow; a single blow is now at most 60% of it.
+- Lamp light pillar softened (it was a flat slab); not seen clearly since.
+- The Fathomless has about 9,800 health: a long fight with the gun alone. Balance not judged.
+
 ## Left
 - Opening: final AI render (your accounts needed), or a better in-game version.
-- Weather: mist banks, rain streaks, per-hour fog. Worm fight never played. Escape streak never seen on a fish.
-- Boss size and looks for the newer bosses (only a few seen). Guardian pairs and island rise never seen.
+- Weather: mist banks, rain streaks, per-hour fog. Escape streak never seen on a fish.
+- Boss size and looks for the newer bosses (only a few seen).
 - Newer items never seen: weapon holds other than the blaster, rod swings, mangrove thinning during a fight.
 - Balance beyond level 10; weaker GPUs; WebGPU trial; Tiny Glade lighting order.
 - Too many systems: fold the net into the rod and the trophy forge into the weapon tree.
