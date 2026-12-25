@@ -40692,8 +40692,8 @@ function chart(){
   function drawStory(world, hud) {
     if (!goal) {
       const style = document.createElement('style');
-      style.textContent = '#hud-goal{position:fixed;left:50%;top:58px;transform:translateX(-50%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
-        '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.75}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:11px;opacity:.72}' +
+      style.textContent = '#hud-goal{position:fixed;left:50%;top:54px;transform:translateX(-50%);padding:6px 34px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
+        '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
         '#hud-goal .bar{width:150px;height:3px;border-radius:2px;background:#ffffff2e;overflow:hidden}#hud-goal .bar i{display:block;height:100%;background:#ffd66b;transition:width .6s}#hud-goal.flash b{color:#ffe292}' +
         '#hud-chapter{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;pointer-events:none;background:radial-gradient(ellipse at center,#04141ab8,#04141a22 70%);color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);z-index:6;opacity:0;transition:opacity 1s}' +
         '#hud-chapter.on{opacity:1}#hud-chapter small{letter-spacing:.5em;font-size:12px;text-transform:uppercase;color:#ffd66b}#hud-chapter h2{margin:0;font-weight:300;font-size:40px;letter-spacing:.22em;text-transform:uppercase}#hud-chapter p{margin:0;max-width:34em;font-size:14px;opacity:.85}';
