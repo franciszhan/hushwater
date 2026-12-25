@@ -4213,7 +4213,7 @@
       solidsNear(item.x, item.y, look + mine, (one) => test(one.x, one.y, one.r));
       if (!rock) return aim;
       const toward = Math.atan2(rock[1], rock[0]), lean = Math.sin(aim - toward) >= 0 ? 1 : -1;
-      return toward + lean * (rock[2] > rock[3] ? Math.min(Math.PI / 2, Math.asin(rock[3] / rock[2]) + 0.12) : Math.PI / 2 + 0.6);
+      return toward + lean * (rock[2] > rock[3] ? Math.min(Math.PI / 2, Math.asin(rock[3] / rock[2]) + 0.05) : Math.PI / 2 + 0.6);
     }
     const bumpAt = new Map();
     // A touch worth hearing: `with` is "ship" (hostile), "trader", "craft" (a wanderer), "animal", "solid" or "island".

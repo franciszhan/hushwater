@@ -2848,7 +2848,7 @@
       if (e.type === 'bump' && Number.isFinite(e.x)) { const hit = clamp((e.speed || 60) / 160, .25, 1); spray(e.x, e.y, Math.round(8 + hit * 14), .8 + hit, 16, 0); ripple(e.x, e.y, 30 + hit * 30, 2, .9); shake = Math.max(shake, 1 + hit * 2.2); if (hit > .5 && !heroAct) heroAct = { pose: 'hurt', at: time, life: .4 }; }
       if (e.type === 'npc' && e.ok) for (const craft of raiders.values()) if (craft.userData.folk) craft.userData.happy = 1;
       if (e.type === 'chief') { shake = Math.max(shake, e.stage === 'wake' ? 5 : 3); }
-      if (e.type === 'dash') { dashAt = time; ripple(e.x, e.y, 46, 1.1, .95); ripple(e.x, e.y, 24, .8, .9); }
+      if (e.type === 'dash' || (e.type === 'sprint' && e.on)) { dashAt = time; ripple(e.x, e.y, 46, 1.1, .95); ripple(e.x, e.y, 24, .8, .9); }
       if (e.type === 'net' || e.type === 'harpoon') heroAct = { pose: e.type, at: time, life: e.type === 'net' ? .9 : .7, x: e.x, y: e.y };
       if (e.type === 'splash' && e.kind === 'ball' && e.struck) shake = Math.max(shake, 1.6);
       extras?.event(e);
