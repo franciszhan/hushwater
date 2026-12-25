@@ -3587,7 +3587,7 @@
     function callEcho(i, called) {
       const spot = lampSpot(i);
       echo = entity("lamp" + i + "/echo" + called, spot.boss, spot.x, spot.y, 0, seed ^ (i + 99));
-      const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + i * 0.065, 0.28, 1));
+      const hp = keeperHealth(spot, i);
       Object.assign(echo, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true, lampNo: i });
       guests.creatures.push(echo);
       syncGuests();
@@ -3673,7 +3673,7 @@
       if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100 && state.time >= lampRest) {
         keeper = entity("lamp" + n + "/keeper", spot.boss, spot.x, spot.y, 0, seed ^ (n + 1));
-        const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.065, 0.28, 1));  // (the early ones are shorter fights, full strength by the twelfth)
+        const hp = keeperHealth(spot, n);  // (the early ones are shorter fights, full strength by the twelfth)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
         guests.creatures.push(keeper);
         syncGuests();
@@ -5020,6 +5020,10 @@
     // After a wreck the sea puts the boat down somewhere else, whole. Nothing is taken.
     const TOO_FAR_OVER = 8;
     const beyondMe = (x, y) => Math.hypot(x, y) > HOME_CALM && dangerAt(biomeAt(x, y), Math.hypot(x, y)) > state.level + TOO_FAR_OVER;
+    // A lamp keeper's health: the early ones are shorter fights, full by the twelfth, and the few that hit far harder than
+    // their neighbours (measured by a dodging bot) are shortened so the chain has no walls in it.
+    const KEEPER_EASE = { hearthback: 0.92, lilyking: 0.88, rootmother: 0.85, reefcolossus: 0.72, hydra: 0.72, stormroc: 0.62, lanternwidow: 0.7, wreckbearer: 0.5 };
+    const keeperHealth = (spot, n) => Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.065, 0.28, 1) * (KEEPER_EASE[spot.boss] || 1));
     function washUp(paid = false) {
       const boat = state.boat;
       const from = { x: boat.x, y: boat.y };

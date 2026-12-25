@@ -2248,6 +2248,8 @@
                 for(int s = 0; s < 8; s++) acc += texture2D(tScene, vUv + dir/asp*reach*((float(s) + jit)/8.)).rgb;
                 acc /= 8.;
                 color = mix(color, mix(acc, acc*1.08 + .03, strand), k*.85);
+                // and a few pale bristle lines of broken water, so the dash reads even where fish and sea share a colour
+                color = mix(color, vec3(.86,.96,.93), k*smoothstep(.74,.96,strand)*.62);
               }
             }
           }
@@ -4122,7 +4124,7 @@
             const wide = Math.hypot((rushB.x * .5 + .5 - ax) * camera.aspect, rushB.y * .5 + .5 - ay) * .55;
             // Kept small and local: a trail longer than a fifth of the screen, or one whose points fall outside the frame, is not drawn.
             const asp = camera.aspect, span = Math.hypot((bx - ax) * asp, by - ay) + Math.hypot((cx - bx) * asp, cy - by);
-            const sane = Math.abs(az) < 1 && span < .2 && span > .004 && [ax, ay, bx, by, cx, cy].every(v => v > -.1 && v < 1.1);
+            const sane = Math.abs(az) < 1 && span < .55 && span > .004 && [ax, ay, bx, by, cx, cy].every(v => v > -.1 && v < 1.1);
             a.set(ax, ay, bx, by); c.set(cx, cy, Math.min(wide, .03), 0);
             paintUniforms.uSmearR.value.setComponent(i, sane ? clamp((m.pace - 70) / 90, 0, 1) * m.show * .8 : 0);
           }

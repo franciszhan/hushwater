@@ -32,6 +32,7 @@ globalThis.HushPuffMap ||= (() => {
     const roof = aquatic(lambert('#7fa39a'));
     const bone = aquatic(lambert('#eceacf'));
     const hollow = aquatic(lambert('#1a2326'));
+    const pane = aquatic(lambert('#57828a'));   // the city's windows: glassy, not holes (black floors read as a fault from above)
     const timber = aquatic(lambert('#6a5139'));
     const growth = ['#6da544', '#e0795a', '#e6c152', '#c56a98', '#f0ece0'].map(color => aquatic(lambert(color)));
 
@@ -206,7 +207,7 @@ globalThis.HushPuffMap ||= (() => {
           }
           put(unit.box, skinOf, bx, 0, bz, w, h, d);
           // Floors: dark bands of window all the way up.
-          for (let y = 12; y < h - 6; y += 15) put(unit.box, hollow, bx, y, bz, w + .8, 6, d + .8);
+          for (let y = 12; y < h - 6; y += 15) put(unit.box, pane, bx, y, bz, w + .8, 3.5, d + .8);
           // Piers between the windows.
           for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(unit.box, skinOf, bx + sx * w * .5, 0, bz + sz * d * .5, 3, h, 3);
           let top = h;
@@ -214,14 +215,14 @@ globalThis.HushPuffMap ||= (() => {
           const pick = r();
           if (pick < .3) {                                                              // a setback and a mast
             put(unit.box, skinOf, bx, top, bz, w * .6, 36, d * .6);
-            for (let y = top + 8; y < top + 30; y += 12) put(unit.box, hollow, bx, y, bz, w * .6 + .8, 5, d * .6 + .8);
+            for (let y = top + 8; y < top + 30; y += 12) put(unit.box, pane, bx, y, bz, w * .6 + .8, 3, d * .6 + .8);
             put(unit.column, stone, bx, top + 36, bz, 2.5, 40, 2.5);
           } else if (pick < .6) {                                                       // plant on the roof, and a water tank
             put(unit.box, skinOf, bx - w * .18, top + 3, bz + d * .1, w * .4, 9, d * .45);
             put(unit.box, hollow, bx + w * .22, top + 3, bz - d * .2, w * .22, 5, d * .3);
             put(unit.column, roof, bx + w * .25, top + 3, bz + d * .25, 9, 12, 9);
           } else if (pick < .8) {                                                       // a courtyard roof
-            put(unit.box, hollow, bx, top + 2.5, bz, w * .5, 1.5, d * .5);
+            put(unit.box, pane, bx, top + 2.5, bz, w * .5, 1.5, d * .5);
           }
           // Two centuries of weed.
           for (let k = 0; k < 3; k++) if (r() < .7) sprout(r, bx + (r() - .5) * w * .8, top + 3, bz + (r() - .5) * d * .8, 7 + r() * 9);

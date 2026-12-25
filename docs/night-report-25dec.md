@@ -128,3 +128,10 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Loading or waking after a wreck in water more than 8 levels above you puts you at the home mooring.
 - Great frogs keep to Reedmere and Rootwater and only lunge at a boat that is in them.
 - Not reproduced: a long 15 fps stretch seen once right after loading; later loads held 57 to 60 fps.
+
+## 25 Dec, fixes after the patch notes
+
+- Drowned city windows are glassy teal, not black.
+- The fleeing streak now draws for fast fish (its length limit rejected them); it is subtle.
+- Eight lamp bosses that were far harder than their neighbours have less health. Light hulls (lily pad, kite) still lose boss fights a sturdy hull wins.
+- Stutter while sailing is NOT fixed: frames of 60 to 140 ms as new water loads (standing still is a steady 60 fps). Two attempts made no measurable difference and were removed.
