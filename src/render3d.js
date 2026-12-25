@@ -3117,7 +3117,7 @@
         if (t > .55 && time > heroSplash) { heroSplash = time + (t < .8 ? .08 : .3); ripple(hx, hz, t < .8 ? 34 : 15, 1.2, t < .8 ? .95 : .7); }
       }
       // His rod is the one he wears; his harpoon grows with his level until harpoons are forged like rods.
-      heroHarp = 'h' + clamp(1 + Math.floor(((state.level || 1) - 5) / 4), 1, 12);
+      heroHarp = state.harpoonId || 'h1';
       hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
       if (s.pose === 'cast') s.castDur = .95;
       hero.update(dt, s);

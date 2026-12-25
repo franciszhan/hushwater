@@ -41,6 +41,10 @@ Added after that note (all pushed):
   NOT yet a crafted ladder in the rules or the yard). Cast has a .52 s wind-up (`castFlight.wind`, `s.castDur`), `tackleEffect` runs
   HushTackle.fx trails and impacts, `flyer` is the thrown harpoon model. Seen: the rod in his hands. Not seen: the throw, trails,
   `HushTackle.pose` swing styles (not used yet; the hero still has one cast and one throw pose).
+- Harpoon ladder: `HARPOONS` (h1..h12: level, reach, pull, cost), `state.harpoonId` (saved), `interact('forgeHarpoon')` forges the next
+  one at any port; reach replaces the fixed 300 and each pull counts `pull` times (`haul.iron`). `drawIron` in `stage.js` is one line at
+  the foot of the yard (H forges). The hero and the thrown model use `state.harpoonId`.
+- `bosses3d-d.js` and `bossicons-d.js` are in the build, with four `THEMES`. Loaded without errors; none of the four seen in a fight.
 In flight when written (helpers; check for the result, then wire in): `src/trader3d.js` rebuilt as a hermit crab carrying a shell city
 (input `asleep`, seed variants); new `src/tackle3d.js` (`HushTackle`: 18 rod and 12 harpoon models, swing data, line path, effects) to be
 added to `build.cjs` before `hero3d.js` and driven from `heroFrame` / the cast and harpoon events; harpoons as a craftable ladder in the

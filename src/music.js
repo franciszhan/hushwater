@@ -142,6 +142,10 @@
       // The Choir of Teeth: organ pipes, a ground bass stepping down, rims rattling like teeth.
       teethchoir: { step: .24, drums: 'XkkkxkkkXkkkxkXk', root: 38, scale: [0, 2, 3, 5, 7, 8, 11], riff: [4, 3, 2, 1, 0, 1, 2, -1], voice: 'square' },
       // The Hermit Cathedral: Dorian, a plainchant line over a scuttling drum.
+      wreckbearer: { step: .25, drums: 'X...k.x.X..kk.x.', root: 33, scale: [0, 2, 3, 5, 7, 8, 10], riff: [0, 4, 3, 2, 0, 5, 4, 2], voice: 'sawtooth' },
+      hulkclaw: { step: .19, drums: 'X.kxX.kxXxkxX.kk', root: 36, scale: [0, 1, 4, 5, 7, 8, 10], riff: [0, 2, 1, 3, 2, 4, 1, 0], voice: 'square' },
+      tidepaladin: { step: .2, drums: 'X.x.k.x.X.xkk.x.', root: 41, scale: [0, 2, 3, 5, 7, 9, 10], riff: [0, 2, 4, 5, 4, 2, 3, 1], voice: 'triangle' },
+      lanternwarden: { step: .27, drums: 'X..k..x.X..k.xk.', root: 31, scale: [0, 2, 3, 6, 7, 8, 11], riff: [0, 3, 2, 5, 3, 2, 1, 0], voice: 'sine' },
       hermitcathedral: { step: .23, drums: 'X.kxk.kxX.kxkxk.', root: 38, scale: [0, 2, 3, 5, 7, 9, 10], riff: [0, 1, 2, 1, 3, 2, 1, 0], voice: 'triangle' },
       // The Veil: slow and wide, bare fourths, almost no drum: a thing passing overhead.
       theveil: { step: .33, drums: 'X.....x.....k...', root: 34, scale: [0, 5, 7, 10, 12], riff: [0, 2, 1, 3, 2, 1, 0, -1], voice: 'sine' },

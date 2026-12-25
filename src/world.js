@@ -466,6 +466,23 @@
   // One companion at a time.
   const FLEET_MAX = 1;
   const HARPOON_LEVEL = 5, HARPOON_COOLDOWN = 1.6, HARPOON_REACH = 300;
+  // The harpoon ladder: twelve irons forged one after the other at any port. Each throws further and every pull on the
+  // rope counts for more (the models and their throws are in tackle3d.js under the same ids).
+  const HARPOONS = [
+    ["h1", "Driftwood Iron", 5, 300, 1.0, {}],
+    ["h2", "Whaler's Lance", 8, 320, 1.07, { credits: 90, scale: 10 }],
+    ["h3", "Twinbarb", 11, 340, 1.14, { credits: 160, scale: 16, fiber: 6 }],
+    ["h4", "Bone Gaff", 14, 360, 1.21, { credits: 260, fiber: 14 }],
+    ["h5", "Reef Trident", 18, 380, 1.28, { credits: 380, fiber: 20, pearl: 3 }],
+    ["h6", "Sawbill", 22, 400, 1.35, { credits: 520, scale: 30, pearl: 5 }],
+    ["h7", "Tidefork", 26, 420, 1.42, { credits: 700, fiber: 30, pearl: 7 }],
+    ["h8", "Stormpike", 30, 440, 1.5, { credits: 900, scale: 40, pearl: 9 }],
+    ["h9", "Clawspear", 34, 460, 1.58, { credits: 1150, fiber: 40, pearl: 11 }],
+    ["h10", "Finblade Glaive", 38, 480, 1.66, { credits: 1450, scale: 50, pearl: 14 }],
+    ["h11", "Abyss Lantern", 42, 500, 1.73, { credits: 1800, fiber: 55, pearl: 17 }],
+    ["h12", "Leviathan Trident", 46, 520, 1.8, { credits: 2300, fiber: 60, pearl: 22 }],
+  ].map(([id, name, level, reach, pull, cost], tier) => ({ id, name, level, reach, pull, cost, tier: tier + 1 }));
+  const harpoonById = Object.fromEntries(HARPOONS.map((h) => [h.id, h]));
   // Turtles and big fish are harpoon work: a line will not lift them.
   const heavy = (data) => !data.boss && !data.hostile && !data.vessel && (data.plan === "turtle" || data.motion === "turtle" || data.size >= 140);
   const NET_LEVEL = 3, NET_COOLDOWN = 2.5, NET_REACH = 170, NET_RADIUS = 55;
@@ -2461,6 +2478,7 @@
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
       dread: 0, dockAt: null, flotsam: [], escort: [],
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
+      harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
       eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && ["catch", "sink", "raise", "net"].includes(q.kind) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
@@ -5635,7 +5653,7 @@
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.level < HARPOON_LEVEL) return refuse("The harpoon comes at level " + HARPOON_LEVEL);
       if (state.time < harpoonAt) return false;
-      const boat = state.boat, dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1, reach = Math.min(range, HARPOON_REACH);
+      const boat = state.boat, dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1, reach = Math.min(range, (harpoonById[state.harpoonId] || HARPOONS[0]).reach);
       const px = boat.x + dx / range * reach, py = boat.y + dy / range * reach;
       harpoonAt = state.time + HARPOON_COOLDOWN;
       let best = null, score = Infinity;
@@ -5710,7 +5728,7 @@
     // The owner's rule: the iron holds, the animal tries to pull away, and for HAUL_MASH seconds every press of the
     // space bar (or click) hauls on the rope. The more presses, the better the odds; the further it is above the
     // boat, the more presses it takes. One roll at the end. (hp falls as the odds rise, so the bar empties; rope is the clock.)
-    const haulOdds = (haul) => clamp(0.06 + 0.89 * Math.min(1, haul.mash / haul.need) + (1 - haul.wind) * 0.3, 0.05, 0.95);
+    const haulOdds = (haul) => clamp(0.06 + 0.89 * Math.min(1, haul.mash * (haul.iron || 1) / haul.need) + (1 - haul.wind) * 0.3, 0.05, 0.95);
     function maintainHaul(dt) {
       const haul = state.haul;
       if (!haul) return;
@@ -5745,6 +5763,7 @@
       const target = entities.get(haul.id), boat = state.boat;
       if (!target) return false;
       haul.mash++;
+      haul.iron = (harpoonById[state.harpoonId] || HARPOONS[0]).pull;
       haul.hits++;
       haul.chance = haulOdds(haul);
       // (Every pull is told; one in four also throws an iron, for the eye.)
@@ -7390,6 +7409,17 @@
           if (state.haul) return false;
           state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
+        case "forgeHarpoon": {
+          // The next iron on the ladder, at any port.
+          const at = HARPOONS.findIndex((h) => h.id === state.harpoonId), next = HARPOONS[at + 1];
+          if (!next) return false;
+          if (!state.dockAt) return refuse("Forge it at a port");
+          if (state.level < next.level) return refuse(next.name + " comes at level " + next.level);
+          if (!pay(next.cost)) return refuse("Not enough for the " + next.name);
+          state.harpoonId = next.id;
+          signal("craft", next.name + " · reach " + next.reach + " · pull x" + next.pull, { x: state.boat.x, y: state.boat.y, kind: "harpoon", id: next.id });
+          return true;
+        }
         case "gunMode": {
           const at = GUN_MODE_ORDER.indexOf(state.gunMode), n = GUN_MODE_ORDER.length;
           const to = id === "next" ? GUN_MODE_ORDER[(at + 1) % n] : id === "prev" ? GUN_MODE_ORDER[(at + n - 1) % n] : id;
@@ -7474,7 +7504,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -7551,7 +7581,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
