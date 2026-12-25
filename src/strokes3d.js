@@ -173,7 +173,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Small lights on what lives under water: sparse points that show as the daylight goes, down deep or at night.
     vec2 hbC = floor(hbUv / 2.6), hbQ = fract(hbUv / 2.6) - .5 - (vec2(hbH(hbC + 9.), hbH(hbC + 13.)) - .5) * .56;
     float hbLit = step(.915, hbH(hbC + 5.)) * smoothstep(.17, .05, length(hbQ)) * smoothstep(3., 7., 2.6 / hbPx);
-    float hbDim = 1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)));
+    float hbDim = (1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)))) * smoothstep(-5., -22., vWp.y);   // only what is well under water
     outgoingLight += mix(vec3(.30, 1., .82), vec3(1., .78, .34), step(.7, hbH(hbC + 21.))) * hbLit * hbDim * (.75 + .25 * sin(hbH(hbC + 3.) * 40.)) * ${f(1.5 * glow)};
   }` : ''}
   #endif

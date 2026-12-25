@@ -12764,7 +12764,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Small lights on what lives under water: sparse points that show as the daylight goes, down deep or at night.
     vec2 hbC = floor(hbUv / 2.6), hbQ = fract(hbUv / 2.6) - .5 - (vec2(hbH(hbC + 9.), hbH(hbC + 13.)) - .5) * .56;
     float hbLit = step(.915, hbH(hbC + 5.)) * smoothstep(.17, .05, length(hbQ)) * smoothstep(3., 7., 2.6 / hbPx);
-    float hbDim = 1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)));
+    float hbDim = (1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)))) * smoothstep(-5., -22., vWp.y);   // only what is well under water
     outgoingLight += mix(vec3(.30, 1., .82), vec3(1., .78, .34), step(.7, hbH(hbC + 21.))) * hbLit * hbDim * (.75 + .25 * sin(hbH(hbC + 3.) * 40.)) * ${f(1.5 * glow)};
   }` : ''}
   #endif
@@ -14738,7 +14738,7 @@ vec3 hbDabs(vec2 p, float seed) {
     shark: { stride: .72, idle: .32, still: .45, top: 5, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
     whale: { stride: .8, idle: .22, still: .35, top: 3, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
     ray: { stride: 1.15, idle: .28, still: .4, top: 4, amp: 1, lag: 1, coast: 0, sized: .25, surge: 0 },
-    cephalopod: { stride: .8, idle: 1.1, still: 1, top: 3, amp: 1, lag: 1, coast: 0, sized: .5, surge: .8, squeeze: 1, cone: 1, fin: 1, finRate: 1, wrap: 1 },
+    cephalopod: { stride: .8, idle: 1.1, still: 1, top: 3, amp: 1, lag: 1, coast: 0, sized: .5, surge: .8, squeeze: 1, cone: 1, fin: 1, finRate: 1, wrap: 1, arms: 1 },
     jelly: { stride: .42, idle: .75, still: .7, top: 2.4, amp: 1, lag: 1, coast: 0, sized: .5, surge: .9 },
     croc: { stride: .55, idle: .2, still: .15, top: 4, amp: 1, lag: 1, coast: 0, sized: .2, surge: 0 },
     frog: { stride: 1.3, idle: .3, still: 1, top: 3.5, amp: 1, lag: 1, coast: 0, sized: .2, surge: .8 },
@@ -14750,7 +14750,7 @@ vec3 hbDabs(vec2 p, float seed) {
   // What each slider is, for the studio: [key, label, low, high].
   const GAITSPEC = [['stride', 'Stride (body lengths per stroke)', .1, 2.5], ['idle', 'Idle strokes a second', 0, 3], ['still', 'Reach left when still', 0, 1], ['top', 'Most strokes a second', 1, 12],
     ['amp', 'Reach of the stroke', .2, 2], ['lag', 'Phase lag along the body', .4, 2], ['coast', 'Glide share (burst and coast)', 0, .7], ['sized', 'Rate falls with size', 0, .8], ['surge', 'Speed pulse depth', 0, 1],
-    ['squeeze', 'Mantle squeeze', 0, 2], ['cone', 'Arm spread', 0, 3], ['fin', 'Fin wave height', 0, 2], ['finRate', 'Fin wave rate', 0, 3], ['wrap', 'Fins wrap at speed', 0, 1]];
+    ['squeeze', 'Mantle squeeze', 0, 2], ['cone', 'Arm spread', 0, 3], ['fin', 'Fin wave height', 0, 2], ['finRate', 'Fin wave rate', 0, 3], ['wrap', 'Fins wrap at speed', 0, 1], ['arms', 'Arm liveliness', 0, 2]];
   // Offset of a body that goes in pulses, as a share of the ground one pulse covers: speed jumps over the first `r` of the
   // cycle (the power stroke) and dies away over the rest. Zero mean, so the animal stays where the rules put it.
   const surgeTab = {};
@@ -14899,6 +14899,54 @@ vec3 hbDabs(vec2 p, float seed) {
       parts: [['Arms or spines', 'base', 'ripple in turn'], ['Foot', '-', 'a wave runs along the sole']], law: 'Step wave rate = speed / stride.', envelope: 'Tips move most.', duty: 'Always in contact.',
       idle: 'Still.', cruise: 'Slow glide.', flee: 'None to speak of.', turn: 'Any arm can lead.', sources: [] },
   };
+  // What moves, part by part: [key, name, where it hinges, what drives it]. The key names the same part in the `parts`
+  // map every body carries (vertex part ids or joint nodes), so MotionStudio.html can light a part up or hold it still.
+  // sliders: the gait numbers that matter most for the kind.
+  const PARTS = {
+    serpent: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['spine', 'Spine', 'a joint at every segment, neck to tail', 'stroke phase; each joint lags the one before (the wave), reach grows to the tail'],
+      ['head', 'Head', 'neck', 'stroke phase, against the wave (recoil)'], ['jaw', 'Jaw', 'hinge behind the eye', 'idle: slow gape on its own clock'],
+      ['fins', 'Fins and frills', 'along their roots on the body', 'stroke phase at 1.3 times, later toward the tail'], ['whiskers', 'Whiskers', 'snout', 'idle drift on their own clock'],
+      ['tail', 'Tail fin', 'last joint', 'stroke phase, follow-through: arrives last']] },
+    fish: { sliders: ['stride', 'amp', 'coast'], parts: [
+      ['trunk', 'Trunk', 'spine joints from the gills back', 'stroke phase; lag grows toward the tail'], ['tail', 'Tail fin', 'tail stalk', 'stroke phase, follow-through: widest and last'],
+      ['fins', 'Side fins', 'shoulder', 'idle: scull in turn on their own clock; folded back at speed'], ['gills', 'Gill covers', 'front edge, behind the eye', 'breathing clock; faster after a burst'], ['jaw', 'Jaw', 'hinge', 'breathing clock']] },
+    shark: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Body and back fins', 'spine, bending from the gills back', 'stroke phase; lag grows to the tail'], ['tail', 'Tail fin', 'tail stalk', 'stroke phase, follow-through'],
+      ['pectorals', 'Side fins', 'shoulder', 'trim: tilt slowly with half the stroke, drop into a turn, flatten at speed'], ['jaw', 'Lower jaw', 'hinge under the eye', 'idle snap on its own clock; gapes when hooked'], ['lure', 'Lure', 'stalk root', 'idle sway']] },
+    whale: { sliders: ['stride', 'amp', 'idle'], parts: [
+      ['body', 'Tail stock', 'spine behind the back fin', 'stroke phase, up and down'], ['flukes', 'Flukes', 'fluke joint', 'stroke phase, follow-through: pitch late'],
+      ['flippers', 'Side flippers', 'shoulder', 'scull at half the stroke; steer in a turn'], ['jaw', 'Jaw', 'hinge', 'idle: opens now and then'], ['spout', 'Breath', 'blowhole', 'only at the surface, every few seconds']] },
+    ray: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['wings', 'Wings', 'wing root along the body, bending out the span', 'stroke phase; lag front to back along the edge and root to tip'],
+      ['tail', 'Tail', 'tail base', 'follow-through: sways at .6 of the stroke, later toward the tip; swings out in a turn'], ['ribbons', 'Tip ribbons', 'wing tips', 'follow-through: trail the wing tips'], ['body', 'Body', '-', 'carried']] },
+    cephalopod: { sliders: ['stride', 'arms', 'surge'], parts: [
+      ['mantle', 'Mantle and head', 'whole wall, most at mid length', 'the pulse: shuts in a quarter of the cycle, fills in three'],
+      ['fins', 'Fins', 'along the mantle sides', 'own wave from the leading tip back, about twice the pulse rate; wrapped round the mantle at speed'],
+      ['arms', 'Eight arms', 'ring round the mouth, bending all the way down', 'snap together on each shut, spread while filling; a slow wave base to tip, each arm in its own time; tips follow late; curl and reach when idle; rudder in a turn; an octopus walks on them when slow'],
+      ['tentacles', 'Two tentacles', 'same ring', 'follow-through: trail longest and whip, feeling each shut last']] },
+    jelly: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['bell', 'Bell', 'the rim bends about the shoulder', 'the pulse: shuts in a third of the cycle, opens slowly'],
+      ['arms', 'Mouth arms', 'under the bell', 'follow-through: each link .9 of a radian later; pulled in on the shut'], ['threads', 'Threads', 'rim', 'follow-through: each link 1.2 radians later']] },
+    croc: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Tail and trunk', 'spine, bending from the hips back', 'stroke phase; lag grows down the tail'], ['frontLegs', 'Front legs', 'shoulder, elbow', 'paddle in diagonal pairs at half the stroke when slow; folded back at speed'],
+      ['hindLegs', 'Hind legs', 'hip, knee', 'as the front legs, half a cycle apart'], ['jaw', 'Jaw', 'hinge behind the eye', 'idle snap; gapes when hooked'], ['tongue', 'Tongue', 'mouth', 'idle flick']] },
+    frog: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['hindLegs', 'Hind legs and feet', 'hip, knee, ankle', 'the kick: straight in a sixth of the cycle, held for the glide, folded slowly; the foot opens late'],
+      ['frontLegs', 'Front legs', 'shoulder', 'pressed back in the kick, reach as it slows'], ['throat', 'Throat', '-', 'idle: pumps on its own clock'], ['body', 'Body', '-', 'surges ahead on the kick']] },
+    newt: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['body', 'Trunk and tail', 'spine joints', 'stroke phase; lag grows to the tail'], ['frontLegs', 'Front legs', 'shoulder, elbow', 'walk in diagonal pairs at half the stroke when slow; folded back at speed'],
+      ['hindLegs', 'Hind legs', 'hip, knee', 'as the front legs, half a cycle apart'], ['gills', 'Feather gills', 'behind the head', 'idle sway; streamed back at speed'], ['throat', 'Throat', '-', 'idle: pumps']] },
+    shrimp: { sliders: ['stride', 'amp', 'lag'], parts: [
+      ['swimmerets', 'Swimmerets', 'under each tail segment', 'stroke phase; each pair about a fifth of a cycle after the one behind'], ['legs', 'Walking legs', 'hip, under the head shield', 'step at half the stroke, neighbours out of step'],
+      ['feelers', 'Feelers', 'base, bending all the way', 'idle sweep; streamed back at speed; follow the turn'], ['claws', 'Claws', 'shoulder', 'idle: open and close on their own clock'], ['body', 'Abdomen and fan', 'every segment', 'tail flick now and then; often when hooked']] },
+    turtle: { sliders: ['stride', 'amp', 'idle'], parts: [
+      ['frontFlippers', 'Front flippers', 'shoulder (sweep, lift, twist)', 'stroke phase: quick downstroke, slower feathered upstroke; tips lag the roots'],
+      ['hindFlippers', 'Hind flippers', 'hip', 'half the stroke, small: rudders; swing into a turn'], ['head', 'Neck and head', 'neck', 'idle reach on its own clock; looks into the turn; nods with the stroke'], ['shell', 'Shell', '-', 'pitches a little with each stroke']] },
+    nautilus: { sliders: ['stride', 'surge', 'idle'], parts: [
+      ['shell', 'Shell', 'rocks about its middle', 'the pulse: pitches back on each one and settles'], ['tentacles', 'Tentacles', 'base, bending', 'idle sway; trail with speed; follow the turn']] },
+  };
+  for (const k in PARTS) Object.assign(MOTION[k], PARTS[k]);
 
   // ---- the crab's genes ----
   const CRAB = {
@@ -15512,7 +15560,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7;
     const MV = strider('serpent', g.seed);
     return {
-      motion: MV, group, shell: first, materials: k.materials, genes: g,
+      motion: MV, parts: { spine: { nodes: joints }, head: { nodes: [head] }, jaw: { nodes: [jaw] }, fins: { nodes: fins.map(f => f.fp) }, whiskers: { nodes: whiskers.map(w => w.w) }, tail: { nodes: tail ? [tail] : [] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: first, materials: k.materials, genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         // Eel swimming (anguilliform): the whole body carries the wave, more than one wavelength of it, and the swing
@@ -15726,7 +15774,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7;
     const MV = strider('fish', g.seed);
     return {
-      motion: MV, group, shell, materials: [material], genes: g,
+      motion: MV, parts: { trunk: { nodes: joints }, tail: { nodes: [tail] }, fins: { nodes: oars.map(o => o.o) }, jaw: { nodes: [jaw] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell, materials: [material], genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         // Body and tail fin swimming of the usual kind (carangiform): the head and shoulders are held nearly still, the bend
@@ -15853,7 +15901,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 5;
     const MV = strider('jelly', g.seed);
     return {
-      motion: MV, group, shell, materials: k.materials, genes: g,
+      motion: MV, parts: { bell: { nodes: [bell] }, arms: { nodes: chains.filter(c => c.lag < 1).flatMap(c => c.links) }, threads: { nodes: chains.filter(c => c.lag >= 1).flatMap(c => c.links) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell, materials: k.materials, genes: g,
       update(dt, inp = {}) {
         const { walk = 0, time = 0 } = inp;
         phase += MV.step(dt, inp);
@@ -16182,7 +16230,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, bank = 0;
     const MV = strider('ray', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { wings: { ids: [1] }, tail: { ids: [2] }, ribbons: { ids: [3] }, body: { ids: [0] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
         const rush = hooked ? 1.7 : 1;
@@ -16402,7 +16450,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0;
     const MV = strider('shark', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, pectorals: { ids: [2] }, tail: { ids: [4] }, lure: { ids: [5] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false } = inp;
         phase += MV.step(dt, inp, hooked ? 1.6 : 1); const lag = 5.6 * GAIT.shark.lag;
@@ -16612,7 +16660,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0, breath = 2, wait = 1.5 + (g.seed % 5);
     const MV = strider('whale', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, flippers: { ids: [2] }, flukes: { ids: [4] }, spout: { ids: [6] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       // up: how far it has come up (0..1); depth: how far its middle is under the surface, in its own units.
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, up = 1, depth = 0 } = inp;
@@ -16891,7 +16939,7 @@ vec3 hbDabs(vec2 p, float seed) {
       B.blade([p(.3, 0, 0, 0), p(.62, .16, .45, .5), p(.5, .3, .95, .9), p(0, .36, 1.2, 1), p(-.5, .3, .95, .9), p(-.62, .16, .45, .5), p(-.3, 0, 0, 0)], p(0, .2, .6, .5), vunit([0, 1, -.3 * sg]), .01, finUV(.5, .3), finUV(.5, .9), .28);
     } });
     // Arms: four a side round the mouth, each built straight back; then the two long feeding tentacles with their clubs.
-    const limbs = [], rc = HW * .5, K = octo ? 7 : 4, r0 = HW * (octo ? .62 : .5) * Math.pow(g.armThick, .8), order = [];
+    const limbs = [], rc = HW * .5, K = octo ? 7 : 6, r0 = HW * (octo ? .62 : .5) * Math.pow(g.armThick, .8), order = [];
     const spec = [[.3, .55, .16, .5, 1, .12], [.78, .22, .5, .2, .94, .04], [.85, -.2, .9, -.1, 1, -.04], [.45, -.5, 1.3, -.35, .86, -.1]];
     for (const sg of [1, -1]) spec.forEach(([rz, ry, fan, beta, ln, lift], j) => {
       const id = 10 + limbs.length, root = [xE + HL * .1, rc * ry * (octo ? .6 : 1), rc * rz * sg], len = AL * ln * (.92 + rs() * .16);
@@ -16920,12 +16968,12 @@ vec3 hbDabs(vec2 p, float seed) {
     const soft = B.finish(skin.material), { rest, P, part, wa, wb, n } = soft, group = new T.Group(); group.add(soft.mesh);
     for (let v = 0; v < n; v++) if (part[v] === 9) part[v] = 10 + (wa[v] - 100);
     const rig = rigOf(soft, limbs), who = rig.who;
-    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0, finPh = g.seed % 5, jetNow = 0, fastNow = 0;
+    let beat = (g.seed % 10) / 10, phase = g.seed % 7, bend = 0, finPh = g.seed % 5, jetNow = 0, fastNow = 0, crawl = 0, crawlPh = 0, face = 0, bendLag = 0, cLate = 0;
     // Where each fin vertex is rooted on the mantle, so the fin can be wrapped round it at speed.
     const finRoot = new Float32Array(n); if (!ears) { const arrow = g.fin === 'arrow', t0 = arrow ? 0 : .05, t1 = arrow ? clamp(g.finLen, .25, 1) * .94 : .95; for (let v = 0; v < n; v++) if (part[v] === 2) finRoot[v] = W * prof(lerp(t0, t1, wa[v])) * .9; }
     const MV = strider('cephalopod', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { mantle: { ids: [1] }, fins: { ids: [2] }, arms: { ids: limbs.filter(l => !l.tent).map(l => l.part) }, tentacles: { ids: limbs.filter(l => l.tent).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const G = GAIT.cephalopod, rush = hooked ? 2 : 1, reach = cuttle ? .45 : octo ? .8 : 1;
@@ -16936,27 +16984,49 @@ vec3 hbDabs(vec2 p, float seed) {
         const cyc = MV.step(dt, inp, rush, cuttle ? .3 / Math.max(.05, G.stride) : reach) / TAU;
         if (cuttle) { finPh += cyc * TAU; beat = (beat + dt * G.idle * MV.k * .6 * rush) % 1; } else beat = (beat + cyc) % 1;
         const U = MV.U, f = Math.max(.08, MV.freq / rush);
+        // An octopus going slowly in deep water does not swim at all: it turns round and walks on its arms.
+        const crawlWant = octo && !hooked ? sstep(.02, .08, U) * (1 - sstep(.3, .5, U)) * sstep(.6, 1.6, inp.depth ?? 2) * (1 - buried) : 0;
+        crawl += (crawlWant - crawl) * (1 - Math.exp(-dt * 2.5)); crawlPh += TAU * U / .5 * dt;
+        face += ((crawl > .5 ? 1 : 0) - face) * (1 - Math.exp(-dt * 3.5)); group.rotation.y = face * Math.PI;
         // How hard the jet works: the ground gained per pulse against the most a pulse can give. A cuttlefish, and any
         // squid going slowly, is carried by its fins; the jet then only breathes.
-        const jetWant = hooked ? 1 : cuttle ? .2 : clamp(U / f / Math.max(.05, G.stride * reach), 0, 1), fastWant = hooked ? 1 : sstep(.3, 1.1, U);
+        const jetWant = (hooked ? 1 : cuttle ? .2 : clamp(U / f / Math.max(.05, G.stride * reach), 0, 1)) * (1 - crawl), fastWant = hooked ? 1 : sstep(.3, 1.1, U);
         jetNow += (jetWant - jetNow) * (1 - Math.exp(-dt * 4)); fastNow += (fastWant - fastNow) * (1 - Math.exp(-dt * 3));
-        const jet = jetNow, fast = fastNow, still = 1 - sstep(.02, .3, U);
+        const jet = jetNow, fast = fastNow, still = 1 - sstep(.02, .3, U), flee = hooked ? 0 : sstep(.9, 1.6, U);
         // The stroke: the mantle shuts fast (a quarter of the cycle) and fills slowly.
         const c = beat < .24 ? Math.sin(beat / .24 * Math.PI / 2) : Math.pow(Math.cos((beat - .24) / .76 * Math.PI / 2), 1.6), squeeze = (.035 + .17 * jet) * G.squeeze * (hooked ? 1.3 : 1) * c;
-        bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4));
+        bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4)); bendLag += (bend - bendLag) * (1 - Math.exp(-dt * 1.5));
+        // cLate: the shut as the arm tips feel it, a moment after the mantle.
+        cLate += (c - cLate) * (1 - Math.exp(-dt * 4.5 * Math.max(.7, f)));
         // Fins: a wave from the leading tip back, all the time. A squid's fins beat at about twice its pulse rate and fold away at speed.
         const finHz = clamp(cuttle ? 0 : ears ? Math.max(.5 * MV.k, U / .5) : 1.6 * MV.k + U * .7, 0, 5) * G.finRate;
-        finPh += dt * TAU * finHz * rush; phase += dt * (1 + Math.min(1.2, U) * 2.2) * rush;
+        finPh += dt * TAU * finHz * rush; phase += dt * (1.1 + Math.min(1.5, U) * 2.6) * Math.sqrt(MV.k) * rush;
         const wrap = cuttle || ears ? 0 : fast * G.wrap;
-        // Arms: pressed together into a cone behind the head. They tighten on every shut and at speed, bend as a rudder in
-        // a turn, and only an octopus that is not going anywhere lets them spread and curl.
-        const open = (lerp(.1, octo ? 1 : .3, still) * (1 - c * (.2 + .5 * jet)) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
+        // Arms. What moves them, in this order:
+        //  1 the jet: on every shut they snap together and stream; while the mantle fills they let go and spread a little;
+        //  2 a slow wave from base to tip along each arm, every arm in its own time, biggest while the mantle fills;
+        //  3 follow-through: the tips feel the shut and the turn later than the bases, the two long tentacles last of all;
+        //  4 idle drift: hanging still, tips curl and uncurl and now and then one arm reaches out;
+        //  5 the turn: all of them sweep to one side as a rudder;   6 flight: clamped to a spike, only the tips flutter.
+        const live = G.arms ?? 1, loose = (1 - flee) * live, relax = 1 - c, spread = octo ? lerp(.22, 1.25, still) : lerp(.2, .46, still);
+        const open = (spread * (.4 + .8 * relax) * (1 - .65 * flee) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
         for (const l of limbs) {
-          const wav = (l.tent ? .05 : octo ? .08 + .18 * still : .06) * (hooked ? 3 : 1) * (.5 + still * .5), cu = l.twist * g.curl * (l.tent ? .3 : octo ? .25 + 2.55 * still : .16 + .34 * still);
-          for (let k = 0; k <= l.K; k++) {
-            const t = k / l.K;
-            l.yaw[k] = l.fan * open * (1 - fast * .6 * t) + l.side * bend * t * 1.6 + wav * t * Math.sin(phase * (hooked ? 2.2 : 1) - t * 4.2 + l.ph) + cu * t * t;
-            l.pitch[k] = l.up * (l.lift * open * 2.4 + wav * .7 * t * Math.sin(phase * .7 - t * 3 + l.ph * 1.7) - buried * .2 * t);
+          const tent = l.tent, own = l.ph, K = l.K, late = 1 - cLate;
+          const wavA = (tent ? .08 + .26 * late : octo ? .14 + .22 * still + .1 * relax : .1 + .22 * relax + .14 * still) * loose * (hooked ? 2.5 : 1) + .035 * flee;
+          const curlA = l.twist * g.curl * (tent ? .3 : octo ? .3 + 2.6 * still : .22) + loose * still * (octo ? .7 : .6) * Math.sin(time * .43 + own * 2.1);
+          const reachOut = loose * still * Math.pow(Math.max(0, Math.sin(time * .27 + own * 3.3)), 6) * (octo ? .7 : .4);
+          const lagK = tent ? 6.4 : 4.6, pw = tent ? 1.7 : 1.1, rate = tent ? .8 : 1, step = Math.sin(crawlPh + (l.part % 2 ? Math.PI : 0) + (l.side > 0 ? 0 : 1.2));
+          for (let k = 0; k <= K; k++) {
+            const t = k / K, sw = lerp(bend, bendLag, t), grip = t < .5 ? c : lerp(c, cLate, (t - .5) * 2);
+            let yaw = l.fan * open * (1 - .55 * grip * (1 - still * .6)) * (1 - flee * .6 * t) + reachOut * (1 - t * .5) + l.side * sw * t * 2.2
+              + wavA * Math.pow(t, pw) * Math.sin(phase * rate * (hooked ? 2.2 : flee > .5 ? 3 : 1) - t * lagK + own) + curlA * t * t;
+            let pitch = l.up * (l.lift * open * 2.4 - buried * .2 * t) + wavA * .8 * Math.pow(t, 1.2) * Math.sin(phase * .73 * rate - t * 3.4 + own * 1.7);
+            if (crawl > .01 && !tent) {
+              // Walking: the arm is thrown forward nearly straight, takes hold, and curls as it hauls the body up to it.
+              const haul = Math.max(0, -step), wyaw = l.fan * 1.45 + .2 - .34 * step * (1 - t * .4) + haul * 1.5 * t * t * Math.sign(l.twist || 1) + .12 * t * Math.sin(phase + own);
+              yaw = lerp(yaw, wyaw, crawl); pitch = lerp(pitch, l.up * (l.lift * 1.2 - .1 * Math.max(0, step) * (1 - t)), crawl);
+            }
+            l.yaw[k] = yaw; l.pitch[k] = pitch;
           }
           rig.pose(l);
         }
@@ -16972,7 +17042,7 @@ vec3 hbDabs(vec2 p, float seed) {
             const w = wb[v];
             py += fa * w * Math.sin(finPh - wa[v] * fk + (ears ? 0 : pz > 0 ? 0 : 1.1));
             // Wrapped: the fin is rolled down round the side of the mantle, the edge furthest.
-            if (wrap > .01 && w > 0) { const sg = pz < 0 ? -1 : 1, r0 = finRoot[v], ext = Math.abs(pz) - r0, an = wrap * (1.1 + .8 * w); const e2 = ext * (1 - .5 * wrap); pz = sg * (r0 * (1 - squeeze * .6) + e2 * Math.cos(an)); py -= e2 * Math.sin(an); }
+            if (wrap > .01 && w > 0) { const sg = pz < 0 ? -1 : 1, r0 = finRoot[v], ext = Math.abs(pz) - r0, an = wrap * (1.1 + .8 * w), e2 = ext * (1 - .5 * wrap); pz = sg * (r0 * (1 - squeeze * .6) + e2 * Math.cos(an)); py -= e2 * Math.sin(an); }
           }
           P[i] = px; P[i + 1] = py * flat; P[i + 2] = pz;
         }
@@ -17156,7 +17226,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, gape = 0, curl = 0, roll = 0, tuck = 0;
     const MV = strider('croc', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, jaw: { ids: [1] }, tongue: { ids: [6] }, frontLegs: { ids: limbs.filter(l => !l.hind).map(l => l.part) }, hindLegs: { ids: limbs.filter(l => l.hind).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 1.7 : 1);
@@ -17373,7 +17443,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let beat = (g.seed % 10) / 10, phase = g.seed % 7, curl = 0, tuck = 0, live = 0;
     const MV = strider(kick ? 'frog' : 'newt', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, hindLegs: { ids: limbs.filter(l => l.kicker || l.hind).map(l => l.part) }, frontLegs: { ids: limbs.filter(l => !l.kicker && !l.hind).map(l => l.part) }, gills: { ids: [3] }, throat: { ids: [4] } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const rush = hooked ? 2.2 : 1;
@@ -17553,7 +17623,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Head paddles (a mantis shrimp's antennal scales), spines, walking legs.
     if (g.flaps > .1) for (const sg of [1, -1]) { const l = .085 * g.flaps, o = [xF - .02, H * .15, W * .7 * sg], d = [.75, 0, .66 * sg], s = [d[2], 0, -d[0]], p = (a, b) => [o[0] + d[0] * l * a + s[0] * l * .34 * b, o[1], o[2] + d[2] * l * a + s[2] * l * .34 * b]; B.blade([p(0, .4), p(.5, 1), p(.95, .6), p(.95, -.6), p(.5, -1), p(0, -.4)], p(.5, 0), [0, 1, 0], .005, fanTone, fanTip, .3); }
     if (g.spines > .15) for (let k = 0, m = Math.round(4 + g.spines * 6); k < m; k++) { const t = tC * (.12 + .8 * rs()), zf = (rs() - .5) * 1.5, y = H * Math.sqrt(Math.max(0, 1 - zf * zf)) * .95, hh = .02 * g.spines; B.spike([xAt(t) - .008, y - .003, W * zf], [xAt(t) + .012, y + hh, W * zf * 1.15], .007, U.seam, 3); }
-    { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); } }
+    const legRoot = []; { const m = iso ? 7 : 4; for (const sg of [1, -1]) for (let k = 0; k < m; k++) { const t = iso ? tC + (k + .5) * seg : tC * (.3 + .2 * k), ww = iso ? W * girthAt(k / nSeg) : W, root = [xAt(t), -D * .6, ww * (iso ? .8 : .55) * sg], ll = g.legs * (iso ? .05 : .06), knee = [root[0] + .006, root[1] - ll * .25, root[2] + ll * (iso ? .9 : 1) * sg], foot = [knee[0] - ll * .4, knee[1] - ll * .9, knee[2] + ll * .3 * sg]; B.as(40 + legRoot.length, () => { B.spike(root, knee, .0065, U.limb, 3); B.spike(knee, foot, .0055, U.limb, 3); }); legRoot.push([root[0], root[2], sg, k]); } }
     // Swimmerets: a paddle a side under each segment, hinged at the root (part 20 and up).
     const hinge = [];
     if (!iso) for (let i = 0; i < 5; i++) { const t = tC + (i + .5) * seg, hx = xAt(t), hy = -D * lerp(1, .62, i / nSeg) * .7, wz = W * girthAt(i / nSeg) * .55, f = g.feet; hinge.push([hx, hy]); B.as(20 + i, () => { for (const sg of [1, -1]) B.blade([[hx + .012, hy, wz * sg], [hx - .012 * f, hy - .05 * f, (wz + .034 * f) * sg], [hx - .03 * f, hy - .03 * f, (wz + .02 * f) * sg], [hx - .012, hy, wz * sg]], [hx - .008, hy - .02 * f, (wz + .012 * f) * sg], [0, .5, sg], .003, U.limb, U.tailTip, .3); }); }
@@ -17580,7 +17650,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, flick = 0, bend = 0, cool = 0;
     const MV = strider('shrimp', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { body: { ids: [0] }, swimmerets: { ids: hinge.map((h, i) => 20 + i) }, legs: { ids: legRoot.map((r, i) => 40 + i) }, feelers: { ids: limbs.filter(l => l.whip).map(l => l.part) }, claws: { ids: limbs.filter(l => !l.whip).map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 1.6 : 1);
@@ -17601,14 +17671,15 @@ vec3 hbDabs(vec2 p, float seed) {
           rig.pose(l);
         }
         rig.apply();
-        const beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
+        const legA = (.16 + .2 * MV.go) * (1 - buried), beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
         for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05 * GAIT.shrimp.lag); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz;
           if (who[v] >= 0) { px = P[i]; py = P[i + 1]; pz = P[i + 2]; }
           else {
             px = rest[i]; py = rest[i + 1]; pz = rest[i + 2]; const kind = part[v];
-            if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
+            if (kind >= 40) { const r = legRoot[kind - 40], a = legA * Math.sin(phase * .5 + r[3] * 1.4 + (r[2] > 0 ? 0 : Math.PI)), ca = Math.cos(a), sa = Math.sin(a), dx = px - r[0], dz = pz - r[1]; px = r[0] + dx * ca - dz * sa * r[2]; pz = r[1] + dx * sa * r[2] + dz * ca; }
+            else if (kind >= 20) { const h = hinge[kind - 20], ca = h[2], sa = h[3], dx = px - h[0], dy = py - h[1]; px = h[0] + dx * ca - dy * sa; py = h[1] + dx * sa + dy * ca; }
           }
           const over = Math.max(0, -.5 - px), tt = clamp(.5 - px, 0, 1) * 32, i0 = Math.min(31, tt | 0), f = tt - i0, sn = SN[i0] + (SN[i0 + 1] - SN[i0]) * f, cs = CS[i0] + (CS[i0 + 1] - CS[i0]) * f, t1 = tt / 32;
           P[i] = CX[i0] + (CX[i0 + 1] - CX[i0]) * f - py * sn - over * cs + Math.max(0, px - .5); P[i + 1] = (CY[i0] + (CY[i0 + 1] - CY[i0]) * f + py * cs - over * sn) * flat; P[i + 2] = pz + bend * t1 * t1 * .5;
@@ -17873,7 +17944,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 5, bank = 0, tuck = 0, look = 0;
     const MV = strider('turtle', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { shell: { ids: [0] }, head: { ids: [1] }, frontFlippers: { ids: fins.filter(w => w.front).map(w => w.part) }, hindFlippers: { ids: fins.filter(w => !w.front).map(w => w.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         const adv = MV.step(dt, inp, hooked ? 1.5 : 1, legs ? .5 : 1), fast = hooked ? 1 : clamp(MV.amp, 0, 1.25), ease = 1 - Math.exp(-dt * 4);
@@ -18069,7 +18140,7 @@ vec3 hbDabs(vec2 p, float seed) {
     let phase = g.seed % 7, draw = 0;
     const MV = strider('nautilus', g.seed);
     return {
-      motion: MV, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
+      motion: MV, parts: { shell: { ids: [0] }, tentacles: { ids: limbs.map(l => l.part) } }, soft: typeof soft === 'undefined' ? null : soft, group, shell: soft.mesh, materials: [skin.material], genes: g, triangles: n / 3,
       update(dt, inp = {}) {
         const { walk = 0, time = 0, turn = 0, hooked = false, buried = 0 } = inp;
         phase += MV.step(dt, inp, hooked ? 2 : 1, whelk ? .5 : 1); draw += (Math.max(buried, hooked ? .35 : 0) - draw) * (1 - Math.exp(-dt * 5));
