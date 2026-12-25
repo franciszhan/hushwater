@@ -6023,11 +6023,14 @@
       const boat = state.boat;
       signal("frog", "", { stage: "land", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
       if (frog.threat && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 28) {
-        damage(Math.max(2, Math.round(boat.maxHull * (0.05 + frog.size / 1500))), null, "A frog came down on the boat", "ram");
+        // A nuisance, not a killer: it never takes a hull under a third.
+        const bump = Math.min(Math.round(boat.maxHull * 0.025) + 1, Math.floor(boat.hull - boat.maxHull / 3));
+        if (bump > 0) damage(bump, null, "A frog came down on the boat", "ram");
         const off = Math.atan2(boat.y - frog.y, boat.x - frog.x);
         boat.vx += Math.cos(off) * 150; boat.vy += Math.sin(off) * 150;
       }
-      frog.mood = "sit"; frog.threat = false; frog.t = 1.4 + random() * (frog.temper === "shy" ? 3 : 1.8);
+      frog.t = (frog.threat ? 3.5 : 1.4) + random() * (frog.temper === "shy" ? 3 : 1.8);
+      frog.mood = "sit"; frog.threat = false;
     }
     function frogCatch(frog, how) {
       frog.mood = "caught"; frog.t = frog.dur = 1.5; frog.from = [frog.x, frog.y]; frog.threat = false; frog.how = how;
@@ -6096,7 +6099,7 @@
             frog.mood = "lash"; frog.t = frog.dur = 0.3;
             const dx = boat.x - frog.x, dy = boat.y - frog.y, off = Math.atan2(dy, dx) - frog.heading;
             frog.reach = Math.min(170, Math.hypot(dx, dy));
-            if (Math.hypot(dx, dy) < 170 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) damage(Math.max(1, Math.round(boat.maxHull * 0.04)), null, "A little tongue went thwap on the boat", "ram");
+            if (Math.hypot(dx, dy) < 170 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) { const bump = Math.min(Math.round(boat.maxHull * 0.02) + 1, Math.floor(boat.hull - boat.maxHull / 3)); if (bump > 0) damage(bump, null, "A little tongue went thwap on the boat", "ram"); }
           }
         } else if (frog.mood === "lash") { if (frog.t <= 0) { frog.mood = "sit"; frog.threat = false; frog.t = 1.6; } }
         else if (frog.mood === "caught") {

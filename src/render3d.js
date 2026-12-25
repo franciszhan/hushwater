@@ -2960,28 +2960,28 @@
   function drawBelow(state, dt) {
     if (!below) {
       const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-      g.filter = 'blur(9px)'; g.fillStyle = '#000';
+      g.filter = 'blur(4px)'; g.fillStyle = '#000';
       g.beginPath(); g.ellipse(290, 128, 130, 46, 0, 0, TAU); g.fill();
       g.beginPath(); g.moveTo(200, 100); g.quadraticCurveTo(110, 112, 46, 66); g.quadraticCurveTo(84, 128, 40, 196); g.quadraticCurveTo(110, 146, 200, 158); g.fill();
       for (const s of [-1, 1]) { g.beginPath(); g.moveTo(320, 128 + s * 38); g.quadraticCurveTo(268, 128 + s * 126, 206, 128 + s * 108); g.quadraticCurveTo(262, 128 + s * 76, 262, 128 + s * 34); g.fill(); }
       const map = new T.CanvasTexture(c);
-      const mesh = new T.Mesh(new T.PlaneGeometry(2, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, color: '#041420', transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
-      mesh.renderOrder = 3; mesh.visible = false; scene.add(mesh); below = { mesh, at: -1, life: 20 };
+      const mesh = new T.Mesh(new T.PlaneGeometry(2, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, color: '#041420', transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      mesh.renderOrder = 12; mesh.name = 'below'; mesh.visible = false; scene.add(mesh); below = { mesh, at: -1, life: 20 };
     }
     const b = state.boat;
     if (below.at < 0) {
       belowNext -= dt;
       if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn) return;
       const a = Math.random() * TAU, side = (Math.random() - .5) * 190;
-      below.at = time; below.life = 17 + Math.random() * 7; below.a = a; below.size = 230 + Math.random() * 170;
+      below.at = time; below.life = 17 + Math.random() * 7; below.a = a; below.size = 160 + Math.random() * 90;
       below.from = [b.x - Math.cos(a) * 620 - Math.sin(a) * side, b.y - Math.sin(a) * 620 + Math.cos(a) * side];
     }
     const k = (time - below.at) / below.life;
     if (k >= 1) { below.at = -1; belowNext = 70 + Math.random() * 90; below.mesh.visible = false; return; }
     const x = below.from[0] + Math.cos(below.a) * 1240 * k, z = below.from[1] + Math.sin(below.a) * 1240 * k, sway = Math.sin(time * 1.1) * .07;
-    below.mesh.visible = true; below.mesh.position.set(x, -1, z); below.mesh.rotation.y = -below.a + sway;
+    below.mesh.visible = true; below.mesh.position.set(x, 4, z); below.mesh.rotation.y = -below.a + sway;
     below.mesh.scale.set(below.size, 1, below.size * (1 + sway * .5));
-    below.mesh.material.opacity = .46 * Math.min(1, Math.sin(Math.PI * k) * 1.8);
+    below.mesh.material.opacity = .68 * Math.min(1, Math.sin(Math.PI * k) * 1.8);
   }
   // The great frogs, their pads, and a red ring on the water where one means to come down.
   const frogBodies = new Map();
