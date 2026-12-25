@@ -2819,6 +2819,44 @@
     }
     globalThis.HushPortrait = portrait;
 
+  // The radiant one: a rare animal seen by its light, not by a notice. A soft gold halo with a hot core rides just under
+  // the surface over it (seen even while the body is down), motes drift up from it, and rings open on the water above.
+  const glints = [];
+  function glintTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, 'rgba(255,252,230,1)'); r.addColorStop(.12, 'rgba(255,236,150,.85)'); r.addColorStop(.4, 'rgba(255,210,90,.22)'); r.addColorStop(1, 'rgba(255,200,80,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  let glintMap = null;
+  function drawRadiant(state, dt) {
+    const who = [];
+    for (const e of state.creatures || []) if (e.radiant) who.push(e);
+    for (const e of state.escort || []) if (e.radiant) who.push(e);
+    while (glints.length < who.length) {
+      glintMap = glintMap || glintTexture();
+      const mk = (opacity) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glintMap, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity, fog: false })); s.renderOrder = 12; scene.add(s); return s; };
+      glints.push({ halo: mk(.5), core: mk(.95), motes: [0, 1, 2, 3, 4].map(() => mk(.8)), ring: 0 });
+    }
+    glints.forEach((g, i) => {
+      const e = who[i], on = Boolean(e);
+      g.halo.visible = g.core.visible = on; g.motes.forEach(m => { m.visible = on; });
+      if (!on) return;
+      const size = clamp(e.size || 60, 40, 220), up = clamp(e.shown ?? .5, 0, 1), beat = .5 + .5 * Math.sin(time * 2.3 + i);
+      const y = -3 - (1 - up) * 10;
+      g.halo.position.set(e.x, y, e.y); g.halo.scale.setScalar(size * (2.6 + beat * .5)); g.halo.material.opacity = .28 + up * .2 + beat * .08;
+      g.core.position.set(e.x, y + 1, e.y); g.core.scale.setScalar(size * (.5 + beat * .12)); g.core.material.opacity = .55 + up * .4;
+      g.motes.forEach((m, k) => {
+        const life = (time * .45 + k * .2 + i * .37) % 1, a = k * 2.4 + i, r = size * (.25 + .5 * ((k * 37 % 10) / 10));
+        m.position.set(e.x + Math.cos(a + time * .3) * r, y + life * 26, e.y + Math.sin(a + time * .3) * r);
+        m.scale.setScalar(3 + 5 * Math.sin(life * Math.PI)); m.material.opacity = Math.sin(life * Math.PI) * .9;
+      });
+      g.ring -= dt;
+      if (g.ring <= 0) { g.ring = 1.1; ripple(e.x, e.y, size * .55, 2.2, .7); }
+    });
+  }
+
   // The rod fight, drawn on the water round the boat: a faint ring; chevrons where the animal is running; a bright arc on
   // the far side, which is where to sail; a second ring that closes on the first, and the click is due as they meet; the
   // odds of landing it as a number; one pip a beat. All in plain white, the way a hunting game marks the ground.
@@ -4078,6 +4116,7 @@
       drawPuffs(dt);
       drawSpray(dt);
       drawPyre(dt);
+      drawRadiant(state, dt);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {

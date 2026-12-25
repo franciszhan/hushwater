@@ -71,7 +71,18 @@
       barsLeft--;
       return len;
     }
+    // The radiant one is heard before it is found: a slow fall of glass bells, louder as the boat draws near.
+    let glint = 0, glintStep = 0;
+    const GLINT = [1568, 1760, 2093, 2349, 2637, 3136, 2637, 2093];
+    function shimmer() {
+      if (glint <= .02 || ctx.state !== 'running') return;
+      if (++glintStep % 3) return;
+      const n = GLINT[(glintStep / 3 | 0) % GLINT.length], at = ctx.currentTime + .05;
+      tone('sine', n, at, .01, .04, 1.4, .05 + glint * .09);
+      tone('triangle', n * 2, at + .03, .01, .02, .7, .015 + glint * .03, 6);
+    }
     function tick() {
+      shimmer();
       if (ctx.state !== 'running') return;
       while (nextBar < ctx.currentTime + .6) {
         if (barsLeft <= 0) {
@@ -234,6 +245,7 @@
       },
       // In a fight or over a sleeper the music drops away and leaves the sea.
       hush(amount) { quiet = 1 - Math.max(0, Math.min(1, amount)) * .85; },
+      radiant(amount) { glint = Math.max(0, Math.min(1, Number(amount) || 0)); },
       now: () => pieces[index].name,
     };
   }

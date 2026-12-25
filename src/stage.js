@@ -562,6 +562,33 @@
     drawBuffs(world, hud);
     drawCrews(world, hud);
     drawHaul(world, hud);
+    drawOffer(world, hud);
+  }
+
+  // A radiant one landed: keep it swimming beside the boat, or send it to the roster.
+  let offerCard = null, offerKey = '';
+  function drawOffer(world, hud) {
+    const o = world.state.offer;
+    if (!offerCard) {
+      const style = document.createElement('style');
+      style.textContent = "#hud-offer{position:fixed;left:50%;top:22vh;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 30px;background:rgba(10,24,28,.84);border:1px solid rgba(255,226,130,.55);border-radius:6px;color:#fff;font-family:'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 60px rgba(255,214,100,.25)}#hud-offer.off{display:none}#hud-offer small{letter-spacing:.3em;font-size:10px;color:#ffe27a}#hud-offer b{font-weight:400;font-size:22px;letter-spacing:.12em;text-transform:uppercase}#hud-offer .pic{width:96px;height:96px}#hud-offer .pic img,#hud-offer .pic svg{width:100%;height:100%;object-fit:contain}#hud-offer .row{display:flex;gap:10px}#hud-offer button{font:inherit;font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:9px 18px;border-radius:3px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer}#hud-offer button.go{background:#ffe27a;color:#12262b;border-color:#ffe27a}";
+      document.head.appendChild(style);
+      offerCard = document.createElement('div'); offerCard.id = 'hud-offer'; offerCard.className = 'off';
+      offerCard.innerHTML = '<small>RADIANT</small><div class="pic"></div><b></b><div class="row"><button class="go" data-a="keep">Swim with me</button><button data-a="later">Later</button></div>';
+      offerCard.addEventListener('click', (e) => { const a = e.target?.dataset?.a; if (a) { e.stopPropagation(); world.interact('radiant', a); } });
+      offerCard.addEventListener('mousedown', (e) => e.stopPropagation()); offerCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+      document.body.appendChild(offerCard);
+    }
+    const on = Boolean(o && o.kind === 'radiant') && !hud?.isDocked?.();
+    offerCard.classList.toggle('off', !on);
+    if (!on) { offerKey = ''; return; }
+    const key = String(o.pet?.id || o.name);
+    if (key !== offerKey) {
+      offerKey = key;
+      offerCard.querySelector('b').textContent = o.name || '';
+      const shot = globalThis.HushShot?.('animal:' + o.species);
+      offerCard.querySelector('.pic').innerHTML = shot ? '<img src="' + shot + '">' : '<img data-shot="animal:' + o.species + '">';
+    }
   }
 
   globalThis.HushStage = { update, show, rise: celebrate, active: () => Boolean(root?.classList.contains('on')), choosing: () => Boolean(spoils?.classList.contains('on')) };
