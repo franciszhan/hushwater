@@ -1929,7 +1929,7 @@
   const rankOf = (level) => { const rank = clamp(Math.ceil((Math.round(level) || 1) / 10), 1, RANKS.length); return { rank, name: RANKS[rank - 1], from: rank * 10 - 9, to: rank * 10 }; };
   // Experience. A catch is worth more the higher its level (`XP_PER_LEVEL` a level) and less each time the same
   // species is landed again, down to `VARIETY_FLOOR` by the tenth; the first of anything pays extra.
-  const XP_PER_LEVEL = 0.08, VARIETY_STEP = 0.07, VARIETY_FLOOR = 0.5, FIRST_CLEAR = 2;
+  const XP_PER_LEVEL = 0.14, VARIETY_STEP = 0.05, VARIETY_FLOOR = 0.65, FIRST_CLEAR = 2;
   const varietyOf = (before) => Math.max(VARIETY_FLOOR, 1 - VARIETY_STEP * before);
 
   // ---- pirates ---------------------------------------------------------------------------------------------------

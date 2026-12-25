@@ -861,6 +861,7 @@
     sun.shadow.normalBias = .6;
     Object.assign(sun.shadow.camera, { left: -460, right: 460, top: 460, bottom: -460, near: 50, far: 1900 });
     scene.add(sun, sun.target);
+    const shadowDir = new T.Vector3(), shadowSide = new T.Vector3(), shadowUp = new T.Vector3();
 
     // Seabed: a patch of real terrain that follows the boat.
     // (Twice as fine as it was, so the bed can carry ridges, gullies and shelves and not only slow swells of ground.)
@@ -2770,7 +2771,7 @@
       view.width = Math.max(bounds.width, 1);
       view.height = Math.max(bounds.height, 1);
       view.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr);
+      renderer.setPixelRatio(flat ? view.dpr / 3.2 : view.dpr * pace.scale);
       renderer.setSize(view.width, view.height, false);
       // The fine look paints on a canvas up to half as fine again as the screen (never more than about 1600 lines), so models keep their drawing.
       const strokes = (flat ? .5 : look === 'old' ? .82 : look === 'fine' ? clamp(1600 / Math.max(1, view.height * renderer.getPixelRatio()), 1, 1.5) : 1) * renderer.getPixelRatio();
@@ -3505,7 +3506,22 @@
     }
 
     let yardAt = 0, yardWas = false;
+    // A slower computer gets a smaller canvas: the resolution steps down while frames stay long, and back up when there is room.
+    const pace = { scale: 1, last: 0, sum: 0, n: 0, good: 0 };
+    function keepPace() {
+      const now = performance.now(), gap = now - pace.last; pace.last = now;
+      if (gap > 200 || document.hidden) return;
+      pace.sum += gap; pace.n++;
+      if (pace.sum < 3000) return;
+      const mean = pace.sum / pace.n; pace.sum = 0; pace.n = 0;
+      let next = pace.scale;
+      if (mean > 24) { next = Math.max(.55, pace.scale - .15); pace.good = 0; }
+      else if (mean < 17.5 && ++pace.good >= 6) { next = Math.min(1, pace.scale + .15); pace.good = 0; }
+      if (next !== pace.scale) { pace.scale = next; resize(); }
+    }
+
     function draw(world, dt) {
+      keepPace();
       time += dt;
       shared.uTime.value = time;
       shared.uBoat.value.set(world.state.boat.x, world.state.boat.y, world.state.boat.angle);
@@ -3575,7 +3591,15 @@
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       view.x = anchorX; view.y = anchorZ;
       sun.target.position.set(anchorX, 0, anchorZ - 60);
-      sun.position.copy(sun.target.position).addScaledVector(SUN, 900);
+      // Shadows must not crawl: the shadow camera moves only by whole shadow pixels, and the sun turns in small steps.
+      shadowDir.set(Math.round(SUN.x * 240) / 240, Math.round(SUN.y * 240) / 240, Math.round(SUN.z * 240) / 240).normalize();
+      {
+        const texel = 920 / sun.shadow.mapSize.x, at = sun.target.position;
+        shadowSide.set(0, 1, 0).cross(shadowDir).normalize(); shadowUp.copy(shadowDir).cross(shadowSide);
+        const u = at.dot(shadowSide), v = at.dot(shadowUp);
+        at.addScaledVector(shadowSide, Math.round(u / texel) * texel - u).addScaledVector(shadowUp, Math.round(v / texel) * texel - v);
+      }
+      sun.position.copy(sun.target.position).addScaledVector(shadowDir, 900);
       sea.position.set(anchorX, 0, anchorZ);
       skirt.position.x = anchorX; skirt.position.z = anchorZ;
 
