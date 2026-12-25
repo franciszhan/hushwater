@@ -2532,7 +2532,7 @@
       // was is not), and the animal a hunting companion is on just now ({ id, species, x, y, on } or null, not saved).
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
       // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
-      hazards: [], spoils: null, sea: null,
+      hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: { ...save.spoils.tame } } : null, sea: null,
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
       // mapmaker has marked, a shrine's blessing, a wager under way and whoever is being carried to a port.
@@ -2544,7 +2544,7 @@
       // What is carried ({ id: count }; a save from before there were items starts with two hull tar), what is at work
       // ([{ id, t, max }]: seconds left and length), the quick wheel (QUICK_SLOTS ids or null), and the wait between
       // uses ({ cool, max, horn }: `horn` is the Storm Horn's own wait).
-      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max) : row.id === "tar" ? 2 : row.id === "tonic" ? 1 : 0])),
+      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max + (save.allies?.length ? ALLY_SKILLS.carry.stack : 0)) : row.id === "tar" ? 2 : row.id === "tonic" ? 1 : 0])),
       buffs: (Array.isArray(save?.buffs) ? save.buffs : []).filter((one, i, list) => one && itemById[one.id]?.seconds && one.t > 0 && list.findIndex((other) => other && other.id === one.id) === i)
         .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
       quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
@@ -2602,7 +2602,7 @@
     let graveOne = null;
     const graveCells = new Map();
     // Sites a message in a bottle has pointed out.
-    const charted = new Set();
+    const charted = new Set(Array.isArray(save?.charted) ? save.charted : []);
     const entities = new Map();
     const rareClock = new Map(Array.isArray(save?.rareClock) ? save.rareClock.filter((entry) => Array.isArray(entry)) : []);
     let currentChunk = "";
@@ -2849,7 +2849,7 @@
       if (data.hp) item.hp = item.maxHp = data.hp;
       if (data.boss) item.asleep = true;
       // Now and then one is the wrong colour, and bright with it.
-      if (!data.boss && !data.hostile && hash(Math.round(x) + 7, Math.round(y) - 3, salt ^ 99173) < 0.04) item.shiny = true;
+      if (!data.boss && !data.hostile && !marks.has(id + "/shiny") && hash(Math.round(x) + 7, Math.round(y) - 3, salt ^ 99173) < 0.04) item.shiny = true;
       // Its level: the danger of the water it was dealt into, a little either way, held inside its species' band.
       if (data.role) {
         const water = biomeAt(x, y), far = Math.hypot(x, y);
@@ -3582,7 +3582,7 @@
     function maintainLamp() {
       const n = state.lamps;
       // Its keeper down, the lamp burns and the next star shows.
-      if (keeper && state.slain[keeper.id]) {
+      if (state.slain["lamp" + n + "/keeper"] || (keeper && state.slain[keeper.id])) {
         guests.creatures = guests.creatures.filter((other) => other !== keeper);
         keeper = null;
         state.lamps = n + 1;
@@ -3591,7 +3591,7 @@
         return;
       }
       // (A keeper left over from another lamp never stands in for this one.)
-      if (keeper && !String(keeper.id).endsWith("lamp" + n)) { guests.creatures = guests.creatures.filter((other) => other !== keeper); keeper = null; syncGuests(); }
+      if (keeper && keeper.id !== "lamp" + n + "/keeper") { guests.creatures = guests.creatures.filter((other) => other !== keeper); keeper = null; syncGuests(); }
       if (n >= LAMPS) { state.lamp = null; return; }
       const spot = lampSpot(n), range = Math.hypot(spot.x - state.boat.x, spot.y - state.boat.y);
       const road = n % 6 === 5, stage = road ? state.lampStage : 2;
@@ -3625,7 +3625,7 @@
       }
       if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100) {
-        keeper = guest("lamp" + n, spot.boss, spot.x, spot.y, 0);
+        keeper = entity("lamp" + n + "/keeper", spot.boss, spot.x, spot.y, 0, seed ^ (n + 1));
         const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + n * 0.14, 0.28, 1));  // (the first few are short fights)
         Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
         guests.creatures.push(keeper);
@@ -4278,7 +4278,8 @@
       item.downUntil = state.time + CHIEF_DOWN;
       item.v = 0;
       if (state.foe?.id === item.id) state.foe = null;
-      const xp = gainXp(xpFor(60 + 7 * item.level, item.level) * firstOf("chief"));
+      const xp = marks.has(item.id + "/xp") ? 0 : gainXp(xpFor(60 + 7 * item.level, item.level) * firstOf("chief"));
+      marks.add(item.id + "/xp");
       if (fight) signal("fought", "", { species: item.species, chief: true, seconds: Math.round((state.time - fight.began) * 10) / 10, dealt: Math.round(fight.dealt), assisted: Math.round(fight.assisted), guarded: fight.guarded });
       signal("chief", item.name + " is beaten. Hook it before it gets its wind back.", { stage: "down", id: item.id, name: item.name, species: item.species, level: item.level, xp, trial: item.trial || null, x: item.x, y: item.y });
       if (item.trial && !stageDone(item.trial, item.stage)) {
@@ -6646,7 +6647,7 @@
         pet.egg = tier.id;
         state.pets.push(pet);
         if (!state.companion) { state.companion = "pet:" + pet.id; syncHull(); }
-      } else if (!state.friends.includes(egg.species) && state.friends.length + state.pets.length < PAL_SLOTS) { state.friends.push(egg.species); friend = egg.species; state.seen[egg.species] = state.known[egg.species] = true; }
+      } else if (!state.friends.includes(egg.species) && state.friends.length + state.pets.length < PAL_SLOTS) { state.friends.push(egg.species); state.tamed[egg.species] = true; friend = egg.species; state.seen[egg.species] = state.known[egg.species] = true; }
       else { state.inventory[egg.species]++; friend = egg.species; }
       state.eggs = state.eggs.filter((e) => e !== egg);
       gainXp(15 + egg.tier * 25);
@@ -6882,7 +6883,7 @@
     // One thing at a time, two to four minutes apart, 40 to 120 seconds long, somewhere ahead of the boat. Which one
     // depends on the water and the player's level. `state.event` is { id, kind, x, y, radius, age, life, ... }.
     let eventAt = state.time + 90 + (hash(3, 7, seed ^ (state.time | 0)) * 60);
-    let eventSeq = 0, stormTick = 0, bloomTick = 0;
+    let eventSeq = Math.max(0, Math.floor(save?.eventSeq) || 0), stormTick = 0, bloomTick = 0;
     const inFrenzy = (target) => state.event?.kind === "frenzy" && distance(target, state.event) < state.event.radius;
     function syncGuests() {
       currentChunk = "";
@@ -6917,7 +6918,7 @@
     }
     function pruneGuests() {
       const boat = state.boat, before = guests.schools.length + guests.creatures.length + guests.digs.length;
-      const keep = (item) => !item.spent && distance(item, boat) < 1700 && !(item.leaving && item.shown < 0.05);
+      const keep = (item) => !item.spent && (item.lampKeeper || item.lampGuard || distance(item, boat) < 1700) && !(item.leaving && item.shown < 0.05);
       guests.schools = guests.schools.filter(keep);
       guests.creatures = guests.creatures.filter(keep);
       guests.digs = guests.digs.filter((dig) => !dig.done && distance(dig, boat) < 3200);
@@ -7527,6 +7528,7 @@
         state.materials.glimmer += 1;
         gained.push(["glimmer", 1]);
         target.shiny = false;
+        marks.add(target.id + "/shiny");
       }
       // A pearl now and then, for a companion with a nose for them.
       if (perks().pearl && random() < perks().pearl) {
@@ -8119,8 +8121,9 @@
     }
 
     function serialize() {
-      return {
-        version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
+      const data = {
+        version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
+        spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
@@ -8143,6 +8146,20 @@
         curios: Object.keys(state.curios), raised: state.raised, flags: state.flags.map((flag) => ({ ...flag, colors: [...flag.colors] })),
         look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
       };
+      if (state.sinking || state.wrecked > 0) {
+        if (state.level >= 4) { data.credits -= Math.min(200, Math.floor(data.credits * 0.1)); data.boat.hull = Math.ceil(data.boat.maxHull * 0.5); }
+        else data.boat.hull = data.boat.maxHull;
+        data.allies = [];
+        data.passenger = null;
+      }
+      for (const piece of state.flotsam) {
+        if (!piece.keeps || piece.gone) continue;
+        for (const one of piece.loot) {
+          if (one.kind === "trophy") data.trophies[one.id] = (data.trophies[one.id] || 0) + one.n;
+          if (one.kind === "flag" && !data.flags.some((flag) => flag.id === one.id)) data.flags.push({ ...one.flag, colors: [...one.flag.colors] });
+        }
+      }
+      return data;
     }
 
     syncRod(false);
