@@ -11744,12 +11744,12 @@ three/build/three.module.js:
     const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
     const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
     function frogSpawn(x, y) {
-      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), creepy = random() < 0.35;
+      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), fancy = random() < 0.18;
       const r = random(), temper = r < 0.3 ? "shy" : r < 0.62 ? "hopper" : "hunter";
       const maxHp = clamp(Math.round(size / 24), 2, 5);
-      const frog = { id: "frog" + ++frogId, seed, size, creepy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
+      const frog = { id: "frog" + ++frogId, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
       state.frogs.push(frog);
-      if (!frogMet) { frogMet = true; signal("notice", "Something far too big is sitting on the lily pads", { x, y }); }
+      if (!frogMet) { frogMet = true; signal("notice", "A very large, very round someone is sitting on the lily pads", { x, y }); }
       return frog;
     }
     function frogCrouch(frog, tx, ty, threat, arc) {
@@ -11788,12 +11788,12 @@ three/build/three.module.js:
       signal("frog", "", { stage: "caught", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
     }
     function frogPay(frog) {
-      const crowns = Math.round(frog.size * (frog.creepy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
+      const crowns = Math.round(frog.size * (frog.fancy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
       state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
-      if (frog.creepy && random() < 0.3) state.glimmer += 1;
+      if (frog.fancy && random() < 0.3) state.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
       gainXp(xpFor(12 + Math.round(frog.size / 3), Math.max(3, state.level)));
-      signal("notice", (frog.creepy ? "A warty horror aboard" : "Frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
+      signal("notice", (frog.fancy ? "A very fancy frog aboard" : "One round frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
     }
     // An iron into one: two if it is caught in the air.
     function frogIron(frog) {
@@ -11829,6 +11829,14 @@ three/build/three.module.js:
       }
       for (const frog of [...state.frogs]) {
         frog.t -= dt;
+        // A shot does not kill a frog. It does knock it head over heels.
+        const hit = frog.mood !== "caught" && frog.z < 60 && state.shots.find((shot) => !shot.enemy && shot.bonked !== frog.id && Math.hypot(shot.x - frog.x, shot.y - frog.y) < frog.size * 0.42 + 6);
+        if (hit) {
+          hit.bonked = frog.id;
+          const a = Math.atan2(hit.dy, hit.dx), d = 70 + random() * 80, tx = frog.x + Math.cos(a) * d, ty = frog.y + Math.sin(a) * d;
+          frog.mood = "leap"; frog.t = frog.dur = 0.8; frog.from = [frog.x, frog.y]; frog.to = frogRoom(tx, ty) ? [tx, ty] : [frog.x, frog.y]; frog.arc = 70 + random() * 60; frog.threat = false; frog.spun = state.time; frog.temper = "hunter";
+          signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+        }
         if (frog.hp < frog.maxHp && frog.mood !== "caught" && state.time - frog.struck > 14) { frog.hp = frog.maxHp; signal("notice", "It shook the irons out", { x: frog.x, y: frog.y }); }
         if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
         else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
@@ -30853,10 +30861,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
         const slung = !on && tkArm.hold !== 'fists' && pose !== 'swim';
         tkArm.group.visible = on || slung;
         if (slung) {
-          tkArm.group.position.set(-5.2, 1.5, -3.5).applyQuaternion(B.chest.rq).add(B.chest.rp);
+          tkArm.group.position.set(-6.4, -1.5, -2.2).applyQuaternion(B.chest.rq).add(B.chest.rp);
           dir.set(-.15, .62, .77).applyQuaternion(B.chest.rq).normalize();
           tkArm.group.quaternion.setFromUnitVectors(armX, dir);
-          tkArm.group.scale.setScalar(.9);
+          tkArm.group.scale.setScalar(.55);
           tkArm.update(dt, { time: s.time, recoil: 0, charge: .4, draw: 0, reload: 0 });
         }
         if (on) {
@@ -30870,7 +30878,7 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
             const hand = tkArm.hold === 'bow' ? B.handL : B.handR;
             tkArm.group.position.set(0, -DIM.grip, 0).applyQuaternion(hand.rq).add(hand.rp);
             tkArm.group.quaternion.setFromUnitVectors(armX, dir);
-            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1.3 : 1.1);   // (large in the hand, so it reads from the camera)
+            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1.15 : .95);   // (large in the hand, so it reads from the camera)
           }
           tkArm.update(dt, { time: s.time, recoil: a.recoil || 0, charge: a.charge ?? .6, draw: a.draw || 0, reload: a.reload || 0 });
         }
@@ -30919,270 +30927,253 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   globalThis.HushHero = { build, poses: Object.keys(POSES), defaults: DEFAULT };
 })();
 
-// The great frogs: one body plan, a skin and a set of oddities grown from each seed.
-// HushFrogs.build(T, { seed, size, creepy }) -> { group, pad, update(dt, frog, time), dispose() }
+// The great frogs: round, soft and large. One body plan; coat, markings, eyes and hat are grown from each seed.
+// HushFrogs.build(T, { seed, size, fancy }) -> { group, pad, update(dt, frog, time), dispose() }
 globalThis.HushFrogs = (() => {
   const TAU = Math.PI * 2;
-  // back, deep (markings), belly and throat, accent, iris
+  // coat, patches, belly, blush, eye ring
   const COATS = [
-    ['#6f9a3c', '#2f4a1e', '#e6dca0', '#c8d860', '#f2b62c'],
-    ['#2c4470', '#101c38', '#b8a0d8', '#38d0c0', '#5cffd8'],
-    ['#b8482c', '#5a1c14', '#f0dcb0', '#f4c860', '#ffcf40'],
-    ['#33363a', '#121314', '#c8b898', '#e8642c', '#ff8a30'],
-    ['#b88a3a', '#5a3c18', '#efe4b8', '#7a9a48', '#e86a20'],
-    ['#8a5a9a', '#3a2048', '#e8c8d8', '#f0d048', '#ffe45a'],
+    ['#9cc47c', '#6fa890', '#f4e2a8', '#f09c88', '#f4d060'],   // sage
+    ['#b8c878', '#8a9c50', '#f6e8b8', '#eca080', '#f0c850'],   // pear
+    ['#7cc4b0', '#4a9498', '#eef0c8', '#f4a0a0', '#ffe08a'],   // mint
+    ['#f09880', '#d86860', '#fbdccc', '#f46c78', '#ffd060'],   // peach
+    ['#8a9a40', '#62702c', '#e8d890', '#d89060', '#e8dc70'],   // olive
+    ['#5cb83c', '#3c9030', '#f8d858', '#f89860', '#ffc830'],   // leaf
+    ['#d86a34', '#8c3820', '#f4dca8', '#f08050', '#ffcc38'],   // ember
+    ['#f4d870', '#dca848', '#fff2cc', '#f49c80', '#ffb840'],   // butter
   ];
-  const PALLID = [['#b8a89a', '#6a3a5a', '#e4cfc8', '#a0305a', '#ff3a2a'], ['#8a9a82', '#2a342c', '#d8d8c0', '#c8e040', '#e8ff50']];
+  const HATS = ['none', 'mushroom', 'lanterns', 'leaf', 'horns', 'flower'];
 
   function random(seed) {
-    let s = seed >>> 0 || 1;
+    let s = Math.imul((seed >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0 || 1;   // neighbouring seeds must not look alike
+    s = (s ^ (s >>> 15)) >>> 0;
     return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   }
 
-  // The back seen from above: the canvas's u runs round the body, v from crown to belly.
-  function skin(T, coat, pattern, rnd) {
+  // u runs round the body, v from crown (top of the canvas) to belly.
+  function skin(T, coat, mark, scales, rnd) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-    const g = c.getContext('2d'), [back, deep, belly, accent] = coat;
-    const fade = g.createLinearGradient(0, 0, 0, 128);
-    fade.addColorStop(0, back); fade.addColorStop(.55, back); fade.addColorStop(.8, belly); fade.addColorStop(1, belly);
-    g.fillStyle = fade; g.fillRect(0, 0, 256, 128);
-    const blot = (x, y, rx, ry, color, turn = 0) => {
-      g.fillStyle = color;
-      for (const wrap of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + wrap, y, rx, ry, turn, 0, TAU); g.fill(); }
+    const g = c.getContext('2d'), [back, patch, belly, blush] = coat;
+    g.fillStyle = back; g.fillRect(0, 0, 256, 128);
+    const blot = (x, y, rx, ry, color, alpha = 1) => {
+      g.globalAlpha = alpha; g.fillStyle = color;
+      for (const wrap of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + wrap, y, rx, ry, 0, 0, TAU); g.fill(); }
+      g.globalAlpha = 1;
     };
-    // old paint underneath: uneven dabs of the same colours
-    for (let i = 0; i < 90; i++) { g.globalAlpha = .18; blot(rnd() * 256, rnd() * 80, 4 + rnd() * 12, 3 + rnd() * 7, rnd() < .5 ? deep : accent, rnd() * 3); }
-    g.globalAlpha = 1;
-    if (pattern === 'rosettes') {
-      for (let i = 0; i < 14; i++) {
-        const x = i * 37 % 256 + rnd() * 16, y = 10 + rnd() * 62, r = 7 + rnd() * 9;
-        blot(x, y, r, r * .8, deep); blot(x, y, r * .66, r * .52, accent); blot(x, y, r * .34, r * .27, deep);
-        for (let k = 0; k < 7; k++) blot(x + Math.cos(k / 7 * TAU) * r * 1.35, y + Math.sin(k / 7 * TAU) * r * 1.1, 1.8, 1.8, accent);
-      }
-    } else if (pattern === 'spots') {
-      for (let i = 0; i < 34; i++) {
-        const x = rnd() * 256, y = rnd() * 78, r = 3 + rnd() * rnd() * 15;
-        blot(x, y, r * 1.25, r, accent, rnd() * 3); blot(x, y, r * .85, r * .66, deep, rnd() * 3);
-      }
-    } else if (pattern === 'stripes') {
-      g.lineCap = 'round';
-      for (let i = 0; i < 12; i++) {
-        const x = i / 12 * 256 + rnd() * 8;
-        for (const [width, color] of [[11 + rnd() * 6, deep], [3, accent]]) {
-          g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(x, -4);
-          g.bezierCurveTo(x + 22 * rnd(), 26, x - 22 * rnd(), 48, x + (rnd() - .5) * 34, 62 + rnd() * 26); g.stroke();
-        }
-      }
-    } else {
-      // lichen: crusted patches with pale edges
-      for (let i = 0; i < 22; i++) {
-        const x = rnd() * 256, y = rnd() * 70, r = 6 + rnd() * 12;
-        for (let k = 0; k < 9; k++) blot(x + (rnd() - .5) * r * 2, y + (rnd() - .5) * r, 2 + rnd() * 5, 2 + rnd() * 4, k % 3 ? accent : belly);
-        blot(x, y, r * .4, r * .3, deep);
-      }
+    // The face is at u = .5 (the body is turned to put it forward): the belly swells up under the chin there.
+    for (let x = 0; x < 256; x++) {
+      const near = Math.max(0, Math.cos((x - 128) / 256 * TAU)), top = 98 - 24 * near * near;
+      g.fillStyle = belly; g.fillRect(x, top, 1, 128 - top);
     }
+    for (let i = 0; i < 40; i++) blot(rnd() * 256, rnd() * 70, 6 + rnd() * 14, 5 + rnd() * 9, rnd() < .5 ? patch : belly, .13);
+    if (mark === 'spots') for (let i = 0; i < 16; i++) { const r = 4 + rnd() * rnd() * 11; blot(rnd() * 256, 6 + rnd() * 60, r, r * .8, patch, .85); }
+    else if (mark === 'freckles') for (let i = 0; i < 90; i++) blot(rnd() * 256, rnd() * 72, 1.6, 1.4, patch, .9);
+    else if (mark === 'saddle') for (const [x, y, r] of [[20, 24, 30], [70, 44, 18], [210, 30, 26], [160, 10, 20]]) blot(x, y, r, r * .6, patch, .8);
+    else if (mark === 'stars') for (let i = 0; i < 26; i++) {
+      const x = rnd() * 256, y = 8 + rnd() * 62, r = 2.5 + rnd() * 4; g.fillStyle = belly; g.beginPath();
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, d = k % 2 ? r * .32 : r; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+      g.fill();
+    }
+    if (scales) for (let row = 0; row < 6; row++) for (let col = -5; col <= 5; col++) {
+      const x = 128 + col * 11 + (row % 2) * 5.5, y = 80 + row * 8;
+      g.fillStyle = (row + col) % 3 ? belly : patch; g.beginPath(); g.moveTo(x - 5.5, y); g.lineTo(x, y - 5); g.lineTo(x + 5.5, y); g.lineTo(x, y + 6); g.fill();
+    }
+    for (const x of [86, 170]) { blot(x, 64, 11, 7, blush, .45); blot(x, 64, 7, 4.5, blush, .5); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t;
   }
 
   function build(T, opts) {
-    const rnd = random(opts.seed), creepy = Boolean(opts.creepy);
-    const coat = creepy && rnd() < .65 ? PALLID[Math.floor(rnd() * PALLID.length)] : COATS[Math.floor(rnd() * COATS.length)];
-    const pattern = ['rosettes', 'spots', 'stripes', 'lichen'][Math.floor(rnd() * 4)];
-    const map = skin(T, coat, pattern, rnd), owned = [map];
-    const mat = (params) => { const m = new T.MeshLambertMaterial({ flatShading: true, ...params }); owned.push(m); return m; };
-    const hide = mat({ map }), limb = mat({ color: coat[0] }), dark = mat({ color: coat[1] }), pale = mat({ color: coat[2] }), bright = mat({ color: coat[3] });
-    const iris = mat({ color: coat[4], emissive: new T.Color(coat[4]), emissiveIntensity: creepy ? .75 : .3 });
-    const black = mat({ color: '#0c0f0c' }), white = mat({ color: '#f4f4ea', emissive: new T.Color('#8a8a80') });
-    const gum = mat({ color: creepy ? '#7a1830' : '#d86a7a' }), tooth = mat({ color: '#efe6c8' });
+    const rnd = random(opts.seed);
+    const coat = COATS[Math.floor(rnd() * COATS.length)];
+    const hat = opts.fancy ? (rnd() < .6 ? 'mushroom' : 'lanterns') : HATS[Math.floor(rnd() * HATS.length)];
+    const mark = opts.fancy ? 'stars' : ['spots', 'freckles', 'saddle', 'plain'][Math.floor(rnd() * 4)];
+    const sleepy = rnd() < .22, owned = [];
+    const map = skin(T, coat, mark, hat === 'horns', rnd); owned.push(map);
+    const mat = (params) => { const m = new T.MeshLambertMaterial(params); owned.push(m); return m; };
+    const lit = (color, glow) => mat({ color, emissive: new T.Color(color), emissiveIntensity: glow });
+    const hide = mat({ map, emissive: new T.Color('#ffffff'), emissiveMap: map, emissiveIntensity: .1 });
+    const limb = lit(coat[0], .1), dark = lit(coat[1], .1), pale = lit(coat[2], .12), ring = lit(coat[4], .4);
+    const black = mat({ color: '#171018' }), white = lit('#ffffff', .9), pink = lit('#e8788c', .15);
     const mesh = (geo, material, parent, x = 0, y = 0, z = 0) => {
       const m = new T.Mesh(geo, material); m.position.set(x, y, z); m.castShadow = true; parent.add(m); owned.push(geo); return m;
     };
-    const ball = (r, material, parent, x, y, z, sx = 1, sy = 1, sz = 1, seg = 10) => {
-      const m = mesh(new T.SphereGeometry(r, seg, Math.max(5, seg - 3)), material, parent, x, y, z); m.scale.set(sx, sy, sz); return m;
+    const ball = (r, material, parent, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) => {
+      const m = mesh(new T.SphereGeometry(r, seg, Math.max(6, seg - 3)), material, parent, x, y, z); m.scale.set(sx, sy, sz); return m;
     };
 
-    // Everything is built one unit = half the frog's length, facing +x, then scaled.
+    // Everything is built at one unit = half the frog's length, facing +x, then scaled.
     const group = new T.Group(), body = new T.Group(); group.add(body);
-    const wide = .9 + rnd() * .3, humped = .62 + rnd() * .26;
-    const trunk = ball(.74, hide, body, -.16, .5, 0, 1.16, humped / .74, wide * 1.05, 14);
-    // a lumpier outline than a ball
+    const wide = .96 + rnd() * .14, tall = .76 + rnd() * .12;
+    // the blob: head and body are one, heavier behind and below
+    const trunk = ball(.86, hide, body, 0, tall * .84, 0, 1, tall / .86, wide, 24);
     const p = trunk.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 11 + y * 7) * .035 + Math.sin(z * 13 - x * 5) * .035;
-      p.setXYZ(i, x * k, y * k, z * k);
+      const x = p.getX(i), y = p.getY(i), flare = y < 0 ? 1 + .14 * Math.sin(Math.min(1, -y / .86) * Math.PI * .8) : 1;
+      p.setXYZ(i, x * flare, y < -.5 ? -.5 + (y + .5) * .45 : y, p.getZ(i) * flare);
     }
     trunk.geometry.computeVertexNormals();
-    const head = new T.Group(); head.position.set(.56, .52, 0); body.add(head);
-    ball(.52, hide, head, 0, 0, 0, 1.05, .66, wide * 1.12, 12);
-    ball(.5, pale, head, .04, -.14, 0, 1.02, .46, wide * 1.08, 10);
-    // the mouth, a dark seam most of the way round
-    const mouth = mesh(new T.TorusGeometry(.5, .028, 4, 20, Math.PI), black, head, .05, -.06, 0);
-    mouth.rotation.set(Math.PI / 2, 0, -Math.PI / 2); mouth.scale.set(wide * 1.12, 1.07, 1);
-    const jaw = new T.Group(); jaw.position.set(-.1, -.12, 0); head.add(jaw);
-    ball(.46, pale, jaw, .14, -.08, 0, 1.02, .34, wide, 10);
-    const gape = ball(.38, gum, head, .2, -.14, 0, 1, .12, wide, 8); gape.visible = false;
-    if (creepy) for (let i = -4; i <= 4; i++) {
-      const a = i * .22, t = mesh(new T.ConeGeometry(.035, .13, 4), tooth, head, .05 + Math.cos(a) * .5, -.12, Math.sin(a) * .52 * wide); t.rotation.x = Math.PI;
-    }
-    const throat = ball(.3, pale, head, .12, -.3, 0, 1.1, .8, 1.2, 10);
-    for (const side of [-1, 1]) ball(.035, black, head, .5, .1, side * .1);   // nostrils
+    trunk.rotation.y = Math.PI;
+    const head = new T.Group(); head.position.set(0, tall * .84, 0); body.add(head);
+    // a point on the blob's skin: `yaw` round from the nose, `pitch` up from the waist
+    const on = (yaw, pitch, out = 1) => [Math.cos(pitch) * Math.cos(yaw) * .86 * out, Math.sin(pitch) * tall * out, Math.cos(pitch) * Math.sin(yaw) * .86 * wide * out];
+    const throat = ball(.4, pale, head, .5, -.3, 0, .95, .62, 1.15, 14);
 
-    // eyes: bulbs standing proud of the crown, gold, with a flat pupil
-    const lids = [];
-    const eye = (x, y, z, r, side) => {
-      const e = new T.Group(); e.position.set(x, y, z); head.add(e);
-      ball(r, limb, e, -r * .16, -r * .28, -side * r * .12, 1.08, 1, 1.08, 9);
-      const ball_ = ball(r * .8, iris, e, r * .12, r * .14, side * r * .12, 1, 1, 1, 9);
-      ball(r * .42, black, ball_, r * .46, r * .26, side * r * .3, .55, .34, 1, 7);
-      ball(r * .13, white, ball_, r * .5, r * .55, side * r * .3);
-      const lid = mesh(new T.SphereGeometry(r * .86, 9, 5, 0, TAU, 0, Math.PI * .5), limb, e, r * .12, r * .14, side * r * .12);
-      lid.rotation.z = -.5; lid.scale.y = .05; lids.push(lid);
-    };
-    const eyeR = .19 + rnd() * .09;
-    for (const side of [-1, 1]) eye(.1, .28, side * .32 * wide, eyeR, side);
-    if (creepy) {
-      const extra = 1 + Math.floor(rnd() * 4);
-      for (let i = 0; i < extra; i++) eye(-.12 - rnd() * .3, .3, (i % 2 ? 1 : -1) * (.08 + rnd() * .3), .08 + rnd() * .07, i % 2 ? 1 : -1);
-    }
-
-    // warts, horns, or a garden on the back
-    const onBack = (a, b) => [-.16 + Math.cos(a) * Math.cos(b) * .82, .5 + Math.sin(b) * humped * .98, Math.sin(a) * Math.cos(b) * .76 * wide * 1.02];
-    const warts = 14 + Math.floor(rnd() * 26);
-    for (let i = 0; i < warts; i++) {
-      const [x, y, z] = onBack(rnd() * TAU, .25 + rnd() * 1.1), r = .03 + rnd() * rnd() * .09;
-      ball(r, i % 3 === 0 ? bright : i % 3 === 1 ? dark : limb, body, x, y, z, 1, .75, 1, 6);
-    }
-    const crown = Math.floor(rnd() * 4);
-    if (crown === 0) for (const side of [-1, 1]) {
-      const h = mesh(new T.ConeGeometry(.08, .42, 5), tooth, head, -.1, .42, side * .46 * wide); h.rotation.set(side * .7, 0, .45);
-    } else if (crown === 1) {
-      // a lotus that has taken root
-      const [x, y, z] = [-.45, .5 + humped * .9, .1];
-      for (let i = 0; i < 8; i++) {
-        const a = i / 8 * TAU, petal = ball(.14, mat({ color: '#f2a8c4' }), body, x + Math.cos(a) * .14, y + .02, z + Math.sin(a) * .14, 1.5, .35, .8, 6);
-        petal.rotation.set(0, -a, .45);
-      }
-      ball(.09, mat({ color: '#f4d040', emissive: new T.Color('#6a5410') }), body, x, y + .08, z);
-    } else if (crown === 2) for (let i = 0; i < 6; i++) {
-      const [x, y, z] = onBack(rnd() * TAU, .7 + rnd() * .6), h = .1 + rnd() * .16;
-      mesh(new T.CylinderGeometry(.025, .04, h, 5), tooth, body, x, y + h / 2, z);
-      ball(.08 + rnd() * .06, bright, body, x, y + h, z, 1, .5, 1, 7);
-    } else for (let i = 0; i < 7; i++) {
-      const spine = mesh(new T.ConeGeometry(.05, .2 + .14 * Math.sin(i / 6 * Math.PI), 4), dark, body, .28 - i * .18, .5 + humped * (1 - Math.pow((i - 2.6) / 5.5, 2)) * .98, 0); spine.rotation.z = .35;
-    }
-
-    // legs
-    const stick = (parent, length, r0, r1, material) => {
-      const m = mesh(new T.CylinderGeometry(r1, r0, length, 7), material, parent, length / 2, 0, 0); m.rotation.z = -Math.PI / 2;
-      ball(r0 * 1.04, material, parent, 0, 0, 0, 1, 1, 1, 7);
-      return m;
-    };
-    const foot = (parent, reach, spread, material) => {
-      const web = [];
-      for (let i = -2; i <= 2; i++) {
-        const a = i * spread, x = Math.cos(a) * reach * (1 - Math.abs(i) * .07), z = Math.sin(a) * reach;
-        const toe = mesh(new T.CylinderGeometry(.022, .048, reach, 5), material, parent, x / 2, 0, z / 2);
-        toe.rotation.set(0, -a, -Math.PI / 2, 'YXZ');
-        ball(.045, creepy ? tooth : bright, parent, x, 0, z, 1, .7, 1, 6);
-        web.push([x * .82, z * .82]);
-      }
-      const shape = new T.BufferGeometry(), v = [];
-      for (let i = 0; i < web.length - 1; i++) v.push(0, 0, 0, web[i + 1][0], 0, web[i + 1][1], web[i][0], 0, web[i][1]);
-      shape.setAttribute('position', new T.Float32BufferAttribute(v, 3)); shape.computeVertexNormals();
-      mesh(shape, mat({ color: coat[0], side: T.DoubleSide, transparent: true, opacity: .82 }), parent);
-    };
-    const long = creepy ? 1.3 : 1, hind = [], fore = [];
+    // huge glossy eyes, set high so they read from above
+    const lids = [], eyeR = .27 + rnd() * .08, up = new T.Vector3(0, 1, 0), look = new T.Vector3();
     for (const side of [-1, 1]) {
-      // hind: hip, knee, ankle
-      const hip = new T.Group(); hip.position.set(-.5, .4, side * .52 * wide); body.add(hip);
-      stick(hip, .78 * long, creepy ? .15 : .25, .12, limb);
-      ball(.13, dark, hip, .36 * long, .12, 0, 2.2, .55, 1.1, 7);
-      const knee = new T.Group(); knee.position.x = .78 * long; hip.add(knee);
-      stick(knee, .8 * long, .13, .07, limb);
-      const ankle = new T.Group(); ankle.position.x = .8 * long; knee.add(ankle);
-      foot(ankle, .46 * long, .34, limb);
-      hind.push({ hip, knee, ankle, side });
-      // fore: shoulder, elbow, hand
-      const shoulder = new T.Group(); shoulder.position.set(.38, .34, side * .5 * wide); body.add(shoulder);
-      stick(shoulder, .36 * long, creepy ? .09 : .14, .08, limb);
-      const elbow = new T.Group(); elbow.position.x = .36 * long; shoulder.add(elbow);
-      stick(elbow, .34 * long, .085, .06, limb);
-      const hand = new T.Group(); hand.position.x = .34 * long; elbow.add(hand);
-      foot(hand, .24 * long, .4, limb);
-      fore.push({ shoulder, elbow, hand, side });
+      const [x, y, z] = on(side * (.52 + rnd() * .1), .72, .96), e = new T.Group(); e.position.set(x, y, z); head.add(e);
+      ball(eyeR, limb, e, -.04, -.05, 0, 1.08, 1.02, 1.08, 14);
+      const gaze = new T.Group(); e.add(gaze); gaze.quaternion.setFromUnitVectors(up, look.set(.6, .78, side * .2).normalize());
+      ball(eyeR * .92, ring, gaze, 0, eyeR * .2, 0, 1, .92, 1, 14);
+      ball(eyeR * .74, black, gaze, 0, eyeR * .56, 0, 1, .7, 1, 14);
+      ball(eyeR * .2, white, gaze, eyeR * .12, eyeR * 1.06, -side * eyeR * .28, 1, .5, 1, 8);
+      ball(eyeR * .09, white, gaze, -eyeR * .24, eyeR * 1.04, side * eyeR * .2, 1, .5, 1, 6);
+      const lid = mesh(new T.SphereGeometry(eyeR * .98, 14, 7, 0, TAU, 0, Math.PI * .5), limb, gaze, 0, eyeR * .22, 0);
+      lid.scale.y = sleepy ? .55 : .05; lids.push(lid);
+    }
+    // a tiny mouth and two dots of nose
+    const smile = mesh(new T.TorusGeometry(.17, .018, 5, 14, Math.PI * .7), black, head, ...on(0, .2, 1.005));
+    smile.rotation.set(0, Math.PI / 2, Math.PI * 1.15, 'YXZ');
+    for (const side of [-1, 1]) ball(.024, black, head, ...on(side * .1, .42, 1.005));
+    const gape = ball(.16, pink, head, ...on(0, .14, .97)); gape.scale.set(.5, .1, 1.2); gape.visible = false;
+
+    // ---- hats ----------------------------------------------------------------------------------------------------
+    const crownY = tall * .9, top = new T.Group(); top.position.set(-.2, crownY, 0); head.add(top);
+    const sway = [];
+    if (hat === 'mushroom') {
+      const capColor = opts.fancy ? '#4cc8a0' : ['#d8584c', '#e89a48', '#b878b8', '#58a890'][Math.floor(rnd() * 4)];
+      const cap = lit(capColor, opts.fancy ? .5 : .15), spot = lit(opts.fancy ? '#f0ffb0' : '#fdf2dc', opts.fancy ? .9 : .25);
+      top.position.set(-.42, crownY, 0); top.rotation.z = .3;
+      mesh(new T.CylinderGeometry(.14, .2, .24, 10), pale, top, 0, .06, 0);
+      const dome = mesh(new T.SphereGeometry(.7, 22, 9, 0, TAU, 0, Math.PI * .5), cap, top, 0, .16, 0); dome.scale.y = .58;
+      const gills = mesh(new T.CircleGeometry(.69, 22), dark, top, 0, .16, 0); gills.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; ball(.075, cap, top, Math.cos(a) * .69, .15, Math.sin(a) * .69, 1, .6, 1, 6); }
+      for (let i = 0; i < 9; i++) { const a = rnd() * TAU, b = .35 + rnd() * 1.1; ball(.05 + rnd() * .06, spot, top, Math.cos(a) * Math.cos(b) * .7, .16 + Math.sin(b) * .41, Math.sin(a) * Math.cos(b) * .7, 1, .35, 1, 8); }
+    } else if (hat === 'lanterns') {
+      top.position.set(-.4, crownY + .16, 0); top.rotation.z = .24;
+      const paper = lit('#f0a860', .25), under = mat({ color: '#e86070', side: T.BackSide, emissive: new T.Color('#e86070'), emissiveIntensity: .3 }), red = lit('#c8483c', .2), glow = lit('#ffd070', 1);
+      mesh(new T.ConeGeometry(.92, .36, 20, 1, true), paper, top, 0, .12, 0);
+      mesh(new T.ConeGeometry(.9, .3, 20, 1, true), under, top, 0, .08, 0);
+      mesh(new T.TorusGeometry(.92, .028, 6, 28), red, top, 0, -.06, 0).rotation.x = Math.PI / 2;
+      ball(.12, glow, top, 0, .36, 0, 1, 1.2, 1); mesh(new T.CylinderGeometry(.13, .13, .05, 10), red, top, 0, .25, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = .5 + i / 6 * TAU, hang = new T.Group(); hang.position.set(Math.cos(a) * .9, -.06, Math.sin(a) * .9); top.add(hang);
+        const long = .2 + (i % 3) * .1;
+        mesh(new T.CylinderGeometry(.008, .008, long, 4), black, hang, 0, -long / 2, 0);
+        ball(.09, i % 2 ? glow : lit('#ff9048', .8), hang, 0, -long - .08, 0, 1, 1.15, 1, 8);
+        mesh(new T.CylinderGeometry(.035, .035, .05, 6), red, hang, 0, -long + .02, 0);
+        sway.push(hang);
+      }
+    } else if (hat === 'leaf') {
+      // a lily pad worn as a cape, and a little crest
+      top.position.set(-.46, crownY - .12, 0); top.rotation.z = .34;
+      const leaf = mat({ color: '#b89a48', side: T.DoubleSide, emissive: new T.Color('#5a4818'), emissiveIntensity: .3 });
+      const cape = mesh(new T.SphereGeometry(1.08, 26, 6, .24, TAU - .48, 0, Math.PI * .3), leaf, top, 0, -.82, 0); cape.rotation.y = Math.PI; cape.scale.y = .9;
+      for (let i = 0; i < 4; i++) { const c = mesh(new T.ConeGeometry(.05, .2 - i * .025, 6), lit('#f4c060', .3), top, .42 - i * .15, .2 + (i < 2 ? .03 : -.01), 0); c.rotation.z = .25; }
+    } else if (hat === 'horns') {
+      for (const [yaw, pitch, size] of [[-.75, .95, .2], [.75, .95, .2], [2.4, .8, .17], [-2.4, .8, .17], [3.14, 1.05, .2], [3.14, .55, .16], [1.9, .45, .13], [-1.9, .45, .13]]) {
+        const [x, y, z] = on(yaw, pitch, 1.02), h = mesh(new T.ConeGeometry(size * .5, size * 1.5, 6), dark, head, x, y + size * .3, z);
+        h.quaternion.setFromUnitVectors(up, look.set(x, y + .5, z).normalize());
+      }
+    } else if (hat === 'flower') {
+      top.position.set(-.3, crownY, .24); const petal = lit('#f8b0cc', .3);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ball(.15, petal, top, Math.cos(a) * .15, .02, Math.sin(a) * .15, 1.35, .35, .85, 8).rotation.set(0, -a, .4); }
+      ball(.1, lit('#ffd848', .5), top, 0, .08, 0, 1, .8, 1, 8);
     }
 
-    // the tongue, thrown along the floor of the mouth
-    const tongue = new T.Group(); tongue.position.set(.4, -.14, 0); head.add(tongue); tongue.visible = false;
-    const rope = mesh(new T.CylinderGeometry(.06, .09, 1, 6), gum, tongue, .5, 0, 0); rope.rotation.z = -Math.PI / 2;
-    const tip = ball(.16, gum, tongue, 1, 0, 0, 1, .8, 1, 8);
-    // irons stuck in its back
-    const irons = [];
+    // ---- stubby legs ---------------------------------------------------------------------------------------------
+    const hind = [], fore = [];
+    const paw = (parent, r) => {
+      ball(r, limb, parent, 0, 0, 0, 1.25, .5, 1.1, 10);
+      for (let i = -1; i <= 1; i++) ball(r * .46, pale, parent, r * (1.12 - Math.abs(i) * .24), -r * .06, i * r * .72, 1.05, .62, .9, 8);
+    };
+    for (const side of [-1, 1]) {
+      const hip = new T.Group(); hip.position.set(-.3, .3, side * .7 * wide); body.add(hip);
+      ball(.36, limb, hip, 0, 0, 0, 1.25, .86, .66, 14);
+      if (mark === 'spots' || mark === 'saddle') ball(.13, dark, hip, -.06, .24, side * .07, 1.2, .45, 1, 8);
+      const shin = new T.Group(); hip.add(shin);
+      mesh(new T.CapsuleGeometry(.12, .42, 4, 8), limb, shin, .24, 0, 0).rotation.z = Math.PI / 2;
+      const foot = new T.Group(); shin.add(foot); paw(foot, .19);
+      hind.push({ hip, shin, foot, side });
+      const arm = new T.Group(); arm.position.set(.56, .36, side * .42 * wide); body.add(arm);
+      mesh(new T.CapsuleGeometry(.11, .26, 4, 8), limb, arm, 0, -.14, 0);
+      const hand = new T.Group(); arm.add(hand); paw(hand, .14);
+      fore.push({ arm, hand, side });
+    }
+
+    // the tongue
+    const tongue = new T.Group(); tongue.position.set(...on(0, .14, .9)); head.add(tongue); tongue.visible = false;
+    const rope = mesh(new T.CylinderGeometry(.06, .08, 1, 8), pink, tongue, .5, 0, 0); rope.rotation.z = -Math.PI / 2;
+    const tip = ball(.15, pink, tongue, 1, 0, 0, 1, .85, 1, 10);
+    // irons stuck in its back, drawn like little flags so nobody minds
+    const irons = [], flag = lit('#e8503c', .4);
     for (let i = 0; i < 5; i++) {
-      const [x, y, z] = onBack(2.2 + i * 1.3, .8), iron = new T.Group(); iron.position.set(x, y, z); body.add(iron);
-      mesh(new T.CylinderGeometry(.022, .022, .7, 4), black, iron, 0, .35, 0);
-      ball(.06, mat({ color: '#c8382a' }), iron, 0, .7, 0, 1.6, .7, .7, 6);
-      iron.rotation.set(z * .5, 0, -x * .5 + .2); iron.visible = false; irons.push(iron);
+      const [x, y, z] = on(2.2 + i * 1.05, .75, .98), iron = new T.Group(); iron.position.set(x, y + tall * .84, z); body.add(iron);
+      mesh(new T.CylinderGeometry(.018, .018, .6, 5), black, iron, 0, .3, 0);
+      mesh(new T.ConeGeometry(.09, .2, 4), flag, iron, .1, .52, 0).rotation.z = -Math.PI / 2;
+      iron.rotation.set(z * .5, 0, -x * .5); iron.visible = false; irons.push(iron);
     }
 
     // the pad it sits on, which stays behind when it goes
     const pad = new T.Group();
-    const leaf = mesh(new T.CircleGeometry(1, 22, .22, TAU - .44), mat({ color: '#4f8a36', side: T.DoubleSide }), pad); leaf.rotation.x = -Math.PI / 2;
-    const rim = mesh(new T.TorusGeometry(1, .045, 4, 28, TAU - .44), mat({ color: '#8ab04a' }), pad); rim.rotation.set(-Math.PI / 2, 0, .22);
-    for (let i = 0; i < 9; i++) { const a = .5 + i * .66, vein = mesh(new T.BoxGeometry(.92, .012, .018), rim.material, pad, Math.cos(a) * .46, .012, Math.sin(a) * .46); vein.rotation.y = -a; }
-    leaf.castShadow = false;
+    const leaf = mesh(new T.CircleGeometry(1, 24, .22, TAU - .44), mat({ color: '#5c9a40', side: T.DoubleSide }), pad); leaf.rotation.x = -Math.PI / 2; leaf.castShadow = false;
+    const vein = mat({ color: '#9ac456' });
+    mesh(new T.TorusGeometry(1, .04, 4, 28, TAU - .44), vein, pad).rotation.set(-Math.PI / 2, 0, .22);
+    for (let i = 0; i < 9; i++) { const a = .5 + i * .66; mesh(new T.BoxGeometry(.92, .012, .016), vein, pad, Math.cos(a) * .46, .012, Math.sin(a) * .46).rotation.y = -a; }
 
-    const blink = 2 + rnd() * 3, phase = rnd() * 9, scale = opts.size * .53;
-    let stretch = 0, squash = 0, was = 'sit', turned = null;
+    const blink = 2.4 + rnd() * 3, phase = rnd() * 9, scale = opts.size * .5;
+    let stretch = 0, squash = 0, was = 'sit', turned = null, lastHp = null, lastSpun = null, hit = -9, bonk = -9;
     const padAt = { x: null, z: null };
 
     function update(dt, frog, time) {
+      if (lastHp !== null && frog.hp < lastHp) hit = time;
+      lastHp = frog.hp;
+      if (frog.spun !== lastSpun) { if (frog.spun !== undefined) bonk = time; lastSpun = frog.spun; }
       const mood = frog.mood, k = frog.dur ? Math.max(0, Math.min(1, 1 - frog.t / frog.dur)) : 0;
       if (mood === 'sit' && was === 'leap') squash = 1;
       was = mood;
-      squash = Math.max(0, squash - dt * 3.5);
-      const want = mood === 'leap' ? Math.sin(Math.PI * Math.min(1, k * 1.25)) : mood === 'caught' ? .55 + .45 * Math.sin(time * 14) : 0;
-      stretch += (want - stretch) * Math.min(1, dt * 16);
-      // heading turns at a frog's own pace
+      squash = Math.max(0, squash - dt * 2.6);
+      const want = mood === 'leap' ? Math.sin(Math.PI * Math.min(1, k * 1.2)) : mood === 'caught' ? .5 + .5 * Math.sin(time * 14) : 0;
+      stretch += (want - stretch) * Math.min(1, dt * 14);
       const face = -frog.heading;
       if (turned === null) turned = face;
       turned += Math.atan2(Math.sin(face - turned), Math.cos(face - turned)) * Math.min(1, dt * 7);
       group.position.set(frog.x, 2 + frog.z, frog.y);
       group.rotation.y = turned;
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
-      const crouch = mood === 'crouch' ? Math.sin(k * Math.PI * .5) : 0, breath = Math.sin(time * 2.1 + phase);
-      const flinch = Math.max(0, 1 - (time - (body.userData.hit ?? -9)) * 4);
-      body.scale.set(1 + squash * .12 + crouch * .06, 1 - squash * .28 - crouch * .2 + breath * .012 + flinch * .2, 1 + squash * .12 + crouch * .08);
-      body.rotation.z = mood === 'leap' ? Math.cos(Math.PI * k) * .45 : 0;
-      body.rotation.x = mood === 'caught' ? Math.sin(time * 11) * .4 : 0;
-      // the throat swells and falls; before a lash the whole sac fills
-      const sac = mood === 'gape' ? .6 + k * 1.1 : Math.max(0, Math.sin(time * 3.1 + phase)) * .55;
-      throat.scale.set(1.1 * (1 + sac * .5), .8 * (1 + sac * .7), 1.2 * (1 + sac * .5));
-      const open = mood === 'lash' ? 1 : mood === 'gape' ? k * .5 : mood === 'caught' ? .8 : 0;
-      jaw.rotation.z = -open * .55; gape.visible = open > .2; gape.scale.y = .12 + open * .3;
+      // jelly: it wobbles after it lands, flattens to spring, swells when struck
+      const wobble = Math.sin(squash * 14) * squash, crouch = mood === 'crouch' ? Math.sin(k * Math.PI * .5) : 0;
+      const breath = Math.sin(time * 2.1 + phase), flinch = Math.max(0, 1 - (time - hit) * 3), tumble = Math.max(0, 1 - (time - bonk) / .8);
+      body.scale.set(1 + wobble * .2 + crouch * .1 - stretch * .06, 1 - wobble * .3 - crouch * .24 + stretch * .1 + breath * .016 + flinch * .24, 1 + wobble * .2 + crouch * .12 - stretch * .06);
+      body.position.y = tumble > 0 ? .5 * (1 - Math.cos((1 - tumble) * TAU)) : 0;
+      body.rotation.z = (mood === 'leap' ? Math.cos(Math.PI * k) * .38 : 0) + (tumble > 0 ? (1 - tumble) * TAU : 0);
+      body.rotation.x = mood === 'caught' ? Math.sin(time * 11) * .4 : Math.sin(time * .9 + phase) * .02;
+      const sac = mood === 'gape' ? .5 + k : Math.max(0, Math.sin(time * 3.1 + phase)) * .4;
+      throat.scale.set(.95 * (1 + sac * .3), .62 * (1 + sac * .5), 1.15 * (1 + sac * .25));
+      const open = mood === 'lash' ? 1 : mood === 'gape' ? k : mood === 'caught' ? .8 : 0;
+      gape.visible = open > .15; gape.scale.y = .1 + open * .6; smile.visible = !gape.visible;
       tongue.visible = mood === 'lash';
       if (tongue.visible) {
         const out = Math.max(.01, Math.sin(Math.PI * k) * Math.max(0, (frog.reach || 180) / scale - .9));
         rope.scale.y = out; rope.position.x = out / 2; tip.position.x = out;
       }
-      const shut = ((time + phase) % blink) < .14 || flinch > .2 ? 1 : 0;
-      for (const lid of lids) lid.scale.y = .05 + shut * .95;
-      // legs: folded at rest (knee forward along the flank, foot out to the side), shot straight back in the air
-      const fold = 1 - stretch;
-      for (const { hip, knee, ankle, side } of hind) {
-        hip.rotation.set(0, side * (-2.72 * stretch - .75 * fold), .34 * fold - .1 * stretch, 'YZX');
-        knee.rotation.set(0, side * (-2.45 * fold - .12 * stretch), -.55 * fold, 'YZX');
-        ankle.rotation.set(0, side * (2.2 * fold - .05), .1 * fold, 'YZX');
-        if (mood === 'caught') knee.rotation.y += Math.sin(time * 17 + side) * .6;
+      const shut = ((time + phase) % blink) < .13 || flinch > .3 || squash > .7;
+      for (const lid of lids) lid.scale.y = shut ? 1.06 : sleepy && mood === 'sit' ? .55 : .05;
+      // legs: tucked round at rest, shot out behind in the air
+      for (const { hip, shin, foot, side } of hind) {
+        hip.position.set(-.3 - stretch * .4, .3, side * (.7 * wide - stretch * .2));
+        hip.rotation.y = side * stretch * .5;
+        shin.position.set(.1 - stretch * .2, -.16, side * (.14 - stretch * .08));
+        shin.rotation.y = -side * (.25 + stretch * 2.7) + (mood === 'caught' ? Math.sin(time * 17 + side) * .5 : 0);
+        foot.position.set(.54, -.04, 0);
       }
-      for (const { shoulder, elbow, hand, side } of fore) {
-        shoulder.rotation.set(0, side * (-.95 * fold - 2.3 * stretch), -.55 * fold, 'YZX');
-        elbow.rotation.set(0, side * (.75 * fold - .1), -.3 * fold, 'YZX');
-        hand.rotation.z = .85 * fold;
+      for (const { arm, hand, side } of fore) {
+        arm.rotation.set(-side * (.12 + stretch * .9), 0, -stretch * 1.1);
+        hand.position.set(.06, -.34, 0);
       }
-      const stuck = frog.maxHp - frog.hp;
-      irons.forEach((iron, i) => { iron.visible = i < stuck; });
-      // the pad: left where it took off, waiting where it will come down
+      for (const [i, hang] of sway.entries()) hang.rotation.set(Math.sin(time * 2.4 + i) * .14 + stretch * .5, 0, Math.sin(time * 1.9 + i * 2) * .14);
+      irons.forEach((iron, i) => { iron.visible = i < frog.maxHp - frog.hp; });
+      // the pad: left where it took off
       const at = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];
       if (mood !== 'caught') { padAt.x = at[0]; padAt.z = at[1]; }
       if (padAt.x !== null) pad.position.set(padAt.x, .9 + Math.sin(time * 1.4 + phase) * .5 - squash * 2, padAt.z);
@@ -31190,16 +31181,7 @@ globalThis.HushFrogs = (() => {
       pad.rotation.y = phase;
     }
 
-    let lastHp = null;
-    return {
-      group, pad,
-      update(dt, frog, time) {
-        if (lastHp !== null && frog.hp < lastHp) body.userData.hit = time;
-        lastHp = frog.hp;
-        update(dt, frog, time);
-      },
-      dispose() { for (const thing of owned) thing.dispose(); },
-    };
+    return { group, pad, update, dispose() { for (const thing of owned) thing.dispose(); } };
   }
 
   return { build };
@@ -37050,9 +37032,43 @@ globalThis.HushFrogs = (() => {
         m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
-    let armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
+    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
     const LAND_PULL = 1.1, LAND_NET = .65;
     const armFlying = new Map(), armBursts = [];
+    // Comic words for what each weapon says, and what it hits says back.
+    const pops = [];
+    const SHOUTS = { blaster: ['PLOOP!', 'BLORP!', 'FWOMP!'], launcher: ['POONK!', 'THWUMP!', 'FOOMP!'], bow: ['TWANG!', 'FWIP!', 'THRUM!'], knuckle: ['BOING!', 'SPRONG!', 'HAH!'], rifle: ['PEW!', 'PTANG!', 'KRAK!'], laser: ['BZZZT!', 'PEWWW!', 'ZZAP!'] };
+    const THUDS = { blaster: ['SPLOOSH', 'GLOMP', 'SPLAT'], launcher: ['KABLOOEY', 'BOOMPF', 'KER-SPLOSH'], bow: ['THOK', 'TUNK', 'PLINK'], knuckle: ['BONK', 'BIFF', 'THWACK'], rifle: ['PING', 'SPAK', 'TOK'], laser: ['FSSST', 'SIZZLE', 'ZIT'] };
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    function pop(text, color, x, y, z, big = 1) { pops.push({ text, color, x, y, z, big, at: time, tilt: (Math.random() - .5) * .5 }); if (pops.length > 10) pops.shift(); }
+    function drawPops() {
+      const g = overlay;
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const p = pops[i], age = (time - p.at) / .75;
+        if (age >= 1) { pops.splice(i, 1); continue; }
+        projector.set(p.x, p.y, p.z).project(camera);
+        const s = (age < .2 ? .6 + age * 3 : 1.2 - (age - .2) * .25) * p.big;
+        g.save(); g.translate((projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height - 20 - age * 26); g.rotate(p.tilt); g.scale(s, s);
+        g.globalAlpha = age > .65 ? (1 - age) / .35 : 1; g.textAlign = 'center'; g.font = '700 22px "Century Gothic","Avenir Next",sans-serif';
+        g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,24,30,.9)'; g.strokeText(p.text, 0, 0); g.fillStyle = p.color; g.fillText(p.text, 0, 0); g.restore();
+      }
+    }
+    // A boxing glove on a spring, and a ray of light: what two of the families really fire.
+    const isLaser = row => row.cls === 'rifle' && /spark|shock|void|glow|frost/.test(row.effect);
+    function gloveShot() {
+      const group = new T.Group(), red = new T.MeshLambertMaterial({ color: '#d8342c', flatShading: true }), white = new T.MeshLambertMaterial({ color: '#f4ead2', flatShading: true }), steel = new T.LineBasicMaterial({ color: '#e8e8e0' });
+      const fist = new T.Mesh(new T.SphereGeometry(8, 10, 8), red); fist.scale.set(1.15, .9, 1); const thumb = new T.Mesh(new T.SphereGeometry(3.6, 8, 6), red); thumb.position.set(1, 0, 7);
+      const cuff = new T.Mesh(new T.CylinderGeometry(5, 5, 5, 9), white); cuff.rotation.z = Math.PI / 2; cuff.position.x = -9;
+      const head = new T.Group(); head.add(fist, thumb, cuff);
+      const coil = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(61 * 3), 3)), steel); coil.frustumCulled = false;
+      group.add(head, coil);
+      return { group, head, coil, dispose() { for (const m of [fist, thumb, cuff, coil]) { m.geometry.dispose(); m.material.dispose(); } } };
+    }
+    function rayShot(color) {
+      const group = new T.Group(), mk = (r, c, o) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, 1, 7, 1, true), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); m.rotation.z = -Math.PI / 2; group.add(m); return m; };
+      const parts = [mk(1.1, '#ffffff', .9), mk(3.6, color, .42)];
+      return { group, parts, dispose() { for (const m of parts) { m.geometry.dispose(); m.material.dispose(); } } };
+    }
     function armBurst(id, kind, x, y, z, dx, dz) {
       const b = globalThis.HushArms?.burst(T, id, kind);
       if (!b) return;
@@ -37068,13 +37084,35 @@ globalThis.HushFrogs = (() => {
         if (!shot.arm) continue;
         live.add(shot);
         let fly = armFlying.get(shot);
-        if (!fly) { fly = { model: HA.shot(T, shot.arm), id: shot.arm }; scene.add(fly.model.group); armFlying.set(shot, fly); }
+        if (!fly) {
+          const row = globalThis.HushWorld.arms.find(w => w.id === shot.arm) || { cls: 'blaster', effect: 'pop', shot: '#ffffff' };
+          const kind = isLaser(row) ? 'laser' : row.cls;
+          const model = kind === 'knuckle' ? gloveShot() : kind === 'laser' ? rayShot(row.shot) : HA.shot(T, shot.arm);
+          fly = { model, id: shot.arm, kind, from: [shot.x, shot.y] }; scene.add(model.group); armFlying.set(shot, fly);
+        }
         fly.x = shot.x; fly.z = shot.y; fly.dx = shot.dx; fly.dz = shot.dy;
-        fly.model.group.position.set(shot.x, 14, shot.y);
-        fly.model.update(dt, { time, dir: [shot.dx, 0, shot.dy] });
+        const along = clamp((shot.gone || 0) / (shot.range || 1), 0, 1), far = Math.hypot(shot.x - fly.from[0], shot.y - fly.from[1]), turn = -Math.atan2(shot.dy, shot.dx);
+        // grenades are lobbed high, arrows a little; the rest go flat
+        fly.y = 14 + Math.sin(Math.PI * along) * (fly.kind === 'launcher' ? 90 : fly.kind === 'bow' ? 22 : 0);
+        if (fly.kind === 'knuckle') {
+          const m = fly.model; m.group.position.set(0, 0, 0); m.head.position.set(shot.x, 16, shot.y); m.head.rotation.y = turn; m.head.scale.setScalar(1 + .25 * Math.sin(time * 30));
+          const p = m.coil.geometry.attributes.position, bx = state.boat.x, bz = state.boat.y, nx = -shot.dy, nz = shot.dx;
+          for (let i = 0; i <= 60; i++) { const f = i / 60, w = Math.sin(f * Math.PI * 24) * 4; p.setXYZ(i, bx + (shot.x - bx) * f + nx * w, 16 + Math.cos(f * Math.PI * 24) * 4, bz + (shot.y - bz) * f + nz * w); }
+          p.needsUpdate = true;
+        } else if (fly.kind === 'laser') {
+          const length = Math.max(1, Math.min(150, far)); fly.model.group.position.set(shot.x - shot.dx * length / 2, 15, shot.y - shot.dy * length / 2); fly.model.group.rotation.y = turn;
+          for (const [i, m] of fly.model.parts.entries()) { m.scale.set(i ? 1 + .4 * Math.sin(time * 70) : 1, length, i ? 1 + .4 * Math.sin(time * 70) : 1); }
+        } else {
+          fly.model.group.position.set(shot.x, fly.y, shot.y);
+          fly.model.group.scale.setScalar(fly.kind === 'blaster' ? 1.5 + .45 * Math.sin(time * 22) : fly.kind === 'launcher' ? 1.9 : 1);
+          fly.model.update(dt, { time, dir: [shot.dx, 0, shot.dy] });
+        }
       }
       for (const [shot, fly] of armFlying) if (!live.has(shot)) {
         armBurst(fly.id, 'impact', fly.x, 4, fly.z, fly.dx, fly.dz); ripple(fly.x, fly.z, 46, 1.4, .9);
+        pop(pick(THUDS[fly.kind] || THUDS.blaster), '#f6f1dc', fly.x, 8, fly.z, fly.kind === 'launcher' ? 1.4 : .8);
+        if (fly.kind === 'launcher') { spray(fly.x, fly.z, 46, 2.1, 34, 0); ripple(fly.x, fly.z, 120, 2.2, 1); shake = Math.max(shake, 3.4); }
+        else spray(fly.x, fly.z, 9, 1, 12, 0);
         scene.remove(fly.model.group); fly.model.dispose(); armFlying.delete(shot);
       }
       for (let i = armBursts.length - 1; i >= 0; i--) { const b = armBursts[i]; b.update(dt); if (b.done) { scene.remove(b.group); b.dispose(); armBursts.splice(i, 1); } }
@@ -37128,6 +37166,9 @@ globalThis.HushFrogs = (() => {
         const cls = globalThis.HushWorld.arms.find(a => a.id === (state.armId || 'reedpop'))?.cls || 'blaster';
         s.pose = 'arm'; s.aim = armShot ? local(armShot.x, armShot.y) : [60, 0];
         s.arm = { ...(since < 1.6 ? HA.pose(cls, since, armShot.n) : {}), hold: armModelNow.hold };
+        // and he squashes like a bellows with it, and it shoves the boat
+        if (armKick && !armKick.shoved) { armKick.shoved = true; hullPitchV -= armKick.big * 1.3 * Math.cos(armKick.angle - state.boat.angle); hullRollV += armKick.big * 1.6 * Math.sin(armKick.angle - state.boat.angle); }
+        if (skiff.crew.hero) { const q = armKick ? Math.max(0, 1 - (time - armKick.at) / .4) : 0, w = Math.sin(q * Math.PI * 2.2) * q * (armKick?.big || 0); skiff.crew.hero.group.scale.set(1.5 * (1 + .28 * w), 1.5 * (1 - .34 * w), 1.5 * (1 + .28 * w)); }
         // (the kick is written large: from this far up a small one cannot be seen)
         if (s.arm.recoil) s.arm.recoil *= 2.2;
       }
@@ -37218,6 +37259,7 @@ globalThis.HushFrogs = (() => {
         armBurst('reedpop', 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle || 0), Math.sin(e.angle || 0));
       }
       if (e.type === 'frog') {
+        if (e.stage === 'bonk') pop(pick(['RIBBIT?!', 'BWORP!', 'GWAH!']), '#d8f070', e.x, 30, e.y, 1.2);
         const big = (e.size || 60) / 60;
         if (e.stage === 'land') { spray(e.x, e.y, Math.round(34 * big), 1.5, 30 * big, 0); ripple(e.x, e.y, 70 * big, 2, 1); ripple(e.x, e.y, 130 * big, 2.6, .6); }
         else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
@@ -37227,6 +37269,9 @@ globalThis.HushFrogs = (() => {
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
         if (a && HA) {
           armModelNow?.fire();
+          const kind = isLaser(a) ? 'laser' : a.cls;
+          armKick = { at: time, big: a.cls === 'launcher' ? 1 : a.cls === 'blaster' ? .8 : .5, angle: e.angle };
+          pop(pick(SHOUTS[kind] || SHOUTS.blaster), a.shot, e.x + Math.cos(e.angle) * 22, 34, e.y + Math.sin(e.angle) * 22, a.cls === 'launcher' ? 1.25 : 1);
           shake = Math.max(shake, .8 + 2.2 * (globalThis.HushWorld.armClasses[a.cls].recoil || .5));
           if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
         }
@@ -38489,6 +38534,7 @@ globalThis.HushFrogs = (() => {
         }
       }
       drawEggMarks(state);
+      drawPops();
       drawReelRing(state);
       drawHaulRing(state);
       keepArmShots(state, dt);

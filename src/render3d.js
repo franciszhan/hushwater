@@ -3299,9 +3299,43 @@
         m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
-    let armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
+    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
     const LAND_PULL = 1.1, LAND_NET = .65;
     const armFlying = new Map(), armBursts = [];
+    // Comic words for what each weapon says, and what it hits says back.
+    const pops = [];
+    const SHOUTS = { blaster: ['PLOOP!', 'BLORP!', 'FWOMP!'], launcher: ['POONK!', 'THWUMP!', 'FOOMP!'], bow: ['TWANG!', 'FWIP!', 'THRUM!'], knuckle: ['BOING!', 'SPRONG!', 'HAH!'], rifle: ['PEW!', 'PTANG!', 'KRAK!'], laser: ['BZZZT!', 'PEWWW!', 'ZZAP!'] };
+    const THUDS = { blaster: ['SPLOOSH', 'GLOMP', 'SPLAT'], launcher: ['KABLOOEY', 'BOOMPF', 'KER-SPLOSH'], bow: ['THOK', 'TUNK', 'PLINK'], knuckle: ['BONK', 'BIFF', 'THWACK'], rifle: ['PING', 'SPAK', 'TOK'], laser: ['FSSST', 'SIZZLE', 'ZIT'] };
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    function pop(text, color, x, y, z, big = 1) { pops.push({ text, color, x, y, z, big, at: time, tilt: (Math.random() - .5) * .5 }); if (pops.length > 10) pops.shift(); }
+    function drawPops() {
+      const g = overlay;
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const p = pops[i], age = (time - p.at) / .75;
+        if (age >= 1) { pops.splice(i, 1); continue; }
+        projector.set(p.x, p.y, p.z).project(camera);
+        const s = (age < .2 ? .6 + age * 3 : 1.2 - (age - .2) * .25) * p.big;
+        g.save(); g.translate((projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height - 20 - age * 26); g.rotate(p.tilt); g.scale(s, s);
+        g.globalAlpha = age > .65 ? (1 - age) / .35 : 1; g.textAlign = 'center'; g.font = '700 22px "Century Gothic","Avenir Next",sans-serif';
+        g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,24,30,.9)'; g.strokeText(p.text, 0, 0); g.fillStyle = p.color; g.fillText(p.text, 0, 0); g.restore();
+      }
+    }
+    // A boxing glove on a spring, and a ray of light: what two of the families really fire.
+    const isLaser = row => row.cls === 'rifle' && /spark|shock|void|glow|frost/.test(row.effect);
+    function gloveShot() {
+      const group = new T.Group(), red = new T.MeshLambertMaterial({ color: '#d8342c', flatShading: true }), white = new T.MeshLambertMaterial({ color: '#f4ead2', flatShading: true }), steel = new T.LineBasicMaterial({ color: '#e8e8e0' });
+      const fist = new T.Mesh(new T.SphereGeometry(8, 10, 8), red); fist.scale.set(1.15, .9, 1); const thumb = new T.Mesh(new T.SphereGeometry(3.6, 8, 6), red); thumb.position.set(1, 0, 7);
+      const cuff = new T.Mesh(new T.CylinderGeometry(5, 5, 5, 9), white); cuff.rotation.z = Math.PI / 2; cuff.position.x = -9;
+      const head = new T.Group(); head.add(fist, thumb, cuff);
+      const coil = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(61 * 3), 3)), steel); coil.frustumCulled = false;
+      group.add(head, coil);
+      return { group, head, coil, dispose() { for (const m of [fist, thumb, cuff, coil]) { m.geometry.dispose(); m.material.dispose(); } } };
+    }
+    function rayShot(color) {
+      const group = new T.Group(), mk = (r, c, o) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, 1, 7, 1, true), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); m.rotation.z = -Math.PI / 2; group.add(m); return m; };
+      const parts = [mk(1.1, '#ffffff', .9), mk(3.6, color, .42)];
+      return { group, parts, dispose() { for (const m of parts) { m.geometry.dispose(); m.material.dispose(); } } };
+    }
     function armBurst(id, kind, x, y, z, dx, dz) {
       const b = globalThis.HushArms?.burst(T, id, kind);
       if (!b) return;
@@ -3317,13 +3351,35 @@
         if (!shot.arm) continue;
         live.add(shot);
         let fly = armFlying.get(shot);
-        if (!fly) { fly = { model: HA.shot(T, shot.arm), id: shot.arm }; scene.add(fly.model.group); armFlying.set(shot, fly); }
+        if (!fly) {
+          const row = globalThis.HushWorld.arms.find(w => w.id === shot.arm) || { cls: 'blaster', effect: 'pop', shot: '#ffffff' };
+          const kind = isLaser(row) ? 'laser' : row.cls;
+          const model = kind === 'knuckle' ? gloveShot() : kind === 'laser' ? rayShot(row.shot) : HA.shot(T, shot.arm);
+          fly = { model, id: shot.arm, kind, from: [shot.x, shot.y] }; scene.add(model.group); armFlying.set(shot, fly);
+        }
         fly.x = shot.x; fly.z = shot.y; fly.dx = shot.dx; fly.dz = shot.dy;
-        fly.model.group.position.set(shot.x, 14, shot.y);
-        fly.model.update(dt, { time, dir: [shot.dx, 0, shot.dy] });
+        const along = clamp((shot.gone || 0) / (shot.range || 1), 0, 1), far = Math.hypot(shot.x - fly.from[0], shot.y - fly.from[1]), turn = -Math.atan2(shot.dy, shot.dx);
+        // grenades are lobbed high, arrows a little; the rest go flat
+        fly.y = 14 + Math.sin(Math.PI * along) * (fly.kind === 'launcher' ? 90 : fly.kind === 'bow' ? 22 : 0);
+        if (fly.kind === 'knuckle') {
+          const m = fly.model; m.group.position.set(0, 0, 0); m.head.position.set(shot.x, 16, shot.y); m.head.rotation.y = turn; m.head.scale.setScalar(1 + .25 * Math.sin(time * 30));
+          const p = m.coil.geometry.attributes.position, bx = state.boat.x, bz = state.boat.y, nx = -shot.dy, nz = shot.dx;
+          for (let i = 0; i <= 60; i++) { const f = i / 60, w = Math.sin(f * Math.PI * 24) * 4; p.setXYZ(i, bx + (shot.x - bx) * f + nx * w, 16 + Math.cos(f * Math.PI * 24) * 4, bz + (shot.y - bz) * f + nz * w); }
+          p.needsUpdate = true;
+        } else if (fly.kind === 'laser') {
+          const length = Math.max(1, Math.min(150, far)); fly.model.group.position.set(shot.x - shot.dx * length / 2, 15, shot.y - shot.dy * length / 2); fly.model.group.rotation.y = turn;
+          for (const [i, m] of fly.model.parts.entries()) { m.scale.set(i ? 1 + .4 * Math.sin(time * 70) : 1, length, i ? 1 + .4 * Math.sin(time * 70) : 1); }
+        } else {
+          fly.model.group.position.set(shot.x, fly.y, shot.y);
+          fly.model.group.scale.setScalar(fly.kind === 'blaster' ? 1.5 + .45 * Math.sin(time * 22) : fly.kind === 'launcher' ? 1.9 : 1);
+          fly.model.update(dt, { time, dir: [shot.dx, 0, shot.dy] });
+        }
       }
       for (const [shot, fly] of armFlying) if (!live.has(shot)) {
         armBurst(fly.id, 'impact', fly.x, 4, fly.z, fly.dx, fly.dz); ripple(fly.x, fly.z, 46, 1.4, .9);
+        pop(pick(THUDS[fly.kind] || THUDS.blaster), '#f6f1dc', fly.x, 8, fly.z, fly.kind === 'launcher' ? 1.4 : .8);
+        if (fly.kind === 'launcher') { spray(fly.x, fly.z, 46, 2.1, 34, 0); ripple(fly.x, fly.z, 120, 2.2, 1); shake = Math.max(shake, 3.4); }
+        else spray(fly.x, fly.z, 9, 1, 12, 0);
         scene.remove(fly.model.group); fly.model.dispose(); armFlying.delete(shot);
       }
       for (let i = armBursts.length - 1; i >= 0; i--) { const b = armBursts[i]; b.update(dt); if (b.done) { scene.remove(b.group); b.dispose(); armBursts.splice(i, 1); } }
@@ -3377,6 +3433,9 @@
         const cls = globalThis.HushWorld.arms.find(a => a.id === (state.armId || 'reedpop'))?.cls || 'blaster';
         s.pose = 'arm'; s.aim = armShot ? local(armShot.x, armShot.y) : [60, 0];
         s.arm = { ...(since < 1.6 ? HA.pose(cls, since, armShot.n) : {}), hold: armModelNow.hold };
+        // and he squashes like a bellows with it, and it shoves the boat
+        if (armKick && !armKick.shoved) { armKick.shoved = true; hullPitchV -= armKick.big * 1.3 * Math.cos(armKick.angle - state.boat.angle); hullRollV += armKick.big * 1.6 * Math.sin(armKick.angle - state.boat.angle); }
+        if (skiff.crew.hero) { const q = armKick ? Math.max(0, 1 - (time - armKick.at) / .4) : 0, w = Math.sin(q * Math.PI * 2.2) * q * (armKick?.big || 0); skiff.crew.hero.group.scale.set(1.5 * (1 + .28 * w), 1.5 * (1 - .34 * w), 1.5 * (1 + .28 * w)); }
         // (the kick is written large: from this far up a small one cannot be seen)
         if (s.arm.recoil) s.arm.recoil *= 2.2;
       }
@@ -3467,6 +3526,7 @@
         armBurst('reedpop', 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle || 0), Math.sin(e.angle || 0));
       }
       if (e.type === 'frog') {
+        if (e.stage === 'bonk') pop(pick(['RIBBIT?!', 'BWORP!', 'GWAH!']), '#d8f070', e.x, 30, e.y, 1.2);
         const big = (e.size || 60) / 60;
         if (e.stage === 'land') { spray(e.x, e.y, Math.round(34 * big), 1.5, 30 * big, 0); ripple(e.x, e.y, 70 * big, 2, 1); ripple(e.x, e.y, 130 * big, 2.6, .6); }
         else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
@@ -3476,6 +3536,9 @@
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
         if (a && HA) {
           armModelNow?.fire();
+          const kind = isLaser(a) ? 'laser' : a.cls;
+          armKick = { at: time, big: a.cls === 'launcher' ? 1 : a.cls === 'blaster' ? .8 : .5, angle: e.angle };
+          pop(pick(SHOUTS[kind] || SHOUTS.blaster), a.shot, e.x + Math.cos(e.angle) * 22, 34, e.y + Math.sin(e.angle) * 22, a.cls === 'launcher' ? 1.25 : 1);
           shake = Math.max(shake, .8 + 2.2 * (globalThis.HushWorld.armClasses[a.cls].recoil || .5));
           if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
         }
@@ -4738,6 +4801,7 @@
         }
       }
       drawEggMarks(state);
+      drawPops();
       drawReelRing(state);
       drawHaulRing(state);
       keepArmShots(state, dt);

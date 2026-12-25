@@ -5990,12 +5990,12 @@
     const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
     const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
     function frogSpawn(x, y) {
-      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), creepy = random() < 0.35;
+      const seed = Math.floor(random() * 4294967296), size = Math.round(46 + random() * random() * 70), fancy = random() < 0.18;
       const r = random(), temper = r < 0.3 ? "shy" : r < 0.62 ? "hopper" : "hunter";
       const maxHp = clamp(Math.round(size / 24), 2, 5);
-      const frog = { id: "frog" + ++frogId, seed, size, creepy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
+      const frog = { id: "frog" + ++frogId, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
       state.frogs.push(frog);
-      if (!frogMet) { frogMet = true; signal("notice", "Something far too big is sitting on the lily pads", { x, y }); }
+      if (!frogMet) { frogMet = true; signal("notice", "A very large, very round someone is sitting on the lily pads", { x, y }); }
       return frog;
     }
     function frogCrouch(frog, tx, ty, threat, arc) {
@@ -6034,12 +6034,12 @@
       signal("frog", "", { stage: "caught", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
     }
     function frogPay(frog) {
-      const crowns = Math.round(frog.size * (frog.creepy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
+      const crowns = Math.round(frog.size * (frog.fancy ? 3 : 2)), scale = Math.round(frog.size / 9), fiber = Math.round(frog.size / 12);
       state.credits += crowns; state.materials.scale += scale; state.materials.fiber += fiber;
-      if (frog.creepy && random() < 0.3) state.glimmer += 1;
+      if (frog.fancy && random() < 0.3) state.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
       gainXp(xpFor(12 + Math.round(frog.size / 3), Math.max(3, state.level)));
-      signal("notice", (frog.creepy ? "A warty horror aboard" : "Frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
+      signal("notice", (frog.fancy ? "A very fancy frog aboard" : "One round frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
     }
     // An iron into one: two if it is caught in the air.
     function frogIron(frog) {
@@ -6075,6 +6075,14 @@
       }
       for (const frog of [...state.frogs]) {
         frog.t -= dt;
+        // A shot does not kill a frog. It does knock it head over heels.
+        const hit = frog.mood !== "caught" && frog.z < 60 && state.shots.find((shot) => !shot.enemy && shot.bonked !== frog.id && Math.hypot(shot.x - frog.x, shot.y - frog.y) < frog.size * 0.42 + 6);
+        if (hit) {
+          hit.bonked = frog.id;
+          const a = Math.atan2(hit.dy, hit.dx), d = 70 + random() * 80, tx = frog.x + Math.cos(a) * d, ty = frog.y + Math.sin(a) * d;
+          frog.mood = "leap"; frog.t = frog.dur = 0.8; frog.from = [frog.x, frog.y]; frog.to = frogRoom(tx, ty) ? [tx, ty] : [frog.x, frog.y]; frog.arc = 70 + random() * 60; frog.threat = false; frog.spun = state.time; frog.temper = "hunter";
+          signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+        }
         if (frog.hp < frog.maxHp && frog.mood !== "caught" && state.time - frog.struck > 14) { frog.hp = frog.maxHp; signal("notice", "It shook the irons out", { x: frog.x, y: frog.y }); }
         if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
         else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
