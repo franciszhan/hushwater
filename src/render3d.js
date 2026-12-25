@@ -2933,7 +2933,7 @@
       live.add(e.id);
       let b = eggBodies.get(e.id);
       if (!b) {
-        const group = new T.Group(), hue = EGG_HUES[e.tier] || EGG_HUES[0], big = 7 + e.tier * 1.6;
+        const group = new T.Group(), hue = EGG_HUES[e.tier] || EGG_HUES[0], big = 13 + e.tier * 2;
         const geo = new T.SphereGeometry(big, 9, 7); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 1.32); const k = y > 0 ? 1 - y / big * .22 : 1; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals(); }
         const egg = new T.Mesh(geo, new T.MeshLambertMaterial({ map: eggSkin(hue, e.seed || 1), emissive: new T.Color(hue), emissiveIntensity: .12 + e.tier * .1, flatShading: true })); egg.castShadow = true; egg.rotation.z = .25;
         const nest = new T.Mesh(new T.TorusGeometry(big * 1.25, big * .32, 5, 11), new T.MeshLambertMaterial({ color: '#5a7a3a', flatShading: true })); nest.rotation.x = Math.PI / 2; nest.position.y = -1;
@@ -2944,7 +2944,7 @@
       }
       const bob = Math.sin(time * 1.3 + (e.seed % 7)) * 1.2;
       b.group.position.set(e.x, 2 + bob, e.y); b.egg.rotation.x = Math.sin(time * .8 + e.seed % 5) * .12; b.group.rotation.y = time * .15;
-      b.halo.scale.setScalar(b.big * (5 + e.tier * 1.5) * (1 + .08 * Math.sin(time * 2.1))); b.halo.material.opacity = e.tier ? .1 + e.tier * .09 : .05; b.halo.position.y = 4;
+      b.halo.scale.setScalar(b.big * (5 + e.tier * 1.5) * (1 + .08 * Math.sin(time * 2.1))); b.halo.material.opacity = .34 + e.tier * .08 + .08 * Math.sin(time * 3); b.halo.position.y = 4;
       b.ring -= dt; if (b.ring <= 0) { b.ring = 2.4 - e.tier * .25; ripple(e.x, e.y, b.big * 2.4, 1.6, .5); }
     }
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
@@ -3120,6 +3120,27 @@
       }
       overlay.restore();
     }
+    // A marker over every egg in the water, held at the rim of the screen when it lies outside it.
+    function drawEggMarks(state) {
+      if (yardOn || state.reel || state.haul || state.sinking) return;
+      const g = overlay, b = state.boat;
+      for (const e of state.eggSites || []) {
+        projector.set(e.x, 18, e.y).project(camera);
+        const px = (projector.x * .5 + .5) * view.width, py = (-projector.y * .5 + .5) * view.height;
+        const x = clamp(px, 70, view.width - 150), y = clamp(py - 34, 110, view.height - 120), away = x !== px || y !== py - 34;
+        const color = EGG_HUES[e.tier] || EGG_HUES[0], bob = Math.sin(time * 3.2) * 4, far = Math.round(Math.hypot(e.x - b.x, e.y - b.y));
+        g.save(); g.translate(x, y + bob);
+        g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.arc(0, 0, 19, 0, TAU); g.fill();
+        g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+        g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 10; g.beginPath(); g.ellipse(0, 1, 7.5, 10, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
+        g.font = '600 11px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
+        const words = away ? 'EGG  ' + far + ' m' : far < 260 ? 'CLICK TO NET' : 'EGG', half = g.measureText(words).width / 2 + 8;
+        g.shadowBlur = 0; g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(-half, 23, half * 2, 17, 8); g.fill();
+        g.fillStyle = '#f6f1dc'; g.fillText(words, 0, 35);
+        g.restore();
+      }
+    }
+
     function drawReelRing(state) {
       const r=state.reel;
       if(!r||!breach)return;
@@ -4685,6 +4706,7 @@
           if (name) labels.push([target.x, 30, target.y - Math.min(60, target.size * .2), name, '#eae4c5']);
         }
       }
+      drawEggMarks(state);
       drawReelRing(state);
       drawHaulRing(state);
       keepArmShots(state, dt);
