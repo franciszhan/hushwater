@@ -78,6 +78,11 @@ performance pass, WebGPU trial, Tiny Glade lighting order, notice icons, soft pu
 
 See `docs/night-report-25dec.md` (done / failed / left) and `docs/intro-script.md`. `src/intro.js` is a placeholder opening.
 
+### 25 Dec, frogs and feel
+Frogs are `src/frogs3d.js` (`KINDS`: one per drawing the owner gave; do not invent new designs, follow their references; they
+must stay small and cute, the owner found big glossy staring eyes creepy). Rules under "the great frogs" in `world.js`.
+Latest done / not done list: end of `docs/night-report-25dec.md`.
+
 ## First-time setup (do this before anything else)
 
 This folder holds the project files but is **not a git repository yet**: it was copied here from a cloud session

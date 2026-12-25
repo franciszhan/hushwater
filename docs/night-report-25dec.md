@@ -54,3 +54,32 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Balance beyond level 10; weaker GPUs; WebGPU trial; Tiny Glade lighting order.
 - Too many systems: fold the net into the rod and the trophy forge into the weapon tree.
 - Pull request to `main`: not opened (needs your GitHub sign-in).
+
+## 25 Dec, latest round (all pushed)
+
+### Done
+- Eggs lie on the seafloor, are marked when near, and are hooked and wound up with the rod.
+- A weapon is always carried (slung, or held and kicking). Each family fires its own thing with a comic word: glove on a
+  spring, laser, lobbed grenades, arrows, wobbling blobs. A shot knocks a frog head over heels. The firing crash is fixed.
+- Frogs: small, built from your seven drawings (two round soft ones, the content green one, the heavy-lidded loaf, the
+  lily-pad cape, the lantern-hat pedlar, the mushroom one, the horned one). They hop, and can be netted or harpooned.
+  Their bumps are gentle and never take the hull under a third.
+- From the ChatGPT art critique: calmer water, blue-violet shade, a large shadow passing below now and then, hit-stop and
+  spray on a perfect stroke, lanterns left by every relit lamp (and one more off home), the hull leaning out of turns,
+  corner HUD dimming after a few seconds of cruising.
+
+### Checked
+- Rules check passes. In the browser: eight weapons fired, frogs netted and harpooned, an egg wound up, no errors.
+- 35 s with frogs constantly spawned and removed: scene objects 4290 to 4292 (no leak), 50 fps.
+- A scripted angler reached level 29 in 209 game minutes (400 catches). It never bought upgrades, and with the starter gun
+  it did not finish the second lamp keeper (13 to 25% left after 90 s).
+
+### Not done, or not confirmed
+- The frogs have not been judged by you; the shadow below is faint.
+- From the critique, not done: brushstrokes that follow forms, more material on the boat, hold-to-load casting, a distinct
+  fight per species, steering during a harpoon fight, different mechanics per weapon.
+- Opening at PUPARIA quality: still a labelled placeholder (needs your AI video accounts).
+- Skydive: not tried in play. Starting it from here restarted the Claude session twice; you would need to start it.
+- Escape streak never seen on a fleeing fish; rod swing differences not judged by eye.
+- Tiny Glade lighting, colossal scale for the newer bosses, balance past level 10 by hand: partly or not done.
+- Pull request to `main`: not opened (needs your GitHub sign-in).
