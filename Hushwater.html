@@ -33775,6 +33775,15 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       const lid = add(new T.Mesh(parts.lid, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: T.DoubleSide })), false);
       lid.receiveShadow = false; lid.renderOrder = 4; lid.userData.lid = true;
     }
+    {
+      // The water darkens where the hull meets it, so the boat sits in the sea and not on top of it.
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+      const soft = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+      soft.addColorStop(0, 'rgba(4,22,34,.62)'); soft.addColorStop(.55, 'rgba(4,22,34,.4)'); soft.addColorStop(1, 'rgba(4,22,34,0)');
+      g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
+      const contact = new T.Mesh(new T.PlaneGeometry(104, 56).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
+      contact.position.y = .8; contact.renderOrder = 3; group.add(contact);
+    }
     for (const x of [-20, 6]) {
       const bench = add(new T.Mesh(new T.BoxGeometry(6, 1.4, 26), plank));
       bench.position.set(x, 5.4, 0);
@@ -34143,7 +34152,11 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
     const view = { x: 0, y: 0, width: 1, height: 1, scale: 1, dpr: 1 };
     const speciesInfo = () => globalThis.HushWorld.species;
 
-    scene.add(new T.HemisphereLight('#c4e6fb', '#2a7f86', 1.18));
+    const hemi = new T.HemisphereLight('#c4e6fb', '#2a7f86', 1.18);
+    scene.add(hemi);
+    // The fill light keyed by the hour: the sky overhead, and the sea's own colour thrown back up under hulls and chins.
+    const AIR = [[0, '#f2c8cc', '#3f7486'], [.12, '#c4e6fb', '#2a8f8a'], [.55, '#cfe4f6', '#2a7f86'], [.66, '#e8b0c4', '#6a5a78'], [.76, '#6a78c0', '#1c3a58'], [.90, '#5c6cb4', '#16324c'], [1, '#f2c8cc', '#3f7486']]
+      .map(([h, sky, water]) => [h, new T.Color(sky), new T.Color(water)]);
     const sun = new T.DirectionalLight('#ffe7b4', 4.1);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -37114,6 +37127,12 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
           sun.color.setRGB(cr, .5 + cg * .5, .35 + cb * .5, T.SRGBColorSpace);
           sun.intensity = 4.1 * (day <= 1 ? .62 + .38 * through : .8);
           if (sun.shadow && 'intensity' in sun.shadow) sun.shadow.intensity = clamp(day <= 1 ? through * 1.6 : through * 3, 0, 1);
+          {
+            const h = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1;
+            let i = 1; while (i < AIR.length - 1 && h > AIR[i][0]) i++;
+            const u = AIR[i - 1], v = AIR[i], s = clamp((h - u[0]) / (v[0] - u[0]), 0, 1);
+            hemi.color.copy(u[1]).lerp(v[1], s); hemi.groundColor.copy(u[2]).lerp(v[2], s);
+          }
           globalThis.__sunNow = { day, el, az, through, cover };
         }
       }
