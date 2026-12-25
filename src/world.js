@@ -584,6 +584,8 @@
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
   const HAUL_MASH = 4;
+  // The only lairs with a keeper of their own; every other boss waits under a lamp.
+  const LAIR_HOLDS = new Set(["keptone", "custodian", "theveil"]);
   // The gun's three ways of firing (owner's rule). With the gun in hand it aims and fires by itself; the arrow keys pick:
   //   blast   a wide burst, shorter range, less damage     single  one heavy aimed shot, the most damage a shot
   //   burst   quick light shots for steady middling damage
@@ -2372,7 +2374,7 @@
       const notes = [biomes[survey.theme].description];
       if (base.ring === 0) notes.push("Home water. Nothing here means the boat harm.");
       if (port.kind === "island") notes.push("A trader's landing stands here."); else if (port.kind === "teahouse") notes.push("The Kettle & Shell works this water.");
-      if (lair && ["keptone", "custodian", "theveil"].includes(lair.boss)) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
+      if (lair && LAIR_HOLDS.has(lair.boss)) notes.push("Something sleeps here: " + species[lair.boss].name + ".");
       const pirate = pirateSea(base), trial = trialOf(i, j), chief = chiefOf(i, j), npc = npcOf(i, j), crew = crewOf(i, j);
       if (trial) notes.push("The way to it is held: " + trial.name + ".");
       if (chief) notes.push("A chief keeps this water: " + chief.name + ".");
@@ -3566,7 +3568,6 @@
     // ---- the thirty lamps: fixed stars out from home, lit strictly in order ----------------------------------------
     // Each stands where the seed puts it, further and harder than the last, with its keeper under it. Only the next one
     // has a keeper in the water; nothing further on exists until this one burns.
-    const LAIR_HOLDS = new Set(["keptone", "custodian", "theveil"]);
     const lampKeepers = Object.keys(BOSSES).filter((id) => !["abyssworm", "custodian", "keptone"].includes(id))
       .sort((a, b) => (BOSS_TIER[a] ?? 3) - (BOSS_TIER[b] ?? 3));
     function lampSpot(i) {
