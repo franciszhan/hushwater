@@ -2477,6 +2477,7 @@
       net: null, netReady: 1, harpoonReady: 1,
       // Things on the sea floor near the boat, the one under the hull, the one being raised, and what has been kept.
       dread: 0, dockAt: null, flotsam: [], escort: [],
+      salvage: null,
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
       eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [],
@@ -5665,6 +5666,7 @@
       maintainNet(dt);
       maintainIslands();
       maintainDigs(dt, Boolean(axes.dig));
+      maintainSalvage(dt);
       maintainLine(dt);
       maintainHaul(dt);
       maintainEvents(dt);
@@ -6289,7 +6291,7 @@
         }
       }
       for (const item of state.flotsam) {
-        if (item.gone || state.wrecked > 0 || (distance(item, boat) > 36 && !carried(item))) continue;
+        if (item.gone || state.wrecked > 0 || (!item.hooked && distance(item, boat) > 36 && !carried(item))) continue;
         // (What an errand was sent for is not opened: it goes back to who lost it.)
         if (item.errand) { item.taken = true; errandFound(item); continue; }
         // What is in it: wreckage was filled when the ship went down, the rest is decided as it is opened.
@@ -6763,10 +6765,45 @@
       return best;
     }
 
+    // The rod brings up things as well as fish: a cast on a barrel, crate or chest drags it in, and a cast on a site
+    // on the bottom (within reach) winds it up without stopping over it. A second click lets go.
+    function hookSunk(x, y) {
+      const boat = state.boat, reach = tackle().reach;
+      const aimed = (item, slack) => distance(item, { x, y }) < slack && distance(item, boat) <= reach;
+      const floating = state.flotsam.find((item) => !item.taken && !item.gone && !item.errand && aimed(item, 34));
+      const site = floating ? null : state.digs.find((dig) => !dig.done && dig.tell > 0.3 && aimed(dig, 55));
+      const found = floating || site;
+      if (!found) return false;
+      state.salvage = { id: found.id, float: Boolean(floating), x: found.x, y: found.y, t: 0, need: floating ? 0.9 : 1.6 + site.tier * 0.7 };
+      signal("cast", "", { x: found.x, y: found.y, species: null, salvage: true });
+      return true;
+    }
+    function maintainSalvage(dt) {
+      const job = state.salvage;
+      if (!job) return;
+      const found = (job.float ? state.flotsam : state.digs).find((item) => item.id === job.id);
+      if (!found || found.done || found.taken || found.gone || state.wrecked > 0 || state.haul || state.reel || state.line || distance(found, state.boat) > tackle().reach + 90) { state.salvage = null; return; }
+      job.t += dt;
+      job.x = found.x; job.y = found.y;
+      if (job.float) {
+        // It is dragged across the water to the hull, where the usual pickup takes it.
+        const k = Math.min(1, dt / Math.max(0.05, job.need - job.t + dt));
+        found.x += (state.boat.x - found.x) * k; found.y += (state.boat.y - found.y) * k;
+        job.x = found.x; job.y = found.y;
+        if (job.t >= job.need) { found.hooked = true; state.salvage = null; }
+        return;
+      }
+      found.progress = Math.min(1, job.t / job.need);
+      found.working = true;
+      state.digging = found;
+      if (job.t >= job.need) { state.salvage = null; raise(found); }
+    }
+
     function cast(x, y) {
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
+      if (state.salvage) { state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       const target = chooseTarget(x, y);
       const maxRange = tackle().reach;
@@ -6784,6 +6821,7 @@
       if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
         return refuse("Move closer to cast there", { x, y });
       }
+      if (!target && hookSunk(x, y)) return true;
       if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
       if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
       const data = species[target.species];

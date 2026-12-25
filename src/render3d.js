@@ -3095,6 +3095,7 @@
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) { s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(state.reel.tension ?? .5, 0, 1); }
+      else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
       else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
@@ -3705,6 +3706,15 @@
           floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);
         }
+      }
+      // A line out to treasure: rod tip to whatever it has hold of, humming as it comes.
+      if (!line && state.salvage) {
+        const job = state.salvage, hero = skiff.crew.hero;
+        let tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
+        if (hero) { hero.rodTip.getWorldPosition(handAt); tipX = handAt.x; tipY = handAt.y; tipZ = handAt.z; }
+        fishingStrand.visible = true;
+        hang(fishingStrand, tipX, tipY, tipZ, job.x, job.float ? 3 : -4, job.y, 2 + Math.sin(time * 14) * .8);
+        if (time > floatAt) { floatAt = time + .45; ripple(job.x, job.y, 24, 1, .8); }
       }
       towStrand.visible = false;
       if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);
