@@ -3254,7 +3254,7 @@
         m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
-    let armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
+    let armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
     const LAND_PULL = 1.1, LAND_NET = .65;
     const armFlying = new Map(), armBursts = [];
     function armBurst(id, kind, x, y, z, dx, dz) {
@@ -3329,9 +3329,11 @@
       }
       else if (armModelNow && state.tool === 'gun' && !state.line) {
         const HA = globalThis.HushArms, since = armShot ? time - armShot.at : 9;
-        const cls = globalThis.HushWorld.arms.find(a => a.id === state.armId)?.cls || 'blaster';
+        const cls = globalThis.HushWorld.arms.find(a => a.id === (state.armId || 'reedpop'))?.cls || 'blaster';
         s.pose = 'arm'; s.aim = armShot ? local(armShot.x, armShot.y) : [60, 0];
         s.arm = { ...(since < 1.6 ? HA.pose(cls, since, armShot.n) : {}), hold: armModelNow.hold };
+        // (the kick is written large: from this far up a small one cannot be seen)
+        if (s.arm.recoil) s.arm.recoil *= 2.2;
       }
       else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
@@ -3358,7 +3360,9 @@
       // His rod is the one he wears; his harpoon grows with his level until harpoons are forged like rods.
       heroHarp = state.harpoonId || 'h1';
       hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
-      armModelNow = hero.arms?.(state.armId || '') || null;
+      // Everyone carries something: before the first weapon is forged it is the plain reed popper.
+      armPlain = !state.armId;
+      armModelNow = hero.arms?.(state.armId || 'reedpop') || null;
       if (s.pose === 'cast') { s.castDur = .95; s.swing = globalThis.HushTackle?.swing?.(state.worn?.rod || 'reed'); } else s.swing = null;
       // He is drawn on twos, like hand animation (twelve poses a second), and the sea's gusts pull at his scarf.
       {
@@ -3412,6 +3416,11 @@
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       // Land coming up out of the sea: it shakes, and the water boils round it.
       if (e.type === 'rise') { shake = 9; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, R = e.size * .4; spray(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, 10, 2.2, 30, 0); } ripple(e.x, e.y, e.size, 3, 1); ripple(e.x, e.y, e.size * 2, 5, .8, .4); reveal = { at: time - .2, x: e.x, y: e.y, life: 4.2 }; }
+      if (e.type === 'fire' && armPlain && armModelNow) {
+        armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
+        armModelNow.fire(); armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt);
+        armBurst('reedpop', 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle || 0), Math.sin(e.angle || 0));
+      }
       if (e.type === 'armfire') {
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;

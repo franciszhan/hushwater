@@ -1201,7 +1201,16 @@
       // the hunter's weapon goes where the hands are, pointing the way he faces
       if (tkArm) {
         const on = pose === 'arm';
-        tkArm.group.visible = on;
+        // Out of the hands it is slung across his back, so he is never seen without it.
+        const slung = !on && tkArm.hold !== 'fists' && pose !== 'swim';
+        tkArm.group.visible = on || slung;
+        if (slung) {
+          tkArm.group.position.set(-5.2, 1.5, -3.5).applyQuaternion(B.chest.rq).add(B.chest.rp);
+          dir.set(-.15, .62, .77).applyQuaternion(B.chest.rq).normalize();
+          tkArm.group.quaternion.setFromUnitVectors(armX, dir);
+          tkArm.group.scale.setScalar(.9);
+          tkArm.update(dt, { time: s.time, recoil: 0, charge: .4, draw: 0, reload: 0 });
+        }
         if (on) {
           const a = s.arm || {};
           toG(dir, Math.cos(a.lift || 0), Math.sin(a.lift || 0), 0).normalize();
@@ -1213,7 +1222,7 @@
             const hand = tkArm.hold === 'bow' ? B.handL : B.handR;
             tkArm.group.position.set(0, -DIM.grip, 0).applyQuaternion(hand.rq).add(hand.rp);
             tkArm.group.quaternion.setFromUnitVectors(armX, dir);
-            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1.45 : 1.3);   // (large in the hand, so it reads from the camera)
+            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1.3 : 1.1);   // (large in the hand, so it reads from the camera)
           }
           tkArm.update(dt, { time: s.time, recoil: a.recoil || 0, charge: a.charge ?? .6, draw: a.draw || 0, reload: a.reload || 0 });
         }
