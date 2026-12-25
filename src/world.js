@@ -50,6 +50,7 @@
   const ITEM_LIST = [
     { id: "tar", name: "Hull Tar", kind: "heal", glyph: "tar", tint: "#4a382c", max: 5, level: 1, recipe: { fiber: 2, scale: 2 }, seconds: 6, heal: 0.35, text: "Mends 35% of the hull over six seconds." },
     { id: "tea", name: "Kettle Tea", kind: "buff", glyph: "tea", tint: "#c98a3a", max: 5, level: 2, recipe: { fiber: 2 }, seconds: 45, stats: { speed: 0.2 }, text: "+20% speed for 45 seconds." },
+    { id: "tonic", name: "Ginger Fizz", kind: "buff", glyph: "flask", tint: "#f0a23c", max: 5, level: 2, recipe: { fiber: 1, scale: 1 }, seconds: 40, energy: 0.5, drain: 0.5, gain: 2, text: "Half the breath back at once. For 40 seconds fast paddling costs half and breath returns twice as fast." },
     { id: "baitoil", name: "Bait Oil", kind: "buff", glyph: "oil", tint: "#e8c85a", max: 5, level: 3, recipe: { scale: 3 }, seconds: 90, stats: { luck: 0.15 }, text: "Hooks hold better for 90 seconds." },
     { id: "chum", name: "Chum", kind: "tool", glyph: "chum", tint: "#b4504a", max: 5, level: 4, recipe: { scale: 4 }, seconds: 25, radius: 460, text: "Brings the fish nearby up and in for 25 seconds." },
     { id: "powder", name: "Gunner's Powder", kind: "buff", glyph: "powder", tint: "#5a5f6a", max: 5, level: 5, recipe: { plate: 2, salvage: 1 }, seconds: 40, stats: { damage: 0.25 }, text: "+25% shot damage for 40 seconds." },
@@ -1191,8 +1192,26 @@
   const BOSS_HARM = 1.6, CHIEF_HARM = 0.9;
   // How often, by phase, a move is aimed ahead of the boat instead of at it, and the furthest ahead it will aim.
   const LEAD_ODDS = [0.25, 0.6, 0.85], LEAD_MOST = 420;
-  // The dash (`world.dash()`): how long the burst lasts, how many times the boat's speed, and how long until the next.
-  const DASH_SECONDS = 0.35, DASH_SPEED = 2.6, DASH_COOL = 2.4, DASH_KEEL = 0.2;
+  const DASH_SECONDS = 0.6;
+  // The sprint (`world.sprint(on)`, Shift held): fast paddling on a bar of breath.
+  //   SPRINT_SPEED   times the boat's speed while it lasts
+  //   SPRINT_DRAIN   breath a second while sprinting;  SPRINT_GAIN  breath a second coming back
+  //   SPRINT_REST    seconds after stopping before any comes back
+  //   SPRINT_SPENT   share of SPRINT_GAIN while winded (the bar ran dry); winded lasts until the bar is over SPRINT_BACK of full
+  //   SPRINT_MAX     the bar at level 1 with no keel; SPRINT_KEEL more for each keel, SPRINT_TEN more for every ten levels
+  //   SPRINT_YANK    what a yank on a hauled animal costs
+  // `world.dash()` is kept as a sprint of DASH_SECONDS.
+  const SPRINT_SPEED = 1.6, SPRINT_DRAIN = 22, SPRINT_GAIN = 14, SPRINT_REST = 1, SPRINT_SPENT = 0.6, SPRINT_BACK = 0.3, SPRINT_MAX = 100, SPRINT_KEEL = 10, SPRINT_TEN = 5,
+    SPRINT_YANK = 25;
+  // Solid things. The boat is a circle of BOAT_R. A ship is a capsule along its heading: SHIP_BEAM of its size to a side
+  // (never under SHIP_LEAST) and half its size from middle to bow; the trader is a circle of TRADER_R of its size.
+  // A big animal that is up (BIG_SIZE or more, `shown` over BIG_SHOWN) is a soft capsule of BIG_BEAM of its size.
+  //   BUMP_SPEED  the closing speed under which a touch is not worth an event;  BUMP_EVERY  seconds between bumps on one thing
+  //   BUMP_FAST   the boat's own speed into a hostile hull above which it costs hull: BUMP_HARM of the hull at that speed,
+  //               in proportion above it, never more than BUMP_MOST
+  //   SOFT_PUSH   how fast (a second, plus three times the overlap) an animal eases the boat off itself
+  const BOAT_R = 12, SHIP_BEAM = 0.17, SHIP_LEAST = 11, TRADER_R = 0.3, BIG_SIZE = 110, BIG_SHOWN = 0.5, BIG_BEAM = 0.14, BIG_HALF = 0.3,
+    BUMP_SPEED = 25, BUMP_EVERY = 0.6, BUMP_FAST = 150, BUMP_HARM = 0.03, BUMP_MOST = 0.07, SOFT_PUSH = 40;
   // Seconds between the moves of a combo, seconds of rest after the stagger, by phase.
   const COMBO_GAP = [0.5, 0.4, 0.3], COMBO_REST = [1.1, 0.8, 0.5];
   const STAGGER = 2, STAGGER_HURT = 1.5, MERCY = 0.9, BOSS_ARMOR_CAP = 0.4;
@@ -1873,11 +1892,15 @@
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
       // mapmaker has marked, a shrine's blessing, a wager under way and whoever is being carried to a port.
-      foe: null, trial: null, hail: null, wager: null, blessing: null, passenger: null, dash: { t: 0, cool: 0, max: DASH_COOL, angle: 0 },
+      foe: null, trial: null, hail: null, wager: null, blessing: null, passenger: null,
+      // Fast paddling: { on (sprinting now), want (Shift is held), energy (0..max), max, spent (winded: no sprint until
+      // the bar is back over SPRINT_BACK of full), rest (seconds until breath starts to come back) }. Never saved.
+      // `dash` is what is left of the old tap dash: `t` is the seconds left of a sprint started by `world.dash()`.
+      sprint: { on: false, want: false, energy: SPRINT_MAX, max: SPRINT_MAX, spent: false, rest: 0 }, dash: { t: 0, cool: 0, max: 0, angle: 0 },
       // What is carried ({ id: count }; a save from before there were items starts with two hull tar), what is at work
       // ([{ id, t, max }]: seconds left and length), the quick wheel (QUICK_SLOTS ids or null), and the wait between
       // uses ({ cool, max, horn }: `horn` is the Storm Horn's own wait).
-      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max) : row.id === "tar" ? 2 : 0])),
+      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max) : row.id === "tar" ? 2 : row.id === "tonic" ? 1 : 0])),
       buffs: (Array.isArray(save?.buffs) ? save.buffs : []).filter((one, i, list) => one && itemById[one.id]?.seconds && one.t > 0 && list.findIndex((other) => other && other.id === one.id) === i)
         .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
       quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
@@ -2531,7 +2554,8 @@
       const data = species[item.species];
       if (data.vessel) {
         const a = state.time * 0.02 + item.phase, near = distance(item, state.boat) < 260;
-        swim(item, Math.atan2(item.baseY + Math.sin(a) * 280 - item.y, item.baseX + Math.cos(a) * 280 - item.x), near ? 0 : data.speed, dt, 0.5, 1.2);
+        const gx = item.baseX + Math.cos(a) * 280 - item.x, gy = item.baseY + Math.sin(a) * 280 - item.y;
+        swim(item, roundRock(item, Math.atan2(gy, gx), data.speed, Math.hypot(gx, gy)), near ? 0 : data.speed, dt, 0.5, 1.2);
         return;
       }
       if (data.hostile) return prowl(item, data, dt);
@@ -2654,8 +2678,11 @@
     }
 
     function steer(item, x, y, speed, dt) {
-      if (Math.hypot(x - item.x, y - item.y) < 10) return;
-      swim(item, Math.atan2(y - item.y, x - item.x), speed, dt, 2.2, 3);
+      const far = Math.hypot(x - item.x, y - item.y);
+      if (far < 10) return;
+      const aim = Math.atan2(y - item.y, x - item.x);
+      // (A ship goes round rock that is in its way; nothing that swims needs to.)
+      swim(item, species[item.species].hostile ? roundRock(item, aim, speed, far) : aim, speed, dt, 2.2, 3);
     }
     // Raiders ram. Boats with guns hold off, circle and shell the water where the hull is heading.
     function prowl(item, data, dt) {
@@ -3942,60 +3969,87 @@
       signal("adrift", state.level >= 4 ? "You wake adrift in water you do not know. The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : "You wake adrift in water you do not know. The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
 
-    // The dash: a burst of DASH_SECONDS at DASH_SPEED times the boat's speed, along the helm if it is being steered
-    // and along the bow if not. It only moves the boat: a mark that lands on it still lands. Ready again after
-    // DASH_COOL seconds, a fifth of a second sooner for each keel fitted. Not while sinking, wrecked, or with a fish
-    // fighting on the line. `state.dash` = { t (seconds of burst left), cool (seconds until ready), max, angle }.
+    // The sprint: while it is wanted (Shift held: `world.sprint(true)`) and the boat is being steered, the Lamplighter
+    // paddles fast: SPRINT_SPEED times the boat's speed, for SPRINT_DRAIN breath a second out of `state.sprint.energy`.
+    // A second after he stops the breath comes back; run the bar dry and he is winded (`spent`): no sprint until it is
+    // back over SPRINT_BACK of full, and it comes back slower. It only moves the boat: a mark that lands on it still
+    // lands. Not while sinking, wrecked, with the chests up or with a fish fighting on the line.
     const helm = { x: 0, y: 0, on: false };
-    const dashCooldown = () => Math.max(1.2, DASH_COOL - DASH_KEEL * (state.gear.keel || 0));
+    const sprintMost = () => SPRINT_MAX + SPRINT_KEEL * (state.gear.keel || 0) + SPRINT_TEN * Math.floor(state.level / 10);
+    const sprintOpen = () => !state.sprint.spent && state.sprint.energy > 0 && !state.reel && !state.sinking && state.wrecked <= 0 && !state.spoils;
+    function sprint(on) {
+      const run = state.sprint;
+      run.want = Boolean(on);
+      if (!run.want) state.dash.t = 0;
+      return run.want && sprintOpen();
+    }
+    function stopSprint() {
+      const run = state.sprint;
+      state.dash.t = 0;
+      if (!run.on) return;
+      run.on = false;
+      run.rest = SPRINT_REST;
+      signal("sprint", "", { on: false, x: state.boat.x, y: state.boat.y, energy: run.energy, max: run.max });
+    }
+    // The old tap dash: now a sprint of DASH_SECONDS, along the helm if it is being steered and along the bow if not.
     function dash() {
-      const burst = state.dash, boat = state.boat;
-      if (burst.cool > 0 || burst.t > 0 || state.reel || state.sinking || state.wrecked > 0 || state.spoils) return false;
-      burst.angle = helm.on ? Math.atan2(helm.y, helm.x) : boat.angle;
-      burst.t = DASH_SECONDS;
-      burst.max = burst.cool = dashCooldown();
-      signal("dash", "", { x: boat.x, y: boat.y, angle: burst.angle, seconds: DASH_SECONDS, cool: burst.cool });
-      // Thrown against a hauled animal's pull, it is a yank on the rope: the sprint (or the dive) stops dead.
-      const haul = state.haul;
-      if (haul && (haul.phase === "surge" || haul.phase === "dive") && Math.cos(burst.angle) * haul.pull[0] + Math.sin(burst.angle) * haul.pull[1] < -0.5) {
-        haulPhase(haul, "stun", HAUL_YANK);
-        haul.wind = Math.max(0, haul.wind - 0.15);
-        haul.rope = Math.min(0.98, haul.rope + 0.06);
-      }
+      if (state.sprint.on || state.dash.t > 0 || !sprintOpen()) return false;
+      state.dash.angle = helm.on ? Math.atan2(helm.y, helm.x) : state.boat.angle;
+      state.dash.t = DASH_SECONDS;
       return true;
     }
     // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
-    let fightSpeed = 100;
+    let fightSpeed = 100, islandBump = 0;
     function updateSailing(dt, axes) {
       const boat = state.boat;
-      const dx = clamp(Number(axes.x) || 0, -1, 1);
-      const dy = clamp(Number(axes.y) || 0, -1, 1);
+      let dx = clamp(Number(axes.x) || 0, -1, 1);
+      let dy = clamp(Number(axes.y) || 0, -1, 1);
+      // (A tapped dash with no hand on the helm goes the way the bow points.)
+      const run = state.sprint, tap = state.dash;
+      if (tap.t > 0 && Math.hypot(dx, dy) < 0.2) { dx = Math.cos(tap.angle); dy = Math.sin(tap.angle); }
       const magnitude = Math.min(1, Math.hypot(dx, dy));
       let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
       if (state.haul) speed *= HAUL_SAIL;
       fightSpeed = speed;
+      helm.x = dx; helm.y = dy; helm.on = magnitude > 0.2;
+      // The bar grows a little with the keel and the level.
+      run.max = sprintMost();
+      run.energy = Math.min(run.energy, run.max);
+      const fizz = buffOf("tonic") ? itemById.tonic : null;
+      const going = (run.want || tap.t > 0) && helm.on && sprintOpen();
+      tap.t = Math.max(0, tap.t - dt);
+      if (going !== run.on) {
+        run.on = going;
+        signal("sprint", "", { on: going, x: boat.x, y: boat.y, energy: run.energy, max: run.max });
+      }
+      if (run.on) {
+        speed *= SPRINT_SPEED;
+        run.rest = SPRINT_REST;
+        run.energy -= SPRINT_DRAIN * (fizz ? fizz.drain : 1) * dt;
+        // Against a hauled animal's pull it is a yank on the rope: the sprint (or the dive) stops dead, for a lump of breath.
+        const haul = state.haul;
+        if (haul && (haul.phase === "surge" || haul.phase === "dive") && (dx * haul.pull[0] + dy * haul.pull[1]) / Math.max(0.01, Math.hypot(dx, dy)) < -0.5) {
+          haulPhase(haul, "stun", HAUL_YANK);
+          haul.wind = Math.max(0, haul.wind - 0.15);
+          haul.rope = Math.min(0.98, haul.rope + 0.06);
+          run.energy -= SPRINT_YANK;
+        }
+        if (run.energy <= 0) {
+          run.energy = 0;
+          run.spent = true;
+          stopSprint();
+          signal("winded", "", { x: boat.x, y: boat.y, max: run.max, back: run.max * SPRINT_BACK });
+        }
+      } else if (run.rest > 0) run.rest = Math.max(0, run.rest - dt);
+      else if (run.energy < run.max) run.energy = Math.min(run.max, run.energy + SPRINT_GAIN * (run.spent ? SPRINT_SPENT : 1) * (fizz ? fizz.gain : 1) * dt);
+      if (run.spent && run.energy >= run.max * SPRINT_BACK) run.spent = false;
       const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
       const norm = Math.max(1, Math.hypot(dx, dy));
       boat.vx += (speed * dx / norm - boat.vx) * blend;
       boat.vy += (speed * dy / norm - boat.vy) * blend;
       if (magnitude) turn(boat, Math.atan2(dy, dx), dt, 6.2);
-      // The dash (see `dash`): for as long as the burst lasts the hull goes the way it was thrown at DASH_SPEED times
-      // what it can make, whatever the helm says; after that it coasts down like any other way on the boat.
-      helm.x = dx; helm.y = dy; helm.on = magnitude > 0.2;
-      const burst = state.dash;
-      burst.max = dashCooldown();
-      burst.cool = burst.cool - dt > 1e-6 ? burst.cool - dt : 0;
-      if (burst.t > 0) {
-        if (state.reel || state.sinking) burst.t = 0;
-        else {
-          burst.t = Math.max(0, burst.t - dt);
-          boat.vx = Math.cos(burst.angle) * speed * DASH_SPEED;
-          boat.vy = Math.sin(burst.angle) * speed * DASH_SPEED;
-          boat.angle = burst.angle;
-        }
-      }
       const line = state.line;
       const target = entities.get(line?.targetId);
       if (line?.phase === "towing" && !state.reel && visible(target)) {
@@ -4066,8 +4120,11 @@
       const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
       let newX = boat.x + stepX;
       let newY = boat.y + stepY;
-      // Rock is the only solid thing, and the hull slides along it instead of stopping dead.
+      // The hull slides along rock instead of stopping dead. (Ships, big animals and scenery are dealt with in `settle`.)
       if (state.islands.some((island) => touchesIsland(island, newX, newY))) {
+        const way = Math.hypot(boat.vx, boat.vy);
+        if (way > BUMP_SPEED && state.time >= islandBump) signal("bump", "", { x: newX, y: newY, with: "island", speed: way, damage: 0 });
+        islandBump = state.time + BUMP_EVERY;
         if (!state.islands.some((island) => touchesIsland(island, newX, boat.y))) { newY = boat.y; boat.vy *= 0.5; }
         else if (!state.islands.some((island) => touchesIsland(island, boat.x, newY))) { newX = boat.x; boat.vx *= 0.5; }
         else {
@@ -4084,16 +4141,213 @@
       state.biome = biomeAt(newX, newY);
     }
 
+    // ---- solid things ----------------------------------------------------------------------------------------------
+    // Scenery the renderer has placed (icebergs, trunks, stacks): `world.setSolids(key, list)` gives the circles
+    // ({ x, y, r }) of one piece of it under a key of the renderer's choosing; null or an empty list takes the key away.
+    // Never saved. Each set keeps a circle round the whole of it, so far sets cost one test.
+    const solids = new Map();
+    function setSolids(key, list) {
+      key = String(key);
+      const clean = [];
+      for (const one of Array.isArray(list) ? list : []) {
+        const x = Number(one?.x), y = Number(one?.y), r = Number(one?.r);
+        if (Number.isFinite(x) && Number.isFinite(y) && r > 0) clean.push({ x, y, r, key });
+      }
+      if (!clean.length) { solids.delete(key); return 0; }
+      let cx = 0, cy = 0, reach = 0;
+      for (const one of clean) { cx += one.x / clean.length; cy += one.y / clean.length; }
+      for (const one of clean) reach = Math.max(reach, Math.hypot(one.x - cx, one.y - cy) + one.r);
+      solids.set(key, { list: clean, x: cx, y: cy, reach });
+      return clean.length;
+    }
+    function solidsNear(x, y, reach, each) {
+      for (const set of solids.values()) {
+        if (Math.hypot(x - set.x, y - set.y) > set.reach + reach) continue;
+        for (const one of set.list) each(one);
+      }
+    }
+    // The solid a circle of `r` at x, y is furthest into ({ x, y, r, key }), or null.
+    function solidAt(x, y, r = 0) {
+      let found = null, least = 0;
+      solidsNear(x, y, r, (one) => {
+        const gap = Math.hypot(x - one.x, y - one.y) - one.r - r;
+        if (gap < least) { least = gap; found = one; }
+      });
+      return found;
+    }
+    const islandR = (island) => Math.max(island.radius || 0, (island.size || 0) * 0.36);
+    // The shape a craft has on the water: a capsule along its heading ({ half, r }: `half` 0 is a circle). A fort has
+    // none of its own (its island is the solid thing). Kept on the entity as `solid` for whoever draws it.
+    function hullOf(item, data) {
+      if (item.solid !== undefined) return item.solid;
+      if (data.hostile && !data.speed) return (item.solid = null);
+      if (data.vessel && !data.npc) return (item.solid = { half: 0, r: item.size * TRADER_R });
+      const r = Math.max(SHIP_LEAST, item.size * SHIP_BEAM);
+      return (item.solid = { half: Math.max(0, item.size * 0.5 - r), r });
+    }
+    // How far a circle of `r` at x, y is into a capsule lying at `item`: [overlap, nx, ny] (the way out), or null.
+    const touch = [0, 0, 0];
+    function into(item, half, radius, x, y, r) {
+      const ax = Math.cos(item.angle || 0), ay = Math.sin(item.angle || 0);
+      const along = clamp((x - item.x) * ax + (y - item.y) * ay, -half, half);
+      const ox = x - item.x - ax * along, oy = y - item.y - ay * along, off = Math.hypot(ox, oy), overlap = radius + r - off;
+      if (overlap <= 0) return null;
+      touch[0] = overlap;
+      // (Dead centre has no way out of its own: abeam will do.)
+      touch[1] = off > 0.01 ? ox / off : -ay;
+      touch[2] = off > 0.01 ? oy / off : ax;
+      return touch;
+    }
+    // A ship does not sail at rock. If an island or a solid stands in its way inside what it covers in the next second
+    // or two (and nearer than where it is going), it lays off to pass it on the side its course already leans.
+    function roundRock(item, aim, speed, far) {
+      const look = 70 + speed * 1.6, ax = Math.cos(aim), ay = Math.sin(aim), mine = (item.solid?.r ?? item.size * SHIP_BEAM) + 16;
+      let rock = null, nearest = Infinity;
+      const test = (ox, oy, or) => {
+        const dx = ox - item.x, dy = oy - item.y, d = Math.hypot(dx, dy), room = or + mine;
+        if (d > room + look || d - room > far) return;
+        if (d > room && (dx * ax + dy * ay < 0 || Math.abs(dx * ay - dy * ax) > room)) return;
+        if (d - room < nearest) { nearest = d - room; rock = [dx, dy, d, room]; }
+      };
+      for (const island of state.islands) test(island.x, island.y, islandR(island));
+      solidsNear(item.x, item.y, look + mine, (one) => test(one.x, one.y, one.r));
+      if (!rock) return aim;
+      const toward = Math.atan2(rock[1], rock[0]), lean = Math.sin(aim - toward) >= 0 ? 1 : -1;
+      return toward + lean * (rock[2] > rock[3] ? Math.min(Math.PI / 2, Math.asin(rock[3] / rock[2]) + 0.12) : Math.PI / 2 + 0.6);
+    }
+    const bumpAt = new Map();
+    // A touch worth hearing: `with` is "ship" (hostile), "trader", "craft" (a wanderer), "animal", "solid" or "island".
+    function bump(id, kind, x, y, speed, more) {
+      if (speed < BUMP_SPEED || state.time < (bumpAt.get(id) ?? 0)) return false;
+      bumpAt.set(id, state.time + BUMP_EVERY);
+      if (bumpAt.size > 200) for (const [key, until] of bumpAt) if (until < state.time) bumpAt.delete(key);
+      signal("bump", "", { x, y, with: kind, speed, damage: 0, ...more });
+      return true;
+    }
+    // Every step, after everything has moved. Craft are put out of each other (the lighter gives more way), then out of
+    // scenery, then out of islands. Then the boat: off craft (it gives way; they do not), eased off big animals that
+    // are up, out of scenery, and last out of islands. If rock put the boat back, whatever is still into it is moved
+    // instead, so nothing is ever pressed into rock by something else.
+    const craft = [];
+    function settle(dt) {
+      const boat = state.boat;
+      craft.length = 0;
+      for (const item of state.creatures) {
+        if (!item.visible) continue;
+        const data = species[item.species];
+        if ((data.hostile || data.vessel) && hullOf(item, data)) craft.push(item);
+      }
+      for (let i = 0; i < craft.length; i++) {
+        const one = craft[i], r1 = one.size * TRADER_R;
+        for (let j = i + 1; j < craft.length; j++) {
+          const two = craft[j], dx = two.x - one.x, dy = two.y - one.y, off = Math.hypot(dx, dy), overlap = r1 + two.size * TRADER_R - off;
+          if (overlap <= 0) continue;
+          const nx = off > 0.01 ? dx / off : 1, ny = off > 0.01 ? dy / off : 0, share = two.size / (one.size + two.size);
+          one.x -= nx * overlap * share;
+          one.y -= ny * overlap * share;
+          two.x += nx * overlap * (1 - share);
+          two.y += ny * overlap * (1 - share);
+        }
+      }
+      for (const item of craft) {
+        const r = item.solid.r;
+        solidsNear(item.x, item.y, r, (one) => {
+          const dx = item.x - one.x, dy = item.y - one.y, off = Math.hypot(dx, dy), overlap = one.r + r - off;
+          if (overlap <= 0) return;
+          item.x += (off > 0.01 ? dx / off : 1) * overlap;
+          item.y += (off > 0.01 ? dy / off : 0) * overlap;
+        });
+        for (const island of state.islands) {
+          const dx = item.x - island.x, dy = item.y - island.y, off = Math.hypot(dx, dy), overlap = islandR(island) + r - off;
+          if (overlap <= 0) continue;
+          item.x += (off > 0.01 ? dx / off : 1) * overlap;
+          item.y += (off > 0.01 ? dy / off : 0) * overlap;
+        }
+      }
+      if (state.wrecked > 0 || state.sinking) return;
+      const turned = (nx, ny) => {
+        // What way the boat had into the thing is lost; what it had along it is kept, so it slides.
+        const inward = boat.vx * nx + boat.vy * ny;
+        if (inward < 0) { boat.vx -= inward * nx; boat.vy -= inward * ny; }
+        return -inward;
+      };
+      let held = false;
+      for (let pass = 0; pass < 3; pass++) {
+        let shoved = false, rocked = false;
+        for (const item of craft) {
+          const hit = into(item, item.solid.half, item.solid.r, boat.x, boat.y, BOAT_R);
+          if (!hit) continue;
+          const [overlap, nx, ny] = hit;
+          if (held) {
+            item.x -= nx * overlap;
+            item.y -= ny * overlap;
+            continue;
+          }
+          const data = species[item.species], theirs = (item.v || 0) * (Math.cos(item.angle || 0) * nx + Math.sin(item.angle || 0) * ny);
+          const own = turned(nx, ny), x = boat.x - nx * BOAT_R, y = boat.y - ny * BOAT_R;
+          boat.x += nx * overlap;
+          boat.y += ny * overlap;
+          shoved = true;
+          if (!bump(item.id, data.hostile ? "ship" : data.npc ? "craft" : "trader", x, y, own + Math.max(0, theirs), { id: item.id, species: item.species })) continue;
+          // Only a hostile hull costs anything, and only the boat's own way into it: being run down is the raider's rule.
+          if (data.hostile && own > BUMP_FAST) {
+            damage(Math.max(1, Math.round(boat.maxHull * Math.min(BUMP_MOST, BUMP_HARM * own / BUMP_FAST))), item, "The hull struck the " + (item.name || data.name), "bump");
+            if (state.wrecked > 0) return;
+          }
+        }
+        if (pass === 0) {
+          for (const item of state.creatures) {
+            if (!item.visible || item.size < BIG_SIZE || item.buried > 0.5 || item.downed) continue;
+            const data = species[item.species];
+            if (data.hostile || data.vessel || data.machine || (data.boss ? item.asleep : !(item.shown > BIG_SHOWN))) continue;
+            if (item.id === state.line?.targetId || item.id === state.haul?.id) continue;
+            // (A boss is a round thing; the rest are as long as they swim.)
+            const hit = data.boss ? into(item, 0, item.size * 0.2, boat.x, boat.y, BOAT_R) : into(item, item.size * BIG_HALF, item.size * BIG_BEAM, boat.x, boat.y, BOAT_R);
+            if (!hit) continue;
+            const [overlap, nx, ny] = hit, ease = Math.min(overlap, (SOFT_PUSH + overlap * 3) * dt);
+            const inward = boat.vx * nx + boat.vy * ny;
+            boat.x += nx * ease;
+            boat.y += ny * ease;
+            if (inward < 0) { const k = Math.min(1, dt * 5); boat.vx -= inward * nx * k; boat.vy -= inward * ny * k; }
+            shoved = true;
+            bump(item.id, "animal", boat.x - nx * BOAT_R, boat.y - ny * BOAT_R, Math.max(0, -inward), { id: item.id, species: item.species });
+          }
+        }
+        solidsNear(boat.x, boat.y, BOAT_R, (one) => {
+          const dx = boat.x - one.x, dy = boat.y - one.y, off = Math.hypot(dx, dy), overlap = one.r + BOAT_R - off;
+          if (overlap <= 0) return;
+          const nx = off > 0.01 ? dx / off : 1, ny = off > 0.01 ? dy / off : 0, own = turned(nx, ny);
+          boat.x += nx * overlap;
+          boat.y += ny * overlap;
+          rocked = true;
+          bump("solid:" + one.key, "solid", one.x + nx * one.r, one.y + ny * one.r, own, { key: one.key });
+        });
+        // Islands last: whatever the pushes above did, the boat does not end inside one.
+        for (const island of state.islands) {
+          if (!touchesIsland(island, boat.x, boat.y)) continue;
+          const dx = boat.x - island.x, dy = boat.y - island.y, off = Math.hypot(dx, dy), nx = off > 0.01 ? dx / off : 1, ny = off > 0.01 ? dy / off : 0;
+          for (let step = 0; step < 60 && touchesIsland(island, boat.x, boat.y); step++) { boat.x += nx * 2; boat.y += ny * 2; }
+          turned(nx, ny);
+          rocked = true;
+        }
+        if (!shoved && !rocked) break;
+        held = rocked;
+      }
+    }
+
     function update(dt, axes = {}) {
       dt = clamp(Number(dt) || 0, 0, 0.12);
       // While the chests are up the sea waits: nothing moves and nothing can hurt the boat.
+      if (state.spoils) stopSprint();
       if (!dt || state.spoils) return;
       state.time += dt;
       state.wrecked = Math.max(0, state.wrecked - dt);
       if (state.sinking && !state.wrecked) washUp();
       if (!state.wrecked) updateSailing(dt, axes);
+      else stopSprint();
       refreshNeighborhood();
       maintainEncounters(dt);
+      settle(dt);
       maintainHazards(dt);
       maintainShots(dt);
       maintainWeapon();
@@ -5429,6 +5683,12 @@
         hornAt = state.time + row.cooldown;
         signal("horn", "", { x: boat.x, y: boat.y, target: foe.id, species: foe.species, seconds: row.stagger });
       } else startBuff(id);
+      // A fizz gives a share of the breath back at once, and a winded paddler his wind if that is enough.
+      if (row.energy) {
+        const run = state.sprint;
+        run.energy = Math.min(run.max, run.energy + run.max * row.energy);
+        if (run.energy >= run.max * SPRINT_BACK) run.spent = false;
+      }
       state.items[id]--;
       state.use.cool = USE_COOL;
       signal("use", row.name, { id, name: row.name, kind: row.kind, left: state.items[id], x: boat.x, y: boat.y });
@@ -5624,6 +5884,9 @@
           return hail(id === "no" ? "no" : "yes");
         case "dash":
           return dash();
+        // Fast paddling: "on" while Shift is held, "off" when it is let go.
+        case "sprint":
+          return sprint(id === "on" || id === true || id === 1);
         // Items: use one, brew one at a port, put one on the quick wheel ("slot=id").
         case "use":
           return useItem(id);
@@ -5804,10 +6067,12 @@
     enterSea(false);
     // An empty quick wheel is filled with whatever is aboard, in the order of the list.
     if (state.quick.every((one) => !one)) for (const row of ITEM_LIST) if (itemCount(row.id) > 0) slotFor(row.id);
+    // The breath bar starts full, whatever size it is.
+    state.sprint.energy = state.sprint.max = sprintMost();
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, itemCount, adjustLine, interact, serialize };
+    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, itemCount, adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -5840,7 +6105,8 @@
     crewEmblems: CREW_EMBLEMS, crewPatterns: CREW_PATTERNS, crewColors: CREW_MAIN,
     rankOf, ranks: RANKS, threatOf, levelEdge, marks: MARKS, chiefStyles: CHIEF_STYLES, chiefHealth, chiefStyleOf, pirates: PIRATES, pirateHealth, pirateHarm, npcs: NPCS, blessings: BLESSINGS,
     haulIron, haulIrons, haulDrag, haulPhases: HAUL_PHASES,
-    rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, DASH_SPEED, DASH_COOL, DASH_KEEL, RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
+    rules: { HAUL_COOL, HAUL_ROPE, HAUL_OPEN, HAUL_YANK, HAUL_CRIT, HAUL_AGAINST, HAUL_SLOW, HAUL_SAIL, HAUL_EASE, HAUL_SLACK, HAUL_DIVE, HAUL_SIZE, BASE_TOUGH, BASE_OVER, DASH_SECONDS, SPRINT_SPEED, SPRINT_DRAIN, SPRINT_GAIN, SPRINT_REST, SPRINT_SPENT, SPRINT_BACK, SPRINT_MAX, SPRINT_KEEL, SPRINT_TEN, SPRINT_YANK,
+      BOAT_R, SHIP_BEAM, SHIP_LEAST, TRADER_R, BIG_SIZE, BIG_SHOWN, BIG_BEAM, BIG_HALF, BUMP_SPEED, BUMP_EVERY, BUMP_FAST, BUMP_HARM, BUMP_MOST, SOFT_PUSH,RAGE_WARN, RAGE_HARM, BOSS_HARM, CHIEF_HARM, BOSS_TOUGH, WARN_K, WARN_LEAST, RAGE_AT, CHIEF_SECS, CHIEF_SIZE, CHIEF_OVER, CHIEF_RATE, CHIEF_WAKE, CHIEF_LEASH, CHIEF_DOWN, PIRATE_SEAS, FORT_RATE, TRIAL_RATE, TRIAL_STEP, TRIAL_TOP, TRIAL_WIDTH,
       NPC_RATE, NPC_REACH, WAGER_NEED, WAGER_SECONDS, BLESSING_SECONDS, MARK_EVERY, MARK_HARM, XP_PER_LEVEL, XP_UNDER_SHARE, VARIETY_FLOOR, VARIETY_STEP, FIRST_CLEAR, THREAT_UNDER, THREAT_AMBER, THREAT_RED, EDGE_HARM, EDGE_GUN },
     // The sea a point of a given seed's world lies in (see `atlasOf`); `world.seaAt` is the same on a world of your own.
     seaOf: (seed, x, y) => atlasOf(makeSeed(seed)).seaAt(x, y), atlasOf: (seed) => atlasOf(makeSeed(seed)),

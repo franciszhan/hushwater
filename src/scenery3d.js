@@ -1271,6 +1271,8 @@
       if (key === sownAt || !world) return;
       sownAt = key;
       const n = { floes: 0, stilts: 0, crowns: 0, heads: 0, bergs: 0, roots: 0, stacks: 0, snags: 0, stag: 0, stagB: 0, table: 0, fan: 0, fingers: 0 };
+      // What stands in the water here is solid: the rules are told where it is, so the hull strikes it and slides round.
+      const hard = [], solid = (x, z, r) => { hard.push({ x, y: z, r }); };
       const set = (name, x, y, z, sx, sy, sz, ry = 0, rz = 0, rx = 0, color = null) => {
         const mesh = sown[name];
         if (n[name] >= mesh.instanceMatrix.count) return;
@@ -1294,6 +1296,7 @@
               // An iceberg: a broad mass, a leaning spire, a low shoulder, and under them the root, bigger than all three.
               const S = 26 + q() * q() * 50, turn = q() * TAU, a = turn + 1 + q(), deep = Math.max(24, bedAt(x, z));
               set('bergs', x, -S * .10, z, S, S * (1.0 + q() * .8), S * (.7 + q() * .3), turn, (q() - .5) * .16);
+              solid(x, z, S * .46); solid(x + Math.cos(a) * S * .30, z + Math.sin(a) * S * .30, S * .2); solid(x - Math.cos(a) * S * .52, z - Math.sin(a) * S * .52, S * .28);
               set('bergs', x + Math.cos(a) * S * .30, -S * .05, z + Math.sin(a) * S * .30, S * .42, S * (1.7 + q() * .9), S * .36, q() * TAU, (q() - .5) * .36, (q() - .5) * .30);
               set('bergs', x - Math.cos(a) * S * .52, -S * .08, z - Math.sin(a) * S * .52, S * .62, S * (.35 + q() * .3), S * .55, q() * TAU);
               const down = Math.min(S * 1.7, (deep - 4) / .9);
@@ -1302,6 +1305,7 @@
               // A pressure ridge: where two floes met, the ice stood up on edge in a broken line across the slab.
               const s = 40 + q() * 36, turn = q() * TAU, shards = 5 + Math.floor(q() * 3);
               set('floes', x, -s * .12, z, s, s * .2, s * .7, turn);
+              solid(x, z, s * .34);
               for (let m = 0; m < shards; m++) {
                 const t = (m / (shards - 1) - .5) * s * 1.3 + (q() - .5) * 6, off = (q() - .5) * 9;
                 set('bergs', x + Math.cos(turn) * t + Math.sin(turn) * off, 0, z - Math.sin(turn) * t + Math.cos(turn) * off,
@@ -1310,8 +1314,9 @@
             } else if (roll < frost * .40) {
               // Growlers: lumps calved off something bigger, low in the water.
               for (let m = 0; m < 2 + Math.floor(q() * 3); m++) {
-                const g = 7 + q() * 10;
-                set('bergs', x + (q() - .5) * 80, -g * .22, z + (q() - .5) * 80, g, g * (.5 + q() * .6), g * (.7 + q() * .3), q() * TAU, (q() - .5) * .5, (q() - .5) * .4);
+                const g = 7 + q() * 10, gx = x + (q() - .5) * 80, gz = z + (q() - .5) * 80;
+                set('bergs', gx, -g * .22, gz, g, g * (.5 + q() * .6), g * (.7 + q() * .3), q() * TAU, (q() - .5) * .5, (q() - .5) * .4);
+                solid(gx, gz, g * .42);
               }
             }
           }
@@ -1319,6 +1324,7 @@
             // A basalt stack: a few splintered columns on one plinth that goes all the way down to the bed.
             const deep = Math.max(20, floorAt(x, z));
             set('stacks', x, -deep - 4, z, 30 + q() * 14, (deep - 4) / rockTop, 28 + q() * 12, q() * TAU, 0, 0, basalt[0]);
+            solid(x, z, 17);
             for (let m = 0; m < 3 + Math.floor(q() * 3); m++) {
               const a = q() * TAU, d = m ? 7 + q() * 15 : 0, wide = 8 + q() * 9;
               set('stacks', x + Math.cos(a) * d, -16, z + Math.sin(a) * d, wide, (m ? 40 : 70) + q() * 60, wide * (.65 + q() * .5),
@@ -1330,6 +1336,7 @@
             // A pillar is three courses of stone on one footing, each narrower, so it stands in shoulders.
             const pillar = (px, pz, top, girth) => {
               const d = floorAt(px, pz) + 10, tall = d + top;
+              if (top > 0) solid(px, pz, girth * .5);
               for (let m = 0; m < 3; m++) {
                 set('stacks', px + (q() - .5) * girth * .3, -d + tall * m * .3, pz + (q() - .5) * girth * .3,
                   girth * (1 - m * .22), tall * (1 - m * .3) / rockTop, girth * (1 - m * .22) * (.8 + q() * .3), q() * TAU, 0, 0, sandstone[m]);
@@ -1350,8 +1357,9 @@
             if (roll < mire * .16) {
               // Drowned trees, bare and grey, still standing where the water came up round them.
               for (let m = 0; m < 1 + Math.floor(q() * 2); m++) {
-                const size = .75 + q() * .9;
-                set('snags', x + (q() - .5) * 60, 0, z + (q() - .5) * 60, size, size * (.8 + q() * .5), size, q() * TAU, (q() - .5) * .22, (q() - .5) * .22, deadwood[m % 3]);
+                const size = .75 + q() * .9, sx = x + (q() - .5) * 60, sz = z + (q() - .5) * 60;
+                solid(sx, sz, 4.5 * size);
+                set('snags', sx, 0, sz, size, size * (.8 + q() * .5), size, q() * TAU, (q() - .5) * .22, (q() - .5) * .22, deadwood[m % 3]);
               }
             } else if (roll < mire * .34) {
               // A tussock islet: sedge hummocks crowded on a mud bank, with a stump or two.
@@ -1368,13 +1376,15 @@
         if (water === 'ice' && pick < .55) {
           // Floes: flat white slabs, most of each one under the water and showing blue.
           for (let k = 0; k < 1 + Math.floor(r() * 3); k++) {
-            const s = 16 + r() * r() * 60;
-            set('floes', x + (r() - .5) * 90, -s * .12, z + (r() - .5) * 90, s, s * (.18 + r() * .12), s * (.6 + r() * .4), r() * TAU);
+            const s = 16 + r() * r() * 60, fx = x + (r() - .5) * 90, fz = z + (r() - .5) * 90;
+            if (s > 26) solid(fx, fz, s * .30);
+            set('floes', fx, -s * .12, fz, s, s * (.18 + r() * .12), s * (.6 + r() * .4), r() * TAU);
           }
         } else if (water === 'mangrove' && pick < .5) {
           // A mangrove: a short trunk held clear of the water on arching prop roots, under a low wide crown.
           const tall = 20 + r() * 12;
           set('stilts', x, tall * .45, z, 3.4, tall * .6, 3.4);
+          solid(x, z, 8);
           const roots = 5 + Math.floor(r() * 4);
           for (let k = 0; k < roots; k++) {
             const a = k / roots * TAU + r(), out = 9 + r() * 9;
@@ -1409,6 +1419,7 @@
           }
         }
       }
+      try { world.setSolids?.('waters', hard); } catch (error) { /* older rules: nothing is solid */ }
       for (const [name, mesh] of Object.entries(sown)) {
         mesh.count = n[name];
         mesh.instanceMatrix.needsUpdate = true;

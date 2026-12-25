@@ -238,6 +238,7 @@
 
   function resetInput() {
     held.clear();
+    try { world.sprint?.(false); } catch (error) { /* not afloat yet */ }
     winching = false;
     rightDown = false;
     wheelKey = false;
@@ -404,8 +405,8 @@
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }
       winching = true;
     }
-    // Shift: a burst of the oar, out from under whatever is coming down.
-    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && !event.repeat && !hud.isBlocking()) { if (world.dash) world.dash(); else world.interact?.('dash'); }
+    // Shift, held: the Lamplighter paddles hard for as long as his breath lasts (the yellow bar under the hull bar).
+    if ((event.code === 'ShiftLeft' || event.code === 'ShiftRight') && !event.repeat && !hud.isBlocking()) { if (world.sprint) world.sprint(true); else if (world.dash) world.dash(); else world.interact?.('dash'); }
     // F2 switches between the two looks, to compare them.
     if (event.code === 'F2') { event.preventDefault(); if (!event.repeat) hud.toast?.(({ old: 'First look', glade: 'Glade look', fine: 'Painted, fine brush' })[globalThis.HushLook?.()] || ''); return; }
     // X calls the next pal to the boat: every befriended animal and tamed boss in turn, then no one.
@@ -436,6 +437,7 @@
   });
   window.addEventListener('keyup', event => {
     held.delete(event.code);
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') world.sprint?.(false);
     if (event.code === 'KeyE') winching = false;
     if (event.code === 'KeyQ' && wheelKey) {
       wheelKey = false;

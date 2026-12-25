@@ -321,6 +321,13 @@
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 system-ui,sans-serif}
       #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
       #hud-dash.off{opacity:0}
+      #hud-breath{position:fixed;left:24px;top:71px;z-index:5;pointer-events:none;width:160px;height:7px;border-radius:4px;background:rgba(8,20,24,.62);box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(244,236,212,.14);overflow:hidden;transition:opacity .4s}
+      #hud-breath.off{opacity:0}
+      #hud-breath i{display:block;height:100%;width:100%;transform-origin:0 50%;border-radius:4px;background:linear-gradient(90deg,#e9b93c,#f8e08a);transition:background-color .2s}
+      #hud-breath.run i{background:linear-gradient(90deg,#f4c84a,#fff3b8)}
+      #hud-breath.spent i{background:#d8482f;animation:hud-breath-spent .32s ease-in-out infinite alternate}
+      #hud-breath.spent{box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(232,90,60,.7)}
+      @keyframes hud-breath-spent{from{opacity:.45}to{opacity:1}}
       #hud-crew{position:fixed;left:50%;top:86px;transform:translate(-50%,-14px);z-index:6;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 10px;border-radius:10px;background:rgba(10,24,28,.78);border:1px solid rgba(244,236,212,.22);box-shadow:0 8px 28px rgba(0,0,0,.35);color:#f6ecd2;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s}
       #hud-crew.on{opacity:1;transform:translate(-50%,0)}
       #hud-crew img{width:60px;height:40px;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
@@ -349,7 +356,7 @@
     `;
     document.head.appendChild(style);
     extra = document.createElement('div');
-    extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div><div id="hud-dash" class="off"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14"/><circle class="go" cx="17" cy="17" r="14" stroke-dasharray="88" stroke-dashoffset="0"/></svg><kbd>&#8679;</kbd></div>';
+    extra.innerHTML = '<div id="hud-foe" class="off"><img alt=""><div class="top"></div><div class="bar"><i></i></div></div><div id="hud-hail" class="off"></div><div id="hud-trial" class="off"></div><div id="hud-breath" class="off"><i></i></div><div id="hud-dash" class="off"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14"/><circle class="go" cx="17" cy="17" r="14" stroke-dasharray="88" stroke-dashoffset="0"/></svg><kbd>&#8679;</kbd></div>';
     document.body.appendChild(extra);
     foeBar = extra.querySelector('#hud-foe'); hailCard = extra.querySelector('#hud-hail'); trialChip = extra.querySelector('#hud-trial');
   }
@@ -450,7 +457,17 @@
     } else hailKey = '';
     // The dash: a ring that fills as the arms come back. Shown only while something is fighting, or while it is spent.
     {
-      const chip = extra.querySelector('#hud-dash'), dash = state.dash, hot = dash && !quiet && (dash.cool > 0 || state.boss || state.foe || (state.hazards || []).length);
+      // Breath for the hard paddle: a yellow bar under the hull bar. It empties while Shift is held, turns red when he is winded.
+      const breath = extra.querySelector('#hud-breath'), run = state.sprint;
+      if (breath) {
+        const show = Boolean(run) && !quiet;
+        breath.classList.toggle('off', !show);
+        if (show) {
+          breath.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, run.energy / Math.max(1, run.max || 100))).toFixed(3) + ')';
+          breath.classList.toggle('run', Boolean(run.on)); breath.classList.toggle('spent', Boolean(run.spent));
+        }
+      }
+      const chip = extra.querySelector('#hud-dash'), dash = state.dash, hot = !run && dash && !quiet && (dash.cool > 0 || state.boss || state.foe || (state.hazards || []).length);
       chip.classList.toggle('off', !hot);
       if (hot) { const left = Math.max(0, Math.min(1, dash.cool / Math.max(.01, dash.max || 2.4))); chip.querySelector('.go').style.strokeDashoffset = String(88 * left); chip.classList.toggle('ready', left <= 0); }
     }

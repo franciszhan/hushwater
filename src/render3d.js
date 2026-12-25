@@ -2828,6 +2828,8 @@
       // The gun kicks, and a hit is felt.
       if (e.type === 'fire') { shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4); heroAct = { pose: 'gun', at: time, life: .45, x: e.toX ?? e.x, y: e.toY ?? e.y }; }
       if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
+      // The hull strikes something solid: white water at the place, a jolt, and he staggers.
+      if (e.type === 'bump' && Number.isFinite(e.x)) { const hit = clamp((e.speed || 60) / 160, .25, 1); spray(e.x, e.y, Math.round(8 + hit * 14), .8 + hit, 16, 0); ripple(e.x, e.y, 30 + hit * 30, 2, .9); shake = Math.max(shake, 1 + hit * 2.2); if (hit > .5 && !heroAct) heroAct = { pose: 'hurt', at: time, life: .4 }; }
       if (e.type === 'npc' && e.ok) for (const craft of raiders.values()) if (craft.userData.folk) craft.userData.happy = 1;
       if (e.type === 'chief') { shake = Math.max(shake, e.stage === 'wake' ? 5 : 3); }
       if (e.type === 'dash') { dashAt = time; ripple(e.x, e.y, 46, 1.1, .95); ripple(e.x, e.y, 24, .8, .9); }
@@ -3214,7 +3216,10 @@
       const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
       rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
       const before = rowPhase;
-      rowPhase += dt * (3.4 + speed * .016) * Math.min(1, rowPower * 3);
+      // Sprinting, he digs in: nearly twice the stroke rate, and the blade throws water.
+      const hardRow = state.sprint && state.sprint.on ? 1 : 0;
+      rowPhase += dt * (3.4 + speed * .016) * (1 + hardRow * .85) * Math.min(1, rowPower * 3);
+      if (hardRow && Math.random() < dt * 9) spray(b.x - Math.cos(b.angle) * 30 + (Math.random() - .5) * 14, b.y - Math.sin(b.angle) * 30 + (Math.random() - .5) * 14, 4, .9, 9, 0);
       const crew = skiff.crew;
       const sweep = Math.sin(rowPhase) * .55 * rowPower;
       if (!crew.hero) {
