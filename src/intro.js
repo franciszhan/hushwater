@@ -299,6 +299,7 @@
       '<i style="flex:0 0 3px;align-self:stretch;background:#c8402a;border-radius:2px"></i>' +
       '<p style="margin:0;max-width:620px;color:#f4ecd8;font:300 16px/2 \'Century Gothic\',Avenir,Helvetica,sans-serif;letter-spacing:.2em;text-transform:uppercase;transition:opacity .7s;text-shadow:0 1px 8px #000"></p></div>' +
       '<span style="position:absolute;right:28px;bottom:18px;color:#f4ecd877;font:10px \'Century Gothic\',sans-serif;letter-spacing:.3em;text-transform:uppercase">Space · next&nbsp;&nbsp;&nbsp;Esc · skip</span>';
+    root.insertAdjacentHTML('beforeend', '<b style="position:absolute;left:28px;top:20px;color:#f4ecd8aa;border:1px solid #f4ecd855;border-radius:3px;padding:4px 10px;font:10px sans-serif;letter-spacing:.3em;text-transform:uppercase">Placeholder opening</b>');
     document.body.appendChild(root);
     const canvas = root.querySelector('canvas'), g = canvas.getContext('2d'), line = root.querySelector('p');
     open = { root, page: -1, since: 0, last: null };
