@@ -1524,7 +1524,7 @@
       const pick = dockside.pick[dockside.tab];
       el("hud-yard-kicker").textContent = { home: "Home mooring", island: "Trader's landing", ship: "Trading ship" }[s.dockAt?.kind] || "Docked";
       el("hud-yard-title").textContent = s.dockAt?.name || s.port?.name || "The yard";
-      el("hud-yard-tabs").innerHTML = yardTabs.map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="yardTab" data-hud-id="' + id + '" aria-pressed="' + (id === dockside.tab) +
+      el("hud-yard-tabs").innerHTML = openTabs(s).map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="yardTab" data-hud-id="' + id + '" aria-pressed="' + (id === dockside.tab) +
         '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '</button>').join("");
       el("hud-yard-heading").textContent = yardTabs.find(([id]) => id === dockside.tab)[2];
       el("hud-yard-wallet").innerHTML = wallet(s);
@@ -1612,14 +1612,20 @@
       if (again && !again.disabled) again.focus({ preventScroll: true });
     }
 
+    const opensAt = { hull: () => true, rod: () => true, trade: () => true, repair: () => true,
+      look: (s) => s.level >= 2, arms: (s) => s.level >= 3 || s.arms.length > 0, rig: (s) => s.level >= 3, gun: (s) => s.level >= 4 || s.gear.cannon > 1,
+      brew: (s) => s.level >= 4 || Object.values(s.items || {}).some(Boolean), pals: (s) => (s.friends || []).length > 0 || (s.pets || []).length > 0,
+      forge: (s) => Object.values(s.trophies || {}).some(Boolean) || (s.forged || []).length > 0, deco: (s) => (s.materials?.glimmer || 0) > 0 || Object.keys(s.decos || {}).length > 0 };
+    const openTabs = (s) => yardTabs.filter(([id]) => !opensAt[id] || opensAt[id](s) || id === dockside.tab);
+
     function cycle(step) {
       if (dialog.open) {
         const at = bookTabs.findIndex(([id]) => id === book.tab);
         book.tab = bookTabs[(at + step + bookTabs.length) % bookTabs.length][0];
         renderBook(false);
       } else if (docked) {
-        const at = yardTabs.findIndex(([id]) => id === dockside.tab);
-        dockside.tab = yardTabs[(at + step + yardTabs.length) % yardTabs.length][0];
+        const tabs = openTabs(getWorld().state), at = tabs.findIndex(([id]) => id === dockside.tab);
+        dockside.tab = tabs[(at + step + tabs.length) % tabs.length][0];
         hoverPv = null;
         renderYard(false);
       }

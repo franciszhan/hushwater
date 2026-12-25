@@ -1993,7 +1993,7 @@
   // A few lairs of ring 2 and beyond are not simply sailed up to. Three chiefs hold the way in, TRIAL_STEP apart on a
   // line that ends at the lair; each wakes only when the one before is down, and the boss cannot be woken or hurt
   // until all three are. Its chests are better for it: the top drop is TRIAL_TOP times as likely.
-  const BOSS_NEAR = 340, TRIAL_STAGES = 2, TRIAL_RATE = 0.85, TRIAL_STEP = 700, TRIAL_RADIUS = 330, TRIAL_WIDTH = 480, TRIAL_TOP = 2;
+  const BOSS_NEAR = 340, TRIAL_STAGES = 2, TRIAL_RATE = 0, TRIAL_STEP = 700, TRIAL_RADIUS = 330, TRIAL_WIDTH = 480, TRIAL_TOP = 2;
   const TRIAL_LAST = ["Road", "Approach", "Thresholds", "Ladder", "Narrows", "Stations"];
 
   // ---- wanderers ----------------------------------------------------------------------------------------------------
@@ -2548,6 +2548,7 @@
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
       lamps: Math.max(0, Math.min(LAMPS, Math.floor(save?.lamps) || 0)), lamp: null,
+      lampStage: Math.max(0, Math.min(2, Math.floor(save?.lampStage) || 0)),
       story: { step: Math.max(0, Math.min(STORY.length, Math.floor(save?.story?.step) || 0)), haul: save?.story?.haul ? 1 : 0, chapter: Math.floor(save?.story?.chapter ?? -1), now: null },
       arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
       armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
@@ -2924,6 +2925,7 @@
         cells.landmarks.push({ id: lair.id, kind: lair.kind, x: lair.x, y: lair.y, angle: a, scale: lair.kind === "bones" ? 1.25 : 1, lair: true, boss: lair.boss, sea: lair.sea });
         // The Kept One lies behind its gate, the Custodian at the middle of its city with four wardens walking the streets.
         const at = lair.kind === "gate" ? [lair.x + 70 * Math.sin(a), lair.y - 70 * Math.cos(a)] : lair.kind === "metropolis" ? [lair.x + 126 * (Math.cos(a) - Math.sin(a)), lair.y + 126 * (Math.sin(a) + Math.cos(a))] : [lair.x, lair.y];
+        if (lair.boss !== "keptone" && lair.boss !== "custodian") continue;
         const boss = entity(lair.bossId, lair.boss, at[0], at[1], a, seed);
         boss.level = lair.level;
         boss.hp = boss.maxHp = bossHealth(lair.boss, lair.level);
@@ -3550,7 +3552,11 @@
       const a = i * 0.83 + hash(i, 7, seed ^ 51203) * 0.5 + (seed % 628) / 100, r = 1500 + i * 420;
       return { n: i, x: Math.cos(a) * r, y: Math.sin(a) * r, level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
-    let keeper = null;
+    let keeper = null, guard = null;
+    function lampIsle(spot, k) {
+      const a = spot.n * 2.3 + k * 2.6;
+      return { id: "lamp" + spot.n + "/isle" + k, x: spot.x + Math.cos(a) * 320, y: spot.y + Math.sin(a) * 320, size: 150 + k * 50, angle: a, radius: (150 + k * 50) * 0.33, variant: k };
+    }
     function maintainLamp() {
       const n = state.lamps;
       // Its keeper down, the lamp burns and the next star shows.
@@ -3558,12 +3564,42 @@
         guests.creatures = guests.creatures.filter((other) => other !== keeper);
         keeper = null;
         state.lamps = n + 1;
+        state.lampStage = 0;
         signal("lamp", state.lamps < LAMPS ? "Lamp " + state.lamps + " burns. The next star shows." : "The last lamp burns.", { n: state.lamps, x: state.boat.x, y: state.boat.y });
         return;
       }
       if (n >= LAMPS) { state.lamp = null; return; }
       const spot = lampSpot(n), range = Math.hypot(spot.x - state.boat.x, spot.y - state.boat.y);
-      state.lamp = { n, x: spot.x, y: spot.y, level: spot.level, boss: spot.boss, name: species[spot.boss].name, range };
+      const road = n % 6 === 5, stage = road ? state.lampStage : 2;
+      state.lamp = { n, x: spot.x, y: spot.y, level: spot.level, boss: spot.boss, name: species[spot.boss].name, range, road, stage };
+      // (The isles of the guardians already down, put back after the sea round them was forgotten.)
+      for (let k = 0; road && k < Math.min(2, state.lampStage); k++) if (range < 1500 && !state.islands.some((i) => i.id === "lamp" + n + "/isle" + k)) state.islands.push(lampIsle(spot, k));
+      if (road && stage < 2) {
+        if (guard && guard.downed) {
+          guard = null;
+          state.lampStage++;
+          const isle = { ...lampIsle(spot, state.lampStage - 1), rose: state.time };
+          state.islands.push(isle);
+          signal("rise", "", { x: isle.x, y: isle.y, size: isle.size });
+          signal("notice", state.lampStage < 2 ? "Land rises. The second guardian wakes." : "Land rises. The keeper is coming up.", { x: isle.x, y: isle.y });
+          return;
+        }
+        if (!guard && range < 1100) {
+          const a = n * 1.7 + stage * Math.PI;
+          const spec = { id: "lamp" + n + "/guard" + stage, x: spot.x + Math.cos(a) * 170, y: spot.y + Math.sin(a) * 170, angle: a, radius: 330, level: clamp(spot.level - 3 + stage * 2, 3, MAX_LEVEL),
+            ...chiefPick(biomeAt(spot.x, spot.y), hash(n, stage, seed ^ 5101), hash(stage, n, seed ^ 5103)) };
+          guard = makeChief(spec, { lampGuard: true });
+          guests.creatures.push(guard);
+          entities.set(guard.id, guard);
+          syncGuests();
+        } else if (guard && range > 1900 && !guard.engaged) {
+          guests.creatures = guests.creatures.filter((other) => other !== guard);
+          guard = null;
+          syncGuests();
+        }
+        return;
+      }
+      if (guard && !guard.visible) guard = null;
       if (!keeper && range < 1100) {
         keeper = guest("lamp" + n, spot.boss, spot.x, spot.y, 0);
         const hp = bossHealth(spot.boss, spot.level);
@@ -7848,7 +7884,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
