@@ -3,6 +3,13 @@
 Hushwater is a browser fishing and sailing game made by two people: `franciszhan` (owns the GitHub repo) and
 `rainyang3` (the person you are working with, who has edit access). It ships as one offline file, `Hushwater.html`.
 
+## December 25 update
+
+The local checkout is already a Git repository. The early setup instructions and previous design reports below are historical.
+See [equipment](docs/equipment.md) and [the current catch rules](docs/ecosystem.md#6-breach) before working on gameplay.
+The deprecated sprite renderer is removed. The 3D renderer still uses a canvas overlay, creature palette sources and portraits.
+The offline art editors and field guide remain separate tools.
+
 ## First-time setup (do this before anything else)
 
 This folder holds the project files but is **not a git repository yet**: it was copied here from a cloud session
@@ -68,7 +75,7 @@ git push -u origin 3d-rebuild
   `aAxis`, `aBeat`), so the vertex shader moves fins, flippers, legs and tentacles while a wave bends the spine; `GAITS`
   holds how each plan swims. The posters are now only used in the journal and on catch cards.
 - Build order matters: `hero3d.js` must come before `render3d.js` (see the list in `build.cjs`).
-- `src/render.js`, `src/water-effects.js`: the old 2D renderer. Unused by the build now; kept for reference.
+- `src/workshop.js` and `src/chart.js` provide the equipment close-ups and voyage chart.
 - `assets/`: painted sprites. `assets/creatures/*.webp` are the creature posters the 3D bodies are made from.
   `assets/motion/` holds the old flipbook atlases, which the 3D renderer no longer uses.
 

@@ -18,29 +18,16 @@ function imageFiles(dir, prefix = '') {
       return [key,`data:image/${types[ext.slice(1)]};base64,${content.toString('base64')}`];
     });
 }
-const motionDir = path.join(artDir,'motion');
-const creatureDir = path.join(artDir,'creatures');
-const reefImages = ['reef-bank','reef-chalk','reef-kelp','reef-stone'];
-const images = Object.fromEntries([
-  ...imageFiles(artDir),
-  ...imageFiles(creatureDir),
-  ...imageFiles(motionDir,'motion-'),
-]);
-for (const key of ['calm','water','skiff','cliff','cay','cairnback','drowncoil','mossback','lanternnewt','lilyray','ribbonscale','reeffry',...reefImages]) {
-  if (!images[key]) throw new Error(`Missing ${key} art`);
-}
+// Posters supply 3D palettes and journal art. Swim atlases belong to the separate field guide.
+const images = Object.fromEntries([...imageFiles(artDir), ...imageFiles(path.join(artDir,'creatures'))]);
 require('./src/creature-catalog.js');
 const ids = Object.keys(globalThis.HushCreatureCatalog);
-const motion = JSON.parse(fs.readFileSync(path.join(motionDir,'index.json'),'utf8'));
-if (ids.length !== 50) throw new Error(`Expected 50 new creature species, found ${ids.length}`);
-for (const id of ids) {
-  if (!images[id] || !images[`motion-${id}`] || !motion[id]) throw new Error(`Missing poster or swim atlas for ${id}`);
-}
+if(ids.length!==50 || ids.some(id=>!images[id]))throw new Error("Missing creature palette source");
 const three = fs.readFileSync(path.join(__dirname,'vendor','three.min.js'),'utf8');
 // Creatures edited in CreatureStudio.html and saved to lab/creatures.json replace the species of the same id.
 const labFile = path.join(__dirname,'lab','creatures.json');
 const labGenes = fs.existsSync(labFile) ? JSON.stringify(JSON.parse(fs.readFileSync(labFile,'utf8'))) : '{}';
-const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','strokes3d.js','scenery3d.js','creaturelab.js','creatures3d.js','lairs3d.js','bosses3d.js','bosses3d-c.js','ships3d.js','hero3d.js','folk3d.js','trader3d.js','dread3d.js','bossicons.js','render3d.js','hud.js','radar.js','stage.js','music.js','main.js'].map(text).join('\n');
+const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','strokes3d.js','scenery3d.js','creaturelab.js','creatures3d.js','lairs3d.js','bosses3d.js','bosses3d-c.js','ships3d.js','hero3d.js','folk3d.js','trader3d.js','dread3d.js','bossicons.js','render3d.js','workshop.js','chart.js','hud.js','radar.js','stage.js','music.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
@@ -65,7 +52,7 @@ ${text('hud.css')}
 <canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 ${text('hud.html')}
-<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushLabGenes = ${labGenes};\nglobalThis.HushMotion = ${JSON.stringify(motion)};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
+<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>
 </html>`;
 const target = path.join(__dirname, 'Hushwater.html');

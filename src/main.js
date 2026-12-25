@@ -7,7 +7,8 @@
   const canvas = document.getElementById('sea-scene');
   const water = document.getElementById('sea-surface');
   const loading = document.getElementById('voyage-loading');
-  const saveKey = 'hushwater-v1-progress';
+  const trial=new URLSearchParams(location.search).has('trial');
+  const saveKey = trial?'hushwater-breach-trial':'hushwater-v1-progress';
   const optionKey = 'hushwater-v1-options';
   const direction = {
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
@@ -248,8 +249,8 @@
 
   // One button does the work of whatever is in hand: the rod casts and then hooks; the gun fires where you point.
   function act(at) {
-    // With a fish fighting on the line the hands are full: the boat is sailed against it, and nothing is cast or fired.
-    if (world.state.reel) { const grade = world.reel(); if (grade) playSound({type: grade === 'miss' || grade === 'stray' ? 'notice' : 'reel'}); return; }
+    // Breach owns the click until the rod catch resolves.
+    if (world.state.reel) { world.reel(); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'net') { if (world.net(at.x, at.y)) playSound({type:'throw'}); }
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
@@ -281,19 +282,31 @@
     takeTool(tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length]);
   }
 
-  world = makeWorld(readStorage(saveKey));
+  // A separate save at ?trial starts beside the yard for equipment comparisons.
+  world = makeWorld(readStorage(saveKey) || (trial?{
+    version:1,rev:2,boat:{x:-157,y:105},xp:HushWorld.xpForLevel(14),credits:2400,
+    gear:{cannon:3},boats:['lugger','dory','koi','gunboat','cutter','whaler'],boatId:'koi',
+    tamed:{reeffry:true},friends:['reeffry'],companion:'reeffry',rodCase:['fine','glass'],worn:{rod:'glass'},
+    trophies:{flintjaw:1,stormtassel:1,sailspear:2},gunMods:['gun-rammer','gun-chimney'],
+    materials:{plate:50,fiber:50,scale:45,pearl:12,salvage:30}
+  }:undefined));
   // The low-resolution style is gone: a preference saved for it is dropped here.
   if ('mode' in settings) writeStorage(optionKey, {audio});
   // Docking swings the camera in on the boat and stops the sea (the yard counts as an open panel).
   function onDock(docked) {
     resetInput();
     renderer.yard?.(docked);
-    if (docked) playSound({type:'dock'});
+    if(docked){chart.charge();playSound({type:'dock'});}
     else save();
   }
 
   hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
+  const chart=HushChart({
+    world:()=>world,reset:resetInput,
+    blocked:()=>!ready||hud.isBlocking()||world.state.reel||world.state.spoils,
+    travel:p=>{world.travel(p);resetInput();save()}
+  });
   window.addEventListener('resize', renderer.resize);
   window.addEventListener('blur', resetInput);
   window.addEventListener('pagehide', save);
@@ -365,14 +378,13 @@
   window.addEventListener('keydown', event => {
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
+    if(event.code==='KeyM'&&!event.repeat&&!hud.isPaused()){event.preventDefault();chart.show();return;}
     if (hud.keyboard(event) || hud.isPaused()) return;
-    // The arrows and WASD always steer, a fight included: a fish that runs is tired by sailing against it.
-    if (Object.hasOwn(direction, event.code)) {
-      event.preventDefault();
-      held.add(event.code);
+    if(world.state.reel) {
+      if(event.code==="Space"){event.preventDefault();if(!event.repeat)world.reel();}
+      return;
     }
-    // Mid-fight nothing else is in hand: no wheel, no tool, no winch, no gun. (Esc, read by the HUD above, gives the line up.)
-    if (world.state.reel) return;
+    if(Object.hasOwn(direction,event.code)){event.preventDefault();held.add(event.code);}
     // Q held is the item wheel; letting go picks what the cursor was moved toward.
     if (event.code === 'KeyQ') {
       event.preventDefault();
@@ -479,6 +491,8 @@
   function frame(at) {
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
+    if(chart.open()){requestAnimationFrame(frame);return;}
+    chart.update();
     if (!hud.isPaused()) {
       let x = 0;
       let y = 0;

@@ -851,7 +851,6 @@
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(34, 1, 20, 4000);
     const view = { x: 0, y: 0, width: 1, height: 1, scale: 1, dpr: 1 };
-    const clipSpecs = globalThis.HushMotion || {};
     const speciesInfo = () => globalThis.HushWorld.species;
 
     scene.add(new T.HemisphereLight('#c4e6fb', '#2a7f86', 1.18));
@@ -2857,52 +2856,73 @@
     });
   }
 
-  // The rod fight, drawn on the water round the boat: a faint ring; chevrons where the animal is running; a bright arc on
-  // the far side, which is where to sail; a second ring that closes on the first, and the click is due as they meet; the
-  // odds of landing it as a number; one pip a beat. All in plain white, the way a hunting game marks the ground.
-  const reelSeen = { id: '', hits: 0, grade: '', at: -9, end: -9, landed: false };
-  function drawReelRing(state) {
-    const r = state.reel, b = state.boat, F = '"Century Gothic", "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif';
-    if (!r || typeof r !== 'object' || !Array.isArray(r.pull)) { reelSeen.id = ''; return; }
-    if (reelSeen.id !== r.id) { reelSeen.id = r.id; reelSeen.hits = 0; reelSeen.grade = ''; }
-    const hits = Array.isArray(r.hits) ? r.hits : [];
-    if (hits.length > reelSeen.hits) { reelSeen.hits = hits.length; reelSeen.grade = hits[hits.length - 1]; reelSeen.at = time; }
-    const R = 118, at = (a, k) => { projector.set(b.x + Math.cos(a) * R * k, 1, b.y + Math.sin(a) * R * k).project(camera); return [(projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height]; };
-    const ring = (k, from, to) => { overlay.beginPath(); for (let i = 0; i <= 56; i++) { const p = at(from + (to - from) * i / 56, k); if (i) overlay.lineTo(p[0], p[1]); else overlay.moveTo(p[0], p[1]); } overlay.stroke(); };
-    const way = Math.atan2(r.pull[1], r.pull[0]), back = way + Math.PI, against = clamp(Number(r.against) || 0, 0, 1);
-    const cue = r.cue, win = cue ? Math.abs(state.time - cue.at) <= cue.window / 2 : false, since = time - reelSeen.at;
-    const flash = reelSeen.grade && since < .45 ? 1 - since / .45 : 0, gold = '#ffe27a', hitTone = reelSeen.grade === 'miss' ? '#ff6a55' : gold;
-    overlay.save(); overlay.lineCap = 'round'; overlay.lineJoin = 'round';
-    // The circle itself: always there, white; gold and heavy in the instant to click; it kicks outward on a hit.
-    overlay.strokeStyle = win ? gold : flash ? hitTone : '#ffffff'; overlay.globalAlpha = win ? 1 : .6 + flash * .4; overlay.lineWidth = win ? 7 : 3 + flash * 4;
-    ring(1 + flash * .06, 0, TAU);
-    if (flash) { overlay.globalAlpha = flash * .5; overlay.lineWidth = 2; ring(1 + (1 - flash) * .45, 0, TAU); }
-    // The beat: a second circle closing on the first. Click as they meet.
-    if (cue) {
-      const left = cue.at - state.time, k = left > 0 ? 1 + clamp(left / Math.max(.2, cue.lead || 1), 0, 1) * .95 : 1, near = 1 - clamp((k - 1) / .95, 0, 1);
-      overlay.strokeStyle = gold; overlay.globalAlpha = .35 + near * .65; overlay.lineWidth = 2.5 + near * 3.5; ring(k, 0, TAU);
+    // One clock for input, pose, line tip, splash crossings and the faint surface mark.
+    // A swimmer kicks across the surface, banks beneath it and comes back the other way.
+    let breach=null;
+    function breachPose(r,b) {
+      if(!r){ breach=null; return null; }
+      const cycle=(r.time-r.first)/r.interval, beat=clamp(Math.round(cycle),0,r.beats-1);
+      const delta=r.time-r.first-beat*r.interval, u=2*delta/r.window;
+      const animal=speciesInfo()[r.species], size=clamp(r.size||24,16,160);
+      const shell=['crab','star','slug','clam','urchin','jelly','nautilus'].includes(animal.plan) || ['crab','shell'].includes(animal.motion);
+      const ray=animal.plan==='ray'||animal.motion==='ray';
+      const height=shell?6+size*.06:ray?15+size*.15:24+size*.18;
+      const span=shell?10:clamp(38+size*.38,45,95);
+      const smooth=t=>{const a=clamp(t,0,1);return a*a*(3-2*a);};
+      const blend=smooth(r.time/.76)*smooth((r.duration-r.time)/.48);
+      const phase=cycle*Math.PI, left=Math.sin(phase), forward=Math.cos(phase);
+      const bank=Math.sin(phase*2)*.3;
+      const depth=clamp(size*.16+7,9,28);
+      const distance=Math.hypot(r.x-b.x,r.y-b.y);
+      const shift=Math.max(0,100-distance), side=r.y>=b.y?1:-1;
+      const cx=r.x, cz=r.y+side*shift*blend;
+      const x=cx+left*span*blend, z=cz+side*left*left*18*blend;
+      // Ballistic arc. The nose follows the velocity and softens as the tail submerges.
+      const high=height*(1-u*u);
+      const dunk=high<0?-depth*Math.tanh(-high/depth):high;
+      const y=-depth+(dunk+depth)*blend;
+      const yaw=Math.atan2(side*36*left*forward+side*left*16,span*forward);
+      const tilt=Math.atan2(-4*u*height/r.window,span*Math.PI/r.interval)*(shell?.1:ray?.43:.82)*smooth((1.48-Math.abs(u))/.55);
+      const angle=r.angle+Math.atan2(Math.sin(yaw-r.angle),Math.cos(yaw-r.angle))*blend;
+      const airborne=Math.abs(u)<=1;
+      if(breach?.r===r && airborne!==breach.airborne){
+        const count=Math.round(7+size*.13)*(airborne?1:2);
+        spray(x,z,count,airborne?30:45,Math.max(6,size*.16),[Math.cos(angle)*18,Math.sin(angle)*18]);
+        ripple(x,z,18+size*.26,1.05,.83);
+      }
+      if(breach?.r===r && delta>-.64 && breach.delta<=-.64)ripple(x,z,15+size*.18,.7,.5);
+      return breach={r,x,y,z,cx,cz,delta,angle,tilt,bank:bank*blend,airborne,blend,shell};
     }
-    // The way it runs (three red chevrons riding out) and the way to sail (a white arc with one chevron, brighter the truer the heading).
-    for (let i = 0; i < 3; i++) {
-      const k = 1.1 + i * .13 + (time * .5 % .13), a = [at(way - .12, k - .05), at(way, k + .03), at(way + .12, k - .05)];
-      overlay.globalAlpha = (.95 - i * .22) * (1 - against * .3); overlay.lineWidth = 3.6; overlay.strokeStyle = '#ff8f78';
-      overlay.beginPath(); overlay.moveTo(a[0][0], a[0][1]); overlay.lineTo(a[1][0], a[1][1]); overlay.lineTo(a[2][0], a[2][1]); overlay.stroke();
+    function poseBody(group,pose,ox=0,oy=0,oz=0,crab=false) {
+      group.position.set(pose.x-ox,pose.y-oy,pose.z-oz);
+      group.rotation.set(pose.bank,-pose.angle-(crab?Math.PI/2:0),pose.tilt,'YZX');
     }
-    overlay.strokeStyle = '#ffffff'; overlay.globalAlpha = .5 + against * .5; overlay.lineWidth = 5 + against * 4; ring(1, back - .45, back + .45);
-    const tip = [at(back - .14, 1.14), at(back, 1.27), at(back + .14, 1.14)];
-    overlay.lineWidth = 3.4; overlay.beginPath(); overlay.moveTo(tip[0][0], tip[0][1]); overlay.lineTo(tip[1][0], tip[1][1]); overlay.lineTo(tip[2][0], tip[2][1]); overlay.stroke();
-    const text = (copy, x, y, size, alpha, weight, color) => { overlay.globalAlpha = alpha; overlay.font = (weight || 400) + ' ' + size + 'px ' + F; overlay.textAlign = 'center'; overlay.textBaseline = 'middle'; overlay.shadowColor = 'rgba(0,0,0,.65)'; overlay.shadowBlur = 8; overlay.fillStyle = color || '#ffffff'; overlay.fillText(copy, x, y); overlay.shadowBlur = 0; };
-    // The odds, large, over the circle; the beats as pips under the number; the grade of the last click.
-    const top = at(-Math.PI / 2, 1), c = at(0, 0), odds = Math.round(clamp(Number(r.chance) || 0, 0, 1) * 100), py = Math.min(top[1], c[1] - 60) - 44;
-    text(odds + '%', c[0], py, 44, 1, 400, odds >= 75 ? gold : '#ffffff');
-    const beats = Math.max(1, r.beats | 0), gap = 20, x0 = c[0] - (beats - 1) * gap / 2;
-    for (let i = 0; i < beats; i++) {
-      const g = hits[i]; overlay.globalAlpha = g ? 1 : .6; overlay.beginPath(); overlay.arc(x0 + i * gap, py + 34, 6, 0, TAU);
-      if (g) { overlay.fillStyle = g === 'perfect' ? gold : g === 'good' ? '#ffffff' : '#ff6a55'; overlay.fill(); } else { overlay.strokeStyle = '#ffffff'; overlay.lineWidth = 1.6; overlay.stroke(); }
+    function drawReelRing(state) {
+      const r=state.reel;
+      if(!r||!breach)return;
+      const p=breach, radius=clamp(r.size*.55+20,33,90);
+      const project=(x,y,z)=>{
+        projector.set(x,y,z).project(camera);
+        return [(projector.x*.5+.5)*view.width,(-projector.y*.5+.5)*view.height];
+      };
+      overlay.save();overlay.beginPath();
+      for(let i=0;i<=60;i++){
+        const a=TAU*i/60,xy=project(p.x+radius*Math.cos(a),1,p.z+radius*Math.sin(a));
+        if(i)overlay.lineTo(...xy);else overlay.moveTo(...xy);
+      }
+      overlay.strokeStyle=p.airborne?'rgba(255,225,145,.68)':'rgba(248,255,246,.28)';
+      overlay.lineWidth=p.airborne?2:1.25;overlay.stroke();
+      const [px,py]=project(p.x,Math.max(0,p.y),p.z);
+      const since=r.time-r.feedbackAt,grade=r.hits.at(-1);
+      if(since<.72){
+        overlay.globalAlpha=clamp((.72-since)*4,0,1);
+        overlay.font='bold 19px "Avenir Next",sans-serif';overlay.textAlign='center';
+        overlay.fillStyle=grade==='perfect'?'#ffe292':grade==='good'?'#f7fff9':'#ffab92';
+        overlay.shadowBlur=5;overlay.shadowColor='#082630';
+        overlay.fillText(grade==='perfect'?'Perfect':grade==='good'?'Good':'Miss',px,py-45-since*42);
+      }
+      overlay.restore();
     }
-    if (reelSeen.grade && since < .9) text(reelSeen.grade === 'perfect' ? 'PERFECT' : reelSeen.grade === 'good' ? 'GOOD' : 'MISS', c[0], py - 40 - since * 16, 22, 1 - since / .9, 600, reelSeen.grade === 'miss' ? '#ff6a55' : reelSeen.grade === 'perfect' ? gold : '#ffffff');
-    overlay.restore();
-  }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
     const shots = new Map(), shotQueue = [];
@@ -2987,7 +3007,7 @@
       const piece = (slot) => (((W.forge || []).find(item => item.id === worn[slot]) || (W.relics || []).find?.(item => item.id === worn[slot]) || {}).look) || {};
       const r = piece('robe'), m = piece('mask'), h = piece('hat');
       hero.dress({ hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
-        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: clamp(state.gear.rod || 1, 1, 5) }, scarf: wear.scarf });
+        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: W.rodStyle(state) }, scarf: wear.scarf });
       if (heroAngle === null) heroAngle = b.angle;
       let swing = b.angle - heroAngle; swing = Math.atan2(Math.sin(swing), Math.cos(swing)); heroAngle = b.angle;
       heroTurn += (swing / Math.max(dt, .001) - heroTurn) * Math.min(1, dt * 8);
@@ -3200,6 +3220,7 @@
       const state = world.state;
       const b = state.boat;
       const speed = Math.hypot(b.vx, b.vy);
+      const leap=breachPose(state.reel,b);
       const tx = b.x + b.vx * .22, tz = b.y + b.vy * .22 - 22;
       if (world !== lastWorld || Math.hypot(tx - anchorX, tz - anchorZ) > 760) {
         anchorX = tx; anchorZ = tz; lastWorld = world;
@@ -3237,6 +3258,11 @@
           const d = Math.hypot(giant.x - b.x, giant.y - b.y), k = clamp(1 - (d - 380) / 480, 0, 1);
           want = Math.max(want, 1 + k * .95);
           tx2 += (giant.x - b.x) * .42 * k; tz2 += (giant.y - b.y) * .42 * k - 60 * k;
+        }
+        if(leap){
+          const dx=leap.cx-b.x,dz=leap.cz-b.y;
+          want=clamp(.37+Math.hypot(dx,dz)*.00048+state.reel.size*.00055,.43,.71);
+          tx2=dx*.87;tz2=dz*.87+13;
         }
         if (yardOn) want = giant ? 1.5 : 1;
         const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
@@ -3321,9 +3347,9 @@
         else {
         crew.dress?.(state);
         if (wornGold) crew.hat.material.color.set('#f0c040');
-        // The rod shows its rank: reed, bound, banded, storm-dark, pale as bone.
-        rod.material.color.set(['#7a5632', '#9a6a3a', '#c8923a', '#3a4a6a', '#e8e2d0'][clamp((state.gear.rod || 1) - 1, 0, 4)]);
-        rod.scale.set(1 + (state.gear.rod || 1) * .12, 1 + (state.gear.rod || 1) * .06, 1 + (state.gear.rod || 1) * .12);
+        const style=globalThis.HushWorld.rodStyle(state);
+        rod.material.color.set(['#7a5632','#9a6a3a','#c8923a','#3a4a6a','#e8e2d0'][style-1]);
+        rod.scale.set(1+style*.12,1+style*.06,1+style*.12);
         const home = crew.figure.userData.homeY ??= crew.figure.position.y;
         let lift = 0;
         if (cheer) {
@@ -3588,12 +3614,12 @@
         const biting = line.phase === 'bite', towing = line.phase === 'towing';
         const jig = Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
         const fx = tipX + (line.x - tipX) * flight, fz = tipZ + (line.y - tipZ) * flight;
-        const fy = castFlight ? tipY * (1 - flight) + Math.sin(Math.PI * flight) * 30 : jig * .5 - (biting ? 1.2 : 0);
+        const fy = leap ? leap.y : castFlight ? tipY * (1 - flight) + Math.sin(Math.PI * flight) * 30 : jig * .5 - (biting ? 1.2 : 0);
         float.position.set(fx, fy, fz);
         float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
-        float.visible = true;
-        hang(fishingStrand, tipX, tipY, tipZ, fx, fy + 2.6, fz, towing || castFlight ? 1 : biting ? 3 : 10);
-        if (!castFlight && time > floatAt) {
+        float.visible = !leap;
+        hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, towing || castFlight ? 1 : biting ? 3 : 10);
+        if (!leap && !castFlight && time > floatAt) {
           floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);
         }
@@ -3918,7 +3944,7 @@
         if (e.species === 'reeffry' || speciesInfo()[e.species]?.shoal) {
           seenSchools.add(e.id);
           const group = schoolFor(e);
-          const schoolFade = clamp(((e.shown ?? 1) - .03) / .3, 0, 1);
+          const schoolFade = leap?.r.id===e.id ? 1 : clamp(((e.shown ?? 1) - .03) / .3, 0, 1);
           group.visible = schoolFade > .02;
           group.userData.fish.forEach(model => model.fade(schoolFade));
           if (schoolFade > .7 && time > (group.userData.tellAt || 0) && Math.hypot(e.x - b.x, e.y - b.y) < 520) {
@@ -3940,13 +3966,20 @@
             fish.rotation.y = -((e.angle || 0) + weave * .25 + lane * fright * .9);
             // One fish or another hops clear of the water, and more of them when the hull is among them.
             const hop = ((time * (.11 + fright * .25) + randomAt(i, 5) * 7.3 + (e.phase || 0)) % 1) / .07;
-            if (hop < 1 && schoolFade > .7 && depth < 14) {
+            if (leap?.r.id!==e.id && hop < 1 && schoolFade > .7 && depth < 14) {
               fish.position.y += 4 * hop * (1 - hop) * (9 + depth * .55 + randomAt(i, 17) * 5);
               fish.rotation.z = (1 - 2 * hop) * .9;
               if (!fish.userData.hop) { fish.userData.hop = true; spray(e.x + fish.position.x, e.y + fish.position.z, 2, 13, 3); ripple(e.x + fish.position.x, e.y + fish.position.z, 8, .9, .7); }
             } else { if (fish.userData.hop) { fish.userData.hop = false; ripple(e.x + fish.position.x, e.y + fish.position.z, 10, 1, .7); } fish.rotation.z = 0; }
             const long = clamp((e.size || 16) * .75, 11, 20) * (.8 + randomAt(i, 71) * .5);
             fish.scale.setScalar(long);
+            if(leap?.r.id===e.id && i===0){
+              const at=group.position;
+              poseBody(fish,leap,at.x,at.y,at.z);
+              fish.scale.setScalar(long*(1+.35*leap.blend));
+              model.update(dt,{pace:leap.airborne?42:135,turn:leap.bank,size:long,time,hooked:true});
+              return;
+            }
             model.update(dt, { pace: Math.min(160, schoolPace) + 14 + fright * 60 + Math.abs(weave) * 6, turn: Math.cos(time * (1.6 + back) + i * 1.7) * .6, size: long, time });
           });
           continue;
@@ -4058,6 +4091,7 @@
             ripple(e.x, e.y, Math.min(90, 14 + long * .4), 1.6, 1);
           }
         }
+        if(leap?.r.id===e.id)item.leap=null;
         if (item.leap) {
           const L = item.leap;
           L.t += dt;
@@ -4080,7 +4114,11 @@
           item.crest.visible = !e.downed && (e.shown ?? 1) > .2;
           item.crest.userData.rags.forEach((rag, k) => { rag.rotation.y = Math.PI + Math.sin(time * 3.1 + k * 1.9) * .5; rag.rotation.z = Math.sin(time * 4.3 + k) * .18; });
         }
-        item.model.update(dt, { pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
+        if(leap?.r.id===e.id){
+          poseBody(item.group,leap,0,0,0,item.plan==='crab');
+          item.group.visible=true;item.model.fade(1);item.group.scale.setScalar(long);
+        }
+        item.model.update(dt, { pace:leap?.r.id===e.id?(leap.airborne?32:124):pace, turn: turnRate, size: long, time, buried, hooked: state.line?.targetId === e.id && (state.line.phase === 'bite' || state.line.phase === 'towing') });
         { // Two points that follow the animal with a lag: where it was a moment ago, and before that. The streak runs through them.
           if (item.lagX === undefined || Math.hypot(item.lagX - e.x, item.lagY - e.y) > 500) { item.lagX = item.lag2X = e.x; item.lagY = item.lag2Y = e.y; }
           const k1 = Math.min(1, dt * 7), k2 = Math.min(1, dt * 4.5);

@@ -16,8 +16,8 @@ Each animal has, on its row in `HushWorld.species`:
   squid), **bottom** (crabs, shrimps, stars, urchins), **drifter** (jellies), **ambusher** (waits: crocodiles, eels,
   snapping turtles, anything with a lure), **hunter** (chases: sharks, fast rare fish, dolphins and seals, big squid),
   **apex** (the giants, and anything of ferocity 3 or more).
-- `level`: the weakest it is ever met. It starts from the level at which the rod it needs arrives (rod 1 to 5 arrive at
-  levels 1, 2, 6, 14, 24), moves up toward the next rod's level with its size and rarity, and is never below the lowest
+- `level`: the weakest it is ever met. It starts from the recommended angler strength (ranks 1 to 5 arrive at
+  levels 1, 2, 6, 14, 24), moves up toward the next rank with its size and rarity, and is never below the lowest
   level of the waters it lives in. Further from home the same species is met at higher levels, up to 50.
 - `water`: the waters it lives in. It is never dealt anywhere else.
 - `band`: where in the water it keeps (surface, mid, deep, abyss, bottom). Abyss animals are not dealt into shallow
@@ -272,81 +272,23 @@ rests, and hurry to catch up if left behind (this is the old wander-about-a-patc
 leader, not a second system). **Catch the leader and the group scatters.** **Hook or harpoon a baby whose leader is an
 alpha and the alpha rams the hull once** (8 to 24 damage by its level; a `charge` event says so).
 
-## 6. The line: a ring, a beat, and a percentage
+## 6. Breach
 
-The tug of war on stamina and tension is gone (the owner: "you cannot just have it pull the boat and that is it").
-When a hook sets:
+After the bite, the rod encounter uses its own clock. The rest of the simulation waits, including enemy attacks.
+The camera follows the hooked model. A single fish leaves a shoal. Low-bodied creatures rise more gently.
+A faint ellipse marks the water below the creature. The visible arc, click grade and splash crossings share the same clock.
 
-- **An animal whose level is no higher than the player's comes straight in**: the `catch` event, as before.
-- **Anything stronger fights**: a higher level, any legend, any alpha, any colossal animal. The fight is a short
-  rhythm game with one roll at the end. `state.reel` (never saved):
+Difficulty adds up to twelve level-gap points, two for alpha, three for legend or two for colossal or one for rare,
+one for a mark and two for each missing angler rank. A special rod can reduce this score. Three beats become four
+at score 3 and five at score 6. Radiant prey retain a minimum beat count. The first peak falls at 1.65 seconds.
+Intervals range from 2.14 to 1.62 seconds. Base timing runs from 680 to 410 ms total before modifiers.
 
-```
-{ id, species, name, level, x, y,
-  pull: [dx, dy],      // unit, world axes: the way it runs. Draw it; the player sails the other way
-  strength,            // 6..14 units a second: how hard it leans on the boat (it never carries it far)
-  against,             // 0..1 smoothed: 1 = the boat is sailing dead against pull
-  chance, base,        // 0..1: the catch percentage now, and what it started at
-  beats, beat,         // timed clicks needed (3..5) and the index of the next
-  cue,                 // null | { at, window, open, lead }: at = state.time of the peak, window = seconds
-                       // (centred on at), open = 0..1 (1 at the peak: draw the ring closing), lead = seconds shown ahead
-  hits,                // ['perfect' | 'good' | 'miss', ...]
-  time, limit,         // seconds so far, and when it is rolled whatever has happened
-  gap, age, score, quality, under,
-  stamina, tension, elapsed, seconds }   // kept for old readers: 1 - beat/beats, 1 - chance, time, expected length
-```
+White or gold counts as one clean leap. The central 36% of the window gives gold. Early guesses within 320 ms
+before emergence spend that opportunity. One miss is allowed. An echo item can protect against one further miss.
+After the final landing, the game compares clean leaps to the displayed target. No percentage or second roll is involved.
+Harpoons still use pursuit, counter-pull, fatigue and rope management.
 
-**Difficulty** is one number, `score` = levels over the player (to 12) + 2 for an alpha + 3 for a legend (2 colossal,
-1 other rare) + 1 marked + 2 for each rod rank short.
-
-| | from score |
-|---|---|
-| beats | 3 + floor(score / 3), at most 5 |
-| window | 0.55 - 0.045 x score seconds, never under 0.28 |
-| shown ahead (`lead`) | 1.2 s easy down to 0.9 s |
-| limit | 6 s a beat: 18, 24 or 30 s |
-| it turns | every 4.5 s easy down to 1.6 s (event `reel` stage `turn`) |
-| strength | 6 + score, at most 14 |
-| starting chance | 0.6 x the hook odds - 0.04 x score, between 10% and 60% |
-
-The hook odds are the old ones (species, strike timing, right bait, boat and rod luck, a hunting pal, -0.1 a rod rank
-short), so bait, rod and companion still feed the percentage.
-
-**The beat.** The first cue peaks 2.5 to 4 s after the hook; each later one 2.5 to 6 s after the last was answered,
-1.6 to 3.5 s after a miss. `world.reel()` is the click (the same button that casts):
-
-| the click | grade | chance |
-|---|---|---|
-| within 15% of the window either side of the peak | `perfect` | +18 points |
-| inside the window | `good` | +9 |
-| while the cue is shown but outside the window, or no click by the end of it | `miss` | -12 (the beat is spent) |
-| with no cue up | `stray` | -4 (no beat spent) |
-
-**Steering.** With `against` over 0.5 the chance climbs up to 3 points a second (more with a rod that has `reel`);
-under 0.25 (across, with it, or still) it falls 2 a second.
-
-**The end.** 0.6 s after the last beat (never before 10 s), or at `limit`, one roll against `chance` clamped to
-5%..97%. Landed: the usual `catch`. Otherwise `escape` with reason `bolt`: the animal runs, dives and stays down 8 s;
-a fierce one bites the hull as it goes. Sailing off the end of the line is `escape` with reason `range`.
-
-Events: `{ type: 'reel', stage: 'start' | 'cue' | 'hit' | 'turn' | 'end', id, species, chance, beat, beats, x, y }`;
-`start` adds name, level, gap, age, seconds, limit, window, pull; `cue` adds at, window, lead; `hit` adds grade;
-`end` adds landed, odds, hits, seconds. `world.reelPlan(entity)` gives `{ fight, gap, score, beats, window, lead,
-limit, turn, strength, seconds }`; `HushWorld.reelRules` holds the numbers.
-
-Measured (level 14 boat, 60 fights each; *perfect* clicks on the peak and sails dead against; *average* answers 60%
-of cues off-centre and takes a second to answer each turn; *passive* does nothing):
-
-| gap | beats, window | perfect | average | passive |
-|---|---|---|---|---|
-| +0 (an alpha) | 3, 0.46 s | 51% to 97%, 58/60, 12 s | to 65%, 38/60, 11 s | to 5%, 1/60, 10 s |
-| +3 | 4, 0.42 s | 47% to 97%, 60/60, 17 s | to 68%, 45/60, 15 s | to 5%, 5/60, 12.5 s |
-| +6 | 5, 0.28 s | 35% to 97%, 60/60, 20 s | to 45%, 32/60, 18 s | to 5%, 7/60, 15 s |
-
-A perfect player always reaches the cap, even at +6: five perfect clicks are 90 points.
-
-- The harpoon does not follow this rule: what it holds is hauled (section 24).
-- A `catch` carries `size`, `big` (an alpha, or 140 and over) and `trophy` (section 12).
+See [equipment](equipment.md) for the angler, collection bonuses, boat behavior, rod traits and cannon assembly.
 
 ## 7. Spacing: how often things come round
 
@@ -564,13 +506,13 @@ adds hull while at sea.
 
 **The forge** (`HushWorld.forge`, 24 items) makes the Lamplighter's four big pieces of kit: `rod`, `hat`, `mask`, `robe`,
 a ladder of six each. Each item is `{ id, slot, rung, name, text, level, needs: { crowns, materials, trophies }, stats, from, look: { style, color, accent } }`.
-A rung needs the one below it, is built at any port (`interact('forge', id)`, `forge` event), is put on at once, and
+Rod recipes are independent. Each other rung needs the one below it. An item is built at any port (`interact('forge', id)`, `forge` event), is put on at once, and
 **replaces** the rung below: the numbers are each rung's own. `state.forged` is what is owned, `state.worn = { rod, hat, mask, robe }`
 what is on. `interact('wear', id)` puts an owned piece on; `interact('wear', 'hat=')` takes that slot off.
 `HushWorld.forgeState(state)` gives `{ id, owned, worn, can, missing }` for every item; `missing` holds `level`, `from`,
 `crowns`, material ids, `trophy:<id>` and `port`.
 
-What the stats do: `reel` adds to the fight's helps; `luck` to every hooking chance; `hull` is flat points of maximum hull;
+Both `reel` and `luck` extend the breach window. Other stats include `hull` is flat points of maximum hull;
 `armor` takes that share off every blow (capped at 0.6 with anything else); `xp` multiplies experience; `sight` stretches
 the spotting radius; `quiet` adds to the hull's own (wary animals let the boat closer); `speed` and `damage` multiply boat
 speed and each shot. They add to the hull's numbers and to the companion's skill. Against a boss or a chief, armour from
@@ -833,7 +775,7 @@ Alongside it (inside 190) `state.hail = { id, npc, name, text, cost, gives, can 
 | `angler` | `rivalangler` | a wager: first to three catches in ninety seconds, stake 20 crowns + 20 a level band, paid double (`state.wager`, event `wager { mine, theirs, need, left }`) |
 | `mapmaker` | `mapmaker` | for crowns, marks the nearest lairs, gauntlets and chiefs within 4600 on the chart (`state.marks`, up to 12, saved) |
 | `ferryman` | `ferryman` | asks for one fish of a named species from the hold; gives a blessing for four minutes: Calm Water (blows 15% lighter), Full Creel (+10% to every hook), Fair Wind (+12% speed) or Clear Eye (+25% experience) (`state.blessing`) |
-| `tinker` | `tinker` | sells bait; or, for crowns and plates, turns one gun fitting from a boss chest into another |
+| `tinker` | `tinker` | offers the two traveling rods at levels 4 and 9, then sells bait or, for crowns and plates, turns one gun fitting from a boss chest into another |
 | `castaway` | `castaway` | a passenger: carried to any port for crowns and a pearl (`state.passenger`, saved) |
 
 ## 19. Gauntlets

@@ -69,7 +69,7 @@
   // Every gear level names the player level it opens at (`level`) and what it is built from.
   const gear = {
     rod: {
-      name: "Fishing rods", description: "A better rod improves your odds and holds a heavier catch.",
+      name: "Angler strength", description: "Personal fishing strength increases with your level.",
       levels: [
         { name: "Reed Rod", level: 1, description: "Bread-and-butter tackle for the shelf.", cost: {} },
         { name: "Spinetip Rod", level: 2, description: "A stronger line for Mossbacks and Ribbonscales.", cost: {} },
@@ -673,7 +673,7 @@
       out.push({ id, slot, rung: n + 1, name, text, level, needs: { crowns, materials, trophies }, stats, from: n ? out[out.length - 1].id : null,
         look: { style: n + 1, color: colors[0], accent: colors[1] } });
     };
-    // Rod: how fast a fish on the line tires, and luck.
+    // Trophy rods contribute breach timing and luck, plus a trait from the catch.
     rung("rod", "rod-flintjaw", "Flintjaw Gaff-Rod", 5, 80, { fiber: 6 }, { flintjaw: 1 }, { reel: 0.1 }, ["#8a7a5a", "#d8d2c0"], "A reed rod with a Flintjaw's jawbone lashed on for a gaff.");
     rung("rod", "rod-tassel", "Tassel-wound Rod", 11, 200, { fiber: 14 }, { stormtassel: 1 }, { reel: 0.2, luck: 0.03 }, ["#3f5f8a", "#e8d24a"], "Wound from butt to tip with the streamers of a Stormtassel.");
     rung("rod", "rod-sailspear", "Sailspear Bill Rod", 14, 450, { fiber: 18, plate: 6 }, { sailspear: 2 }, { reel: 0.3, luck: 0.05 }, ["#2a4a6a", "#c8d8e8"], "Two Sailspear bills spliced end to end. It does not bend much.");
@@ -1030,10 +1030,77 @@
   }
   // What the ship's gun gains from everything fitted to it: damage, range and blast are shares added to 1, reload a
   // share taken off (never below half), pierce a count of hulls a shot goes through.
+  // The angler owns the base ranks. Actual rods are durable items, including the
+  // six independent trophy recipes and boss drops in the same equipment slot.
+  const shopRods = [
+    ["reed", "Reed Rod", 1, 0, 0, 0, "A plain rod. Always in your case."],
+    ["fine", "Spinetip Rod", 2, 35, -30, .22, "A soft tip gives you more time at short range."],
+    ["glass", "Glassline Rod", 6, 155, 54, .08, "In kelp or reef water, breaches last 25% longer."],
+    ["wire", "Stormwire Rod", 14, 435, 36, .19, "A flawless catch with two gold leaps earns half its value again."],
+    ["deep", "Abyssal Rod", 24, 985, 92, .24, "Deep-water line. Two fewer difficulty points on a rare animal."],
+    ["trade", "Tinker's Rod", 4, 105, 24, .14, "A perfect leap returns the bait on landing.", true],
+    ["basket", "Shell Rod", 9, 235, 30, .16, "For every ten plates landed by rod or harpoon, keep one extra.", true]
+  ].map(([id,name,level,price,reach,ease,text,merchant=false])=>({id,name,level,price,reach,ease,text,merchant,slot:"rod"}));
+  const rodStock = Object.fromEntries(shopRods.map(r=>[r.id,r]));
+  const traits = {
+    "rod-flintjaw": [12, "Cast on heavy prey to tire it. Harpoon within 18 seconds for 35% starting wind."],
+    "rod-tassel": [24, "Two gold leaps preserve the bait and award one extra fiber."],
+    "rod-sailspear": [84, "Long casts beyond 300 units add 25% to the timing window."],
+    "rod-narwhal": [48, "Tires heavy prey for 18 seconds. Their first surge starts at 20% wind."],
+    "rod-drowncoil": [54, "The first perfect leap protects against one extra miss."],
+    "rod-keptone": [90, "Every perfect leap pays 10% of the landed animal’s value."],
+    "relic-mirrorkoi-rod": [38, "A perfect leap echoes once, protecting against an extra miss."],
+    "relic-stormroc-rod": [85, "At over 300 units the timing window grows by 25%."],
+    "relic-reefcolossus-rod": [55, "Keep one extra plate per ten landed by rod or harpoon."],
+    "relic-xuanwu-rod": [44, "Cast before harpooning. The animal starts at 20% wind for 18 seconds."],
+    "relic-lanternwidow-rod": [50, "Two fewer difficulty points on rare prey."],
+    "relic-kunwhale-rod": [70, "A perfect leap returns the bait on landing."]
+  };
+  const rodBook = {...rodStock};
+  for (const r of [...forge,...Object.values(relicById)].filter(x=>x.slot==="rod")) {
+    if (forgeById[r.id]) r.from = null;
+    const [reach,text] = traits[r.id] || [Math.round(85*r.stats.reel), "The creature’s strength adds reach and time above water."];
+    rodBook[r.id]={...r,reach,text,ease:0};
+  }
+  // These are collections, never selectable perks. The rod and ride must be in use.
+  const rodStyle = s=>{
+    const r=rodBook[s.worn.rod||"reed"];
+    return r.look?.style ? Math.min(5,r.look.style+1) : ({reed:1,fine:2,glass:3,wire:4,deep:5,trade:2,basket:3})[r.id];
+  };
+  const sets = [
+    {level:3, boat:"lugger",rod:"fine",text:"The short tip gets its 30 reach back."},
+    {level:7, boat:"koi",rod:"glass",pal:"reeffry",text:"Schooling fish ignore your approach. A flawless catch gives one extra scale."},
+    {level:12,boat:"whaler",rod:"rod-flintjaw",text:"A tiring cast leaves just 15% wind. The mark lasts 30 seconds."}
+  ];
+  const hasSet = (s,set)=>s.boatId===set.boat && (s.worn.rod||"reed")===set.rod && (!set.pal||s.companion===set.pal);
+  const slotWork = [
+    {id:"guides",name:"Line guides",text:"+15 reach per craft",costs:[{credits:25,scale:5},{credits:95,plate:6},{credits:290,pearl:3}]},
+    {id:"grip",name:"Wrapped grip",text:"+4% timing per craft",costs:[{credits:30,fiber:4},{credits:120,fiber:10},{credits:320,fiber:18,plate:6}]}
+  ];
+  const partSlots=["barrel","breech","shot"];
+  const shopParts=[
+    {id:"bore",slot:"barrel",name:"Rifled barrel",level:4,price:85,stats:{range:.35,reload:-.25},text:"Manual. Combine the volley into one piercing ball. +35% reach, +25% reload time."},
+    {id:"fan",slot:"shot",name:"Grapeshot",level:3,price:65,stats:{range:-.3},text:"Three lanes per gun, each at 48% power. −30% reach."},
+    {id:"spring",slot:"breech",name:"Return spring",level:2,price:40,stats:{reload:.12,damage:-.06},text:"12% shorter reload. −6% power."},
+    {id:"long",slot:"barrel",name:"Long barrel",level:6,price:120,stats:{range:.2,blast:-.15},text:"+20% reach. −15% blast radius."},
+    {id:"heavy",slot:"shot",name:"Solid shot",level:4,price:95,stats:{damage:.22,reload:-.12},text:"+22% power. 12% longer reload."}
+  ];
+  for(const p of Object.values(gunModById)) p.slot = p.stats.reload ? "breech" : p.stats.range ? "barrel" : "shot";
+  const parts={...gunModById,...Object.fromEntries(shopParts.map(p=>[p.id,p]))};
+  function fitsGun(slots,p) {
+    return !(p?.id==="bore" && slots.shot==="fan" || p?.id==="fan" && slots.barrel==="bore");
+  }
+  function gunBuild(s,slots=s.installed){
+    const base=weapon[s.gear.cannon-1], mods=gunBonus(Object.values(slots));
+    const hull=boats.byId[s.boatId], single=slots.barrel==="bore", fan=slots.shot==="fan";
+    return {...base,single,fan,auto:!!base.auto&&!single,pierce:single||base.pierce||mods.pierce,
+      count:single?1:hull.guns*(fan?3:1), damage:(base.damage+hull.power)*(1+mods.damage)*(single?hull.guns:fan?.48:1),
+      range:base.range*(1+mods.range),blast:base.blast*(1+mods.blast),reload:base.reload*mods.reload};
+  }
   function gunBonus(mods) {
     const sum = { damage: 0, range: 0, blast: 0, reload: 1, pierce: 0 };
     for (const id of mods || []) {
-      const stats = gunModById[id]?.stats;
+      const stats = parts[id]?.stats;
       if (!stats) continue;
       sum.damage += stats.damage || 0; sum.range += stats.range || 0; sum.blast += stats.blast || 0; sum.pierce += stats.pierce || 0;
       sum.reload *= 1 - (stats.reload || 0);
@@ -1195,7 +1262,7 @@
     if (data.rare || data.size >= 120) return "hunter";
     return data.size >= 60 ? "forager" : "grazer";
   }
-  // The player level each rod arrives at: an animal's level starts from the rod it needs.
+  // Angler strength determines the recommended level of each animal.
   const ROD_AT = [1, 2, 6, 14, 24, 40];
   const RARITY_STEP = { Common: 0, Uncommon: 0.15, Rare: 0.35, Colossal: 0.6, Legend: 0.5 };
   const RARITY_WEIGHT = { Common: 1, Uncommon: 0.6, Rare: 0.3, Colossal: 0.12 };
@@ -2227,9 +2294,17 @@
     // which lairs are empty now (by the boss's own id, so each sea's is its own).
     const relics = (Array.isArray(save?.relics) ? save.relics : []).filter((id, i, list) => relicById[id] && list.indexOf(id) === i);
     const gunMods = (Array.isArray(save?.gunMods) ? save.gunMods : []).filter((id, i, list) => gunModById[id] && list.indexOf(id) === i);
+    const rodCase = [...new Set(["reed", ...(Array.isArray(save?.rodCase)?save.rodCase:[]).filter(id=>Object.hasOwn(rodStock,id))])];
+    const installed = {}, hardware = [...gunMods,...(Array.isArray(save?.hardware)?save.hardware:[]).filter(id=>shopParts.some(p=>p.id===id))];
+    for (const slot of partSlots) {
+      const id = save?.installed ? save.installed[slot] : gunMods.find(id=>parts[id].slot===slot);
+      if(hardware.includes(id) && parts[id].slot===slot && fitsGun(installed,parts[id])) installed[slot]=id;
+    }
+    const work=Object.fromEntries(slotWork.map(job=>[job.id,clamp(save?.work?.[job.id]|0,0,job.costs.length)]));
     const slain = Object.fromEntries(Object.entries(save?.slain && typeof save.slain === "object" ? save.slain : {}).filter(([id, kind]) => typeof id === "string" && species[kind]?.boss));
     const worn = Object.fromEntries(FORGE_SLOTS.map((slot) => {
       const id = save?.worn?.[slot];
+      if(slot==="rod" && rodCase.includes(id))return [slot,id];
       return [slot, (forged.includes(id) && forgeById[id].slot === slot) || (relics.includes(id) && relicById[id].slot === slot) ? id : null];
     }));
     const trophies = Object.fromEntries(Object.entries(save?.trophies && typeof save.trophies === "object" ? save.trophies : {})
@@ -2251,7 +2326,7 @@
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      friends, companion, forged, worn, trophies, relics, gunMods, slain, tow: null,
+      friends, companion, forged, worn, trophies, relics, gunMods, slain, installed, hardware, rodCase, work, plates:clamp(save?.plates|0,0,9), tow: null,
       // Tamed bosses, what the companion has been told to do (`ORDERS`; "stay" is not kept over a save, as where it
       // was is not), and the animal a hunting companion is on just now ({ id, species, x, y, on } or null, not saved).
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
@@ -2396,11 +2471,14 @@
     // What the companion and the worn kit add (see `perksOf`), worked out again only when one of them changes.
     let perkKey = null, perkSum = null;
     function perks() {
-      const key = (state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",") + "|" + (state.blessing?.key || "") + "|" + state.buffs.map((one) => one.id).join(",");
+      const key = state.level+"|"+state.boatId+"|"+(state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",") + "|" + (state.blessing?.key || "") + "|" + state.buffs.map((one) => one.id).join(",");
       if (key !== perkKey) {
         perkKey = key;
         const mate = petBy(state.companion) || state.companion;
         perkSum = perksOf(mate, state.worn);
+        // Personal conditioning applies to every hull, without upgrading its parts.
+        perkSum.speed += (state.level-1)*.002;
+        perkSum.damage += (state.level-1)*.004;
         // A shrine's blessing is on top of all that, while it lasts.
         if (state.blessing) for (const [stat, value] of Object.entries(BLESSINGS[state.blessing.key].stats)) perkSum[stat] = (perkSum[stat] || 0) + value;
         // And whatever has been drunk, lit or fed: a buff's own numbers, and a treat's half again on the pal's skill.
@@ -2443,13 +2521,19 @@
       else if (how === "add") boat.hull = clamp(boat.hull + Math.max(0, most - before), 0, most);
       else if (most !== before) boat.hull = boat.hull <= 0 ? 0 : clamp(Math.round(boat.hull * most / before), 1, most);
     }
-    state.equippedRod = state.gear.rod;
-
+    // Keep the historical numeric save field as an alias for angler strength.
     function syncRod(announce) {
-      const rank = Math.max(1, gear.rod.levels.filter((item) => (item.level || 1) <= state.level).length);
-      if (rank <= state.gear.rod) return;
+      const rank = gear.rod.levels.filter(i=>i.level<=state.level).length;
+      const grew=rank>state.gear.rod;
       state.gear.rod = state.equippedRod = rank;
-      if (announce) signal("rod", "Your rod is now the " + gear.rod.levels[rank - 1].name + ". Stronger creatures will hold on it.", { rank, name: gear.rod.levels[rank - 1].name, x: state.boat.x, y: state.boat.y });
+      if (grew && announce) signal("rod","Angler strength "+rank,{rank,name:"Angler strength "+rank});
+    }
+    function tackle(id=state.worn.rod||"reed") {
+      const rod=rodBook[id], s={boatId:state.boatId,companion:state.companion,level:state.level,work:state.work,worn:{rod:id}};
+      const base=279+2*(s.level-1), set=sets.find(x=>hasSet(s,x));
+      const reach=base+rod.reach+s.work.guides*15+(set===sets[0]?30:0);
+      const ease=rod.ease+(rod.stats?.reel||0)*.32+s.work.grip*.04;
+      return {rod,reach,base,ease,set};
     }
     function gainXp(amount) {
       if (!Number.isFinite(amount)) return 0;
@@ -2461,7 +2545,7 @@
         const opened = [];
         const within = (n) => n > state.level && n <= level;
         for (const boat of boats.list) if (within(boat.level)) opened.push("the " + boat.name);
-        for (const kit of Object.values(gear)) for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
+        for (const kit of Object.values(gear)) if(kit!==gear.rod)for (const item of kit.levels) if (within(item.level)) opened.push("the " + item.name);
         const net = within(NET_LEVEL), spear = within(HARPOON_LEVEL);
         state.level = level;
         signal("levelup", "Level " + level + (net ? " · You have a fishing net. Scroll to it and click to throw it over small fish" : "") +
@@ -2962,7 +3046,8 @@
         else swim(item, Math.atan2(haul.pull[1], haul.pull[0]), haul.speed, dt, 6, 8);
         return;
       }
-      if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
+      if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > (rig().look.mount?95:58) &&
+          !(hasSet(state,sets[1])&&(item.species==="reeffry"||data.shoal))) {
         const wary = item.radiant ? RADIANT_WARY : (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
         if (distance(item, boat) < wary) scare(item, item.radiant ? 1 : item.temper === "elusive" ? 3.2 : 1.4);
       }
@@ -2999,12 +3084,7 @@
       if (hooked) {
         item.hide = item.nap = 0;
         item.act = "flee";
-        const reel = state.reel?.id === item.id ? state.reel : null;
-        if (reel) {
-          // On the line it runs the way it is pulling, slower as it tires. `maintainReel` holds it to the line's length.
-          const run = (40 + cruise * 0.6 + Math.min(40, reel.gap * 4)) * (0.55 + 0.45 * (1 - reel.chance)) * Math.min(1, 0.3 + reel.elapsed);
-          swim(item, Math.atan2(reel.pull[1], reel.pull[0]), run, dt, 6, 8);
-        } else swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
+        swim(item, item.angle + Math.sin(state.time * 3 + item.phase) * 0.7, cruise * 0.3, dt, 2);
       } else if (item.hide > 0 || (item.nap > 0 && item.alarm <= 0 && !item.leaving)) {
         // Down on the bottom and still: under the sand until whatever it was has gone by, or simply resting there.
         item.act = item.hide > 0 ? "hide" : "rest";
@@ -3932,6 +4012,8 @@
           gives: { blessing: key, name: BLESSINGS[key].name, text: BLESSINGS[key].text, seconds: BLESSING_SECONDS }, can: state.inventory[fish] > 0 };
       }
       if (kind === "tinker") {
+        const rod=shopRods.find(r=>r.merchant&&state.level>=r.level&&!state.rodCase.includes(r.id));
+        if(rod)return {...base,text:rod.name+" · "+rod.text+" Equip it at a dock.",cost:{crowns:rod.price},gives:{rod:rod.id,name:rod.name},can:state.credits>=rod.price};
         // With something of a boss's fitted to the gun, it offers to make it into something else. Otherwise, bait.
         if (state.gunMods.length && !item.tuned && Object.keys(gunModById).length > state.gunMods.length) {
           const crowns = 120 + level * 8;
@@ -3994,12 +4076,16 @@
         say(true, BLESSINGS[key].name + ". " + BLESSINGS[key].text, { stage: "blessed", blessing: key, seconds: BLESSING_SECONDS, items: giveItem("ward", 1) ? [["ward", 1]] : [] });
       } else if (offer.npc === "tinker") {
         state.credits -= offer.cost.crowns;
-        if (offer.retune) {
+        if(offer.gives.rod){
+          state.rodCase.push(offer.gives.rod);
+          say(true,offer.gives.name+" added to your rod case.",{stage:"sold"});
+        }else if (offer.retune) {
           state.materials.plate -= offer.cost.plate;
           const out = state.gunMods[Math.floor(random() * state.gunMods.length)], pool = Object.keys(gunModById).filter((id) => !state.gunMods.includes(id));
           const into = pool[Math.floor(random() * pool.length)];
           state.gunMods[state.gunMods.indexOf(out)] = into;
-          modKey = -1;
+          state.hardware[state.hardware.indexOf(out)]=into;
+          if(state.installed[parts[out].slot]===out)delete state.installed[parts[out].slot];
           item.tuned = true;
           say(true, gunModById[out].name + " is now " + gunModById[into].name + ".", { stage: "retuned", from: out, to: into });
         } else {
@@ -4130,9 +4216,7 @@
     function fire(x, y, auto = false) {
       if (state.reel && !auto) return false;
       if (state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y) || state.time < fireAt) return false;
-      const base = weapon[state.gear.cannon - 1], mods = gunPerks();
-      // What bosses have left fitted to the gun (`state.gunMods`) is on top of the gun's own numbers.
-      const stats = { ...base, reload: base.reload * mods.reload, range: base.range * (1 + mods.range), blast: base.blast * (1 + mods.blast) };
+      const stats = gunBuild(state);
       const boat = state.boat;
       let dx = x - boat.x, dy = y - boat.y;
       const range = Math.hypot(dx, dy);
@@ -4140,26 +4224,20 @@
       fireAt = state.time + stats.reload;
       // The shot does not stop at the cursor: it carries on to the end of the gun's range unless something is in the way.
       const fromX = boat.x + dx * 16, fromY = boat.y + dy * 16;
-      const guns = rig().guns;
-      for (let k = 0; k < guns; k++) {
-        // A broadside is a tight row of parallel shots, each a blink after the last.
-        const off = (k - (guns - 1) / 2) * 11;
+      const guns=stats.count, center=Math.atan2(dy,dx);
+      for (let k=0;k<guns;k++) {
+        const angle=center+(stats.fan?(k%3-1)*.24:0), dx=Math.cos(angle),dy=Math.sin(angle);
+        const off=stats.fan?(Math.floor(k/3)-(rig().guns-1)/2)*11:(k-(guns-1)/2)*11;
         const sx = fromX - dy * off, sy = fromY + dx * off;
         lob({ kind: "ball", flat: true, enemy: false, fromX: sx, fromY: sy, x: sx, y: sy, dx, dy, speed: stats.speed, range: stats.range, gone: 0,
-          radius: stats.blast, damage: Math.round((stats.damage + rig().power) * (1 + perks().damage) * (1 + mods.damage) * 100) / 100, pierce: stats.pierce ? true : mods.pierce, life: stats.range / stats.speed, age: -k * 0.03 });
+          radius: stats.blast, damage: Math.round(stats.damage*(1+perks().damage)*100)/100, pierce: stats.pierce, life: stats.range / stats.speed, age: -k * 0.03 });
       }
       signal("fire", "", { x: fromX, y: fromY, toX: fromX + dx * stats.range, toY: fromY + dy * stats.range, angle: Math.atan2(dy, dx), guns, tier: state.gear.cannon });
       return true;
     }
 
-    let modKey = -1, modSum = null;
-    function gunPerks() {
-      if (state.gunMods.length !== modKey) { modKey = state.gunMods.length; modSum = gunBonus(state.gunMods); }
-      return modSum;
-    }
     function maintainWeapon() {
-      const base = weapon[state.gear.cannon - 1], mods = gunPerks();
-      const stats = { ...base, reload: base.reload * mods.reload, range: base.range * (1 + mods.range) };
+      const stats=gunBuild(state);
       state.reload = clamp(1 - (fireAt - state.time) / stats.reload, 0, 1);
       state.harpoonReady = clamp(1 - (harpoonAt - state.time) / HARPOON_COOLDOWN, 0, 1);
       state.netReady = clamp(1 - (netAt - state.time) / NET_COOLDOWN, 0, 1);
@@ -4487,6 +4565,7 @@
       if (tap.t > 0 && Math.hypot(dx, dy) < 0.2) { dx = Math.cos(tap.angle); dy = Math.sin(tap.angle); }
       const magnitude = Math.min(1, Math.hypot(dx, dy));
       let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
+      if(state.boatId==="cutter" && ["kelp","reef"].includes(state.biome) && !run.want)speed*=1.25;
       if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
       if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
       if (state.haul) speed *= HAUL_SAIL;
@@ -4582,12 +4661,6 @@
         const pull = h.drag * (h.t < h.warn ? 0.35 : 1);
         pullX += (ox / off - oy / off * 0.3) * pull;
         pullY += (oy / off + ox / off * 0.3) * pull;
-      }
-      // A fish on the line leans on the boat a little, the way it is running.
-      if (state.reel) {
-        const lean = state.reel.strength;
-        pullX += state.reel.pull[0] * lean;
-        pullY += state.reel.pull[1] * lean;
       }
       // An animal on the iron tows the boat the way it is running.
       if (state.haul) {
@@ -5338,6 +5411,8 @@
       // While the chests are up the sea waits: nothing moves and nothing can hurt the boat.
       if (state.spoils) stopSprint();
       if (!dt || state.spoils) return;
+      // Only the breach clock advances during a rod catch. Harpoons still use the sea clock.
+      if (state.reel) { maintainReel(dt); return; }
       state.time += dt;
       state.wrecked = Math.max(0, state.wrecked - dt);
       if (state.sinking && !state.wrecked) washUp();
@@ -5356,7 +5431,6 @@
       maintainIslands();
       maintainDigs(dt, Boolean(axes.dig));
       maintainLine(dt);
-      maintainReel(dt);
       maintainHaul(dt);
       maintainEvents(dt);
       maintainWeather(dt);
@@ -5479,7 +5553,7 @@
       const away = Math.atan2(target.y - boat.y, target.x - boat.x);
       state.line = state.reel = null;
       state.haul = { id: target.id, species: target.species, name: target.name || data.name, level, gap, hp: maxHp, maxHp, pull: [Math.cos(away), Math.sin(away)], rope: 0, speed: 0, t: 0,
-        hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: 1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
+        hits: 0, crits: 0, rage: 0, open: false, phase: "surge", dive: false, wind: target.tiredUntil>state.time?target.windLeft:1, against: false, cool: 1, length: Math.max(120, Math.min(HAUL_ROPE, distance(target, boat) + 40)), x: target.x, y: target.y,
         // (its own: seconds left of this phase and spent in it, the bearing it is on and the one it is turning to, its top drag)
         left: 1.4 + random() * 0.8, spent: 0, heading: away, want: away, top: haulDrag(data, target, gap), fierce: data.fierce || 0 };
       state.seen[target.species] = true;
@@ -5602,7 +5676,7 @@
       const dx = x - boat.x, dy = y - boat.y, range = Math.hypot(dx, dy) || 1;
       const reach = Math.min(range, NET_REACH);
       netAt = state.time + NET_COOLDOWN;
-      state.net = { fromX: boat.x, fromY: boat.y, x: boat.x + dx / range * reach, y: boat.y + dy / range * reach, age: 0, life: 0.34 + reach / 520, radius: NET_RADIUS };
+      state.net = { fromX: boat.x, fromY: boat.y, x: boat.x + dx / range * reach, y: boat.y + dy / range * reach, age: 0, life: 0.34 + reach / 520, radius: state.boatId==="dory"&&Math.hypot(boat.vx,boat.vy)<30?82:NET_RADIUS };
       return true;
     }
 
@@ -6364,9 +6438,10 @@
       let directDistance = Infinity;
       let score = Infinity;
       tooDeep = null;
+      const reach=tackle().reach;
       for (const item of entities.values()) {
         if (!visible(item) || species[item.species].hostile) continue;
-        if (distance(boat, item) > (species[item.species].boss ? 430 : 298 + state.equippedRod * 27)) continue;
+        if (distance(boat, item) > (species[item.species].boss ? 430 : reach)) continue;
         const fromClick = distance(point, item);
         const selected = fromClick - Math.min(125, item.size * 0.20);
         if (fromClick > Math.max(124, item.size * (species[item.species].boss ? 0.47 : 0.34))) continue;
@@ -6403,7 +6478,7 @@
       if (state.line) return fish();
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       const target = chooseTarget(x, y);
-      const maxRange = 250 + state.equippedRod * 29;
+      const maxRange = tackle().reach;
       const point = { x, y };
       if (target && species[target.species].boss) {
         if (!target.asleep) return refuse("A line will not hold it. Scroll to the gun and click to fire.", { x: target.x, y: target.y });
@@ -6421,6 +6496,13 @@
       if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
       if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
       const data = species[target.species];
+      if(heavy(data)&&state.level>=HARPOON_LEVEL&&["rod-flintjaw","rod-narwhal","relic-xuanwu-rod"].includes(state.worn.rod)){
+        const pair=hasSet(state,sets[2]);
+        target.tiredUntil=state.time+(pair?30:18);
+        target.windLeft=pair?.15:state.worn.rod==="rod-flintjaw"?.35:.2;
+        signal("notice","Tired · switch to harpoon (3) within "+(pair?30:18)+"s",{x,y});
+        return true;
+      }
       if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Scroll to the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
       const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
       if (bait !== "none") state.bait[bait]--;
@@ -6443,7 +6525,7 @@
       placeLine(target);
       // Hooked: from here the line is in `maintainReel`'s hands.
       if (line.phase === "towing") return;
-      if (distance(target, state.boat) > 360 + (line.rod ?? state.equippedRod) * 37) {
+      if (distance(target, state.boat) > tackle().reach+115) {
         return endLine("You sailed beyond the line", "range");
       }
       if (line.phase === "waiting" && line.elapsed >= line.biteAt) {
@@ -6469,12 +6551,6 @@
       return true;
     }
 
-    // The chance that a hook sets in this animal: its own, the timing (`quality` 0 to 1), the rod, the right bait,
-    // the hull's and the kit's luck, a hunting companion that is on it, a frenzy. Between 0.2 and 0.98.
-    function hookChance(target, quality = 1, rod = state.equippedRod, bait = state.equippedBait) {
-      const data = species[target.species], under = Math.max(0, data.requiredRod - rod);
-      return clamp(0.5 + data.chance * 0.5 + quality * 0.4 + Math.min(3, rod - data.requiredRod) * 0.05 + (bait === data.bait ? 0.16 : 0) + rig().luck + perks().luck + huntLuck(target) - under * 0.1 + (inFrenzy(target) ? 0.25 : 0), 0.2, 0.98);
-    }
     function fish() {
       const line = state.line;
       if (!line || line.phase === "towing") return false;
@@ -6489,25 +6565,7 @@
       return startReel(target, quality, line.rod ?? state.equippedRod);
     }
 
-    // ---- the fight on the line --------------------------------------------------------------------------------------
-    // Only an animal stronger than the player fights: one of a higher level, a legend, a colossus, an alpha, or one
-    // that carries a mark. `state.reel` = { id, species, name, level, x, y, pull: [dx, dy] (the way it runs; it turns
-    // every few seconds, sooner the harder it is), strength (how hard it leans on the boat, units a second),
-    // against (0..1: how squarely the boat is sailing against the pull, smoothed), chance (0..1: the catch percentage),
-    // base (what chance started at), beats (timed clicks needed: 3 to 5), beat (the next one), cue: null | { at (the
-    // `state.time` it peaks), window (seconds, 0.55 easy to 0.28 hard, centred on `at`), open (0..1: the ring closes to
-    // 1 at the moment), lead }, hits: ["perfect" | "good" | "miss", ...], time, limit, gap, age, score, quality, under,
-    // and for the older interface stamina (1 - beat / beats), tension (1 - chance), elapsed, seconds }.
-    // The click that hooks is the click that answers a cue: `world.reel()`. When the last beat is answered, or time
-    // is up, there is one roll against `chance`: landed, or it bolts.
-    // Points of chance: a perfect click, a good one, a missed cue, a click with no cue up, a second of sailing dead
-    // against the pull, a second of sitting or going with it. The roll is never under REEL_LEAST or over REEL_MOST.
-    const REEL_POINTS = { perfect: 0.18, good: 0.09, miss: -0.1, stray: -0.02, against: 0.03, idle: 0 }, REEL_LEAST = 0.05, REEL_MOST = 0.97;
-    // A click is perfect within this share of the window either side of the peak. The beat of a fight is steady:
-    // REEL_BEAT seconds from one peak to the next for the easiest and the hardest; the first peak comes a beat and
-    // REEL_COUNT seconds after the hook; the roll REEL_PAUSE after the last answer. Where the percentage starts for
-    // the easiest (REEL_START), what a point of difficulty takes off it, and its floor and ceiling.
-    const REEL_PERFECT = 0.2, REEL_BEAT = [2.4, 1.6], REEL_COUNT = 1, REEL_PAUSE = 0.6, REEL_START = 0.62, REEL_STEP = 0.045, REEL_BASE = [0.15, 0.7];
+    // Both input and the real 3D body read this same waterline-to-waterline interval.
     function reelPlan(target, rod = state.equippedRod) {
       const data = species[target.species];
       const level = target.level || data.level || 1;
@@ -6516,14 +6574,12 @@
       const under = Math.max(0, data.requiredRod - rod);
       // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
       // legend, one for a rare one or a marked one, two for every rod rank short.
-      const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
+      const score = Math.max(0, Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under -
+        (data.rare&&["deep","relic-lanternwidow-rod"].includes(state.worn.rod)?2:0));
       const beats = clamp(3 + Math.floor(score / 3), target.radiant ? RADIANT_BEATS : 3, 5);
-      const interval = Math.round(clamp(REEL_BEAT[0] - 0.08 * score, REEL_BEAT[1], REEL_BEAT[0]) * 100) / 100;
-      const lead = Math.min(interval - 0.3, clamp(1.2 - 0.03 * score, 0.9, 1.2));
-      // `seconds` is how long it lasts: the count-in, the beats, the pause. Every animal fights now (`fight` is kept for old readers).
-      const seconds = Math.round((interval + REEL_COUNT + (beats - 1) * interval + REEL_PAUSE) * 10) / 10;
-      return { fight: true, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, interval, window: clamp(0.6 - 0.04 * score, 0.3, 0.6), lead,
-        limit: seconds + 3, turn: clamp(4.5 - 0.35 * score, 1.6, 4.5), strength: 5 + Math.min(7, score) };
+      const interval=clamp(2.14-score*.052,1.62,2.14);
+      const window=clamp(.68-score*.027,.41,.68);
+      return {gap,under,score,beats,interval,window};
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
@@ -6533,34 +6589,27 @@
       guard.ramUntil = state.time + 9;
       signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
     }
-    const reelNote = (now, stage, more) => signal("reel", "", { stage, id: now.id, species: now.species, chance: Math.round(clamp(now.chance, 0, 1) * 1000) / 1000, beat: now.beat, beats: now.beats, x: now.x, y: now.y, ...more });
-    function startReel(target, quality, rod) {
-      const data = species[target.species], line = state.line, boat = state.boat;
+    const reelNote=(r,stage,more={})=>signal("reel","",{stage,id:r.id,species:r.species,beat:r.beat,beats:r.beats,x:r.x,y:r.y,...more});
+    function startReel(target,quality,rod) {
+      const data=species[target.species],line=state.line,b=state.boat,kit=tackle(),id=kit.rod.id;
+      const plan=reelPlan(target,rod);
+      const lucky=(rig().luck+perks().luck+huntLuck(target))*.5;
+      const timing=kit.rod.ease+state.work.grip*.04+perks().reel*.32;
+      const related=id==="glass"&&["reef","kelp"].includes(state.biome) ||
+        ["rod-sailspear","relic-stormroc-rod"].includes(id)&&distance(b,target)>300;
+      const help=timing+lucky+quality*.03+(line.bait===data.bait?.05:0)+(inFrenzy(target)?.05:0);
+      const window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
       rouse(target);
-      const plan = reelPlan(target, rod);
-      line.phase = "towing";
-      line.quality = quality;
-      // It bolts away from the boat, more or less.
-      const away = Math.atan2(target.y - boat.y, target.x - boat.x) + (random() - 0.5) * 0.8;
-      // Where the percentage starts: six tenths of the odds the hook had (rod, bait, luck, a hunting pal, the timing
-      // of the strike are all in that), less four points for every point of difficulty.
-      // Where the percentage starts: REEL_START for an even animal on a plain hook, a little more for the right bait,
-      // luck (boat, kit, a hunting pal), a hook set on the splash and a frenzy, less for every point of difficulty.
-      // (The very first fish of a new save is nearly given.)
-      const help = (line.bait === data.bait ? 0.05 : 0) + (rig().luck + perks().luck + huntLuck(target)) * 0.5 + quality * 0.03 + (inFrenzy(target) ? 0.05 : 0);
-      const base = state.catches === 0 ? 0.9 : clamp(REEL_START + help - REEL_STEP * plan.score, REEL_BASE[0], REEL_BASE[1]);
-      state.reel = {
-        id: target.id, species: target.species, name: data.name, level: target.level || data.level || 1, x: target.x, y: target.y,
-        pull: [Math.cos(away), Math.sin(away)], strength: plan.strength, against: 0, chance: base, base, beats: plan.beats, beat: 0, cue: null, hits: [], time: 0, limit: plan.limit,
-        gap: plan.gap, age: target.age || "adult", score: plan.score, quality, under: plan.under, window: plan.window, lead: plan.lead, turn: plan.turn, interval: plan.interval,
-        // When the next cue peaks and when it next turns (both on the fight's own clock), the line's length.
-        nextCue: plan.interval + REEL_COUNT, turnIn: plan.turn * (0.7 + random() * 0.6), doneAt: Infinity, reach: Math.max(220, distance(target, boat) + 60),
-        stamina: 1, tension: 1 - base, elapsed: 0, seconds: plan.seconds,
-      };
-      reelNote(state.reel, "start", { name: data.name, level: state.reel.level, gap: plan.gap, age: state.reel.age, seconds: plan.seconds, limit: plan.limit, window: plan.window, interval: plan.interval, lead: plan.lead, first: plan.interval + REEL_COUNT, pull: [...state.reel.pull], x: target.x, y: target.y });
+      stopSprint();
+      b.vx=b.vy=0;
+      line.phase="towing"; line.quality=quality;
+      const first=1.65, duration=first+(plan.beats-1)*plan.interval+window/2+.52;
+      state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
+        x:target.x,y:target.y,angle:target.angle||0,time:0,first,window,quality,duration,beat:0,hits:[],
+        need:plan.beats-1,clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
+      reelNote(state.reel,"start",{name:data.name,seconds:duration,window});
       return true;
     }
-    // It is gone: off the hook, or the line ran out. It runs and dives, and one that bites takes a piece of the hull.
     function bolt(message, reason = "bolt") {
       const now = state.reel;
       if (!now) return false;
@@ -6574,97 +6623,49 @@
       if (data.fierce && target && reason === "bolt") damage(Math.round((2 + data.fierce * 2) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " snapped at the hull as it went");
       return false;
     }
-    // A cue is answered (or missed): the percentage moves, and the next cue is set.
-    function gradeReel(now, grade) {
-      now.chance = clamp(now.chance + REEL_POINTS[grade], 0, 1);
-      now.hits.push(grade);
-      now.beat++;
-      now.cue = null;
-      // The next peak is one beat after this one, whatever was done with this one.
-      now.nextCue += now.interval;
-      if (now.beat >= now.beats) now.doneAt = now.time + REEL_PAUSE;
-      reelNote(now, "hit", { grade });
+    function gradeReel(r,grade) {
+      r.hits.push(grade);
+      r.feedbackAt=r.time;
+      if(grade!=="miss") r.clean++;
+      if(grade==="perfect") {
+        r.gold++;
+        if(!r.guard && ["rod-drowncoil","relic-mirrorkoi-rod"].includes(state.worn.rod)){
+          r.guard=true; r.need--;
+        }
+      }
+      r.armed=false;
+      reelNote(r,"hit",{grade});
       return grade;
     }
-    // The click. With a cue up it answers it: "perfect", "good", or (outside the window) "miss". With none up it
-    // costs a little ("stray"). Returns the grade, or false when nothing is on the line.
     function reel() {
-      const now = state.reel;
-      if (!now || state.wrecked > 0) return false;
-      if (now.beat >= now.beats) return false;
-      const cue = now.cue;
-      if (!cue) {
-        now.chance = clamp(now.chance + REEL_POINTS.stray, 0, 1);
-        reelNote(now, "hit", { grade: "stray" });
-        return "stray";
-      }
-      const off = Math.abs(state.time - cue.at);
-      // (A click before the window opens is only a stray: the beat is still to come.)
-      if (off > cue.window / 2 + 1e-9) {
-        now.chance = clamp(now.chance + REEL_POINTS.stray, 0, 1);
-        reelNote(now, "hit", { grade: "stray" });
-        return "stray";
-      }
-      return gradeReel(now, off <= cue.window * REEL_PERFECT + 1e-9 ? "perfect" : "good");
-    }
-    // It turns: somewhere on the far side of it from the boat, and at least sixty degrees off the way it was going.
-    // The stronger it is, the sharper the turn can be.
-    function turnReel(now, target) {
-      const boat = state.boat;
-      const was = Math.atan2(now.pull[1], now.pull[0]), away = Math.atan2(target.y - boat.y, target.x - boat.x);
-      const swing = (1.05 + random() * (0.5 + Math.min(1.05, now.score * 0.12))) * (random() < 0.5 ? -1 : 1);
-      let next = was + swing;
-      // Never back through the boat: if the turn points within about 80 degrees of the hull, it goes the other way.
-      if (Math.cos(next - away) < -0.15) next = was - swing;
-      if (Math.cos(next - away) < -0.15) next = away + (Math.sin(was - away) > 0 ? -1.2 : 1.2);
-      now.pull = [Math.cos(next), Math.sin(next)];
-      now.turnIn = now.turn * (0.7 + random() * 0.6);
-      reelNote(now, "turn", { pull: [...now.pull], x: target.x, y: target.y });
+      const r=state.reel;
+      if(!r || r.hits.length!==r.beat)return false;
+      const off=r.time-(r.first+r.beat*r.interval);
+      if(off < -r.window/2-.32)return false;
+      return gradeReel(r,Math.abs(off)>r.window/2?"miss":Math.abs(off)<=r.window*.18?"perfect":"good");
     }
     function maintainReel(dt) {
-      const now = state.reel;
-      if (!now) return;
-      const target = entities.get(now.id), boat = state.boat;
-      if (!state.line || !visible(target)) { state.reel = null; if (state.line) endLine("The shadow disappeared", "gone"); return; }
-      now.time += dt;
-      now.elapsed = now.time;
-      // The line has a length. At the end of it the animal is dragged with the boat; if even that cannot keep it in
-      // reach, the line has run out.
-      const dx = target.x - boat.x, dy = target.y - boat.y, range = Math.hypot(dx, dy) || 1;
-      const haul = range > now.reach ? Math.min(range - now.reach, 520 * dt) : 0;
-      if (haul) { target.x -= dx / range * haul; target.y -= dy / range * haul; }
-      // (However far the boat goes, the animal comes with it: the line pays out and never parts.)
-      if (range - haul > now.reach + 40) { const k = (range - haul - now.reach - 40) / (range - haul); target.x -= (target.x - boat.x) * k; target.y -= (target.y - boat.y) * k; }
-      now.x = state.line.x = target.x;
-      now.y = state.line.y = target.y;
-      now.turnIn -= dt;
-      if (now.turnIn <= 0) turnReel(now, target);
-      // How squarely the boat is sailing against the pull: 1 dead against it, 0 across it, with it or sitting still.
-      const speed = Math.hypot(boat.vx, boat.vy), moving = speed > 30;
-      const along = moving ? (boat.vx * now.pull[0] + boat.vy * now.pull[1]) / speed : 0;
-      now.against += ((moving ? clamp(-along, 0, 1) : 0) - now.against) * (1 - Math.exp(-dt * 5));
-      // Against it the percentage climbs (faster with a better rod: `perks().reel`); let it run and it falls.
-      // (Sitting still costs nothing.)
-      if (now.beat < now.beats && now.against >= 0.5) now.chance += dt * REEL_POINTS.against * (now.against - 0.5) / 0.5 * (1 + perks().reel);
-      now.chance = clamp(now.chance, 0, 1);
-      // The cue: shown `lead` seconds before it peaks; unanswered when its window has gone by, it is a miss.
-      if (!now.cue && now.beat < now.beats && now.time >= now.nextCue - now.lead) {
-        now.cue = { at: state.time + Math.max(0, now.nextCue - now.time), window: now.window, open: 0, lead: now.lead };
-        reelNote(now, "cue", { at: now.cue.at, window: now.window, lead: now.lead, in: now.cue.at - state.time });
+      const r=state.reel,target=entities.get(r.id);
+      if(!target||!state.line)return bolt("The fish has gone under.");
+      r.time+=dt;
+      const off=r.time-(r.first+r.beat*r.interval);
+      r.tension=clamp(1-Math.abs(off)*1.4,0,1);
+      if(off>=-r.window/2&&!r.armed&&r.hits.length===r.beat){
+        r.armed=true;reelNote(r,"cue");
       }
-      if (now.cue) {
-        now.cue.open = clamp(1 - (now.cue.at - state.time) / now.cue.lead, 0, 1);
-        if (state.time > now.cue.at + now.cue.window / 2) gradeReel(now, "miss");
+      if(off>r.window/2){
+        if(r.hits.length===r.beat)gradeReel(r,"miss");
+        if(r.beat<r.beats-1)r.beat++;
       }
-      now.stamina = 1 - now.beat / now.beats;
-      now.tension = 1 - now.chance;
-      if ((now.beat >= now.beats && now.time >= now.doneAt) || now.time >= now.limit) {
-        // One roll.
-        const odds = clamp(now.chance, REEL_LEAST, REEL_MOST), landed = random() < odds;
-        reelNote(now, "end", { landed, odds, hits: [...now.hits], seconds: Math.round(now.time * 10) / 10 });
-        if (landed) { state.reel = null; land(target, now.quality); }
-        else bolt(now.under > 0 ? "It got away. A better rod would help." : now.gap > 0 ? "It got away. It is " + now.gap + (now.gap === 1 ? " level" : " levels") + " above you." : "It got away");
-      }
+      if(r.time<r.duration)return;
+      const landed=r.clean>=r.need;
+      reelNote(r,"end",{landed,hits:[...r.hits]});
+      if(!landed)return bolt("It got away · click while the animal is above water.");
+      const id=state.worn.rod, bait=state.line.bait, flawless=r.clean===r.beats;
+      if(bait!=="none"&&((r.gold&&["trade","relic-kunwhale-rod"].includes(id))||(r.gold>=2&&id==="rod-tassel")))state.bait[bait]++;
+      const gift=id==="rod-tassel"&&r.gold>=2?"fiber":flawless&&hasSet(state,sets[1])?"scale":null;
+      const premium=id==="wire"&&flawless&&r.gold>=2?.5:id==="rod-keptone"?.1*r.gold:0;
+      land(target,r.quality,false,{gift,bonus:Math.ceil((species[r.species].value||0)*premium)});
     }
 
     function endLine(message, reason) {
@@ -6685,7 +6686,7 @@
     }
 
     // `quiet` is for the net: the catch is counted the same way, but the caller reports it (one card for the whole haul).
-    function land(target, quality, quiet = false) {
+    function land(target, quality, quiet = false, {gift,bonus=0}={}) {
       const data = species[target.species];
       if (data.rare || data.boss) mark(target);
       else target.restUntil = state.time + 2.6;
@@ -6700,12 +6701,16 @@
       state.caught[target.species] = (state.caught[target.species] || 0) + 1;
       // The parts come off the catch at once; the catch itself goes in the hold to sell.
       const gained = [];
+      if(gift){state.materials[gift]++;gained.push([gift,1]);}
       // A mutant is worth half as much again.
       const strain = target.strain || 0;
       if (data.material) {
         // The young give half (never nothing), the alpha double, and a mutant half as much again on top.
         const age = target.age === "baby" ? Math.max(1, Math.floor(data.amount / 2)) : target.age === "alpha" ? data.amount * 2 : data.amount;
-        const amount = strain ? Math.ceil(age * 1.5) : age;
+        let amount = strain ? Math.ceil(age * 1.5) : age;
+        if(!quiet && data.material==="plate" && ["basket","relic-reefcolossus-rod"].includes(state.worn.rod)){
+          state.plates+=amount;amount+=Math.floor(state.plates/10);state.plates%=10;
+        }
         state.materials[data.material] += amount;
         gained.push([data.material, amount]);
       }
@@ -6735,10 +6740,11 @@
       const xp = gainXp(xpFor(Math.round(worth) + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0) + (strain ? 8 : 0), level));
       // A marked one gives up its mark's own drop, and is an ordinary animal after that.
       const branded = target.mark || null, called = target.name;
-      let crowns = 0;
+      let crowns = bonus;
+      state.credits+=bonus;
       if (branded) {
         markDrop(target);
-        if (target.paid.gained) gained.push(...target.paid.gained); else crowns = target.paid.crowns;
+        if (target.paid.gained) gained.push(...target.paid.gained); else crowns += target.paid.crowns;
         target.mark = target.name = undefined;
       }
       if (state.wager && !quiet) state.wager.mine++;
@@ -6956,7 +6962,11 @@
       } else if (entry.kind === "boat") {
         if (state.boats[entry.id]) twice(); else state.boats[entry.id] = true;
       } else if (entry.kind === "gun") {
-        if (state.gunMods.includes(entry.id)) twice(); else state.gunMods.push(entry.id);
+        if (state.gunMods.includes(entry.id)) twice(); else {
+            state.gunMods.push(entry.id); state.hardware.push(entry.id);
+            const slot=parts[entry.id].slot;
+            if(!state.installed[slot])state.installed[slot]=entry.id;
+          }
       } else {
         item.gained = [];
         for (const [key, n] of Object.entries(entry.stats)) {
@@ -6979,10 +6989,30 @@
           if (id !== "none" && !state.bait[id]) return refuse("You're out of " + baits[id].name);
           state.equippedBait = id;
           return true;
-        case "equipRod": {
-          const rank = Number(id);
-          if (!Number.isInteger(rank) || rank < 1 || rank > state.gear.rod) return false;
-          state.equippedRod = rank;
+        case "buyRod":
+        case "craftSlot":
+        case "buyPart":
+        case "fitPart": {
+          if(!atPort()||state.line||state.haul||state.sinking)return false;
+          if(action==="craftSlot"){
+            const job=slotWork.find(x=>x.id===id),cost=job?.costs[state.work[id]];
+            if(!cost||!pay(cost))return false;
+            state.work[id]++;
+          }else if(action==="buyRod"){
+            const r=shopRods.find(x=>x.id===id);
+            if(!r||r.merchant||state.level<r.level||state.rodCase.includes(id)||!pay({credits:r.price}))return false;
+            state.rodCase.push(id);state.worn.rod=id;
+          }else if(action==="buyPart"){
+            const p=shopParts.find(x=>x.id===id);
+            if(!p||state.level<p.level||state.hardware.includes(id)||!pay({credits:p.price}))return false;
+            state.hardware.push(id);
+          }else if(partSlots.includes(id)){
+            delete state.installed[id];
+          }else{
+            if(!state.hardware.includes(id)||!fitsGun(state.installed,parts[id]))return false;
+            state.installed[parts[id].slot]=id;
+          }
+          signal("purchase","Outfit updated");
           return true;
         }
         case "harvest":
@@ -7103,7 +7133,7 @@
             state.worn[slot] = null;
           } else {
             // A forged piece or a relic: whichever it is, it has to be owned.
-            const item = state.forged.includes(text) ? forgeById[text] : state.relics.includes(text) ? relicById[text] : null;
+            const item = state.rodCase.includes(text) ? rodStock[text] : state.forged.includes(text) ? forgeById[text] : state.relics.includes(text) ? relicById[text] : null;
             if (!item) return false;
             state.worn[item.slot] = item.id;
           }
@@ -7209,11 +7239,10 @@
         case "buyGear": {
           const level = Object.hasOwn(gear, id) ? gear[id].levels[state.gear[id]] : null;
           if (!level) return false;
-          if (id === "rod") return refuse("The rod grows with your level");
+          if (id === "rod") return refuse("Choose a rod in the tackle room.");
           if (state.level < (level.level || 1)) return refuse("Needs level " + level.level);
           if (!pay(level.cost)) return refuse("You need more materials or crowns");
           state.gear[id]++;
-          if (id === "rod") state.equippedRod = state.gear.rod;
           if (id === "keel" || id === "draft") syncHull("add");
           signal("purchase", level.name + " fitted");
           return true;
@@ -7239,7 +7268,8 @@
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
         companion: state.companion, friends: [...state.friends], forged: [...state.forged], worn: { ...state.worn }, trophies: { ...state.trophies },
-        relics: [...state.relics], gunMods: [...state.gunMods], slain: { ...state.slain },
+        relics: [...state.relics], gunMods: [...state.gunMods],
+        hardware:[...state.hardware], installed:{...state.installed}, rodCase:[...state.rodCase], work:{...state.work}, plates:state.plates, slain: { ...state.slain },
         pets: state.pets.map((one) => ({ ...one, traits: [...one.traits] })), order: state.order,
         // (`marks` below is the voyage's own record of what is done; the chart's marks are saved as `pins`.)
         pins: state.marks.map((pin) => ({ ...pin })), blessing: state.blessing ? { key: state.blessing.key, left: state.blessing.left } : null,
@@ -7277,7 +7307,15 @@
       slain: Boolean(state.slain[field.wormId]), wrecks: field.wrecks }));
     // The crew of a sea, by the sea's id ("3,-2") or the crew's own ("sea:3,-2/crew"); null where there is none.
     const crewOf = (id) => { const at = /(-?\d+),(-?\d+)/.exec(String(id)); return at ? atlas.crewOf(Number(at[1]), Number(at[2])) : null; };
-    const world = { state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, hookChance, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    function travel(p){
+      if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||state.line||state.haul||state.sinking)return false;
+      Object.assign(state.boat,{x:p.x,y:p.y,vx:0,vy:0});
+      stopSprint();currentChunk="";refreshNeighborhood();
+      state.biome=biomeAt(p.x,p.y);enterSea(false);
+      state.nearPort=atPort();state.dockAt=dockSpot();
+      return true;
+    }
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -7301,7 +7339,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).

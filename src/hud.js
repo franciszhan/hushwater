@@ -42,7 +42,7 @@
     befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
     heavy: ["harpoon", "Needs harpoon", "warn"], early: ["early", "Too early", "calm"], late: ["clock", "Too late", "calm"], far: ["out", "Too far", "calm"],
     pickup: ["crate", "Loot: crate", "gold"], barrel: ["barrel", "Loot: barrel", "gold"], bottle: ["bottle", "Loot: bottle", "gold"], chest: ["chest", "Treasure chest", "gold"],
-    treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Better rod", "gold"],
+    treasure: ["chest", "Treasure", "gold"], levelup: ["up", "Level up", "gold"], quest: ["scroll", "Task done", "gold"], rod: ["rod", "Angler strength", "gold"],
     excavate: ["winch", "Raised it", "good"], curio: ["urn", "A curio", "gold"], forge: ["anvil", "Forged", "gold"], fight: null
   };
   const statDefs = [["speed", "wind", "Speed"], ["hull", "hull", "Hull"], ["luck", "clover", "Luck"], ["guns", "cannon", "Guns"], ["power", "burst", "Shot"]];
@@ -124,7 +124,7 @@
     let journalWater = "all";
     let confirmingNew = false;
     let radialStart = null;
-    let reelOn = false, reelWho = "", reelStrain = "", turnEnds = -1;
+    let reelWho = "";
     let kitSig = "", kitItem = "", kitReady = "", kitPal = "\u0000";
     const reacts = [];
     let reactNow = null, reactEnds = -1, reactAt = "";
@@ -630,7 +630,7 @@
     }
     function forgeStatChips(item) {
       return Object.entries(item?.stats || {}).filter(([, value]) => value !== 0 && value !== false && value !== null && value !== undefined).map(([key, value]) =>
-        '<span class="hud-chip hud-chip-stat" title="' + attr(key) + '">' + icons(forgeStat[key] || "spark") + '<b>' + attr(value === true ? "" : amount(value)) + '</b></span>').join("");
+        '<span class="hud-chip hud-chip-stat" title="' + attr(key) + '">' + icons(forgeStat[key] || "spark") + '<b>' + attr(value === true ? "" : amount(key==="reel" ? value*.32 : value)) + '</b></span>').join("");
     }
 
     // ---- the bubble over the boat: what the Lamplighter makes of it, as a clear badge and a word or three
@@ -902,46 +902,20 @@
       }
     }
 
-    // The fight: a hooked animal that is a match for the boat runs, and the boat is sailed against it. Nothing here says
-    // which way: that is read from the sea itself. The meter is the animal's picture and level, its stamina running
-    // down, and the strain on the line, which turns amber, then red, and shakes just before it parts.
+    // A white or gold leap counts toward the catch.
     function updateReel(s) {
-      const reel = s.reel, box = el("hud-reel");
-      if (!reel || typeof reel !== "object") {
-        if (reelOn) { reelOn = false; reelWho = ""; reelStrain = ""; box.hidden = true; }
-        return;
-      }
-      if (!radial.hidden) setRadial(false);
-      if (!reelOn) { reelOn = true; box.hidden = false; }
-      const who = [reel.id, reel.species, reel.name, reel.level, Boolean(reel.strain)].join("|");
-      if (who !== reelWho) {
-        reelWho = who;
-        const name = reel.name || catalog().species[reel.species]?.name || "";
-        el("hud-reel-who").innerHTML = '<span class="hud-reel-art">' + picture(reel.species) + (reel.strain ? '<i class="hud-reel-strain">' + icons("mutant") + '</i>' : '') + '</span>' +
-          (Number(reel.level) > 0 ? '<b class="hud-reel-lv">Lv ' + Math.round(reel.level) + '</b>' : '');
-        box.title = name;
-        const gap = Number(reel.gap) || 0;
-        box.dataset.gap = gap >= 6 ? "far" : gap >= 2 ? "over" : "even";
-      }
-      const stamina = clamp(Number.isFinite(Number(reel.stamina)) ? Number(reel.stamina) : 1, 0, 1), tension = clamp(Number(reel.tension) || 0, 0, 1);
-      el("hud-reel-stamina").style.transform = "scaleX(" + stamina.toFixed(3) + ")";
-      el("hud-reel-tension").style.transform = "scaleX(" + tension.toFixed(3) + ")";
-      const strain = tension >= 0.82 ? "red" : tension >= 0.55 ? "amber" : "calm";
-      if (strain !== reelStrain) { reelStrain = strain; box.dataset.strain = strain; }
-      if (turnEnds >= 0 && uiTime > turnEnds) { turnEnds = -1; box.classList.remove("hud-reel-turn"); }
+      const r=s.reel, box=el("hud-reel");
+      box.hidden=!r;
+      if(!r){reelWho="";return;}
+      const key=r.id+":"+r.hits.join();
+      if(key===reelWho)return;
+      reelWho=key;
+      const secured=r.clean>=r.need;
+      box.innerHTML='<strong>'+attr(r.name)+'</strong><span class="breach-marks">'+
+        Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span><span>'+
+        (secured?"Secured · aim for gold":"Click or Space as it surfaces · "+r.clean+" / "+r.need)+(r.guard?" · guarded":"")+'</span>';
     }
-    // The fight begins: the meter comes up. The animal turns: the meter is tugged once.
-    function reelEvent(e) {
-      const box = el("hud-reel");
-      const cls = { start: "hud-reel-start", turn: "hud-reel-turn" }[e.stage];
-      if (!cls) return;
-      for (const old of ["hud-reel-start", "hud-reel-turn"]) box.classList.remove(old);
-      void box.offsetWidth;
-      box.classList.add(cls);
-      if (e.stage === "turn") turnEnds = uiTime + 0.4;
-      const s = getWorld()?.state;
-      if (s) updateReel(s);
-    }
+    function reelEvent(){ updateReel(getWorld().state); }
 
     // How dangerous these waters are, beside the player's own level: amber three levels over, red eight over.
     function updateArea(w) {
@@ -1047,7 +1021,7 @@
       return chip("crowns", s.credits) + Object.entries(s.materials).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count)).join("");
     }
 
-    // The rod is not bought: it grows with the player. Its rank, its name, when the next one comes, and what this one can hold.
+    // The chosen rod and the separate angler rank.
     function rodBlock(s) {
       const { gear, species } = catalog();
       const levels = gear.rod?.levels || [];
@@ -1055,7 +1029,7 @@
       const next = levels[rank];
       const holds = Object.entries(species).filter(([, item]) => item.requiredRod === rank && !item.hostile && !item.vessel && !item.boss).slice(0, 7)
         .map(([id]) => '<span class="hud-thumb" data-state="' + recordStatus(s, id) + '">' + picture(id, true) + '</span>').join("");
-      return '<div class="hud-rod">' + icons("rod") + '<div><strong>' + attr(levels[rank - 1]?.name || "Rod") + '</strong>' +
+      return '<div class="hud-rod">' + icons("rod") + '<div><strong>' + attr(catalog().rodBook[s.worn.rod||"reed"].name)+" · Angler "+rank + '</strong>' +
         '<div class="hud-rod-rank">' + pips(Math.max(5, levels.length), rank) + (next ? '<span class="hud-rod-next">→ ' + lv(next.level, s.level < next.level) + '</span>' : '') + '</div>' +
         (holds ? '<div class="hud-thumbs">' + holds + '</div>' : '') + '</div></div>';
     }
@@ -1165,11 +1139,11 @@
     function optionsView() {
       let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
-      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail. With a strong fish on the line: sail against its pull until it tires") +
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail. Counter-pull during harpoon hunts. For a rod catch click or press Space as the animal surfaces") +
         definition("Click / Space", "Rod: cast at the cursor, then click when the float goes under. Net, harpoon: throw. Gun: fire at the cursor") +
         definition("Scroll", "Rod, net (level 3), harpoon (level 5), gun") + definition("Hold RMB", "Bait wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
-        definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
+        definition("M", "Chart, waypoints and passage home") + definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
         definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
         definition("Esc", "Close, cast off, or give the line up") + '</dl>';
       if (typeof onNewVoyage === "function") {
@@ -1208,7 +1182,7 @@
         '<i class="hud-size-it" style="width:' + Math.max(3, Math.round((item.size || 1) / widest * 100)) + '%"></i></span></div>';
       const body = waters +
         fact("hook", "Bait: " + fieldName(baits[item.bait], "none"), baitIco(item.bait)) +
-        ((catalog().heavy?.(item) ?? item.harpoon) ? fact("harpoon", "Too heavy for a line: needs the harpoon", icons("harpoon", "hud-needs")) : item.requiredRod <= 5 ? fact("rod", "Rod needed: " + (catalog().gear.rod?.levels[item.requiredRod - 1]?.name || item.requiredRod),
+        ((catalog().heavy?.(item) ?? item.harpoon) ? fact("harpoon", "Too heavy for a line: needs the harpoon", icons("harpoon", "hud-needs")) : item.requiredRod <= 5 ? fact("rod", "Recommended angler strength " + item.requiredRod,
           pips(5, item.requiredRod, { have: rank, tone: rank >= item.requiredRod ? "ok" : "short" })) : '') +
         fact("ruler", "Size against your boat", size) +
         fact("star", "Difficulty" + (item.fierce ? " · strikes the hull when it breaks free" : ""), '<span class="hud-stars">' + Array.from({ length: 5 }, (_, i) => icons("star", i < stars ? "on" : "")).join("") + '</span>' +
@@ -1302,7 +1276,7 @@
         const control = st.owned ? (st.worn ? button("Take off", "wear", item.slot + "=", { icon: "close" }) : button("Wear", "wear", id, { primary: true, icon: "tick" }))
           : button("Build", "forge", id, { primary: Boolean(st.can), disabled: !st.can, icon: locked ? "lock" : "hammer" });
         return card(forgeGlyph(item), "", (st.worn ? icons("tick") + "Worn · " : st.owned ? "Owned · " : "") + (item.rung || 1) + " / 6", item.name || id, body,
-          control.replace('class="hud-action', 'class="hud-action hud-big'), item.text || "", "hud-art-icon hud-rung-" + clamp(item.rung | 0, 1, 6));
+          control.replace('class="hud-action', 'class="hud-action hud-big'), catalog().rodBook[item.id]?.text || item.text || "", "hud-art-icon hud-rung-" + clamp(item.rung | 0, 1, 6));
       }
       if (kind === "curio") {
         const item = curios?.[id], owned = Boolean(s.curios?.[id]);
@@ -1320,7 +1294,7 @@
         const control = current ? button("Sailing", "useBoat", id, { disabled: true })
           : owned ? button("Launch", "useBoat", id, { primary: true })
           : button("Build", "buyBoat", id, { primary: !locked, disabled: locked || !affordability(boat.cost, s) });
-        return card(boatArt(boat), "", lv(boat.level, locked), boat.name, body, control, boat.blurb, "hud-art-boat");
+        return card(boatArt(boat), "", lv(boat.level, locked), boat.name, body, control, boat.blurb + (boat.look.mount?" Quiet swim up to 95 speed.":boat.id==="dory"?" Slow below 30 for a wider net.":boat.id==="cutter"?" Cruise 25% faster in kelp and reef.":"") + (catalog().sets.some(x=>x.boat===boat.id)?" Matching set in Rod & tackle.":""), "hud-art-boat");
       }
       if (kind === "gear") {
         const kit = gear[id], n = Number(index), level = kit?.levels[n];
@@ -1456,10 +1430,10 @@
       },
       forge: forgeView,
       pals: (w, add) => palTiles(w.state, add),
-      gun: (w, add) => gearTrack("cannon", w.state, add),
+      gun: (w, add) => button("Inspect cannon & swap parts","bench","gun",{primary:true,icon:"cannon"})+gearTrack("cannon", w.state, add),
       rod(w, add) {
         const s = w.state;
-        return rodBlock(s) + section("hook", "Bait", baitTiles(s, add)) + gearTrack("sounder", s, add);
+        return button("Rod case · crafts & sets","bench","rod",{primary:true,icon:"rod"}) + rodBlock(s) + section("hook", "Bait", baitTiles(s, add)) + gearTrack("sounder", s, add);
       },
       rig(w, add) {
         return Object.keys(catalog().gear).filter((id) => !["rod", "cannon", "sounder"].includes(id)).map((id) => gearTrack(id, w.state, add)).join("");
@@ -1502,7 +1476,7 @@
 
     function yardSignature(w) {
       const s = w.state;
-      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.items, s.quick]);
+      return JSON.stringify([dockside.tab, s.credits, s.materials, s.level, s.gear, s.boatId, s.boats, s.decos, s.wearing, s.inventory, s.bait, s.equippedBait, Math.ceil(s.boat.hull), s.boat.maxHull, s.look, s.dockAt, s.friends, s.tamed, s.companion, s.trophies, s.forged, s.worn, s.work, s.installed, s.hardware, s.items, s.quick]);
     }
 
     function renderYard(keepScroll = true) {
@@ -1640,6 +1614,9 @@
           book.tab = id;
           confirmingNew = false;
           renderBook(false);
+          return;
+        case "bench":
+          if(docked)globalThis.HushWorkshop.open(w,id,()=>renderYard());
           return;
         case "yardTab":
           if (!yardViews[id]) return;
