@@ -3581,14 +3581,14 @@
       // On top of the long swell runs a short steep chop, and that is what a small hull feels: it is never still.
       const chop = (x, z) => Math.sin(x * .071 + z * .043 - time * 2.1) * .5 + Math.sin(-x * .052 + z * .083 - time * 1.55) * .42 + Math.sin(x * .12 - z * .1 - time * 2.9) * .16;
       const deep = clamp((Math.abs(bedAt(b.x, b.y)) - 18) / 130, 0, 1), sky = state.weather || {};
-      const weather = 1 + shared.uStorm.value * 1.7 + (sky.storm || 0) * .9 + (sky.kind === 'rain' ? (sky.amount || 0) * .35 : 0);
+      const squall = 1 + shared.uStorm.value * 1.7 + (sky.storm || 0) * .9 + (sky.kind === 'rain' ? (sky.amount || 0) * .35 : 0);
       const way = clamp(speed / 140, 0, 1);
-      const sea = (.28 + .62 * deep) * weather;                               // the long swell it can feel here
-      const short = .035 + (weather - 1) * .17 + way * way * .17 + deep * .02; // the short chop: next to nothing at rest in calm
-      const riseWant = swellAt(b.x, b.y) * (.35 + .65 * Math.min(sea, 1.6)) + chop(b.x, b.y) * short * .8;
-      const pitchWant = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60 * 2.2 * sea
+      const heft = (.28 + .62 * deep) * squall;                               // the long swell it can feel here
+      const short = .035 + (squall - 1) * .17 + way * way * .17 + deep * .02; // the short chop: next to nothing at rest in calm
+      const riseWant = swellAt(b.x, b.y) * (.35 + .65 * Math.min(heft, 1.6)) + chop(b.x, b.y) * short * .8;
+      const pitchWant = (swellAt(b.x + cos * 30, b.y + sin * 30) - swellAt(b.x - cos * 30, b.y - sin * 30)) * 3.2 / 60 * 2.2 * heft
         + (chop(b.x + cos * 30, b.y + sin * 30) - chop(b.x - cos * 30, b.y - sin * 30)) * .07 * short * 3.4;
-      const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8 * sea
+      const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8 * heft
         + (chop(b.x - sin * 13, b.y + cos * 13) - chop(b.x + sin * 13, b.y - cos * 13)) * .10 * short * 3.4;
       // The hull is a float on a spring: it overshoots, rocks back, and takes a moment to settle.
       {
