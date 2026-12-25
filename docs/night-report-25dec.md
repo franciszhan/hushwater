@@ -108,7 +108,13 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - A bot that dodges beat 21 of the 30 lamp keepers on a first try; losses bunched at levels 14 to 22, so the early
   "shorter fight" ramp now reaches full strength at the twelfth lamp instead of the sixth.
 
+### Added last
+- Keeper rematches: cast at a lit lantern to call its keeper back for 120 crowns plus 12 per level. Same fight and three
+  chests, another taming roll, no lamp to light. So a rare drop is no longer a single roll per voyage. (New rule, chosen
+  without you: delete `lanternStruck` in `world.js` if you do not want it.)
+
 ### Still open
-- Balance past level 10 has not been played by hand (the boss figures above are a bot's). A boss can be fought only once a voyage, so its rare drops and its
-  taming are one roll. Hand weapon and ship's cannon fire together once the ship is up-gunned (left as designed).
+- Balance past level 10 has not been played by hand (the boss figures above are a bot's).
+- Hand weapon and ship's cannon fire together once the ship is up-gunned (left as designed).
+- A sunken city tower seen from above can read as a column of black blocks, like a rendering fault.
 - Gemini's design suggestions (cut overlapping progression systems, repeatable bosses): `docs/gemini-critique.md`.

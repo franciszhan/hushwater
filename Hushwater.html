@@ -8294,6 +8294,7 @@ three/build/three.module.js:
       // was is not), and the animal a hunting companion is on just now ({ id, species, x, y, on } or null, not saved).
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
       // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
+      echoes: Math.max(0, Math.floor(save?.echoes) || 0),
       hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: { ...save.spoils.tame } } : null, sea: null,
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
@@ -9336,12 +9337,55 @@ three/build/three.module.js:
       const at = lampFigure((seed % 628) / 100)[i];
       return { n: i, x: at[0], y: at[1], level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
-    let keeper = null, guard = null, lampRest = Math.max(0, Number(save?.lampRest) || 0);
+    let echo = null, keeper = null, guard = null, lampRest = Math.max(0, Number(save?.lampRest) || 0);
     function lampIsle(spot, k) {
       const a = spot.n * 2.3 + k * 2.6;
       return { id: "lamp" + spot.n + "/isle" + k, x: spot.x + Math.cos(a) * 320, y: spot.y + Math.sin(a) * 320, size: 150 + k * 50, angle: a, radius: (150 + k * 50) * 0.33, variant: k };
     }
+    // A lit lamp can call its keeper back, for oil money: the same fight and the same three chests, with no lamp to light.
+    const echoCost = (i) => 120 + lampSpot(i).level * 12;
+    let echoHinted = -1;
+    function callEcho(i, called) {
+      const spot = lampSpot(i);
+      echo = entity("lamp" + i + "/echo" + called, spot.boss, spot.x, spot.y, 0, seed ^ (i + 99));
+      const hp = Math.round(bossHealth(spot.boss, spot.level) * clamp(0.28 + i * 0.065, 0.28, 1));
+      Object.assign(echo, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true, lampNo: i });
+      guests.creatures.push(echo);
+      syncGuests();
+      return echo;
+    }
+    function maintainEcho() {
+      const boat = state.boat;
+      // (Down, or left behind while it slept again: gone.)
+      if (echo && (state.slain[echo.id] || (echo.asleep && distance(echo, boat) > 1900))) {
+        guests.creatures = guests.creatures.filter((other) => other !== echo);
+        echo = null;
+        syncGuests();
+      }
+      for (let i = 0; !echo && i < state.lamps; i++) {
+        if (i !== echoHinted && distance(lampSpot(i), boat) < 230) {
+          echoHinted = i;
+          signal("notice", "Cast at the lantern to call its keeper back \u00b7 " + echoCost(i) + " crowns", { x: boat.x, y: boat.y });
+        }
+      }
+    }
+    function lanternStruck(x, y) {
+      for (let i = 0; i < state.lamps; i++) {
+        const spot = lampSpot(i);
+        if (distance(spot, { x, y }) > 70 || distance(spot, state.boat) > 420) continue;
+        if (echo) return false;
+        if (state.boss || state.foe) return refuse("Not while something else is fighting you", { x, y });
+        const cost = echoCost(i);
+        if (!pay({ credits: cost })) return refuse("Calling its keeper back costs " + cost + " crowns", { x, y });
+        state.echoes += 1;
+        signal("cast", "", { x: spot.x, y: spot.y, species: spot.boss });
+        provoke(callEcho(i, state.echoes), true);
+        return true;
+      }
+      return false;
+    }
     function maintainLamp() {
+      maintainEcho();
       const n = state.lamps;
       // Its keeper down, the lamp burns and the next star shows.
       if (state.slain["lamp" + n + "/keeper"] || (keeper && state.slain[keeper.id])) {
@@ -13018,6 +13062,7 @@ three/build/three.module.js:
       if (state.salvage) { state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       if (hookEgg(x, y, 40)) return true;
+      if (lanternStruck(x, y)) return true;
       if (frogNear(x, y, 20)) return refuse(state.level >= HARPOON_LEVEL ? "Too much frog for a line · harpoon it" : "Too much frog for a line · net the small ones", { x, y });
       charge = clamp(Number(charge) || 0, 0, 1);
       const maxRange = tackle().reach * (1 + 0.35 * charge);
@@ -13891,7 +13936,7 @@ three/build/three.module.js:
 
     function serialize() {
       const data = {
-        version: 1, rev: 2, seed, rng, lampRest, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
+        version: 1, rev: 2, seed, rng, lampRest, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
         spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
@@ -13948,6 +13993,8 @@ three/build/three.module.js:
     state.snareAt = state.time + SNARE_FIRST;
     // The breath bar starts full, whatever size it is.
     state.sprint.energy = state.sprint.max = sprintMost();
+    // (A keeper that had been called back, and paid for, is waiting again.)
+    if (Number.isInteger(save?.echo) && save.echo >= 0 && save.echo < state.lamps) callEcho(save.echo, state.echoes);
     if (save?.adrift) washUp(true);
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The graveyards whose middle is within `radius` of a point: { id, x, y, radius, level, name, wormId, slain, wrecks }.
