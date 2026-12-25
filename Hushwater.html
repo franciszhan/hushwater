@@ -7746,7 +7746,7 @@ three/build/three.module.js:
   // A few lairs of ring 2 and beyond are not simply sailed up to. Three chiefs hold the way in, TRIAL_STEP apart on a
   // line that ends at the lair; each wakes only when the one before is down, and the boss cannot be woken or hurt
   // until all three are. Its chests are better for it: the top drop is TRIAL_TOP times as likely.
-  const TRIAL_RATE = 0.3, TRIAL_STEP = 700, TRIAL_RADIUS = 330, TRIAL_WIDTH = 480, TRIAL_TOP = 2;
+  const BOSS_NEAR = 340, TRIAL_STAGES = 2, TRIAL_RATE = 0.85, TRIAL_STEP = 700, TRIAL_RADIUS = 330, TRIAL_WIDTH = 480, TRIAL_TOP = 2;
   const TRIAL_LAST = ["Road", "Approach", "Thresholds", "Ladder", "Narrows", "Stations"];
 
   // ---- wanderers ----------------------------------------------------------------------------------------------------
@@ -7989,7 +7989,7 @@ three/build/three.module.js:
       const base = baseOf(i, j), key = base.key;
       return memo(trials, key, () => {
         const lair = lairOf(i, j);
-        if (!lair || base.ring < 2 || hash(i * 109 + 2, j * 113 - 6, seed ^ 81101) >= TRIAL_RATE) return null;
+        if (!lair || base.ring < 1 || hash(i * 109 + 2, j * 113 - 6, seed ^ 81101) >= TRIAL_RATE) return null;
         // The way in keeps clear of every port and every other lair for two seas round, and comes from the home side if it can.
         const others = [];
         for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
@@ -7999,13 +7999,13 @@ three/build/three.module.js:
         }
         const home = Math.atan2(-lair.y, -lair.x);
         for (const bend of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2, Math.PI]) {
-          const a = home + bend, points = [3, 2, 1].map((n) => ({ x: lair.x + Math.cos(a) * TRIAL_STEP * n, y: lair.y + Math.sin(a) * TRIAL_STEP * n }));
-          if (points.some((p) => Math.hypot(p.x, p.y) < 2600 || others.some(([other, least]) => Math.hypot(other.x - p.x, other.y - p.y) < least))) continue;
+          const a = home + bend, points = [2, 1].map((n) => ({ x: lair.x + Math.cos(a) * TRIAL_STEP * n, y: lair.y + Math.sin(a) * TRIAL_STEP * n }));
+          if (points.some((p) => Math.hypot(p.x, p.y) < 1700 || others.some(([other, least]) => Math.hypot(other.x - p.x, other.y - p.y) < least))) continue;
           const id = "sea:" + key + "/trial";
-          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 4 + n, 6, MAX_LEVEL),
+          const stages = points.map((p, n) => ({ id: id + "/" + n, x: p.x, y: p.y, angle: a + Math.PI, radius: TRIAL_RADIUS, level: clamp(lair.level - 5 + n * 2, 3, MAX_LEVEL),
             ...chiefPick(biomeAt(p.x, p.y), hash(i * 137 + n, j * 139 - n, seed ^ 81107), hash(i * 149 - n, j * 151 + n, seed ^ 81109)) }));
           const name = "The " + SEA_FIRST[Math.floor(hash(i * 157 + 4, j * 163 - 4, seed ^ 81119) * SEA_FIRST.length)] + " " + TRIAL_LAST[Math.floor(hash(i * 167 - 5, j * 173 + 5, seed ^ 81131) * TRIAL_LAST.length)];
-          return { id, sea: key, x: points[1].x, y: points[1].y, angle: a + Math.PI, name, stages, boss: lair.boss, bossId: lair.bossId, lair: { x: lair.x, y: lair.y } };
+          return { id, sea: key, x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2, angle: a + Math.PI, name, stages, boss: lair.boss, bossId: lair.bossId, lair: { x: lair.x, y: lair.y } };
         }
         return null;
       });
@@ -8634,7 +8634,12 @@ three/build/three.module.js:
       return item;
     }
     function crewBroken(crew) { return Boolean(crew) && marks.has("broken:" + crew.id); }
-    function sealedNow(item) { return item.chief ? item.stage > 0 && !stageDone(item.trial, item.stage - 1) : ![0, 1, 2].every((n) => stageDone(item.trial, n)); }
+    function sealedNow(item) { return item.chief ? item.stage > 0 && !stageDone(item.trial, item.stage - 1) : ![0, 1].every((n) => stageDone(item.trial, n)); }
+    // Where the land comes up when a guardian falls: beside its water, not on top of it.
+    function trialIsle(id, stage, n) {
+      const a = stage.angle + (n ? -1.7 : 1.7);
+      return { id: id + "/isle" + n, x: stage.x + Math.cos(a) * 210, y: stage.y + Math.sin(a) * 210, size: 150 + n * 50, angle: stage.angle, radius: (150 + n * 50) * 0.33, variant: n };
+    }
     // One mark on an ordinary animal or a pirate (see `MARKS`): a name, a level or two, and it is up to be seen.
     function brand(item, key) {
       const row = MARKS[key], data = species[item.species];
@@ -8685,6 +8690,8 @@ three/build/three.module.js:
       for (const trial of fixed.trials) {
         if (here(trial)) cells.landmarks.push(trialMark(trial));
         trial.stages.forEach((stage, n) => {
+          const isle = trialIsle(trial.id, stage, n);
+          if (here(isle) && stageDone(trial.id, n)) cells.islands.push(isle);
           if (!here(stage)) return;
           const chief = makeChief(stage, { trial: trial.id, stage: n });
           chief.sealed = sealedNow(chief);
@@ -9924,11 +9931,20 @@ three/build/three.module.js:
       signal("chief", item.name + " is beaten. Hook it before it gets its wind back.", { stage: "down", id: item.id, name: item.name, species: item.species, level: item.level, xp, trial: item.trial || null, x: item.x, y: item.y });
       if (item.trial && !stageDone(item.trial, item.stage)) {
         marks.add("trial:" + item.trial + "/" + item.stage);
-        const way = state.landmarks.find((mark) => mark.id === item.trial), done = item.stage === 2;
+        const way = state.landmarks.find((mark) => mark.id === item.trial), done = item.stage === TRIAL_STAGES - 1;
+        // The land answers: an island comes up beside where it lay.
+        const at = way?.stages?.[item.stage];
+        if (at) {
+          const isle = { ...trialIsle(item.trial, { x: at.x, y: at.y, angle: way.angle + Math.PI }, item.stage), rose: state.time };
+          const key = Math.floor(isle.x / CHUNK) + "," + Math.floor(isle.y / CHUNK);
+          chunks.get(key)?.islands.push(isle);
+          state.islands.push(isle);
+          signal("rise", "", { x: isle.x, y: isle.y, size: isle.size });
+        }
         if (way) { way.stages[item.stage].cleared = true; way.cleared = way.stages.every((stage) => stage.cleared); }
         if (done) gainXp(xpFor(120 + 10 * item.level, item.level) * firstOf("trial"));
-        signal("trial", done ? "The way is open. What it kept is awake to you now." : "Stage " + (item.stage + 1) + " of 3 is down. The next has heard it.",
-          { id: item.trial, name: way?.name || "", stage: item.stage + 1, of: 3, done, x: item.x, y: item.y });
+        signal("trial", done ? "Land has risen. The last one is coming up." : "Land has risen. The next guardian has heard it.",
+          { id: item.trial, name: way?.name || "", stage: item.stage + 1, of: TRIAL_STAGES + 1, done, x: item.x, y: item.y });
       }
     }
     // The hook (or the harpoon) in one that is beaten down: a trophy, a purse, its parts three times over.
@@ -10030,7 +10046,7 @@ three/build/three.module.js:
     function chartFor(item) {
       const near = atlas.around(item.x, item.y, 4600), have = new Set(state.marks.map((pin) => pin.id)), options = [];
       for (const lair of near.lairs) if (!state.slain[lair.bossId] && !have.has(lair.id)) options.push({ id: lair.id, kind: "lair", x: lair.x, y: lair.y, name: species[lair.boss].name });
-      for (const trial of near.trials) if (![0, 1, 2].every((n) => stageDone(trial.id, n)) && !have.has(trial.id)) options.push({ id: trial.id, kind: "trial", x: trial.stages[0].x, y: trial.stages[0].y, name: trial.name });
+      for (const trial of near.trials) if (![0, 1].every((n) => stageDone(trial.id, n)) && !have.has(trial.id)) options.push({ id: trial.id, kind: "trial", x: trial.stages[0].x, y: trial.stages[0].y, name: trial.name });
       for (const chief of near.chiefs) if (!marks.has(chief.id) && !have.has(chief.id)) options.push({ id: chief.id, kind: "chief", x: chief.x, y: chief.y, name: chief.name });
       // (Something on the bed only when there is nothing bigger left to mark.)
       if (!options.length) for (const dig of state.digs) if (!dig.done && !dig.found && !dig.ghost && !have.has(dig.id)) options.push({ id: dig.id, kind: "dig", x: dig.x, y: dig.y, name: DIG_WORDS[dig.kind] || "Something on the sea floor" });
@@ -10200,7 +10216,7 @@ three/build/three.module.js:
       state.hail = near && state.wrecked <= 0 && !state.wager ? offerOf(near) : null;
       offerErrand(state.hail ? near : null);
       // A mark comes off the chart once what it pointed at is dealt with.
-      if (state.marks.length) state.marks = state.marks.filter((pin) => !(pin.kind === "lair" ? state.slain[pin.id.replace(/\/lair$/, "/boss")] : pin.kind === "trial" ? [0, 1, 2].every((n) => stageDone(pin.id, n)) :
+      if (state.marks.length) state.marks = state.marks.filter((pin) => !(pin.kind === "lair" ? state.slain[pin.id.replace(/\/lair$/, "/boss")] : pin.kind === "trial" ? [0, 1].every((n) => stageDone(pin.id, n)) :
         pin.kind === "chief" ? marks.has(pin.id) : marks.has("dig:" + pin.id)));
     }
 
@@ -10256,7 +10272,8 @@ three/build/three.module.js:
           const a = points[k], b = points[k + 1], dx = b.x - a.x, dy = b.y - a.y, t = clamp(((boat.x - a.x) * dx + (boat.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
           off = Math.min(off, Math.hypot(boat.x - a.x - dx * t, boat.y - a.y - dy * t));
         }
-        if (off < TRIAL_WIDTH) found = { id: way.id, stage: Math.min(3, done + 1), of: 3, name: way.name, cleared: done, done: way.cleared };
+        if (off < TRIAL_WIDTH) found = { id: way.id, stage: Math.min(TRIAL_STAGES + 1, done + 1), of: TRIAL_STAGES + 1, name: way.name, cleared: done, done: way.cleared,
+          names: [...way.stages.map((s) => s.name), species[way.final]?.name || "The last one"], levels: way.stages.map((s) => s.level) };
       }
       state.trial = found;
     }
@@ -10405,7 +10422,8 @@ three/build/three.module.js:
 
     function maintainEncounters(dt) {
       for (const item of entities.values()) {
-        item.visible = visible(item);
+        if (item.trial) item.sealed = sealedNow(item);
+        item.visible = visible(item) && !item.sealed;
         item.spent = marks.has(item.id) || Boolean(state.slain[item.id]);
         if (!item.visible) continue;
         const data = species[item.species];
@@ -10488,25 +10506,25 @@ three/build/three.module.js:
           // rises to look; keep lingering and it attacks. Sail off while it is only looking and it lets you go.
           if (state.wrecked > 0) { item.stalking = false; item.watch = 0; continue; }
           dread = Math.max(dread, clamp(1 - (range - 160) / 440, 0, 1) * 0.5);
-          // Shut behind a gauntlet it does not stir at all. And one six or more levels over the player does not
-          // trouble itself with the boat: only a hook wakes it.
+          // Behind a dungeon it is not there yet. Otherwise: come inside its water and the count starts, ten seconds
+          // for one of your own measure down to five for one far above; row clear and it lets you be.
           if (item.sealed) { item.stalking = false; item.watch = 0; continue; }
-          const aloof = (item.level || data.level || 1) - state.level >= THREAT_RED;
-          item.watch = clamp((item.watch || 0) + (range < 300 && !aloof ? dt / 2.4 : -dt / 3), 0, 1);
-          if (item.watch >= 1 && !item.stalking) {
+          if (!item.stalking && range < BOSS_NEAR) {
             item.stalking = true;
             item.escape = 1;
+            item.fuse = clamp(10 - Math.max(0, (item.level || data.level || 1) - state.level) * 0.35, 5, 10);
             state.seen[item.species] = true;
-            signal("omen", "Something below has seen you. Get away while it is only looking.", { x: item.x, y: item.y, species: item.species });
+            signal("omen", "Something vast is under you. Leave these waters now.", { x: item.x, y: item.y, species: item.species });
           }
           if (!item.stalking) continue;
-          if (range > 440) {
+          item.watch = 1;
+          if (range > BOSS_NEAR + 120) {
             item.stalking = false;
             item.watch = 0;
-            signal("notice", "It lets you go", { x: item.x, y: item.y });
+            signal("notice", "You got clear", { x: item.x, y: item.y });
             continue;
           }
-          item.escape -= dt / 8;
+          item.escape -= dt / (item.fuse || 8);
           dread = Math.max(dread, 0.6 + (1 - item.escape) * 0.3);
           if (item.escape <= 0) { provoke(item); foe = item; nearest = -1; stage = "fight"; dread = 1; }
           else { foe = item; nearest = -1; stage = "stalk"; }
@@ -10538,7 +10556,7 @@ three/build/three.module.js:
       state.dread += (dread - state.dread) * (1 - Math.exp(-dt * (dread > state.dread ? 0.9 : 0.5)));
       const data = foe && species[foe.species];
       // (`phase` here is the old word for "awake"; which of its three fighting phases a boss is in is `part`.)
-      state.boss = foe && { id: foe.id, species: foe.species, name: foe.name || data.name, level: foe.level || data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
+      state.boss = foe && { id: foe.id, species: foe.species, name: foe.name || data.name, level: foe.level || data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0, seconds: stage === "stalk" ? Math.ceil(clamp(foe.escape, 0, 1) * (foe.fuse || 8)) : 0,
         health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake", x: foe.x, y: foe.y, threat: threatOf(foe.level || data.level || 1, state.level),
         part: data.boss ? foe.stagePhase || 1 : 1, stagger: data.boss ? foe.stagger || 0 : 0, attack: data.boss && foe.attack ? foe.attack.kind : null,
         enraged: Boolean(data.boss && foe.enraged), mark: foe.mark || null, weather: (data.boss && BOSSES[foe.species] && BOSSES[foe.species].weather) || null };
@@ -11578,7 +11596,7 @@ three/build/three.module.js:
         // (A crew: who they are, where their base is, and whether it still stands.)
         if (sea.crew) crews.push({ ...sea.crew, sea: sea.id, broken: marks.has("broken:" + sea.crew.id), met: marks.has("met:" + sea.crew.id), seen: marks.has("seen:" + sea.crew.id) });
         if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: sea.lair.level, slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
-          sealed: Boolean(sea.trial) && ![0, 1, 2].every((n) => stageDone(sea.trial.id, n)) });
+          sealed: Boolean(sea.trial) && ![0, 1].every((n) => stageDone(sea.trial.id, n)) });
         ports.push({ x: sea.port.x, y: sea.port.y, kind: sea.port.kind, sea: sea.id });
         if (sea.chief && !marks.has(sea.chief.id)) chiefs.push({ ...sea.chief, sea: sea.id, threat: threatOf(sea.chief.level, state.level) });
         if (sea.trial) trials.push({ id: sea.trial.id, name: sea.trial.name, x: sea.trial.x, y: sea.trial.y, sea: sea.id,
@@ -35086,6 +35104,8 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
+      // Land coming up out of the sea: it shakes, and the water boils round it.
+      if (e.type === 'rise') { shake = 9; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, R = e.size * .4; spray(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, 10, 2.2, 30, 0); } ripple(e.x, e.y, e.size, 3, 1); ripple(e.x, e.y, e.size * 2, 5, .8, .4); reveal = { at: time - .2, x: e.x, y: e.y, life: 4.2 }; }
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
@@ -35318,6 +35338,10 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
       }
       const live = new Set(state.islands.map(i => i.id));
       for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); group.userData.own.forEach(geometry => geometry.dispose()); islandGroups.delete(id); }
+      for (const island of state.islands) if (island.rose !== undefined && islandGroups.has(island.id)) {
+        const k = clamp((state.time - island.rose) / 3.5, 0, 1);
+        islandGroups.get(island.id).position.y = -46 * (1 - k) * (1 - k);
+      }
       for (const island of state.islands) if (!islandGroups.has(island.id)) {
         const group = buildIsland(island);
         extras?.dressIsland(island, group);
@@ -36657,7 +36681,7 @@ function chart(){
   const trophyLook = { gallows: ["skull", "The Gallows Tide"], corsair: ["cannon", "Corsair Cutter"], fort: ["ruin", "Sea fort"] };
   // What the Lamplighter makes of what just happened: [icon, a word or three, tone]. Shown over the boat, one at a time.
   const REACTS = {
-    spot: null, legend: ["star", "Legend nearby", "gold"], hunt: ["fish", "Predator feeding", "calm"], omen: ["skull", "Danger below", "danger"],
+    spot: null, legend: ["star", "Legend nearby", "gold"], hunt: null, omen: null,
     discovery: ["book", "New find", "good"], boss: ["skull", "It wakes", "danger"], damage: ["hull", "Hull hit", "danger"], wreck: ["dive", "Sinking", "danger"],
     catch: ["fish", "Caught", "good"], first: ["book", "New catch", "gold"], shiny: ["spark", "Shiny", "gold"], trophy: ["trophy", "Trophy", "gold"],
     befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
@@ -39247,6 +39271,51 @@ function chart(){
     goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
       '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
   }
+  // Danger, said plainly; and the brief on entering a dungeon.
+  let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;
+  function drawDanger(world, hud) {
+    if (!warn) {
+      const style = document.createElement('style');
+      style.textContent = '#hud-warn{position:fixed;left:50%;top:122px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 18px;border-radius:999px;background:#5a1410e0;border:1px solid #ff9a80;color:#fff1e6;font:600 13px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:4}' +
+        '#hud-warn.off,#hud-brief.off{display:none}#hud-warn b{font-size:30px;line-height:1;color:#ffd66b;font-variant-numeric:tabular-nums}#hud-warn.now{animation:hudWarn .5s infinite alternate}@keyframes hudWarn{to{background:#9a2416f0}}' +
+        '#hud-brief{position:fixed;left:24px;top:110px;width:270px;padding:16px 18px;border-radius:14px;background:#08242ae8;color:#f6f1dc;font:13px/1.45 var(--h-sans,"Century Gothic",sans-serif);box-shadow:0 8px 30px #00161c80;pointer-events:none;z-index:4}' +
+        '#hud-brief small{letter-spacing:.3em;text-transform:uppercase;font-size:10px;color:#ffd66b}#hud-brief h3{margin:4px 0 8px;font-weight:300;font-size:19px;letter-spacing:.1em;text-transform:uppercase}#hud-brief ol{margin:8px 0;padding:0;list-style:none;display:grid;gap:5px}#hud-brief li{display:flex;justify-content:space-between;gap:8px}#hud-brief li.done{opacity:.45;text-decoration:line-through}#hud-brief li.now{color:#ffd66b}#hud-brief p{margin:6px 0 0;opacity:.8;font-size:12px}';
+      document.head.appendChild(style);
+      warn = document.createElement('div'); warn.id = 'hud-warn'; warn.className = 'off'; document.body.appendChild(warn);
+      brief = document.createElement('div'); brief.id = 'hud-brief'; brief.className = 'off'; document.body.appendChild(brief);
+    }
+    const state = world.state, quiet = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils;
+    const b = state.boat, safe = (s) => String(s || '').replace(/[&<>]/g, ''), far = (e) => Math.hypot(e.x - b.x, e.y - b.y);
+    let text = '', count = 0;
+    if (!quiet) {
+      const boss = state.boss;
+      if (boss && boss.stage === 'stalk') { text = 'Leave these waters  ·  Lv ' + boss.level + ' is surfacing'; count = boss.seconds; }
+      else if (!boss && !state.reel && !state.haul) {
+        const near = (state.creatures || []).filter((e) => e.visible !== false && !e.spent && far(e) < 560);
+        const stalker = near.find((e) => e.stalker), chief = near.filter((e) => e.chief && !e.downed && !e.sealed).sort((p, q) => far(p) - far(q))[0];
+        const alpha = near.find((e) => e.age === 'alpha' && (e.level || 1) >= state.level - 2);
+        if (stalker) text = safe(stalker.name || 'A shark') + ' is coming for you  ·  gun it or row';
+        else if (chief && state.foe?.id !== chief.id) text = 'Alpha close  ·  ' + safe(chief.name) + '  Lv ' + chief.level;
+        else if (alpha) text = 'Alpha close  ·  Lv ' + alpha.level;
+      }
+    }
+    const key = text + '|' + count;
+    if (key !== warnKey) {
+      warnKey = key;
+      warn.className = text ? (count ? 'now' : '') : 'off';
+      warn.innerHTML = (count ? '<b>' + count + '</b>' : '') + '<span>' + text + '</span>';
+    }
+    // The brief: shown when a dungeon is first entered, and again after each guardian falls.
+    const trial = state.trial, id = trial && !trial.done ? trial.id + ':' + trial.cleared : '';
+    if (id && id !== briefId && trial.names) {
+      briefId = id; briefUntil = performance.now() + 11000;
+      const rank = ['Mini boss', 'Mid boss', 'Final boss'];
+      brief.innerHTML = '<small>' + (trial.cleared ? 'The road goes on' : 'You have entered a drowned road') + '</small><h3>' + safe(trial.name) + '</h3><ol>' +
+        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>' +
+        '<p>They come one at a time. Each that falls raises land from the bed and wakes the next. Row away and the road waits for you.</p>';
+    }
+    brief.classList.toggle('off', quiet || !trial || performance.now() > briefUntil || Boolean(state.boss) || Boolean(state.reel));
+  }
   let errandCard = null, errandKey = '';
   function drawEncounters(world, hud) {
     mountExtra();
@@ -39368,7 +39437,7 @@ function chart(){
     }
     // A lair comes into sight: its name, once per visit.
     for (const mark of state.landmarks || []) {
-      const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'Three locks, three chiefs. What they guard is shut in behind them.'] : PLACES[mark.kind];
+      const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'One guardian at a time. Each that falls raises the land and wakes the next.'] : PLACES[mark.kind];
       if (!place) continue;
       const d = Math.hypot(mark.x - b.x, mark.y - b.y);
       if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 5.2, true); }
@@ -39379,6 +39448,7 @@ function chart(){
     drawTrack(world, hud);
     drawOrder(world, hud);
     drawStory(world, hud);
+    drawDanger(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);

@@ -518,6 +518,51 @@
     goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
       '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
   }
+  // Danger, said plainly; and the brief on entering a dungeon.
+  let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;
+  function drawDanger(world, hud) {
+    if (!warn) {
+      const style = document.createElement('style');
+      style.textContent = '#hud-warn{position:fixed;left:50%;top:122px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 18px;border-radius:999px;background:#5a1410e0;border:1px solid #ff9a80;color:#fff1e6;font:600 13px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:4}' +
+        '#hud-warn.off,#hud-brief.off{display:none}#hud-warn b{font-size:30px;line-height:1;color:#ffd66b;font-variant-numeric:tabular-nums}#hud-warn.now{animation:hudWarn .5s infinite alternate}@keyframes hudWarn{to{background:#9a2416f0}}' +
+        '#hud-brief{position:fixed;left:24px;top:110px;width:270px;padding:16px 18px;border-radius:14px;background:#08242ae8;color:#f6f1dc;font:13px/1.45 var(--h-sans,"Century Gothic",sans-serif);box-shadow:0 8px 30px #00161c80;pointer-events:none;z-index:4}' +
+        '#hud-brief small{letter-spacing:.3em;text-transform:uppercase;font-size:10px;color:#ffd66b}#hud-brief h3{margin:4px 0 8px;font-weight:300;font-size:19px;letter-spacing:.1em;text-transform:uppercase}#hud-brief ol{margin:8px 0;padding:0;list-style:none;display:grid;gap:5px}#hud-brief li{display:flex;justify-content:space-between;gap:8px}#hud-brief li.done{opacity:.45;text-decoration:line-through}#hud-brief li.now{color:#ffd66b}#hud-brief p{margin:6px 0 0;opacity:.8;font-size:12px}';
+      document.head.appendChild(style);
+      warn = document.createElement('div'); warn.id = 'hud-warn'; warn.className = 'off'; document.body.appendChild(warn);
+      brief = document.createElement('div'); brief.id = 'hud-brief'; brief.className = 'off'; document.body.appendChild(brief);
+    }
+    const state = world.state, quiet = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils;
+    const b = state.boat, safe = (s) => String(s || '').replace(/[&<>]/g, ''), far = (e) => Math.hypot(e.x - b.x, e.y - b.y);
+    let text = '', count = 0;
+    if (!quiet) {
+      const boss = state.boss;
+      if (boss && boss.stage === 'stalk') { text = 'Leave these waters  ·  Lv ' + boss.level + ' is surfacing'; count = boss.seconds; }
+      else if (!boss && !state.reel && !state.haul) {
+        const near = (state.creatures || []).filter((e) => e.visible !== false && !e.spent && far(e) < 560);
+        const stalker = near.find((e) => e.stalker), chief = near.filter((e) => e.chief && !e.downed && !e.sealed).sort((p, q) => far(p) - far(q))[0];
+        const alpha = near.find((e) => e.age === 'alpha' && (e.level || 1) >= state.level - 2);
+        if (stalker) text = safe(stalker.name || 'A shark') + ' is coming for you  ·  gun it or row';
+        else if (chief && state.foe?.id !== chief.id) text = 'Alpha close  ·  ' + safe(chief.name) + '  Lv ' + chief.level;
+        else if (alpha) text = 'Alpha close  ·  Lv ' + alpha.level;
+      }
+    }
+    const key = text + '|' + count;
+    if (key !== warnKey) {
+      warnKey = key;
+      warn.className = text ? (count ? 'now' : '') : 'off';
+      warn.innerHTML = (count ? '<b>' + count + '</b>' : '') + '<span>' + text + '</span>';
+    }
+    // The brief: shown when a dungeon is first entered, and again after each guardian falls.
+    const trial = state.trial, id = trial && !trial.done ? trial.id + ':' + trial.cleared : '';
+    if (id && id !== briefId && trial.names) {
+      briefId = id; briefUntil = performance.now() + 11000;
+      const rank = ['Mini boss', 'Mid boss', 'Final boss'];
+      brief.innerHTML = '<small>' + (trial.cleared ? 'The road goes on' : 'You have entered a drowned road') + '</small><h3>' + safe(trial.name) + '</h3><ol>' +
+        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>' +
+        '<p>They come one at a time. Each that falls raises land from the bed and wakes the next. Row away and the road waits for you.</p>';
+    }
+    brief.classList.toggle('off', quiet || !trial || performance.now() > briefUntil || Boolean(state.boss) || Boolean(state.reel));
+  }
   let errandCard = null, errandKey = '';
   function drawEncounters(world, hud) {
     mountExtra();
@@ -639,7 +684,7 @@
     }
     // A lair comes into sight: its name, once per visit.
     for (const mark of state.landmarks || []) {
-      const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'Three locks, three chiefs. What they guard is shut in behind them.'] : PLACES[mark.kind];
+      const place = mark.kind === 'gauntlet' ? [mark.name || 'The Three Locks', 'One guardian at a time. Each that falls raises the land and wakes the next.'] : PLACES[mark.kind];
       if (!place) continue;
       const d = Math.hypot(mark.x - b.x, mark.y - b.y);
       if (d < (mark.kind === 'gate' ? 560 : 430) && !seen.has(mark.id)) { seen.add(mark.id); if (!boss) show(place[0], place[1], '', 5.2, true); }
@@ -650,6 +695,7 @@
     drawTrack(world, hud);
     drawOrder(world, hud);
     drawStory(world, hud);
+    drawDanger(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);

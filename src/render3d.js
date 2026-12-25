@@ -3211,6 +3211,8 @@
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
+      // Land coming up out of the sea: it shakes, and the water boils round it.
+      if (e.type === 'rise') { shake = 9; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, R = e.size * .4; spray(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, 10, 2.2, 30, 0); } ripple(e.x, e.y, e.size, 3, 1); ripple(e.x, e.y, e.size * 2, 5, .8, .4); reveal = { at: time - .2, x: e.x, y: e.y, life: 4.2 }; }
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
@@ -3443,6 +3445,10 @@
       }
       const live = new Set(state.islands.map(i => i.id));
       for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); group.userData.own.forEach(geometry => geometry.dispose()); islandGroups.delete(id); }
+      for (const island of state.islands) if (island.rose !== undefined && islandGroups.has(island.id)) {
+        const k = clamp((state.time - island.rose) / 3.5, 0, 1);
+        islandGroups.get(island.id).position.y = -46 * (1 - k) * (1 - k);
+      }
       for (const island of state.islands) if (!islandGroups.has(island.id)) {
         const group = buildIsland(island);
         extras?.dressIsland(island, group);

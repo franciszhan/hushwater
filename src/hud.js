@@ -36,7 +36,7 @@
   const trophyLook = { gallows: ["skull", "The Gallows Tide"], corsair: ["cannon", "Corsair Cutter"], fort: ["ruin", "Sea fort"] };
   // What the Lamplighter makes of what just happened: [icon, a word or three, tone]. Shown over the boat, one at a time.
   const REACTS = {
-    spot: null, legend: ["star", "Legend nearby", "gold"], hunt: ["fish", "Predator feeding", "calm"], omen: ["skull", "Danger below", "danger"],
+    spot: null, legend: ["star", "Legend nearby", "gold"], hunt: null, omen: null,
     discovery: ["book", "New find", "good"], boss: ["skull", "It wakes", "danger"], damage: ["hull", "Hull hit", "danger"], wreck: ["dive", "Sinking", "danger"],
     catch: ["fish", "Caught", "good"], first: ["book", "New catch", "gold"], shiny: ["spark", "Shiny", "gold"], trophy: ["trophy", "Trophy", "gold"],
     befriend: ["heart", "New friend", "good"], escape: ["dive", "Got away", "calm"], snapped: ["snap", "Line snapped", "danger"], strong: ["rod", "Too strong", "danger"],
