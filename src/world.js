@@ -466,7 +466,7 @@
   const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(12 * n + 2.6 * n * (n + 1) + 0.52 * n * (n + 1) * (2 * n + 1) / 6); };
   // (A voyage saved on the old, far steeper curve keeps the level it had reached.)
   const oldXpFor = (level) => { const n = level - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
-  const carryXp = (save) => { const xp = Math.max(0, Number(save?.xp) || 0); if (!save || save.curve === 2) return xp; let level = 1; while (level < MAX_LEVEL && xp >= oldXpFor(level + 1)) level++; return xpForLevel(level); };
+  const carryXp = (save) => { const xp = Math.max(0, Number(save?.xp) || 0); if (!save || save.curve === 2) return xp; let level = 1; while (level < MAX_LEVEL && xp >= oldXpFor(level + 1)) level++; const part = level < MAX_LEVEL ? clamp((xp - oldXpFor(level)) / (oldXpFor(level + 1) - oldXpFor(level)), 0, 0.99) : 0; return Math.round(xpForLevel(level) + part * (xpForLevel(level + 1) - xpForLevel(level))); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
   // One companion at a time.
   const FLEET_MAX = 1;
@@ -544,7 +544,7 @@
     [1, "Reach level 10", (s) => s.level, 10, "Fight above your level for more."],
     [0 + 1, "Relight the first lamp: bring down a great beast", bosses, 1, "Sail to the star the lamp marks."],
     [1, "Take a bigger hull", (s) => count(s.boats), 2, "Shipwright, at any port."],
-    [1, "Sink three raiders", (s) => s.sunk, 3, "The gun tool: scroll, or press 4."],
+    [1, "Sink three raiders", (s) => s.raiders, 3, "The gun tool: scroll, or press 4."],
     [1, "Carry three hunter's weapons", (s) => s.arms.length, 3, "Great beasts each fear one element."],
     [1, "Relight three lamps", bosses, 3, "Each lit lamp shows the next star."],
     [1, "Reach level 25", (s) => s.level, 25, "Errands and tasks pay well."],
@@ -2561,7 +2561,7 @@
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
       caught: save?.caught && typeof save.caught === "object" ? Object.fromEntries(Object.entries(save.caught).filter(([id, n]) => species[id] && Number.isFinite(n))) : {},
       radiant: null, offer: null,
-      line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
+      line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), raiders: Math.max(0, coordinate(save?.raiders ?? save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
       net: null, netReady: 1, harpoonReady: 1,
@@ -4126,6 +4126,7 @@
       if (item.stalker) return fellStalker(item);
       mark(item);
       state.sunk++;
+      if (species[item.species].hostile) state.raiders++;
       questTick("sink");
       // The raiders that were after the trading junk: when the last is sunk the junk pays its debt.
       const rescue = state.event?.kind === "merchantInTrouble" && state.event.foes.includes(item.id) ? state.event : null;
@@ -5018,8 +5019,9 @@
     }
 
     // After a wreck the sea puts the boat down somewhere else, whole. Nothing is taken.
-    const TOO_FAR_OVER = 8;
-    const beyondMe = (x, y) => Math.hypot(x, y) > HOME_CALM && dangerAt(biomeAt(x, y), Math.hypot(x, y)) > state.level + TOO_FAR_OVER;
+    const TOO_FAR_OVER = 15, BY_THE_LAMP = 1600;   // story lamps stand in water up to fourteen levels over their own
+    const beyondMe = (x, y) => { if (Math.hypot(x, y) <= HOME_CALM || dangerAt(biomeAt(x, y), Math.hypot(x, y)) <= state.level + TOO_FAR_OVER) return false;
+      const lamp = state.lamps < 30 && lampSpot(state.lamps); return !(lamp && Math.hypot(lamp.x - x, lamp.y - y) < BY_THE_LAMP); };
     // A lamp keeper's health: the early ones are shorter fights, full by the twelfth, and the few that hit far harder than
     // their neighbours (measured by a dodging bot) are shortened so the chain has no walls in it.
     const KEEPER_EASE = { hearthback: 0.92, lilyking: 0.88, rootmother: 0.85, reefcolossus: 0.72, hydra: 0.72, stormroc: 0.62, lanternwidow: 0.7, wreckbearer: 0.5 };
@@ -6082,9 +6084,9 @@
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
       if (far < 430 && frog.temper !== "shy" && !state.sinking && FROG_WATERS[eggWater(boat.x, boat.y)]) {
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
-        if (frog.temper === "hunter") return frogCrouch(frog, boat.x + boat.vx * 0.6, boat.y + boat.vy * 0.6, true, 90 + frog.size);
-        // Clean over the boat, to the other side of it.
-        return frogCrouch(frog, boat.x + dx / far * 150, boat.y + dy / far * 150, true, 150 + frog.size);
+        // Onto the boat, or clean over it to the other side; never onto a shore or out of the lily water.
+        const hunts = frog.temper === "hunter", tx = boat.x + (hunts ? boat.vx * 0.6 : dx / far * 150), ty = boat.y + (hunts ? boat.vy * 0.6 : dy / far * 150);
+        if (frogRoom(tx, ty)) return frogCrouch(frog, tx, ty, true, (hunts ? 90 : 150) + frog.size);
       }
       const away = far < 330 ? Math.atan2(-dy, -dx) : null;
       for (let k = 0; k < 8; k++) {
@@ -7282,7 +7284,7 @@
       const job = state.salvage;
       if (!job) return;
       const found = (job.egg ? state.eggSites : job.float ? state.flotsam : state.digs).find((item) => item.id === job.id);
-      if (!found || found.done || found.taken || found.gone || state.wrecked > 0 || state.haul || state.reel || state.line || distance(found, state.boat) > tackle().reach + 90) { state.salvage = null; return; }
+      if (!found || found.done || found.taken || found.gone || state.wrecked > 0 || state.haul || state.reel || state.line || distance(found, state.boat) > tackle().reach + 90) { if (found && job.egg) found.rise = 0; state.salvage = null; return; }
       job.t += dt;
       job.x = found.x; job.y = found.y;
       if (job.egg) {
@@ -7308,7 +7310,7 @@
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
-      if (state.salvage) { state.salvage = null; return true; }
+      if (state.salvage) { const egg = state.salvage.egg && state.eggSites.find((one) => one.id === state.salvage.id); if (egg) egg.rise = 0; state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       if (hookEgg(x, y, 40)) return true;
       if (lanternStruck(x, y)) return true;
@@ -7560,6 +7562,7 @@
     // `quiet` is for the net: the catch is counted the same way, but the caller reports it (one card for the whole haul).
     function land(target, quality, quiet = false, {gift,bonus=0}={}) {
       const data = species[target.species];
+      const grownAs = target.age, mutant = target.strain || 0;
       if (data.rare || data.boss) mark(target);
       else { target.restUntil = state.time + 2.6; if (target.age === "alpha") target.age = undefined; target.strain = undefined; }
       if (!quiet) state.line = state.reel = null;
@@ -7575,10 +7578,10 @@
       const gained = [];
       if(gift){state.materials[gift]++;gained.push([gift,1]);}
       // A mutant is worth half as much again.
-      const strain = target.strain || 0;
+      const strain = mutant;
       if (data.material) {
         // The young give half (never nothing), the alpha double, and a mutant half as much again on top.
-        const age = target.age === "baby" ? Math.max(1, Math.floor(data.amount / 2)) : target.age === "alpha" ? data.amount * 2 : data.amount;
+        const age = grownAs === "baby" ? Math.max(1, Math.floor(data.amount / 2)) : grownAs === "alpha" ? data.amount * 2 : data.amount;
         let amount = strain ? Math.ceil(age * 1.5) : age;
         if(!quiet && data.material==="plate" && ["basket","relic-reefcolossus-rod"].includes(state.worn.rod)){
           state.plates+=amount;amount+=Math.floor(state.plates/10);state.plates%=10;
@@ -7600,7 +7603,7 @@
         if (had) had[1] += 1; else gained.push(["pearl", 1]);
       }
       // Something worth keeping a piece of: a legend, an alpha, anything big. (Sleepers are shot, not landed: `wound`.)
-      const big = target.age === "alpha" || target.size >= 140 || (target.age !== "baby" && data.size >= 140);
+      const big = grownAs === "alpha" || target.size >= 140 || (grownAs !== "baby" && data.size >= 140);
       const trophy = !quiet && (big || data.legend || data.boss) ? giveTrophy(target.species) : undefined;
       if (data.legend) marks.add("legend:" + target.species);
       // With its leader taken, a group breaks up.
@@ -7608,7 +7611,7 @@
       // What it is worth: more the higher its level, less each time the same species is landed again (down to a
       // floor by the tenth), a fifth of everything for one five or more levels under the player.
       const level = target.level || data.level || 1;
-      const worth = (4 + data.requiredRod * 3) * (target.age === "alpha" ? 2 : target.age === "baby" ? 0.5 : 1) * (inFrenzy(target) ? 1.5 : 1) *
+      const worth = (4 + data.requiredRod * 3) * (grownAs === "alpha" ? 2 : grownAs === "baby" ? 0.5 : 1) * (inFrenzy(target) ? 1.5 : 1) *
         (1 + XP_PER_LEVEL * level) * varietyOf(state.caught[target.species] - 1) * (target.mark ? MARK_XP : 1);
       const xp = gainXp(xpFor(Math.round(worth) + (first ? 20 : 0) + (shiny ? 30 : 0) + (data.rare ? 10 : 0) + (strain ? 8 : 0), level));
       // A marked one gives up its mark's own drop, and is an ordinary animal after that.
@@ -7647,7 +7650,7 @@
         // (That one is with the boat now, or gone: it is not seen again where it was.)
         mark(target);
       }
-      const result = { radiant: Boolean(reward), reward, x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
+      const result = { radiant: Boolean(reward), reward, x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: grownAs || "adult", size: target.size, big, trophy,
         mark: branded, name: called, crowns };
       if (quiet) return result;
       signal("catch", data.name + " caught", result);
@@ -8204,7 +8207,7 @@
         items: { ...state.items }, quick: [...state.quick], buffs: state.buffs.map((one) => ({ id: one.id, t: one.t })),
         passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
-        sunk: state.sunk, favour: state.favour, xp: state.xp, curve: 2, boatId: state.boatId, boats: Object.keys(state.boats),
+        sunk: state.sunk, raiders: state.raiders, wager: state.wager ? { ...state.wager } : null, favour: state.favour, xp: state.xp, curve: 2, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised, flags: state.flags.map((flag) => ({ ...flag, colors: [...flag.colors] })),
         look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
@@ -8238,6 +8241,8 @@
       .map((one, n) => { const row = ALLY_KINDS[one.kind] || ALLY_KINDS.animal, level = clamp(Math.round(one.level) || 1, 1, MAX_LEVEL), maxHp = Math.max(20, Math.round(kitAt(level).hull * row.hull));
         return { id: one.id, kind: one.kind, species: one.species, name: String(one.name || species[one.species].name).slice(0, 40), level, hp: clamp(Math.round(one.hp) || maxHp, 1, maxHp), maxHp, skill: row.skill,
           x: state.boat.x - 60 - n * 40, y: state.boat.y + 40, angle: state.boat.angle, v: 0, size: allySize(one.species), act: "follow", target: null, cool: 0, hitAt: 0, calm: 0 }; });
+    const bet = save?.wager;
+    if (bet && Number.isFinite(bet.stake) && Number.isFinite(bet.left) && bet.left > 0) state.wager = { ...bet };
     state.errand = null;
     state.snareAt = state.time + SNARE_FIRST;
     // The breath bar starts full, whatever size it is.
@@ -8246,7 +8251,7 @@
     if (Number.isInteger(save?.echo) && save.echo >= 0 && save.echo < state.lamps) callEcho(save.echo, state.echoes);
     if (save?.adrift) washUp(true);
     // A voyage saved far out in water much too strong for this hand picks up at home instead of beside it.
-    else if (save && beyondMe(state.boat.x, state.boat.y)) {
+    else if (save && !state.line && save.echo == null && !dockSpot() && !atlas.around(state.boat.x, state.boat.y, 1800).lairs.length && beyondMe(state.boat.x, state.boat.y)) {
       state.boat.x = state.port.x; state.boat.y = state.port.y; state.boat.vx = state.boat.vy = 0;
       openWater.x = state.boat.x; openWater.y = state.boat.y; currentChunk = ""; refreshNeighborhood();
       signal("notice", "Those waters were far above you: you are back at the home mooring", { x: state.boat.x, y: state.boat.y });

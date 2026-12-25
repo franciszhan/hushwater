@@ -135,3 +135,7 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - The fleeing streak now draws for fast fish (its length limit rejected them); it is subtle.
 - Eight lamp bosses that were far harder than their neighbours have less health. Light hulls (lily pad, kite) still lose boss fights a sturdy hull wins.
 - Stutter while sailing is NOT fixed: frames of 60 to 140 ms as new water loads (standing still is a steady 60 fps). Two attempts made no measurable difference and were removed.
+
+## 25 Dec, bug pass with GPT
+
+Fixed: alphas and mutants paid ordinary rewards; a wager lost its stake on reload; keepers and stalkers counted as raiders; reloading could move a boat away from a hooked fish, a paid rematch, a port or a lair; frogs could jump onto shore; a cancelled egg hung half raised; old saves lost part-earned levels; the ?trial save started at the wrong level. A story lamp no longer sends you home on reload.

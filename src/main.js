@@ -313,7 +313,7 @@
 
   // A separate save at ?trial starts beside the yard for equipment comparisons.
   world = makeWorld(readStorage(saveKey) || (trial?{
-    version:1,rev:2,boat:{x:-157,y:105},xp:HushWorld.xpForLevel(14),credits:2400,
+    version:1,rev:2,curve:2,boat:{x:-157,y:105},xp:HushWorld.xpForLevel(14),credits:2400,
     gear:{cannon:3},boats:['lugger','dory','koi','gunboat','cutter','whaler'],boatId:'koi',
     tamed:{reeffry:true},friends:['reeffry'],companion:'reeffry',rodCase:['fine','glass'],worn:{rod:'glass'},
     trophies:{flintjaw:1,stormtassel:1,sailspear:2},gunMods:['gun-rammer','gun-chimney'],
