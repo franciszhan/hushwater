@@ -1299,9 +1299,9 @@
       }
     }
 
-    const cityKey = state => (state.landmarks || []).filter(m => m.kind === 'metropolis').map(m => m.id).join();
+    const cityKey = state => (state.landmarks || []).filter(m => m.kind === 'metropolis' || m.kind === 'graveyard').map(m => m.id).join();
     function rebuildBed(world, state, cx, cz) {
-      const cities = (state.landmarks || []).filter(m => m.kind === 'metropolis');
+      const cities = (state.landmarks || []).filter(m => m.kind === 'metropolis'), pits = (state.landmarks || []).filter(m => m.kind === 'graveyard');
       bedX = cx; bedZ = cz; bedWorld = world;
       bedIslands = state.islands.map(i => i.id).join() + cityKey(state);
       chartWaters(world, cx, cz);
@@ -1311,6 +1311,8 @@
         let depth = seabed(x, z);
         // The old city stands in a basin: its streets are a long way down.
         for (const city of cities) depth = Math.max(depth, 310 * clamp((1050 - Math.hypot(x - city.x, z - city.y)) / 330, 0, 1));
+        // The graveyard of ships lies over a pit with no floor to be seen: the bed falls away at its rim and is gone.
+        for (const pit of pits) depth = Math.max(depth, 520 * clamp(((pit.radius || 900) - Math.hypot(x - pit.x, z - pit.y)) / 260, 0, 1) ** 1.4);
         for (const island of state.islands) {
           const edge = Math.hypot(x - island.x, z - island.y) - island.size * .40;
           depth = Math.min(depth, Math.max(-6, 5 + edge * .42));
@@ -2450,6 +2452,63 @@
       if (fire) {
         Object.assign(pyres[pyreCursor], { x: x + (r2 - .5) * size * .5, y: 12 + r1 * 8, z: z + (r1 - .5) * size * .5, vx: w.x * 4, vz: w.y * 4, rise: 22 + r1 * 16, size: size * (.30 + r2 * .22), life: .55 + r1 * .5, age: 0, fire: true, spin: r2 * TAU });
         pyreCursor = (pyreCursor + 1) % PYRE;
+      }
+    }
+    // Dread on the great scale (dread3d.js): an eye as wide as a bay that opens under the keel, and the back of the worm
+    // under the graveyard, which comes up hump by hump and is taken for islands until one moves.
+    const deep = { eye: null, humps: [], maw: null, coil: null, seen: 0 };
+    const deepMake = (kind, seed) => globalThis.HushDread ? globalThis.HushDread.build(T, kind, seed, { material: (k, m) => k === 'glow' ? m : aquatic(m) }) : null;
+    function drawDread(state, dt) {
+      if (!globalThis.HushDread) return;
+      const gaze = state.gaze;
+      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; } }
+      if (deep.eye) {
+        const eye = deep.eye, want = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
+        eye.open += (want - eye.open) * Math.min(1, dt * 1.4);
+        eye.group.visible = eye.open > .01 || Boolean(gaze);
+        if (gaze) {
+          const size = gaze.size || 420;
+          eye.group.position.set(gaze.x, -34 - size * .05, gaze.y);
+          eye.group.scale.setScalar(size);
+          eye.look = gaze.look || [0, 0];
+          if (want > .5 && eye.open < .5 && time - deep.seen > 20) { deep.seen = time; shake = Math.max(shake, 1.6); }
+        }
+        if (eye.group.visible) eye.update(dt, { time, open: eye.open, look: eye.look || [0, 0], anger: clamp(state.dread || 0, 0, 1) });
+      }
+      const worm = state.worm, humps = worm && worm.stage !== 'gone' ? worm.humps || [] : [];
+      humps.forEach((h, i) => {
+        let body = deep.humps[i];
+        if (!body) { body = deep.humps[i] = deepMake('hump', 11 + i * 17); if (!body) return; scene.add(body.group); body.was = 0; }
+        const r = h.r || 90, up = clamp(h.up ?? 1, 0, 1);
+        body.group.visible = up > .01;
+        body.group.position.set(h.x, (up - 1) * r * .85, h.y);
+        body.group.rotation.y = -(h.angle || 0);
+        body.group.scale.setScalar(r);
+        body.update(dt, { time, up, slide: time * 26 });
+        // Water pours off it as it comes up, and closes over it as it goes.
+        if (Math.abs(up - body.was) > .002 && up > .05 && up < .98 && Math.random() < dt * 14) { const a = Math.random() * TAU; spray(h.x + Math.cos(a) * r * .8, h.y + Math.sin(a) * r * .5, 6, 1.2, 20, 0); ripple(h.x, h.y, r * 1.5, 2.4, .7); }
+        if (body.was < .08 && up >= .08) shake = Math.max(shake, 1.2);
+        body.was = up;
+      });
+      for (let i = humps.length; i < deep.humps.length; i++) if (deep.humps[i]) deep.humps[i].group.visible = false;
+      const head = worm && worm.head;
+      if (head && !deep.maw) { deep.maw = deepMake('maw', 5); if (deep.maw) scene.add(deep.maw.group); }
+      if (deep.maw) {
+        deep.maw.group.visible = Boolean(head) && (head.up ?? 1) > .01;
+        if (head) {
+          const up = clamp(head.up ?? 1, 0, 1), R = head.r || 120, dx = b.x - head.x, dy = b.y - head.y, d = Math.hypot(dx, dy) || 1;
+          deep.maw.group.position.set(head.x, (up - 1) * R * 2.6, head.y);
+          deep.maw.group.rotation.y = -(head.angle || 0);
+          deep.maw.group.scale.setScalar(R);
+          deep.maw.update(dt, { time, gape: clamp(head.gape ?? (state.boss && state.boss.attack ? 1 : .25), 0, 1), look: [dx / d, dy / d], hurt: 0, lunge: clamp(head.lunge || 0, 0, 1) });
+        }
+      }
+      // Far down in the pit a loop of it lies still, and is only ever half seen.
+      const pit = (state.landmarks || []).find(m => m.kind === 'graveyard' && Math.abs(m.x - b.x) < 1600 && Math.abs(m.y - b.y) < 1600);
+      if (pit && !deep.coil) { deep.coil = deepMake('coil', 3); if (deep.coil) scene.add(deep.coil.group); }
+      if (deep.coil) {
+        deep.coil.group.visible = Boolean(pit);
+        if (pit) { deep.coil.group.position.set(pit.x, -150, pit.y); deep.coil.group.scale.setScalar(Math.min(520, (pit.radius || 900) * .55)); deep.coil.update(dt, { time, slide: time * 9 }); }
       }
     }
     function drawPyre(dt) {
@@ -3854,6 +3913,7 @@
       drawPuffs(dt);
       drawSpray(dt);
       drawPyre(dt);
+      drawDread(state, dt);
       {
         const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;
         const wx = sky?.wind ? sky.wind[0] : Math.cos(veer), wz = sky?.wind ? sky.wind[1] : Math.sin(veer), len = Math.hypot(wx, wz) || 1;
