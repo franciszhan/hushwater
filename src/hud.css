@@ -725,3 +725,6 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .hud-arms-line .hud-tile { width: 100%; min-width: 0; position: relative; }
 /* the branch from each rung to the next */
 .hud-arms-line .hud-tile + .hud-tile::before { content: ""; position: absolute; left: 50%; top: -14px; height: 14px; width: 2px; background: #f1e2b055; }
+
+#hud-vitals, #hud-kit { transition: opacity 1.2s ease; }
+body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }

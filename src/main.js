@@ -493,7 +493,7 @@
     hud.anchor(boatAt?.x, boatAt?.y);
   }
 
-  let previousTime;
+  let previousTime, cruised = 0;
   let autosave = 0;
   function frame(at) {
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
@@ -526,6 +526,10 @@
     hud.update(dt);
     globalThis.HushRadar?.update(world, hud, dt);
     globalThis.HushStage?.update(world, hud, dt);
+    // After a few quiet seconds under way the corner furniture steps back; anything that needs it brings it forward.
+    const s_ = world.state, under = Math.hypot(s_.boat.vx, s_.boat.vy) > 45 && !s_.foe && !s_.reel && !s_.haul && !s_.boss && s_.boat.hull > s_.boat.maxHull * .5;
+    cruised = under ? cruised + dt : 0;
+    document.body.classList.toggle('cruising', cruised > 4);
     autosave += dt;
     if (saveRequested || autosave > 5) { save(); autosave = 0; }
     requestAnimationFrame(frame);

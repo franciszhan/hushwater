@@ -2398,6 +2398,7 @@
     let lastWorld, lastVoyageTime, anchorX = 0, anchorZ = 0, rowPhase = 0, rowPower = 0;
     let wakeAt = 0, floatAt = 0, castFlight = null, harpoon = null, volley = [], volleyKey = null, haulSeen = 0, haulPop = 0, driftAt = 0, haulAt = 0;
     let lastAngle = 0, lean = 0, lastSpeed = 0, squat = 0;
+    let heading = null, helm = 0;
     let hullPitch = 0, hullPitchV = 0, hullRoll = 0, hullRollV = 0, hullHeave = 0, hullHeaveV = 0, slapAt = 0, bowAt = 0;
     // The surface the hull rides: the same long swell the water is drawn with.
     const swellAt = (x, z) => Math.sin(x * .012 + z * .020 - time * .8) * .22
@@ -3892,11 +3893,16 @@
         + (chop(b.x + cos * 30, b.y + sin * 30) - chop(b.x - cos * 30, b.y - sin * 30)) * .07 * short * 3.4;
       const rollWant = (swellAt(b.x - sin * 13, b.y + cos * 13) - swellAt(b.x + sin * 13, b.y - cos * 13)) * 3.2 / 26 * 1.8 * heft
         + (chop(b.x - sin * 13, b.y + cos * 13) - chop(b.x + sin * 13, b.y - cos * 13)) * .10 * short * 3.4;
+      // It leans out of a hard turn, further the faster it goes.
+      const veer = heading === null ? 0 : Math.atan2(Math.sin(b.angle - heading), Math.cos(b.angle - heading)) / Math.max(dt, .016);
+      heading = b.angle;
+      helm += (clamp(veer, -3, 3) - helm) * Math.min(1, dt * 5);
+      const heel = helm * way * .085;
       // The hull is a float on a spring: it overshoots, rocks back, and takes a moment to settle.
       {
         const step = Math.min(Math.max(dt, 0), .034);
         hullPitchV += ((pitchWant - hullPitch) * 34 - hullPitchV * 7.4) * step; hullPitch += hullPitchV * step;
-        hullRollV += ((rollWant - hullRoll) * 28 - hullRollV * 6.4) * step; hullRoll += hullRollV * step;
+        hullRollV += ((rollWant + heel - hullRoll) * 28 - hullRollV * 6.4) * step; hullRoll += hullRollV * step;
         hullHeaveV += ((riseWant - hullHeave) * 60 - hullHeaveV * 7) * step; hullHeave += hullHeaveV * step;
         if (!Number.isFinite(hullPitch + hullRoll + hullHeave)) { hullPitch = hullRoll = hullPitchV = hullRollV = hullHeaveV = 0; hullHeave = riseWant; }
       }
