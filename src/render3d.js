@@ -2241,7 +2241,7 @@
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
-          { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); color = mix(color, uFog*(.42+fl*1.05), uFogAmt*.62*(1.-lit)); color += color*lit*uFogAmt*.25; }
+          { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); vec2 bw = (uDrift*2.2 + (vUv-.5)*vec2(uAspect,1.3)*uSpan)*vec2(1.5,3.2); float bank = smoothstep(.55,1.05, vnoise(bw)+vnoise(bw*2.3+3.)*.45); color = mix(color, uFog*(.42+fl*1.05), min(.8, uFogAmt*(.34+bank*1.15))*(1.-lit)); color += color*lit*uFogAmt*.25; }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
           if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
