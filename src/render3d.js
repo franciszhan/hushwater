@@ -126,7 +126,10 @@
           #ifdef USE_INSTANCING
             aquaWorld = instanceMatrix * aquaWorld;
           #endif
-          vWp = (modelMatrix * aquaWorld).xyz;`);
+          vWp = (modelMatrix * aquaWorld).xyz;${bed ? `
+          #ifdef HB_STROKES
+            vBrushAt = vWp;
+          #endif` : ''}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform float uTime;\nuniform sampler2D uZones;\nuniform sampler2D uClimes;\nuniform vec4 uZoneBox;\nuniform vec3 uSunDown;\nuniform vec4 uSunTint;\n${noiseGLSL}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -729,7 +732,24 @@
             + sin(dot(p,vec2(.012,.020))-uTime*.8)*.22
             + uStorm*(sin(dot(p,vec2(.021,-.013))-uTime*1.7)*.75 + vnoise(p*.05+vec2(-uTime*.9,uTime*.6))*.9);
         }
-        // A spark of sun off one small facet of the water: a point with a short cross of flare that flashes and is gone.
+        // The small wind waves, as slopes. Sunlight comes back to the eye only from the places where the water is tilted just so,
+        // and those places are lines that ride along with the waves: glints slide, stretch into crescents, meet and part.
+        // Nothing here blinks. spread is how wide the slopes range (the variance), which is how wide the sun's road is.
+        vec2 ripples(vec2 p, float rough, out float spread) {
+          vec2 W = normalize(uWind.xy + vec2(.0001,0.)), Wp = vec2(-W.y,W.x);
+          vec2 q = p + 3.2*vec2(vnoise(p*.021+vec2(uTime*.03,0.)),vnoise(p*.021+7.-vec2(0.,uTime*.03)));
+          vec2 s = vec2(0.); spread = 0.;
+          { vec2 D = W*0.6428 + Wp*-0.7660; float S = 0.0500*rough; s += D*S*cos(dot(D,q)*0.8976 - uTime*6.1655 + 1.3000); spread += .5*S*S; }
+          { vec2 D = W*0.8192 + Wp*0.5736; float S = 0.0550*rough; s += D*S*cos(dot(D,q)*0.6981 - uTime*5.4375 + 4.1000); spread += .5*S*S; }
+          { vec2 D = W*0.9397 + Wp*-0.3420; float S = 0.0600*rough; s += D*S*cos(dot(D,q)*0.5236 - uTime*4.7090 + 0.7000); spread += .5*S*S; }
+          { vec2 D = W*0.5736 + Wp*0.8192; float S = 0.0550*rough; s += D*S*cos(dot(D,q)*0.4189 - uTime*4.2118 + 2.9000); spread += .5*S*S; }
+          { vec2 D = W*0.9848 + Wp*0.1736; float S = 0.0650*rough; s += D*S*cos(dot(D,q)*0.3307 - uTime*3.7423 + 5.3000); spread += .5*S*S; }
+          { vec2 D = W*0.7880 + Wp*-0.6157; float S = 0.0600*rough; s += D*S*cos(dot(D,q)*0.2417 - uTime*3.1991 + 3.6000); spread += .5*S*S; }
+          { vec2 D = W*0.9063 + Wp*0.4226; float S = 0.0600*rough; s += D*S*cos(dot(D,q)*0.1848 - uTime*2.7975 + 0.2000); spread += .5*S*S; }
+          { vec2 D = W*0.9903 + Wp*-0.1392; float S = 0.0500*rough; s += D*S*cos(dot(D,q)*0.1337 - uTime*2.3794 + 4.8000); spread += .5*S*S; }
+          return s;
+        }
+        // (The old blinking spark, kept only because ash and flecks still use the touch below.)
         float sparkle(vec2 p, float size, float density, float salt) {
           vec2 q = p/size, cell = floor(q);
           float a = hash21(cell+salt), b = hash21(cell+salt+31.7), c = hash21(cell-salt+67.3);
@@ -764,24 +784,27 @@
             if(r.w > 0.) ring += (1.-smoothstep(0.,1.0+r.z*.018,abs(length(p-r.xy)+waver*min(1.,r.z*.04)-r.z))) * r.w;
           }
           ring = clamp(ring*broken,0.,1.);
-          // The sun's road: loose cream touches, thick where the light comes straight back and thinning to a few strays.
-          // They gather on the backs of the swells, so there is always open water between them to see down through.
           float road = pow(max(dot(vec3(0.,1.,0.),H),0.),13.);
-          float gather = smoothstep(.34,.72,vnoise(p*vec2(.013,.030)+vec2(uTime*.05,-uTime*.09)));
-          // Sunlight comes back off the water as sparks, crowded on the lit backs of the swells along the sun's road and thin elsewhere,
-          // with a few long thin dashes of light among them.
           float crest = smoothstep(.25,.85,h);
-          // The flash itself: a facet of the swell that stands just right to mirror the sun into the eye. Rough water spreads it wide.
-          float lobe = pow(max(dot(N,H),0.), mix(120.,26.,clamp(.22+uStorm*.5,0.,1.)));
-          float density = clamp((road*road*gather*1.5 + road*.22 + lobe*.9)*uSunTint.a + .012, 0., 1.)*mix(.25,1.,crest);
-          float dab = max(max(sparkle(p,3.4,density,3.), sparkle(p*1.37+17.,2.6,density*.8,11.)), touches(p,vec2(11.,1.7),density*.22,5.));
-          // Cat's paws: where a gust is passing the surface ruffles, goes a shade darker and breaks the light into small sparks.
+          // Cat's paws: where a gust is passing the surface ruffles and goes a shade darker; ruffled water is steeper water,
+          // so the glints crowd there by themselves.
           float paw = gustAt(p,uWind,uTime)*smoothstep(.30,.62,vnoise(p*.045+vec2(uTime*.4,0.)));
-          dab = max(dab, touches(p,vec2(5.2,2.6),paw*(.05+road*.4),31.));
+          // The slope this point would need to mirror the sun into the eye, and the slope it has (wind waves on the swell).
+          float spread;
+          vec2 tilt = ripples(p, .80 + uStorm*.9 + paw*.7, spread) + g*3.;
+          vec2 need = -H.xz/max(H.y,.05)*.62;
+          vec2 off = tilt - need, fw = fwidth(tilt);
+          // The sun is a small disc; a pixel that covers several slopes shows their sum, dimmer and wider, never a flicker.
+          float disc = .00062, blurred = disc + .25*dot(fw,fw);
+          // They keep to the backs of the swells in loose drifts, so there is always open water to see down through.
+          float drift = mix(.12,1.,smoothstep(.36,.70,vnoise(p*vec2(.013,.030)+vec2(uTime*.05,-uTime*.09))))*mix(.35,1.,crest);
+          float glint = exp(-dot(off,off)/(2.*blurred))*(disc/blurred)*uSunTint.a*(1.-uStorm*.5)*drift;
+          // From far off the glints run together into the sun's road: a soft glow as wide as the slopes range.
+          float glow = exp(-dot(need,need)/(2.*(spread+.006)))*uSunTint.a*(1.-uStorm*.6);
           // Pale lines wander along the swells where they tilt to the sky.
           float slope = max(.004,length(g));
           float contour = smoothstep(1.5,.3,abs(fract(h*3.2+vnoise(p*.02)*1.5)-.5)/(slope*3.2)) * smoothstep(.42,.75,vnoise(p*.017-uTime*.03));
-          float white = clamp(max(ring,dab),0.,1.);
+          float white = clamp(ring,0.,1.);
           vec3 sky = mix(vec3(.10,.46,.56),vec3(.55,.84,.90),fresnel);
           // The surface takes its colour from the water it lies on: ash-grey over Cinderwater, olive over Reedmere,
           // a hard clear blue over the Sunken Stair, pale and cold over Frostmere.
@@ -794,12 +817,15 @@
           vec3 color = mix(mix(sky,vec3(.01,.12,.15),trough*.35),vec3(.42,.80,.78),contour*.6);
           // Under threat the surface goes to slate and bruise, and the troughs go black.
           color = mix(color,mix(vec3(.05,.07,.13),vec3(.30,.26,.40),fresnel)*(1.-trough*.6),uStorm*.82);
-          // Under the sparks lies the sun's sheen: the water there takes the colour of the sun itself.
-          float sheen = pow(max(dot(N,H),0.),16.)*uSunTint.a*(1.-uStorm*.6);
-          color = mix(color,uSunTint.rgb,sheen*.30);
-          color = mix(color,mix(vec3(.86,.97,.95),mix(vec3(1.),uSunTint.rgb,.55)*1.02,step(ring,dab)),white*(1.-uStorm*.55));
+          // Under the glints lies the sun's road: the water there takes the colour of the sun itself.
+          float sheen = glow;
+          color = mix(color,uSunTint.rgb,sheen*.26);
+          color = mix(color,vec3(.86,.97,.95),white*(1.-uStorm*.55));
+          // The glint is the sun itself seen in the water: brighter than anything else in the frame, so it glows.
+          float lit = clamp(glint,0.,1.);
+          color = mix(color,mix(vec3(1.),uSunTint.rgb,.5)*1.75,lit);
           color = mix(color,vec3(.03,.20,.27),paw*.45*(1.-white));
-          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+paw*.15+sheen*.22+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),white*.90);
+          float alpha = max(clamp(.02+fresnel*.34+trough*.07+contour*(.05+road*.16)+paw*.15+sheen*.20+uStorm*(.34+trough*.3),0.,.5+uStorm*.38),max(white*.90,lit*.96));
           // Low mist lies on the marsh in slow banks; ash floats on the cinder sea in grey flecks.
           float mist = smoothstep(.40,.76,fbm2(p*.0055+vec2(uTime*.012,-uTime*.008)))*clime.g;
           mist *= .75 + .25*vnoise(p*.03-uTime*.05);
