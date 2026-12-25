@@ -13,9 +13,9 @@
   --h-glass: linear-gradient(150deg,#1b3a36ee,#0f2828f2 70%);
   --h-gutter: clamp(14px, 2vw, 32px);
   --h-bottom: clamp(14px, 2.4vh, 30px);
-  --h-serif: Georgia, "Times New Roman", serif;
-  --h-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
-  --h-sans: "Segoe UI", system-ui, sans-serif;
+  --h-serif: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --h-mono: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --h-sans: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
   color: var(--h-fog);
   font: 14px/1.45 var(--h-sans);
 }
@@ -687,3 +687,12 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 
 /* What is still to be earned should be seen clearly enough to be wanted. */
 .hud-tile-forge[data-state="locked"] > svg.hud-forge-art, .hud-tile-forge[data-state="later"] > svg.hud-forge-art, .hud-tile-gear[data-state="locked"] > svg.hud-gear-art, .hud-tile-gear[data-state="later"] > svg.hud-gear-art { opacity: .78; filter: grayscale(.35) brightness(.85); }
+
+/* hush-type-reset: one clean sans for every Latin word; headings are light, upper case and widely spaced (poster type). */
+#hush-hud, #hush-hud *, #hush-stage, #hush-stage *, [id^="hud-"], [id^="hud-"] *, [id^="stage-"], [id^="stage-"] * { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
+#hush-hud h1, #hush-hud h2, #hush-hud h3, #hud-yard-title, #hud-yard-heading, #hud-dialog-title { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; filter: none !important; }
+
+/* hush-title-clean */
+#stage-title{font-weight:300!important;letter-spacing:.2em!important;text-transform:uppercase;filter:none!important;font-size:clamp(28px,4.4vw,64px)!important;text-shadow:0 2px 18px rgba(0,0,0,.5)!important}
+#stage-title::after{display:none!important}
+#hud-rise .n{filter:none!important;font-weight:300!important}

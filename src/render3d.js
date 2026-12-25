@@ -2718,7 +2718,7 @@
       g.beginPath(); g.arc(64, 56, 46, 0, TAU); g.fill(); g.stroke();
       g.beginPath(); g.moveTo(50, 96); g.lineTo(64, 124); g.lineTo(78, 96); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = fill; g.fillRect(48, 86, 32, 12);
-      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px "Century Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(glyph, 64, glyph === '\u2026' ? 44 : 60);
       const map = new T.CanvasTexture(c);
       map.colorSpace = T.SRGBColorSpace;
@@ -4070,7 +4070,7 @@
         overlay.stroke();
         overlay.globalAlpha = 1;
       }
-      overlay.font = '600 11px system-ui';
+      overlay.font = '600 11px "Century Gothic", Helvetica, Arial, sans-serif';
       overlay.textAlign = 'center';
       overlay.textBaseline = 'middle';
       for (const [x, y, z, copy, color] of labels) {
