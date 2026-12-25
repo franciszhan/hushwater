@@ -119,7 +119,7 @@
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
     if (event.type === 'reel' && event.stage === 'turn') splash(.5);
-    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn', cue:'reelCue', hit: event.grade === 'perfect' ? 'reelPerfect' : event.grade === 'good' ? 'reelGood' : 'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type];
+    const notes = palettes[event.type === 'reel' ? {start:'reelStart', turn:'reelTurn', cue:'reelCue', hit: event.grade === 'perfect' ? 'reelPerfect' : event.grade === 'good' ? 'reelGood' : 'reelMiss'}[event.stage] : event.type === 'spot' ? (event.legend ? 'spotLegend' : 'spot') : event.type === 'net' ? (event.count ? 'net' : 'netEmpty') : event.type === 'catch' ? (event.shiny ? 'shiny' : event.first ? 'first' : 'catch') : event.type === 'escape' && failed ? 'fail' : event.type === 'armfire' ? 'fire' : event.type];
     if (!notes) return;
     for (const [i, [start, end, duration, volume]] of notes.entries()) {
       const at = audioContext.currentTime + i * (event.type === 'spot' ? .2 : .09);

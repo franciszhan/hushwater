@@ -53,6 +53,18 @@ Added after that note (all pushed):
   differences have not been judged by eye. Harpoon throws still share one motion.
 - Fixed: `breachPose` crashed on `run` beats (`burst` used before it was declared). A five-beat catch now lands in game.
 - Materials already are five basic kinds plus glimmer; nothing to cut.
+### 25 Dec, night session (owner gave standing autopilot: no permission pauses, keep pushing `3d-rebuild`)
+
+- Catch and harpoon are read off one ring (`drawFocus` in `render3d.js`): no percentages. Catch: Space on leap, dive or run.
+  Harpoon: slam Space, every press throws an iron; verdict after a held breath (`haul.verdict`).
+- Hand weapons: `HushWorld.arms` (40, five families of eight, `parent` tree, elements, `weaknessOf`), `src/arms3d.js`,
+  hero pose `arm`, yard tab "Hunter's weapons". Gun tool fires them; an up-gunned boat fires too.
+- Story: `HushWorld.story` steps and `chapters`, goal line and chapter card (`drawStory`). Thirty lamps (`lampSpot`,
+  `maintainLamp`, `state.lamps`), one keeper in the water at a time, constellation panel (`drawSky`), light pillars.
+- Lairs: countdown of 5 to 10 s inside `BOSS_NEAR` before a boss surfaces. Drowned roads are dungeons: two guardians one at a
+  time, then the boss; each fall raises an island. Warnings line and dungeon brief in `drawDanger`.
+- Owner wants to watch: keep the browser pane on the test build and reload after each change; test in a second tab.
+- Known: mangrove canopies hide the boat during a fight; story step for old saves completes in quick succession.
 In flight when written (helpers; check for the result, then wire in): `src/trader3d.js` rebuilt as a hermit crab carrying a shell city
 (input `asleep`, seed variants); new `src/tackle3d.js` (`HushTackle`: 18 rod and 12 harpoon models, swing data, line path, effects) to be
 added to `build.cjs` before `hero3d.js` and driven from `heroFrame` / the cast and harpoon events; harpoons as a craftable ladder in the

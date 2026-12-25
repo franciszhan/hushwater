@@ -503,6 +503,7 @@
     return { id, name, cls, level, from, color, shot, effect, cost };
   });
   const armById = Object.fromEntries(ARMS.map((a) => [a.id, a]));
+  const LAMPS = 30;
   // ---- the lamps: one thing to do next, always, from the first cast to the last ------------------------------------
   // Five chapters. Each step says what to do, how far along it is, and what it pays; the next one opens as it closes.
   const CHAPTERS = [
@@ -513,7 +514,7 @@
     { name: "What the Lamps Held", line: "One light left to carry, and one thing left awake." },
   ];
   const count = (o) => Object.keys(o || {}).length;
-  const bosses = (s) => count(s.slain), tier = (id) => Number(String(id).slice(1)) || 1;
+  const bosses = (s) => s.lamps, tier = (id) => Number(String(id).slice(1)) || 1;
   // [chapter, what to do, where the player stands, how much is wanted, how to do it]
   const STORY = [
     [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, then press Space when it leaps."],
@@ -2546,6 +2547,7 @@
       salvage: null,
       gunMode: GUN_MODE_ORDER.includes(save?.gunMode) ? save.gunMode : "burst",
       harpoonId: harpoonById[save?.harpoonId] ? save.harpoonId : "h1",
+      lamps: Math.max(0, Math.min(LAMPS, Math.floor(save?.lamps) || 0)), lamp: null,
       story: { step: Math.max(0, Math.min(STORY.length, Math.floor(save?.story?.step) || 0)), haul: save?.story?.haul ? 1 : 0, chapter: Math.floor(save?.story?.chapter ?? -1), now: null },
       arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
       armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
@@ -3539,6 +3541,42 @@
         if (hunt.t > 2.2) Object.assign(hunt, { phase: "circle", t: 0 });
       }
     }
+    // ---- the thirty lamps: fixed stars out from home, lit strictly in order ----------------------------------------
+    // Each stands where the seed puts it, further and harder than the last, with its keeper under it. Only the next one
+    // has a keeper in the water; nothing further on exists until this one burns.
+    const lampKeepers = Object.keys(BOSSES).filter((id) => !["abyssworm", "custodian", "keptone"].includes(id))
+      .sort((a, b) => (BOSS_TIER[a] ?? 3) - (BOSS_TIER[b] ?? 3));
+    function lampSpot(i) {
+      const a = i * 0.83 + hash(i, 7, seed ^ 51203) * 0.5 + (seed % 628) / 100, r = 1500 + i * 420;
+      return { n: i, x: Math.cos(a) * r, y: Math.sin(a) * r, level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
+    }
+    let keeper = null;
+    function maintainLamp() {
+      const n = state.lamps;
+      // Its keeper down, the lamp burns and the next star shows.
+      if (keeper && state.slain[keeper.id]) {
+        guests.creatures = guests.creatures.filter((other) => other !== keeper);
+        keeper = null;
+        state.lamps = n + 1;
+        signal("lamp", state.lamps < LAMPS ? "Lamp " + state.lamps + " burns. The next star shows." : "The last lamp burns.", { n: state.lamps, x: state.boat.x, y: state.boat.y });
+        return;
+      }
+      if (n >= LAMPS) { state.lamp = null; return; }
+      const spot = lampSpot(n), range = Math.hypot(spot.x - state.boat.x, spot.y - state.boat.y);
+      state.lamp = { n, x: spot.x, y: spot.y, level: spot.level, boss: spot.boss, name: species[spot.boss].name, range };
+      if (!keeper && range < 1100) {
+        keeper = guest("lamp" + n, spot.boss, spot.x, spot.y, 0);
+        const hp = bossHealth(spot.boss, spot.level);
+        Object.assign(keeper, { level: spot.level, hp, maxHp: hp, asleep: true, lampKeeper: true });
+        guests.creatures.push(keeper);
+        syncGuests();
+      } else if (keeper && range > 1900 && keeper.asleep) {
+        guests.creatures = guests.creatures.filter((other) => other !== keeper);
+        keeper = null;
+        syncGuests();
+      }
+    }
+
     function maintainStalker(dt) {
       const boat = state.boat;
       if (stalkOne) {
@@ -4712,6 +4750,7 @@
       }
       maintainBoss(dt);
       maintainStalker(dt);
+      maintainLamp();
       maintainStory();
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
@@ -7474,6 +7513,7 @@
       return item;
     }
 
+    function lampList() { return Array.from({ length: Math.min(LAMPS, state.lamps + 1) }, (_, i) => lampSpot(i)); }
     function interact(action, id) {
       const data = Object.hasOwn(species, id) ? species[id] : null;
       switch (action) {
@@ -7808,7 +7848,7 @@
     function serialize() {
       return {
         version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat },
-        gunMode: state.gunMode, harpoonId: state.harpoonId, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
+        gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
@@ -7861,7 +7901,7 @@
       state.nearPort=atPort();state.dockAt=dockSpot();
       return true;
     }
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -7885,7 +7925,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { lampCount: LAMPS, story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).

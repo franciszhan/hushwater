@@ -865,6 +865,21 @@
       const Lh = mix3(mix3([5.4, 15, -1.8], [1.6, 12.6, -2.6], thr), [3.0, 11.2, -2.2], aft); P.Lx = lerp(.3, Lh[0], wind); P.Ly = lerp(8.4, Lh[1], wind); P.Lz = lerp(-4.2, Lh[2], wind);
       P.Rpx = -.2; P.Rpy = -.2; P.Rpz = 1; P.hyaw = .15;
     },
+    // A hunter's weapon in the hands (arms3d.js): where they go depends on how it is held. s.arm says which hold and
+    // what the shot is doing to him this instant: { hold, recoil, lift, lean, twist, step, draw, punch, side }.
+    arm(P, s) {
+      const tm = s.time, a = s.arm || {}, k = a.recoil || 0, hold = a.hold || 'hip';
+      P.F = s.aimYaw; P.flx = 2.0; P.flz = -1.8; P.frx = -1.6; P.frz = 2.0; P.fryaw = -.55;
+      P.py = -.6 - .25 * k; P.px = .3 - (a.step || 0) * .5 - .5 * k; P.slean = .12 - .26 * k + (a.lean || 0) * .5; P.cyaw = -.25 + (a.twist || 0); P.pyaw = -.15;
+      const punch = a.punch || 0, left = a.side === 'left';
+      const at = hold === 'shoulder' ? [[2.4, 14.8, 3.6], [6.4, 14.4, 1.0]] : hold === 'bow' ? [[5.6 - 5.2 * (a.draw || 0), 14.2, 1.4], [7.6, 14.2, -1.4]]
+        : hold === 'fists' ? [[4.6 + (left ? 0 : 5 * punch), 12 + (left ? 0 : punch), 3.0 - (left ? 0 : 1.6 * punch)], [4.6 + (left ? 5 * punch : 0), 12 + (left ? punch : 0), -3.0 + (left ? 1.6 * punch : 0)]]
+        : hold === 'rifle' ? [[3.0, 13.4, 2.2], [8.4, 13.6, -.4]] : [[2.8, 10.4, 3.0], [7.6, 10.8, -.8]];
+      const sway = .14 * Math.sin(tm * 2.1);
+      P.Rx = at[0][0] - 1.8 * k; P.Ry = at[0][1] + sway + (a.lift || 0) * 3; P.Rz = at[0][2];
+      P.Lx = at[1][0] - 1.6 * k; P.Ly = at[1][1] + sway + (a.lift || 0) * 4; P.Lz = at[1][2];
+      P.Rpx = -.2; P.Rpy = -1; P.Rpz = .5; P.hyaw = .3; P.hpitch = .05; P.hatTilt = .25;
+    },
     gun(P, s) {
       const tm = s.time, kick = s.kick;
       P.F = s.aimYaw; P.flx = 1.8; P.flz = -1.8; P.frx = -1.4; P.frz = 2.0; P.fryaw = -.55;
@@ -997,6 +1012,18 @@
       const swapIn = (old, make) => { if (old) { group.remove(old.group); old.dispose(); } const tk = make(); group.add(tk.group); tk.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return tk; };
       if (rodId && rodId !== tkRodId) { tkRod = swapIn(tkRod, () => HT.rod(T, rodId, {})); tkRodId = rodId; }
       if (harpId && harpId !== tkHarpId) { tkHarp = swapIn(tkHarp, () => HT.harpoon(T, harpId, {})); tkHarpId = harpId; }
+    }
+    let tkArm = null, tkArmId = '';
+    const armX = new T.Vector3(1, 0, 0);
+    function arms(id) {
+      const HA = globalThis.HushArms;
+      if (!HA) return null;
+      if (id !== tkArmId) {
+        if (tkArm) { group.remove(tkArm.group); tkArm.dispose(); tkArm = null; }
+        tkArmId = id;
+        if (id) { tkArm = HA.build(T, id, {}); group.add(tkArm.group); tkArm.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); tkArm.group.visible = false; }
+      }
+      return tkArm;
     }
     // The model lies along +Y with its bend plane on +Z: stand it along `axis`, turned so +Z looks toward `side`.
     const place = (tk, pos, axis, side, scale) => {
@@ -1171,6 +1198,27 @@
       };
       tail(scarfA, NA, oA, -2.6, .5, -.55, 1.5, 0); tail(scarfB, NB, oB, -2.5, .35, -1.1, 1.35, 1.9); scarfLive = true;
 
+      // the hunter's weapon goes where the hands are, pointing the way he faces
+      if (tkArm) {
+        const on = pose === 'arm';
+        tkArm.group.visible = on;
+        if (on) {
+          const a = s.arm || {};
+          toG(dir, Math.cos(a.lift || 0), Math.sin(a.lift || 0), 0).normalize();
+          if (tkArm.hold === 'fists') {
+            tkArm.group.position.set(0, 0, 0); tkArm.group.quaternion.identity();
+            const handAtGrip = (part, hand) => { if (!part) return; part.position.set(0, -DIM.grip, 0).applyQuaternion(hand.rq).add(hand.rp); part.quaternion.setFromUnitVectors(armX, dir); };
+            handAtGrip(tkArm.parts.right, B.handR); handAtGrip(tkArm.parts.left, B.handL);
+          } else {
+            const hand = tkArm.hold === 'bow' ? B.handL : B.handR;
+            tkArm.group.position.set(0, -DIM.grip, 0).applyQuaternion(hand.rq).add(hand.rp);
+            tkArm.group.quaternion.setFromUnitVectors(armX, dir);
+            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1 : .85);
+          }
+          tkArm.update(dt, { time: s.time, recoil: a.recoil || 0, charge: a.charge ?? .6, draw: a.draw || 0, reload: a.reload || 0 });
+        }
+      }
+
       // the rod above its grip: a taper that bows toward the pull
       {
         toG(bn, P.bnx, P.bny, P.bnz); bn.multiplyScalar(1 - clamp(P.rst, 0, 1)); bn.addScaledVector(rodX, -bn.dot(rodX)); const amt = bn.length(); if (amt > 1e-4) bn.multiplyScalar(1 / amt);
@@ -1207,7 +1255,7 @@
       if (group.parent) group.parent.remove(group);
     }
     dress(null);
-    const api = { group, height: 25.6, hold, rodTip, bladeTip, update, dress, tackle, dispose, info: () => ({ triangles: Math.round(tris), calls: 3, bones: bones.length, pose, look: L }), bones: B };
+    const api = { group, height: 25.6, hold, rodTip, bladeTip, update, dress, tackle, arms, dispose, info: () => ({ triangles: Math.round(tris), calls: 3, bones: bones.length, pose, look: L }), bones: B };
     update(0, { pose: 'idle', time: 0 });
     return api;
   }

@@ -506,7 +506,7 @@
       chapterUntil = t + 5200;
     }
     chapterCard.classList.toggle('on', t < chapterUntil);
-    const quiet = !now || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.foe || state.spoils || state.sinking;
+    const quiet = !now || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.foe || state.spoils || state.sinking || (state.trial && !state.trial.done);
     goal.classList.toggle('off', Boolean(quiet));
     if (!now) return;
     if (goalDone >= 0 && story.step > goalDone) goalFlash = t + 1800;
@@ -517,6 +517,37 @@
     goalKey = key;
     goal.innerHTML = '<small>Lamp ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
       '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
+  }
+  // The constellation: the lamps lit so far, the next star, and where the boat is among them. Nothing further is drawn.
+  let sky = null, skyKey = '';
+  function drawSky(world, hud) {
+    if (!sky) {
+      const style = document.createElement('style');
+      style.textContent = '#hud-sky{position:fixed;right:14px;top:184px;width:148px;padding:8px 8px 7px;border-radius:14px;background:#06161ecc;color:#f6f1dc;font:10px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:3}' +
+        '#hud-sky.off{display:none}#hud-sky svg{display:block;width:132px;height:108px;margin:0 auto}#hud-sky b{display:block;font-weight:600;color:#ffd66b}#hud-sky .next{animation:hudStar 1.1s ease-in-out infinite alternate}@keyframes hudStar{from{opacity:.45}to{opacity:1}}';
+      document.head.appendChild(style);
+      sky = document.createElement('div'); sky.id = 'hud-sky'; sky.className = 'off'; document.body.appendChild(sky);
+    }
+    const state = world.state, lamp = state.lamp;
+    const quiet = !lamp || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.spoils || state.sinking || !world.lampList;
+    sky.classList.toggle('off', Boolean(quiet));
+    if (quiet) return;
+    const b = state.boat, range = Math.hypot(lamp.x - b.x, lamp.y - b.y);
+    const key = lamp.n + ':' + Math.round(b.x / 90) + ':' + Math.round(b.y / 90);
+    if (key === skyKey) return;
+    skyKey = key;
+    const stars = world.lampList().slice(-8), pts = [...stars, { x: b.x, y: b.y }, { x: 0, y: 0 }];
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min(116 / Math.max(1, x1 - x0), 92 / Math.max(1, y1 - y0)), at = p => [(66 + (p.x - (x0 + x1) / 2) * k).toFixed(1), (54 + (p.y - (y0 + y1) / 2) * k).toFixed(1)];
+    const line = stars.map(p => at(p).join(',')).join(' '), home = at({ x: 0, y: 0 }), me = at(b), next = at(lamp);
+    sky.innerHTML = '<b>Lamps ' + lamp.n + ' / ' + globalThis.HushWorld.lampCount + '</b><svg viewBox="0 0 132 108">' +
+      '<polyline points="' + home.join(',') + ' ' + line + '" fill="none" stroke="#f6f1dc55" stroke-width="1"/>' +
+      '<rect x="' + (home[0] - 2) + '" y="' + (home[1] - 2) + '" width="4" height="4" fill="#9fe0d0"/>' +
+      stars.slice(0, -1).map(p => { const q = at(p); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.6" fill="#ffd66b"/>'; }).join('') +
+      '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width="1" stroke-dasharray="2 3"/>' +
+      '<path class="next" d="M' + next[0] + ' ' + (next[1] - 7) + 'l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff1b8"/>' +
+      '<circle cx="' + me[0] + '" cy="' + me[1] + '" r="2.8" fill="#ff8a6a" stroke="#fff" stroke-width=".8"/></svg>' +
+      '<span>Lv ' + lamp.level + '  ·  ' + (range < 450 ? 'you are over it' : Math.round(range / 10) * 10 + ' m') + '</span>';
   }
   // Danger, said plainly; and the brief on entering a dungeon.
   let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;
@@ -696,6 +727,7 @@
     drawOrder(world, hud);
     drawStory(world, hud);
     drawDanger(world, hud);
+    drawSky(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);

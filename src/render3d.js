@@ -3125,6 +3125,51 @@
 
     // What the Lamplighter is doing: one pose a frame, picked from the game state (hero3d.js cross-fades them).
     let dashAt = -9;
+    const beamShape = new T.CylinderGeometry(9, 26, 520, 12, 1, true).translate(0, 260, 0);
+    const beamSkin = (opacity) => new T.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const beams = [];
+    function keepBeams(state, world) {
+      const list = world?.lampList?.() || [], b = state.boat;
+      const near = list.filter(l => Math.hypot(l.x - b.x, l.y - b.y) < 2600).slice(-4);
+      while (beams.length < near.length) { const m = new T.Mesh(beamShape, beamSkin(.16)); m.frustumCulled = false; scene.add(m); beams.push(m); }
+      beams.forEach((m, i) => {
+        const l = near[i];
+        m.visible = Boolean(l);
+        if (!l) return;
+        const lit = l.n < state.lamps;
+        m.position.set(l.x, -6, l.y);
+        m.scale.setScalar(lit ? .5 : 1);
+        m.material.opacity = (lit ? .12 : .17) + .05 * Math.sin(time * 1.6 + l.n);
+      });
+    }
+    let armShot = null, armModelNow = null;
+    const armFlying = new Map(), armBursts = [];
+    function armBurst(id, kind, x, y, z, dx, dz) {
+      const b = globalThis.HushArms?.burst(T, id, kind);
+      if (!b) return;
+      scene.add(b.group); b.start({ at: [x, y, z], dir: [dx, 0, dz] }); armBursts.push(b);
+      if (armBursts.length > 14) { const old = armBursts.shift(); scene.remove(old.group); old.dispose(); }
+    }
+    // Hunter's shots in the air, each its own thing; where one ends it bursts.
+    function keepArmShots(state, dt) {
+      const HA = globalThis.HushArms;
+      if (!HA) return;
+      const live = new Set();
+      for (const shot of state.shots || []) {
+        if (!shot.arm) continue;
+        live.add(shot);
+        let fly = armFlying.get(shot);
+        if (!fly) { fly = { model: HA.shot(T, shot.arm), id: shot.arm }; scene.add(fly.model.group); armFlying.set(shot, fly); }
+        fly.x = shot.x; fly.z = shot.y; fly.dx = shot.dx; fly.dz = shot.dy;
+        fly.model.group.position.set(shot.x, 14, shot.y);
+        fly.model.update(dt, { time, dir: [shot.dx, 0, shot.dy] });
+      }
+      for (const [shot, fly] of armFlying) if (!live.has(shot)) {
+        armBurst(fly.id, 'impact', fly.x, 4, fly.z, fly.dx, fly.dz); ripple(fly.x, fly.z, 46, 1.4, .9);
+        scene.remove(fly.model.group); fly.model.dispose(); armFlying.delete(shot);
+      }
+      for (let i = armBursts.length - 1; i >= 0; i--) { const b = armBursts[i]; b.update(dt); if (b.done) { scene.remove(b.group); b.dispose(); armBursts.splice(i, 1); } }
+    }
     let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0, heroHarp = 'h1';
     // Tackle effects (HushTackle.fx): the ribbon behind a cast, the streak behind a thrown harpoon, the hit.
     const tackleFx = [], flyers = new Map(), flyUp = new T.Vector3(0, 1, 0), flyDir = new T.Vector3();
@@ -3167,6 +3212,12 @@
         s.pose = 'fight'; s.pull = local(state.line.x, state.line.y); s.strain = clamp(r.tension ?? .5, 0, 1);
         s.near = f.near; s.yank = f.yank; s.slip = f.slip; s.move = r.moves?.[r.beat] || 'leap';
       }
+      else if (armModelNow && state.tool === 'gun' && !state.line) {
+        const HA = globalThis.HushArms, since = armShot ? time - armShot.at : 9;
+        const cls = globalThis.HushWorld.arms.find(a => a.id === state.armId)?.cls || 'blaster';
+        s.pose = 'arm'; s.aim = armShot ? local(armShot.x, armShot.y) : [60, 0];
+        s.arm = { ...(since < 1.6 ? HA.pose(cls, since, armShot.n) : {}), hold: armModelNow.hold };
+      }
       else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
@@ -3192,6 +3243,7 @@
       // His rod is the one he wears; his harpoon grows with his level until harpoons are forged like rods.
       heroHarp = state.harpoonId || 'h1';
       hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
+      armModelNow = hero.arms?.(state.armId || '') || null;
       if (s.pose === 'cast') { s.castDur = .95; s.swing = globalThis.HushTackle?.swing?.(state.worn?.rod || 'reed'); } else s.swing = null;
       hero.update(dt, s);
       // The catch sits in his hands: held out for a small one, overhead for a giant.
@@ -3213,6 +3265,15 @@
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
       // Land coming up out of the sea: it shakes, and the water boils round it.
       if (e.type === 'rise') { shake = 9; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, R = e.size * .4; spray(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, 10, 2.2, 30, 0); } ripple(e.x, e.y, e.size, 3, 1); ripple(e.x, e.y, e.size * 2, 5, .8, .4); reveal = { at: time - .2, x: e.x, y: e.y, life: 4.2 }; }
+      if (e.type === 'armfire') {
+        armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
+        const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
+        if (a && HA) {
+          armModelNow?.fire();
+          shake = Math.max(shake, .8 + 2.2 * (globalThis.HushWorld.armClasses[a.cls].recoil || .5));
+          if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
+        }
+      }
       if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
@@ -4425,6 +4486,8 @@
       }
       drawReelRing(state);
       drawHaulRing(state);
+      keepArmShots(state, dt);
+      keepBeams(state, world);
       projector.set(state.port.x, 8, state.port.y).project(camera);
       if (!yardOn && (Math.abs(projector.x) > 1.02 || Math.abs(projector.y) > 1.02 || projector.z > 1)) {
         const hdx = state.port.x - anchorX, hdz = state.port.y - anchorZ, hd = Math.hypot(hdx, hdz) || 1, ux = hdx / hd, uy = hdz / hd;
