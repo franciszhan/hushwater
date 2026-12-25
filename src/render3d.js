@@ -2422,7 +2422,23 @@
     const DROPS = 420;
     const drops = Array.from({ length: DROPS }, () => ({ life: 0, age: 9 }));
     let dropCursor = 0;
-    const dropMesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#f2fbff' }), DROPS);
+    // Each drop is a dab of paint, not a solid: a short ragged stroke, thick at the head, lying along the way it flies.
+    const dropMap = (() => {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+      const g = c.getContext('2d');
+      let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      g.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const x = 32 + (rnd() - .5) * 26, top = 14 + rnd() * 30, len = 30 + rnd() * 62;
+        g.strokeStyle = 'rgba(' + (rnd() < .3 ? '196,234,232' : '246,253,250') + ',' + (.18 + rnd() * .38).toFixed(2) + ')';
+        g.lineWidth = 3 + rnd() * 7;
+        g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x + (rnd() - .5) * 10, top + len * .5, 32 + (x - 32) * .25, Math.min(122, top + len)); g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,250,0.92)'; g.beginPath(); g.ellipse(31, 30, 11, 15, .15, 0, 7); g.fill();
+      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+      return map;
+    })();
+    const dropMesh = new T.InstancedMesh(new T.PlaneGeometry(2.6, 5.2), new T.MeshBasicMaterial({ map: dropMap, transparent: true, depthWrite: false }), DROPS);
     dropMesh.frustumCulled = false;
     dropMesh.count = 0;
     scene.add(dropMesh);
@@ -2444,8 +2460,9 @@
         drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.z += drop.vz * dt;
         if (drop.y < -.5) { drop.age = drop.life; continue; }
         dummy.position.set(drop.x, drop.y, drop.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(drop.size, drop.size * (1 + clamp(Math.abs(drop.vy) * .03, 0, 1.3)), drop.size);
+        dummy.rotation.set(-.95, 0, Math.atan2(-drop.vx, drop.vy * .8 - drop.vz * .6));
+        const thin = clamp(1.25 - drop.age * .5, .35, 1);
+        dummy.scale.set(drop.size * thin, drop.size * thin * (1 + clamp(Math.abs(drop.vy) * .012, 0, .8)), 1);
         dummy.updateMatrix();
         dropMesh.setMatrixAt(n++, dummy.matrix);
       }
@@ -2690,6 +2707,7 @@
     const lapMesh = new T.Mesh(lapGeometry, wakeMesh.material);
     lapMesh.frustumCulled = false;
     lapMesh.renderOrder = 6;
+    lapMesh.name = 'laps';
     scene.add(lapMesh);
     let lapCursor = 0, lapRollWas = 0, lapPitchWas = 0, lapAt = 0;
     function lap(b, cos, sin, from, to, power) {
@@ -2700,11 +2718,11 @@
       const still = 1 - clamp((speed - 20) / 60, 0, 1);
       if (still > 0 && time > lapAt) {
         // (The end of a swing is where the speed of it changes sign: that side of the hull is at its lowest.)
-        if (hullRollV * lapRollWas < 0 && Math.abs(hullRoll) > .006) {
-          const side = hullRoll > 0 ? 1 : -1, power = still * clamp(.32 + Math.abs(hullRoll) * 9, 0, 1);
+        if (hullRollV * lapRollWas < 0 && Math.abs(hullRoll) > .0008) {
+          const side = hullRoll > 0 ? 1 : -1, power = still * clamp(.66 + Math.abs(hullRoll) * 9, 0, 1);
           lap(b, cos, sin, side * .28, side * 2.86, power); lapAt = time + .34;
-        } else if (hullPitchV * lapPitchWas < 0 && Math.abs(hullPitch) > .008) {
-          const end = hullPitch < 0 ? 0 : Math.PI, power = still * clamp(.28 + Math.abs(hullPitch) * 8, 0, 1);
+        } else if (hullPitchV * lapPitchWas < 0 && Math.abs(hullPitch) > .001) {
+          const end = hullPitch < 0 ? 0 : Math.PI, power = still * clamp(.6 + Math.abs(hullPitch) * 8, 0, 1);
           lap(b, cos, sin, end - 1.15, end + 1.15, power); lapAt = time + .34;
         }
       }
@@ -2718,9 +2736,9 @@
           const wob = live ? (smooth(w.seed + i * .23, k * 3.7) - .5) * (2 + w.age * 7) : 0;
           const u = Math.cos(a) * (34 + out * .8 + wob), v = Math.sin(a) * (13 + out + wob);
           const x = live ? w.x + w.cos * u - w.sin * v : 0, z = live ? w.z + w.sin * u + w.cos * v : 0;
-          const half = .7 + w.age * .9, len = Math.hypot(Math.cos(a) / 34, Math.sin(a) / 13) || 1;
+          const half = 1.7 + w.age * 1.4, len = Math.hypot(Math.cos(a) / 34, Math.sin(a) / 13) || 1;
           const nu = Math.cos(a) / 34 / len, nv = Math.sin(a) / 13 / len, nx = (w.cos || 0) * nu - (w.sin || 0) * nv, nz = (w.sin || 0) * nu + (w.cos || 0) * nv;
-          const fade = live ? w.power * Math.sin(Math.PI * t) ** .5 * Math.min(1, w.age * 6) * (1 - old) ** 1.5 * .85 : 0;
+          const fade = live ? w.power * Math.sin(Math.PI * t) ** .5 * Math.min(1, w.age * 6) * (1 - old) ** 1.1 * 1.55 : 0;
           const n = (k * ARC + i) * 2;
           lapAtlas.setXYZ(n, x + nx * half, .37, z + nz * half);
           lapAtlas.setXYZ(n + 1, x - nx * half, .37, z - nz * half);

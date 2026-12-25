@@ -7145,7 +7145,9 @@
       const hard = gap > 10;
       const interval=clamp(2.14-score*.052,1.62,2.14)*(hard?.82:1);
       const window=clamp(.68-score*.027,.41,.68)*(hard?.82:1);
-      const need = gap > 5 ? beats : Math.max(1, beats - 1);
+      let need = gap > 5 ? beats : Math.max(1, beats - 1);
+      // The first three fish of a voyage are for learning the leaps: never more than three, and two will land it.
+      if (state.catches < 3 && !legend && !giant && !target.radiant) { beats = Math.min(beats, 3); need = Math.min(need, 2); }
       return {gap,under,score,beats,interval,window,need,hard,blocked:gap>15};
     }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
