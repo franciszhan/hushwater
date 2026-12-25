@@ -15274,8 +15274,23 @@ vec3 hbDabs(vec2 p, float seed) {
     const leafy = ['#4f8a3a', '#3c7434', '#6a9a42', '#2f6a3a'].map(c => new T.Color(c));
     const gardens = [['#e8604e', '#ff8a6a', '#ffc49a'], ['#e0922a', '#ffc04a', '#ffe9a0'], ['#9a62e6', '#c48aff', '#ecc4ff'],
       ['#2fb09c', '#62dcc0', '#c8fbe8'], ['#e84a80', '#ff7fae', '#ffd0e0'], ['#d8cfae', '#f6ecd0', '#ffffff']].map(g => g.map(c => new T.Color(c)));
+    const overBoat = { value: new T.Vector2(1e9, 1e9) };
+    {
+      const leaves = sown.crowns.material, before = leaves.onBeforeCompile, keyed = leaves.customProgramCacheKey?.bind(leaves);
+      leaves.onBeforeCompile = (shader, renderer) => {
+        before?.call(leaves, shader, renderer);
+        shader.uniforms.uOverBoat = overBoat;
+        shader.vertexShader = 'uniform vec2 uOverBoat; varying float vThin;\n' + shader.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\n vThin = 1. - smoothstep(55., 115., distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xz, uOverBoat));');
+        shader.fragmentShader = 'varying float vThin;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\n if (vThin > 0.) { float cut = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / 2.), vec2(.06711056, .00583715)))); if (cut < vThin * .82) discard; }');
+      };
+      leaves.customProgramCacheKey = () => (keyed ? keyed() : '') + 'thin-crowns';
+      leaves.needsUpdate = true;
+    }
     let sownAt = '';
     function keepWaters(world, bx, bz) {
+      overBoat.value.set(bx, bz);
       const cx = Math.round(bx / CELL), cz = Math.round(bz / CELL), key = cx + ',' + cz;
       if (key === sownAt || !world) return;
       sownAt = key;
