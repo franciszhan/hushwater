@@ -5157,6 +5157,43 @@ three/build/three.module.js:
       "It stands in the shallows on legs like masts, bone-white, and turns its small head to follow the sail.");
     lord("frostwing", "The Frostwing", 42, 330, "ray", "pearl", ["#bfe8f4", "#3a6a8a", "#ffffff", "#8fe8ff"], "A nest of ice under the floes",
       "Wings of ice a ship's length each. It flies under the water the way a hawk flies over a field.");
+    // Eighteen more (see `BOSSES`), which brings the lair bosses to twenty-nine and, with the worm, the great ones to thirty.
+    lord("kunwhale", "Kun, the Sea That Swims", 44, 420, "whale", "pearl", ["#27405e","#0d1826","#9fc4e0","#f4e9c8"], "Leviathan bones in the open current",
+      "So large that the current bends round it. When it turns, the horizon turns.");
+    lord("taotiemaw", "The Hungering Face", 38, 330, "fish", "plate", ["#6a5a3a","#241c10","#c8b078","#e84a2a"], "A face cut into the wall of the Stair",
+      "A bronze face with no body behind it. It has eaten everything else and is working on the sea.");
+    lord("lanternwidow", "The Lantern Widow", 40, 300, "fish", "pearl", ["#1a1420","#07050a","#5a4a6a","#ffd86a"], "A dark nest lit by one swinging light",
+      "One light in the dark, held out on a stalk. What holds it out has outlived everything that came to look.");
+    lord("bellmother", "The Drowned Bell", 24, 320, "jelly", "fiber", ["#3a6a6a","#12282a","#a8e0d8","#f0c060"], "A bell tower drowned among the weed",
+      "A bell of living glass that still tolls. Every toll goes through the hull.");
+    lord("thousandeyes", "The Shoal With One Mind", 22, 300, "fish", "scale", ["#c8d8e8","#4a6a8a","#ffffff","#ffe04a"], "The drop at the edge of the reef",
+      "Ten thousand small fish that have decided to be one large one, and have decided it about you.");
+    lord("stormroc", "Peng of the Squall", 42, 380, "ray", "pearl", ["#3a4654","#12161c","#aab8c8","#f2f6ff"], "Under a storm that does not move on",
+      "Kun leaves the water and becomes this. Its wings are the squall and it brings the squall with it.");
+    lord("boneferry", "The Bone Ferry", 36, 340, "eel", "salvage", ["#d8d0b8","#5a5244","#f4eede","#7ad0c0"], "Wrecks over deep water",
+      "A ferry built of what the sea kept, rowed by what it kept. It still takes passengers.");
+    lord("inkempress", "The Ink Empress", 34, 330, "squid", "fiber", ["#2a1a3a","#0a0612","#8a6ab0","#f0d8ff"], "A court of weed in black water",
+      "She writes in the water with eight arms, and what she writes is the end of whoever reads it.");
+    lord("mirrorkoi", "The Mirror Koi", 30, 290, "fish", "scale", ["#e8eef4","#8a98a8","#ffffff","#ff9a3a"], "Still water far from any shore",
+      "Every scale shows the boat, and none of them shows it sinking yet.");
+    lord("reefcolossus", "The Walking Reef", 24, 360, "crab", "plate", ["#e06a5a","#5a2a3a","#ffd0b0","#4ae0d0"], "A reef that was somewhere else yesterday",
+      "A reef got up. Everything that lived on it came along, and all of it is angry.");
+    lord("rimefang", "Rimefang", 40, 340, "shark", "plate", ["#dfeef6","#4a7a9a","#ffffff","#6ad8ff"], "Under the floes, where the ice is blue",
+      "A shark the colour of the ice it hunts under. The floes crack ahead of it.");
+    lord("xuanwu", "Xuanwu of the Vents", 42, 380, "turtle", "plate", ["#2a2a2e","#0c0c0e","#6a6a74","#ff6a2a"], "A black island among the vents",
+      "A black tortoise with a serpent wound round it. The vents are where the two of them breathe.");
+    lord("drownedking", "The Drowned King", 44, 330, "robot", "pearl", ["#3a5a5a","#101c1c","#9ac8c0","#f2d24a"], "A throne room with the sea for a roof",
+      "He went down with his city and did not notice. He is still holding court.");
+    lord("teethchoir", "The Choir of Teeth", 38, 310, "eel", "plate", ["#4a1a22","#14060a","#c86a78","#fff0e0"], "A pit that sings",
+      "Many mouths on one body, and they sing. The song is the last thing a sailor hears, and it is not unkind.");
+    lord("hermitcathedral", "The Hermit Cathedral", 36, 380, "crab", "plate", ["#8a8478","#2c2a26","#d8d2c4","#ffcf6a"], "Ruins on the Stair that have moved",
+      "A crab that outgrew every shell and moved into a cathedral. The bells ring when it walks.");
+    lord("theveil", "The Veil", 46, 400, "jelly", "fiber", ["#e8e4f0","#8a84a0","#ffffff","#c8a0ff"], "White water over the deepest trench",
+      "It hangs in the water like a curtain a mile long. Nobody has seen the other side of it and said so.");
+    lord("rootmother", "The Mangrove Mother", 22, 340, "squid", "fiber", ["#4a5a2a","#1a200e","#a8b878","#f078a0"], "The oldest tree in the Rootwater",
+      "The first mangrove. Every root in the Rootwater is hers, and she can feel the keel on them.");
+    lord("mooneel", "The Moon Eel", 32, 320, "eel", "pearl", ["#c8d4e8","#3a4a6a","#ffffff","#fff6c8"], "A pit that is bright at night",
+      "It comes up when the moon does, and it is the same colour, and it is longer than the moon is wide.");
     legacySpecies.drowncoil.retired = legacySpecies.palechoir.retired = true;
   }
   for (const id of ["drowncoil", "knotmother", "palechoir", "custodian"]) legacySpecies[id].hp = Math.round(legacySpecies[id].hp * 1.5);
@@ -5379,6 +5416,7 @@ three/build/three.module.js:
       text: "Fights with its whole body: its darts at a boss hit half as hard again, and the gun crew take heart (+12% shot damage)." },
     warden: { name: "Warden", icon: "shield", stats: { armor: 0.08, hullPct: 0.08 }, guards: 1,
       text: "Puts itself between the boat and harm: one blow more taken for the boat in every boss fight, +8% hull, 8% off every blow." },
+    radiant: { name: "Radiant", icon: "luck", stats: { luck: 0.04 }, text: "It still glows. A little luck goes wherever it does (+4% catch luck)." },
     trickster: { name: "Trickster", icon: "luck", stats: { luck: 0.08 }, daze: 0.3,
       text: "Never where it was a moment ago: +8% that a hook sets, and three darts in ten leave a boss dazed, open to the gun for a second and a half." },
     hunter: { name: "Hunter", icon: "rod", stats: { reel: 0.3, luck: 0.05 },
@@ -5426,7 +5464,27 @@ three/build/three.module.js:
       size: Math.round((0.6 + roll(1) * 0.8) * 100) / 100,
       nature: pickOf(Object.keys(PET_NATURES), roll(2)),
       traits: [first, pickOf(traits.filter((key) => key !== first), roll(5))],
-      style: pickOf(Object.keys(PET_STYLES), roll(3)),
+      style: pickOf(Object.keys(PET_STYLES).filter((key) => key !== "radiant"), roll(3)),
+    };
+  }
+  // A radiant animal that was landed (see `maintainRadiant`): that one individual, kept as a pal. It lives with the
+  // tamed bosses in `state.pets` (so "pet:<id>" works everywhere), with `radiant: true`, its `species` (also in
+  // `boss`, which is where the rest of the code looks for what to draw), a `level`, and the species' own companion
+  // skill at RADIANT_SKILL times its strength on top of a nature and two traits.
+  const RADIANT_SKILL = 1.5;
+  const RADIANT_EVERY = [540, 840], RADIANT_FIRST = 180, RADIANT_RING = [380, 620], RADIANT_SECONDS = 100, RADIANT_NEAR = 300, RADIANT_UP = 0.55,
+  RADIANT_WARY = 60, RADIANT_PACE = 0.45, RADIANT_BEATS = 4, RADIANT_PAY = 5, RADIANT_XP = 60, RADIANT_GLIMMER = 3;
+  function radiantPet(id, seed, level, key) {
+    const data = Object.hasOwn(species, id) ? species[id] : null;
+    if (!data || data.boss || data.hostile || data.vessel || data.machine || !Number.isFinite(seed)) return null;
+    seed = seed >>> 0;
+    const roll = (n) => hash(n * 17 + 3, n * 29 - 11, seed);
+    const pickOf = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+    const traits = Object.keys(PET_TRAITS), first = pickOf(traits, roll(4));
+    return {
+      id: typeof key === "string" && key ? key : "radiant-" + id + "-" + seed.toString(36), boss: id, species: id, radiant: true,
+      name: pickOf(PET_NAME_A, roll(6)) + pickOf(PET_NAME_B, roll(7)), seed, level: clamp(Math.round(Number(level) || data.level || 1), 1, 60),
+      size: 1, nature: pickOf(Object.keys(PET_NATURES), roll(2)), traits: [first, pickOf(traits.filter((one) => one !== first), roll(5))], style: "radiant",
     };
   }
   // What a pet is good for, with everything it has added up. A big one's style counts for more (x0.8 at size 0.6,
@@ -5438,9 +5496,19 @@ three/build/three.module.js:
     const stats = {};
     parts.forEach((part, at) => { for (const [stat, value] of Object.entries(part.stats || {})) stats[stat] = Math.round(((stats[stat] || 0) + value * (at === 0 ? grown : 1)) * 1000) / 1000; });
     const times = (key) => parts.reduce((all, part) => all * (part[key] ?? 1), 1);
+    // A radiant keeps what its kind is good at, half as strong again.
+    let own = "";
+    if (pet.radiant) {
+      const base = companionSkill(pet.species);
+      if (base) {
+        const value = base.stat === "ward" ? Math.round(base.value * RADIANT_SKILL) : Math.round(base.value * RADIANT_SKILL * 1000) / 1000;
+        stats[base.stat] = Math.round(((stats[base.stat] || 0) + value) * 1000) / 1000;
+        own = skills[base.key].name + ": " + skills[base.key].text(value) + ". ";
+      }
+    }
     return {
-      key: pet.style, name: style.name, icon: style.icon, pet: true, stat: null, value: 0, stats,
-      text: style.text + " " + nature.name + ": " + nature.text + " " + pet.traits.map((key) => PET_TRAITS[key].name + " (" + PET_TRAITS[key].text + ")").join(", ") + ".",
+      key: pet.style, name: style.name, icon: style.icon, pet: true, radiant: Boolean(pet.radiant), stat: null, value: 0, stats,
+      text: own + style.text + " " + nature.name + ": " + nature.text + " " + pet.traits.map((key) => PET_TRAITS[key].name + " (" + PET_TRAITS[key].text + ")").join(", ") + ".",
       assist: Math.round(Math.min(PET_ASSIST_MOST, times("assist") * grown) * 100) / 100, pace: Math.round(times("pace") * 100) / 100,
       guards: parts.reduce((all, part) => all + (part.guards || 0), 0), daze: style.daze || 0, swing: nature.swing || 0, hang: nature.hang || 10,
     };
@@ -5630,6 +5698,187 @@ three/build/three.module.js:
       p.gun("epic", "gun-custodianeye", "Custodian's Eye", { reload: 0.2, damage: 0.15 }, "Its one eye, mounted over the breech. It lays the gun before the crew can.");
       p.relic("epic", "hat", "relic-shoulderhelm", "Shoulder-plate Helm", { hull: 400, armor: 0.24 }, ["#8a9aa6", "#232c36"], "One shoulder plate, beaten round. It is a little too big for anyone.");
       p.boat("mythic", "lastengine");
+    });
+    // The eighteen: three bundles, a relic of each rarity (one for each place it can be worn), and something for the gun.
+    pool("kunwhale", (p) => {
+      p.bundle("kunwhale-hoard", "Hoard of Kun", { crowns: 820 }, "What Kun had gathered, or swallowed.");
+      p.bundle("kunwhale-remains", "Remains of Kun", { plate:33, salvage: 17 }, "What was left of Kun when the water cleared.");
+      p.bundle("kunwhale-lights", "Lights of Kun", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-kunwhale-rod", "Baleen Rod", { reel: 0.4, luck: 0.08 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("rare", "hat", "relic-kunwhale-hat", "Brow of Kun", { hull: 280, armor: 0.17 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("epic", "robe", "relic-kunwhale-robe", "Mantle of the Northern Deep", { speed: 0.13, damage: 0.36 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.relic("mythic", "mask", "relic-kunwhale-mask", "The Eye That Saw the Sky", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#27405e", "#f4e9c8"], "Taken from Kun, the Sea That Swims.");
+      p.gun("fine", "gun-kunwhale", "Kun's Breath", { damage: 0.14 }, "Shot made from what Kun left.");
+    });
+    pool("taotiemaw", (p) => {
+      p.bundle("taotiemaw-hoard", "Hoard of The Face", { crowns: 760 }, "What the Face had gathered, or swallowed.");
+      p.bundle("taotiemaw-remains", "Remains of The Face", { plate:31, salvage: 16 }, "What was left of the Face when the water cleared.");
+      p.bundle("taotiemaw-lights", "Lights of The Face", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-taotiemaw-mask", "Bronze Jaw Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("rare", "robe", "relic-taotiemaw-robe", "Glutton's Sash", { speed: 0.1, damage: 0.28 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("epic", "rod", "relic-taotiemaw-rod", "Tusk-hook Rod", { reel: 0.72, luck: 0.14 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.relic("mythic", "hat", "relic-taotiemaw-hat", "The Face That Eats", { hull: 480, armor: 0.29 }, ["#6a5a3a", "#e84a2a"], "Taken from The Hungering Face.");
+      p.gun("fine", "gun-taotiemaw", "Hungering Bore", { reload: 0.15 }, "Shot made from what the Face left.");
+    });
+    pool("lanternwidow", (p) => {
+      p.bundle("lanternwidow-hoard", "Hoard of The Widow", { crowns: 780 }, "What the Widow had gathered, or swallowed.");
+      p.bundle("lanternwidow-remains", "Remains of The Widow", { plate:31, salvage: 16 }, "What was left of the Widow when the water cleared.");
+      p.bundle("lanternwidow-lights", "Lights of The Widow", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-lanternwidow-hat", "Widow's Veil Hat", { hull: 200, armor: 0.12 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("rare", "rod", "relic-lanternwidow-rod", "Lure-stalk Rod", { reel: 0.56, luck: 0.11 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("epic", "robe", "relic-lanternwidow-robe", "Mourning Robe", { speed: 0.13, damage: 0.36 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.relic("mythic", "mask", "relic-lanternwidow-mask", "The Widow's Lantern", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#1a1420", "#ffd86a"], "Taken from The Lantern Widow.");
+      p.gun("fine", "gun-lanternwidow", "Lantern Shot", { range: 0.2 }, "Shot made from what the Widow left.");
+    });
+    pool("bellmother", (p) => {
+      p.bundle("bellmother-hoard", "Hoard of The Bell", { crowns: 620 }, "What the Bell had gathered, or swallowed.");
+      p.bundle("bellmother-remains", "Remains of The Bell", { fiber:26, salvage: 13 }, "What was left of the Bell when the water cleared.");
+      p.bundle("bellmother-lights", "Lights of The Bell", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-bellmother-rod", "Bell-rope Rod", { reel: 0.4, luck: 0.08 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("rare", "hat", "relic-bellmother-hat", "Clapper Helm", { hull: 280, armor: 0.17 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("epic", "mask", "relic-bellmother-mask", "Verdigris Mask", { xp: 0.27, sight: 0.72, quiet: 0.36 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.relic("mythic", "robe", "relic-bellmother-robe", "The Toll", { speed: 0.17, damage: 0.48 }, ["#3a6a6a", "#f0c060"], "Taken from The Drowned Bell.");
+      p.gun("fine", "gun-bellmother", "Bell-metal Shot", { blast: 0.25 }, "Shot made from what the Bell left.");
+    });
+    pool("thousandeyes", (p) => {
+      p.bundle("thousandeyes-hoard", "Hoard of The Shoal", { crowns: 600 }, "What the Shoal had gathered, or swallowed.");
+      p.bundle("thousandeyes-remains", "Remains of The Shoal", { scale:25, salvage: 12 }, "What was left of the Shoal when the water cleared.");
+      p.bundle("thousandeyes-lights", "Lights of The Shoal", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "robe", "relic-thousandeyes-robe", "Silverside Robe", { speed: 0.07, damage: 0.2 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("rare", "mask", "relic-thousandeyes-mask", "Mask of Many Eyes", { xp: 0.21, sight: 0.56, quiet: 0.28 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("epic", "rod", "relic-thousandeyes-rod", "Shoal-line Rod", { reel: 0.72, luck: 0.14 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.relic("mythic", "hat", "relic-thousandeyes-hat", "The One Mind", { hull: 480, armor: 0.29 }, ["#c8d8e8", "#ffe04a"], "Taken from The Shoal With One Mind.");
+      p.gun("fine", "gun-thousandeyes", "Scattershot of Scales", { damage: 0.14 }, "Shot made from what the Shoal left.");
+    });
+    pool("stormroc", (p) => {
+      p.bundle("stormroc-hoard", "Hoard of Peng", { crowns: 800 }, "What Peng had gathered, or swallowed.");
+      p.bundle("stormroc-remains", "Remains of Peng", { plate:32, salvage: 16 }, "What was left of Peng when the water cleared.");
+      p.bundle("stormroc-lights", "Lights of Peng", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-stormroc-hat", "Pinion Hat", { hull: 200, armor: 0.12 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("rare", "robe", "relic-stormroc-robe", "Squall Cloak", { speed: 0.1, damage: 0.28 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("epic", "rod", "relic-stormroc-rod", "Thunder-quill Rod", { reel: 0.72, luck: 0.14 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.relic("mythic", "mask", "relic-stormroc-mask", "The Ninety Thousand Li", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#3a4654", "#f2f6ff"], "Taken from Peng of the Squall.");
+      p.gun("fine", "gun-stormroc", "Peng's Thunder", { reload: 0.15 }, "Shot made from what Peng left.");
+    });
+    pool("boneferry", (p) => {
+      p.bundle("boneferry-hoard", "Hoard of The Ferry", { crowns: 740 }, "What the Ferry had gathered, or swallowed.");
+      p.bundle("boneferry-remains", "Remains of The Ferry", { plate:30, salvage: 15 }, "What was left of the Ferry when the water cleared.");
+      p.bundle("boneferry-lights", "Lights of The Ferry", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-boneferry-hat", "Ferryman's Cowl", { hull: 200, armor: 0.12 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("rare", "rod", "relic-boneferry-rod", "Rib-oar Rod", { reel: 0.56, luck: 0.11 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("epic", "robe", "relic-boneferry-robe", "Shroud of Passage", { speed: 0.13, damage: 0.36 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.relic("mythic", "mask", "relic-boneferry-mask", "The Last Fare", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#d8d0b8", "#7ad0c0"], "Taken from The Bone Ferry.");
+      p.gun("fine", "gun-boneferry", "Knucklebone Shot", { range: 0.2 }, "Shot made from what the Ferry left.");
+    });
+    pool("inkempress", (p) => {
+      p.bundle("inkempress-hoard", "Hoard of The Empress", { crowns: 720 }, "What the Empress had gathered, or swallowed.");
+      p.bundle("inkempress-remains", "Remains of The Empress", { fiber:29, salvage: 15 }, "What was left of the Empress when the water cleared.");
+      p.bundle("inkempress-lights", "Lights of The Empress", { pearl: 10, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-inkempress-rod", "Brush-arm Rod", { reel: 0.4, luck: 0.08 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("rare", "mask", "relic-inkempress-mask", "Inkstone Mask", { xp: 0.21, sight: 0.56, quiet: 0.28 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("epic", "robe", "relic-inkempress-robe", "Robe of Eight Sleeves", { speed: 0.13, damage: 0.36 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.relic("mythic", "hat", "relic-inkempress-hat", "The Empress's Seal", { hull: 480, armor: 0.29 }, ["#2a1a3a", "#f0d8ff"], "Taken from The Ink Empress.");
+      p.gun("fine", "gun-inkempress", "Ink Shot", { blast: 0.25 }, "Shot made from what the Empress left.");
+    });
+    pool("mirrorkoi", (p) => {
+      p.bundle("mirrorkoi-hoard", "Hoard of The Koi", { crowns: 680 }, "What the Koi had gathered, or swallowed.");
+      p.bundle("mirrorkoi-remains", "Remains of The Koi", { scale:28, salvage: 14 }, "What was left of the Koi when the water cleared.");
+      p.bundle("mirrorkoi-lights", "Lights of The Koi", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-mirrorkoi-mask", "Mirror-scale Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("rare", "rod", "relic-mirrorkoi-rod", "Koi-whisker Rod", { reel: 0.56, luck: 0.11 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("epic", "robe", "relic-mirrorkoi-robe", "Robe of Still Water", { speed: 0.13, damage: 0.36 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.relic("mythic", "hat", "relic-mirrorkoi-hat", "The Unbroken Mirror", { hull: 480, armor: 0.29 }, ["#e8eef4", "#ff9a3a"], "Taken from The Mirror Koi.");
+      p.gun("fine", "gun-mirrorkoi", "Mirror Shot", { damage: 0.14 }, "Shot made from what the Koi left.");
+    });
+    pool("reefcolossus", (p) => {
+      p.bundle("reefcolossus-hoard", "Hoard of The Reef", { crowns: 620 }, "What the Reef had gathered, or swallowed.");
+      p.bundle("reefcolossus-remains", "Remains of The Reef", { plate:26, salvage: 13 }, "What was left of the Reef when the water cleared.");
+      p.bundle("reefcolossus-lights", "Lights of The Reef", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-reefcolossus-hat", "Brain-coral Helm", { hull: 200, armor: 0.12 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("rare", "robe", "relic-reefcolossus-robe", "Fan-coral Robe", { speed: 0.1, damage: 0.28 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("epic", "rod", "relic-reefcolossus-rod", "Staghorn Rod", { reel: 0.72, luck: 0.14 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.relic("mythic", "mask", "relic-reefcolossus-mask", "The Living Crown", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#e06a5a", "#4ae0d0"], "Taken from The Walking Reef.");
+      p.gun("fine", "gun-reefcolossus", "Coral Shot", { reload: 0.15 }, "Shot made from what the Reef left.");
+    });
+    pool("rimefang", (p) => {
+      p.bundle("rimefang-hoard", "Hoard of Rimefang", { crowns: 780 }, "What Rimefang had gathered, or swallowed.");
+      p.bundle("rimefang-remains", "Remains of Rimefang", { plate:31, salvage: 16 }, "What was left of Rimefang when the water cleared.");
+      p.bundle("rimefang-lights", "Lights of Rimefang", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-rimefang-rod", "Ice-tooth Rod", { reel: 0.4, luck: 0.08 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("rare", "hat", "relic-rimefang-hat", "Rime Hood", { hull: 280, armor: 0.17 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("epic", "robe", "relic-rimefang-robe", "Sharkskin Coat", { speed: 0.13, damage: 0.36 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.relic("mythic", "mask", "relic-rimefang-mask", "The Winter Jaw", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#dfeef6", "#6ad8ff"], "Taken from Rimefang.");
+      p.gun("fine", "gun-rimefang", "Icicle Shot", { range: 0.2 }, "Shot made from what Rimefang left.");
+    });
+    pool("xuanwu", (p) => {
+      p.bundle("xuanwu-hoard", "Hoard of Xuanwu", { crowns: 800 }, "What Xuanwu had gathered, or swallowed.");
+      p.bundle("xuanwu-remains", "Remains of Xuanwu", { plate:32, salvage: 16 }, "What was left of Xuanwu when the water cleared.");
+      p.bundle("xuanwu-lights", "Lights of Xuanwu", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-xuanwu-hat", "Black Scute Helm", { hull: 200, armor: 0.12 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("rare", "rod", "relic-xuanwu-rod", "Serpent-coil Rod", { reel: 0.56, luck: 0.11 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("epic", "robe", "relic-xuanwu-robe", "Cinder Robe", { speed: 0.13, damage: 0.36 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.relic("mythic", "mask", "relic-xuanwu-mask", "The Dark Warrior's Face", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#2a2a2e", "#ff6a2a"], "Taken from Xuanwu of the Vents.");
+      p.gun("fine", "gun-xuanwu", "Vent-fire Shot", { blast: 0.25 }, "Shot made from what Xuanwu left.");
+    });
+    pool("drownedking", (p) => {
+      p.bundle("drownedking-hoard", "Hoard of The King", { crowns: 820 }, "What the King had gathered, or swallowed.");
+      p.bundle("drownedking-remains", "Remains of The King", { plate:33, salvage: 17 }, "What was left of the King when the water cleared.");
+      p.bundle("drownedking-lights", "Lights of The King", { pearl: 11, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-drownedking-hat", "Drowned Crown", { hull: 200, armor: 0.12 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("rare", "rod", "relic-drownedking-rod", "Sceptre Rod", { reel: 0.56, luck: 0.11 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("epic", "robe", "relic-drownedking-robe", "Robe of State", { speed: 0.13, damage: 0.36 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.relic("mythic", "mask", "relic-drownedking-mask", "The King's Death Mask", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#3a5a5a", "#f2d24a"], "Taken from The Drowned King.");
+      p.gun("fine", "gun-drownedking", "Royal Salute", { damage: 0.14 }, "Shot made from what the King left.");
+    });
+    pool("teethchoir", (p) => {
+      p.bundle("teethchoir-hoard", "Hoard of The Choir", { crowns: 760 }, "What the Choir had gathered, or swallowed.");
+      p.bundle("teethchoir-remains", "Remains of The Choir", { plate:31, salvage: 16 }, "What was left of the Choir when the water cleared.");
+      p.bundle("teethchoir-lights", "Lights of The Choir", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-teethchoir-mask", "Chorister's Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("rare", "rod", "relic-teethchoir-rod", "Fang-row Rod", { reel: 0.56, luck: 0.11 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("epic", "robe", "relic-teethchoir-robe", "Cassock of Scales", { speed: 0.13, damage: 0.36 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.relic("mythic", "hat", "relic-teethchoir-hat", "The Last Hymn", { hull: 480, armor: 0.29 }, ["#4a1a22", "#fff0e0"], "Taken from The Choir of Teeth.");
+      p.gun("fine", "gun-teethchoir", "Tooth Shot", { reload: 0.15 }, "Shot made from what the Choir left.");
+    });
+    pool("hermitcathedral", (p) => {
+      p.bundle("hermitcathedral-hoard", "Hoard of The Cathedral", { crowns: 740 }, "What the Cathedral had gathered, or swallowed.");
+      p.bundle("hermitcathedral-remains", "Remains of The Cathedral", { plate:30, salvage: 15 }, "What was left of the Cathedral when the water cleared.");
+      p.bundle("hermitcathedral-lights", "Lights of The Cathedral", { pearl: 10, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "hat", "relic-hermitcathedral-hat", "Spire Hat", { hull: 200, armor: 0.12 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("rare", "robe", "relic-hermitcathedral-robe", "Buttress Robe", { speed: 0.1, damage: 0.28 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("epic", "rod", "relic-hermitcathedral-rod", "Bell-pull Rod", { reel: 0.72, luck: 0.14 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.relic("mythic", "mask", "relic-hermitcathedral-mask", "The Rose Window", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#8a8478", "#ffcf6a"], "Taken from The Hermit Cathedral.");
+      p.gun("fine", "gun-hermitcathedral", "Cathedral Stone", { range: 0.2 }, "Shot made from what the Cathedral left.");
+    });
+    pool("theveil", (p) => {
+      p.bundle("theveil-hoard", "Hoard of The Veil", { crowns: 840 }, "What the Veil had gathered, or swallowed.");
+      p.bundle("theveil-remains", "Remains of The Veil", { fiber:33, salvage: 17 }, "What was left of the Veil when the water cleared.");
+      p.bundle("theveil-lights", "Lights of The Veil", { pearl: 12, glimmer: 3 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-theveil-rod", "Veil-thread Rod", { reel: 0.4, luck: 0.08 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("rare", "hat", "relic-theveil-hat", "Hood of Mist", { hull: 280, armor: 0.17 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("epic", "robe", "relic-theveil-robe", "Mantle of the Far Side", { speed: 0.13, damage: 0.36 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.relic("mythic", "mask", "relic-theveil-mask", "The Other Side", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#e8e4f0", "#c8a0ff"], "Taken from The Veil.");
+      p.gun("fine", "gun-theveil", "Mist Shot", { blast: 0.25 }, "Shot made from what the Veil left.");
+    });
+    pool("rootmother", (p) => {
+      p.bundle("rootmother-hoard", "Hoard of The Mother", { crowns: 600 }, "What the Mother had gathered, or swallowed.");
+      p.bundle("rootmother-remains", "Remains of The Mother", { fiber:25, salvage: 12 }, "What was left of the Mother when the water cleared.");
+      p.bundle("rootmother-lights", "Lights of The Mother", { pearl: 8, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "rod", "relic-rootmother-rod", "Prop-root Rod", { reel: 0.4, luck: 0.08 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("rare", "hat", "relic-rootmother-hat", "Seed-pod Hat", { hull: 280, armor: 0.17 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("epic", "robe", "relic-rootmother-robe", "Bark Robe", { speed: 0.13, damage: 0.36 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.relic("mythic", "mask", "relic-rootmother-mask", "The First Root", { xp: 0.36, sight: 0.96, quiet: 0.48 }, ["#4a5a2a", "#f078a0"], "Taken from The Mangrove Mother.");
+      p.gun("fine", "gun-rootmother", "Seed-pod Shot", { damage: 0.14 }, "Shot made from what the Mother left.");
+    });
+    pool("mooneel", (p) => {
+      p.bundle("mooneel-hoard", "Hoard of The Eel", { crowns: 700 }, "What the Eel had gathered, or swallowed.");
+      p.bundle("mooneel-remains", "Remains of The Eel", { plate:29, salvage: 14 }, "What was left of the Eel when the water cleared.");
+      p.bundle("mooneel-lights", "Lights of The Eel", { pearl: 9, glimmer: 2 }, "Small bright things that came up after it.");
+      p.relic("fine", "mask", "relic-mooneel-mask", "Moonlit Mask", { xp: 0.15, sight: 0.4, quiet: 0.2 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("rare", "robe", "relic-mooneel-robe", "Tide Robe", { speed: 0.1, damage: 0.28 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("epic", "rod", "relic-mooneel-rod", "Crescent Rod", { reel: 0.72, luck: 0.14 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.relic("mythic", "hat", "relic-mooneel-hat", "The Full Moon", { hull: 480, armor: 0.29 }, ["#c8d4e8", "#fff6c8"], "Taken from The Moon Eel.");
+      p.gun("fine", "gun-mooneel", "Moonshot", { reload: 0.15 }, "Shot made from what the Eel left.");
     });
   }
   // What the ship's gun gains from everything fitted to it: damage, range and blast are shares added to 1, reload a
@@ -6127,6 +6376,61 @@ three/build/three.module.js:
     frostwing: { lair: "frostnest", water: ["ice"], ring: 2, secs: 100, pace: 110, keep: 300, far: "charge",
       moves: { charge: { width: 120, warn: 1.3, reach: 700 }, beam: { sweep: 0.45, live: 2, length: 680, warn: 1.3, harm: 0.3 }, rain: { count: 9, radius: 46, warn: 1.2 } },
       combos: [[["charge"], ["rain"]], [["charge", "rain"], ["beam"], ["charge", "charge"]], [["beam", "charge"], ["rain", "charge", "rain"], ["charge", "beam"]]] },
+    // ---- eighteen more. Each has its own timings: read the warn of each move. `weather` is what the sky does over its lair.
+    kunwhale: { lair: "bones", water: ["current"], ring: 2, secs: 110, pace: 60, keep: 300, far: "charge",
+      moves: { charge: { width: 140, warn: 1.6, reach: 720, harm: 0.36 }, ring: { radius: 420, width: 54, warn: 1.5, live: 1.8 }, slam: { radius: 120, warn: 1.7, harm: 0.34 }, whirl: { radius: 380, core: 100, warn: 1.4 } },
+      combos: [[["charge"], ["ring"]], [["charge", "ring"], ["slam"], ["whirl"]], [["charge", "whirl", "ring"], ["slam", "whirl"], ["ring", "slam", "charge"]]] },
+    taotiemaw: { lair: "spiralpit", water: ["canyon"], ring: 2, secs: 95, pace: 24, keep: 240, far: "spit",
+      moves: { whirl: { radius: 400, core: 110, pull: 150, warn: 1.2, live: 3.6 }, sweep: { spread: 1.4, radius: 360, warn: 1.2, harm: 0.31 }, spit: { count: 4, radius: 70, warn: 1.1 } },
+      combos: [[["whirl"], ["sweep"]], [["whirl", "sweep"], ["spit"], ["whirl", "whirl"]], [["whirl", "spit", "sweep"], ["spit", "whirl"], ["sweep", "spit", "whirl"]]] },
+    lanternwidow: { lair: "hydranest", water: ["trench"], ring: 2, secs: 100, pace: 48, keep: 250, far: "beam",
+      moves: { beam: { sweep: 0.5, live: 2.1, length: 660, width: 50, warn: 1.2 }, spit: { count: 3, radius: 60, warn: 1.0 }, charge: { width: 90, warn: 1.15, reach: 560 } },
+      combos: [[["beam"], ["spit"]], [["beam", "spit"], ["charge"], ["beam", "beam"]], [["beam", "charge", "spit"], ["charge", "beam"], ["spit", "charge", "beam"]]] },
+    bellmother: { lair: "bones", water: ["kelp","current"], ring: 1, secs: 85, pace: 22, keep: 210, far: "rain",
+      moves: { ring: { radius: 400, width: 50, warn: 1.55, live: 1.9 }, rain: { count: 7, radius: 48, warn: 1.35 }, slam: { radius: 96, warn: 1.5 } },
+      combos: [[["ring"], ["rain"]], [["ring", "rain"], ["slam"], ["ring", "ring"]], [["ring", "slam", "rain"], ["slam", "ring"], ["rain", "slam", "ring"]]] },
+    thousandeyes: { lair: "reefthrone", water: ["reef","shoal"], ring: 1, secs: 80, pace: 90, keep: 220, far: "charge",
+      moves: { charge: { width: 110, warn: 1.25, reach: 640, harm: 0.3 }, rain: { count: 9, radius: 44, warn: 1.2, gap: 0.16 }, whirl: { radius: 330, core: 90, pull: 125, warn: 1.3, live: 3 } },
+      combos: [[["charge"], ["rain"]], [["charge", "rain"], ["whirl"], ["charge", "charge"]], [["charge", "whirl", "rain"], ["whirl", "charge"], ["rain", "whirl", "charge"]]] },
+    stormroc: { lair: "walkerfield", water: ["current","shelf","shoal"], ring: 2, secs: 105, pace: 120, keep: 320, far: "charge", weather: "storm",
+      moves: { charge: { width: 130, warn: 1.2, reach: 760, harm: 0.35 }, rain: { count: 8, radius: 50, warn: 1.05 }, beam: { length: 700, width: 60, warn: 1.15 }, ring: { radius: 400, width: 48, warn: 1.3, live: 1.5 } },
+      combos: [[["charge"], ["rain"]], [["charge", "rain"], ["beam"], ["ring"]], [["charge", "ring", "rain"], ["beam", "ring"], ["rain", "beam", "charge"]]] },
+    boneferry: { lair: "bones", water: ["trench","current"], ring: 2, secs: 100, pace: 46, keep: 260, far: "beam",
+      moves: { beam: { length: 620, width: 70, warn: 1.4 }, rain: { count: 6, radius: 54, warn: 1.4 }, charge: { width: 124, warn: 1.5, reach: 600, harm: 0.36 } },
+      combos: [[["beam"], ["rain"]], [["beam", "rain"], ["charge"], ["beam", "beam"]], [["beam", "charge", "rain"], ["charge", "beam"], ["rain", "charge", "beam"]]] },
+    inkempress: { lair: "hydranest", water: ["kelp","current"], ring: 2, secs: 95, pace: 50, keep: 250, far: "spit",
+      moves: { spit: { count: 4, radius: 72, warn: 1.1 }, sweep: { spread: 2.5, radius: 310, warn: 1.3 }, ring: { radius: 360, width: 60, warn: 1.3, live: 1.6 }, whirl: { radius: 340, core: 94, warn: 1.25, live: 3.2 } },
+      combos: [[["spit"], ["sweep"]], [["spit", "sweep"], ["ring"], ["whirl"]], [["spit", "whirl", "sweep"], ["ring", "whirl"], ["sweep", "ring", "spit"]]] },
+    mirrorkoi: { lair: "lilycourt", water: ["marsh","shelf"], ring: 2, secs: 90, pace: 104, keep: 240, far: "charge",
+      moves: { charge: { width: 84, warn: 1.1, reach: 620, harm: 0.3 }, beam: { length: 640, width: 46, warn: 1.05, harm: 0.29 }, ring: { closing: true, radius: 260, width: 46, warn: 1.4, live: 1.5 } },
+      combos: [[["charge"], ["beam"]], [["charge", "beam"], ["ring"], ["charge", "charge"]], [["charge", "ring", "beam"], ["ring", "charge"], ["beam", "ring", "charge"]]] },
+    reefcolossus: { lair: "reefthrone", water: ["reef"], ring: 1, secs: 90, pace: 20, keep: 190, far: "slam",
+      moves: { slam: { radius: 110, warn: 1.65, harm: 0.35 }, sweep: { spread: 2.2, radius: 300, warn: 1.5 }, rain: { count: 6, radius: 56, warn: 1.45 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["rain"], ["slam", "slam"]], [["slam", "rain", "sweep"], ["rain", "slam"], ["sweep", "rain", "slam"]]] },
+    rimefang: { lair: "frostnest", water: ["ice"], ring: 2, secs: 95, pace: 124, keep: 290, far: "charge",
+      moves: { charge: { width: 100, warn: 1.15, reach: 680, harm: 0.36 }, sweep: { spread: 1.6, radius: 300, warn: 1.2, harm: 0.31 }, rain: { count: 7, radius: 46, warn: 1.25 } },
+      combos: [[["charge"], ["sweep"]], [["charge", "sweep"], ["rain"], ["charge", "charge"]], [["charge", "rain", "sweep"], ["rain", "charge"], ["sweep", "rain", "charge"]]] },
+    xuanwu: { lair: "hearthisle", water: ["volcano"], ring: 2, secs: 110, pace: 24, keep: 230, far: "slam",
+      moves: { slam: { radius: 108, warn: 1.55, harm: 0.34 }, beam: { sweep: 0.4, live: 2.2, length: 660, width: 56, warn: 1.35 }, ring: { radius: 400, width: 52, warn: 1.5, live: 1.8 }, rain: { count: 7, radius: 52, warn: 1.3 } },
+      combos: [[["slam"], ["beam"]], [["slam", "beam"], ["ring"], ["rain"]], [["slam", "rain", "beam"], ["ring", "rain"], ["beam", "ring", "slam"]]] },
+    drownedking: { lair: "watchers", water: ["trench"], ring: 2, secs: 110, pace: 28, keep: 240, far: "beam",
+      moves: { slam: { radius: 100, warn: 1.4, harm: 0.35 }, sweep: { spread: 2.1, radius: 320, warn: 1.3, harm: 0.3 }, beam: { length: 680, width: 60, warn: 1.3 }, rain: { count: 6, radius: 50, warn: 1.3 } },
+      combos: [[["slam"], ["sweep"]], [["slam", "sweep"], ["beam"], ["rain"]], [["slam", "rain", "sweep"], ["beam", "rain"], ["sweep", "beam", "slam"]]] },
+    teethchoir: { lair: "hydranest", water: ["trench"], ring: 2, secs: 95, pace: 56, keep: 230, far: "spit",
+      moves: { spit: { count: 5, radius: 60, warn: 1.0, gap: 0.14 }, sweep: { spread: 2.8, radius: 300, warn: 1.2 }, charge: { width: 86, warn: 1.1, reach: 540 } },
+      combos: [[["spit"], ["sweep"]], [["spit", "sweep"], ["charge"], ["spit", "spit"]], [["spit", "charge", "sweep"], ["charge", "spit"], ["sweep", "charge", "spit"]]] },
+    hermitcathedral: { lair: "spiralpit", water: ["canyon", "shelf"], ring: 2, secs: 105, pace: 26, keep: 200, far: "slam",
+      moves: { slam: { radius: 116, warn: 1.7, harm: 0.36 }, charge: { width: 130, warn: 1.5, harm: 0.36, side: true }, ring: { radius: 420, width: 56, warn: 1.6, live: 1.9 } },
+      combos: [[["slam"], ["charge"]], [["slam", "charge"], ["ring"], ["slam", "slam"]], [["slam", "ring", "charge"], ["ring", "slam"], ["charge", "ring", "slam"]]] },
+    theveil: { lair: "gate", water: ["trench"], ring: 2, secs: 110, pace: 30, keep: 270, far: "beam",
+      moves: { ring: { closing: true, radius: 280, width: 54, warn: 1.45, live: 1.6 }, whirl: { radius: 380, core: 104, pull: 145, warn: 1.2, live: 3.6 }, beam: { length: 700, width: 52, warn: 1.2 }, rain: { count: 8, radius: 46, warn: 1.2 } },
+      combos: [[["ring"], ["whirl"]], [["ring", "whirl"], ["beam"], ["rain"]], [["ring", "rain", "whirl"], ["beam", "rain"], ["whirl", "beam", "ring"]]] },
+    rootmother: { lair: "lilycourt", water: ["mangrove"], ring: 1, secs: 85, pace: 18, keep: 200, far: "slam",
+      moves: { sweep: { spread: 2.4, radius: 320, warn: 1.45 }, slam: { radius: 92, warn: 1.45, harm: 0.3 }, rain: { count: 8, radius: 46, warn: 1.35 } },
+      combos: [[["sweep"], ["slam"]], [["sweep", "slam"], ["rain"], ["sweep", "sweep"]], [["sweep", "rain", "slam"], ["rain", "sweep"], ["slam", "rain", "sweep"]]] },
+    mooneel: { lair: "spiralpit", water: ["kelp","current"], ring: 2, secs: 90, pace: 100, keep: 270, far: "beam",
+      moves: { beam: { sweep: 0.55, live: 2, length: 720, width: 50, warn: 1.25 }, charge: { width: 82, warn: 1.2, reach: 660 }, ring: { radius: 380, width: 44, warn: 1.3, live: 1.5 } },
+      combos: [[["beam"], ["charge"]], [["beam", "charge"], ["ring"], ["beam", "beam"]], [["beam", "ring", "charge"], ["ring", "beam"], ["charge", "ring", "beam"]]] },
   };
   const bossIds = Object.keys(BOSSES);
   for (const id of bossIds) {
@@ -6201,7 +6505,7 @@ three/build/three.module.js:
   const bossHealth = (id, level) => Math.max(60, Math.round(kitAt(level).dps * (BOSSES[id]?.secs ?? 85) * BOSS_TOUGH / 10) * 10);
   // The table the interface and the tests read: for each boss its lair, waters, moves and combos.
   const bossTable = Object.fromEntries(bossIds.map((id) => [id, { id, lair: BOSSES[id].lair, water: BOSSES[id].water, ring: BOSSES[id].ring, kinds: BOSSES[id].kinds,
-    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos }]));
+    moves: Object.fromEntries(BOSSES[id].kinds.map((kind) => [kind, { ...MOVES[kind], ...BOSSES[id].moves[kind] }])), rage: BOSSES[id].rage || null, combos: BOSSES[id].combos, weather: BOSSES[id].weather || null, name: legacySpecies[id].name, level: legacySpecies[id].level, secs: BOSSES[id].secs }]));
 
   // ---- how hard a thing is: levels -------------------------------------------------------------------------------
   // Level matters in every fight. For each level a boss, a chief or a pirate is above the player its blows do 6% more
@@ -6765,7 +7069,7 @@ three/build/three.module.js:
     const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
       .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
     // Tamed bosses (see `petOf`): each is grown again from its seed, so only { id, boss, seed } has to be right.
-    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? petOf(one.boss, Number(one.seed), one.id) : null))
+    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? (one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
       .filter((one, i, list) => one && list.findIndex((other) => other && other.id === one.id) === i);
     const savedPet = typeof save?.companion === "string" && save.companion.startsWith("pet:") ? pets.find((one) => "pet:" + one.id === save.companion) || null : null;
     const companion = savedPet ? save.companion : Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
@@ -6831,6 +7135,7 @@ three/build/three.module.js:
       tool: "rod", xp: startXp, level: levelFor(startXp), boatId, boats: owned,
       decos: flags(boats.decos, save?.decos), wearing: flags(boats.decos, save?.wearing),
       caught: save?.caught && typeof save.caught === "object" ? Object.fromEntries(Object.entries(save.caught).filter(([id, n]) => species[id] && Number.isFinite(n))) : {},
+      radiant: null, offer: null,
       line: null, boss: null, wrecked: 0, sinking: false, shots: [], landmarks: [], reload: 1, sunk: Math.max(0, coordinate(save?.sunk)), catches: Math.max(0, coordinate(save?.catches)),
       passiveIn: Math.max(0, coordinate(save?.passiveIn)),
       // The net in the air (null when it is not), and how far its cooldown has run (1 = ready).
@@ -7494,9 +7799,11 @@ three/build/three.module.js:
         item.hide = item.nap = item.alarm = 0;
       }
       const profile = swimProfiles[data.motion];
-      const cruise = 14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62;
+      const cruise = (14 + (profile?.pace ?? (data.size > 200 ? 0.19 : 0.34)) * 62) * (item.radiant ? RADIANT_PACE : 1);
       const boat = state.boat;
       const hooked = state.line?.targetId === item.id;
+      // (A radiant does not bury itself or lie up: it is there to be seen.)
+      if (item.radiant) item.hide = item.nap = 0;
       // On the iron: it swims for its place at the end of the rope, the way it is dragging (see `maintainHaul`).
       if (state.haul?.id === item.id) {
         const haul = state.haul, px = boat.x + haul.pull[0] * haul.length, py = boat.y + haul.pull[1] * haul.length, off = Math.hypot(px - item.x, py - item.y);
@@ -7509,8 +7816,8 @@ three/build/three.module.js:
         return;
       }
       if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > 58) {
-        const wary = (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
-        if (distance(item, boat) < wary) scare(item, item.temper === "elusive" ? 3.2 : 1.4);
+        const wary = item.radiant ? RADIANT_WARY : (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
+        if (distance(item, boat) < wary) scare(item, item.radiant ? 1 : item.temper === "elusive" ? 3.2 : 1.4);
       }
       // An alpha whose young has been hooked comes for the hull, once.
       if (item.ram) {
@@ -8747,7 +9054,8 @@ three/build/three.module.js:
         // A storm brings the rare ones up, and a bloom brings everything up to feed.
         const ev = state.event;
         const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
-        goal = (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+        // (A radiant comes up about every twelve seconds, and is up a little over half the time.)
+        goal = item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.22) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
       }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
@@ -8781,7 +9089,7 @@ three/build/three.module.js:
         }
         surface(item, data, dt);
         const range = distance(item, state.boat);
-        if (data.rare && item.species !== "cairnback" && !item.chief) {
+        if (data.rare && item.species !== "cairnback" && !item.chief && !item.radiant) {
           if (range < 285 && !rareClock.has(item.id)) rareClock.set(item.id, state.time + 75);
           if (state.time >= (rareClock.get(item.id) ?? Infinity) && state.line?.targetId !== item.id) {
             // Its time is up: it turns away and dives, and is gone only once it is out of sight.
@@ -8808,6 +9116,7 @@ three/build/three.module.js:
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainSightings();
+      maintainRadiant(dt);
       const city = state.landmarks.find((mark) => mark.kind === "metropolis" && distance(mark, state.boat) < 820);
       if (city && !marks.has("seen:" + city.id)) {
         marks.add("seen:" + city.id);
@@ -8895,7 +9204,7 @@ three/build/three.module.js:
       state.boss = foe && { id: foe.id, species: foe.species, name: foe.name || data.name, level: foe.level || data.level || 1, stage, escape: stage === "stalk" ? clamp(foe.escape, 0, 1) : 0,
         health: foe.hp, maxHealth: foe.maxHp, active: stage === "fight", phase: "awake", x: foe.x, y: foe.y, threat: threatOf(foe.level || data.level || 1, state.level),
         part: data.boss ? foe.stagePhase || 1 : 1, stagger: data.boss ? foe.stagger || 0 : 0, attack: data.boss && foe.attack ? foe.attack.kind : null,
-        enraged: Boolean(data.boss && foe.enraged), mark: foe.mark || null };
+        enraged: Boolean(data.boss && foe.enraged), mark: foe.mark || null, weather: (data.boss && BOSSES[foe.species] && BOSSES[foe.species].weather) || null };
     }
 
     // `hooked`: a cast woke it. Otherwise the boat stayed over it too long.
@@ -10336,10 +10645,10 @@ three/build/three.module.js:
       let mate = state.escort[0];
       if (!mate) {
         const far = towFresh ? 0 : 480;
-        mate = { id: "fleet-" + key, key, species: id, size: pet ? Math.round(64 * pet.size) : Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
-          depth: pet ? 0.3 : Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
+        mate = { id: "fleet-" + key, key, species: id, size: pet && !pet.radiant ? Math.round(64 * pet.size) : Math.min(data.size * 0.78, 110), x: x - cos * far, y: y - sin * far, angle: boat.angle,
+          depth: pet && !pet.radiant ? 0.3 : Math.max(0.26, data.depth * 0.68), visible: true, buried: 0, act: "cruise", shown: 1, phase: 1 };
         // A tamed boss is drawn as a small one of its kind, grown from its own seed.
-        if (pet) { mate.pet = pet; mate.seed = pet.seed; }
+        if (pet) { mate.pet = pet; mate.seed = pet.seed; if (pet.radiant) mate.radiant = true; }
         state.escort.push(mate);
       }
       // In a boss fight it darts at the boss every four to six seconds, wounds it, and comes back to its station.
@@ -10518,10 +10827,11 @@ three/build/three.module.js:
       const boat = state.boat;
       for (const item of state.creatures) {
         const data = species[item.species];
-        if (!item.visible || item.spent || !(data.rare || data.legend || item.shiny) || data.boss) continue;
+        // (Only a legend is called out, and each legend once a voyage. A rare or a shiny one is not: see the radiant.)
+        if (!item.visible || item.spent || !data.legend || data.boss) continue;
         const up = item.shown > 0.4 && distance(item, boat) < 430 * (1 + perks().sight);
-        if (up && !item.spotted && state.time > (item.spotAgain || 0)) {
-          item.spotAgain = state.time + 25;
+        if (up && !item.spotted && !marks.has("spotted:" + item.species)) {
+          marks.add("spotted:" + item.species);
           signal("spot", "", { x: item.x, y: item.y, species: item.species, legend: Boolean(data.legend), shiny: Boolean(item.shiny) });
         }
         item.spotted = up;
@@ -10540,6 +10850,80 @@ three/build/three.module.js:
         signal("hunt", "", { x: prey.x, y: prey.y, species: hunter.species });
         break;
       }
+    }
+
+    // ---- the radiant ------------------------------------------------------------------------------------------------
+    // One animal at a time that glows under the water. No words: it is seen, or it is missed.
+    //   RADIANT_EVERY  seconds at sea between one and the next;  RADIANT_FIRST  never before this many seconds of a save
+    //   RADIANT_RING   how far from the boat it is chosen;  RADIANT_SECONDS  how long it stays
+    //   RADIANT_NEAR   the `near` event;  RADIANT_UP  the share of the time it is up where a hook reaches
+    //   RADIANT_WARY   how close the boat may come before it shies (a third of an ordinary wary animal's)
+    //   RADIANT_PACE   its speed as a share of its usual;  RADIANT_BEATS  the fewest beats of its fight
+    //   RADIANT_PAY    crowns: this many times what the catch sells for;  RADIANT_XP  bonus experience;  RADIANT_GLIMMER
+    let radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]);
+    const radiantNote = (stage, item, more) => signal("radiant", "", { stage, id: item.id, species: item.species, x: item.x, y: item.y, ...more });
+    const radiantBusy = () => Boolean(state.reel || state.haul || state.foe || state.wrecked > 0 || state.sinking || state.boss || state.nearPort);
+    function radiantFit(item) {
+      const data = species[item.species];
+      return item.visible && !item.spent && !item.chief && !item.npc && !item.mark && !item.leaving && !data.boss && !data.hostile && !data.machine && !data.vessel && !data.legend && !heavy(data) &&
+        data.requiredRod <= state.equippedRod && state.line?.targetId !== item.id;
+    }
+    function makeRadiant(item) {
+      item.radiant = true;
+      item.wasTemper = item.temper;
+      // (An elusive one would dive at the first alarm: this one only shies.)
+      if (item.temper === "elusive") item.temper = "skittish";
+      item.leaving = false;
+      rareClock.delete(item.id);
+      state.radiant = { id: item.id, species: item.species, x: item.x, y: item.y, left: RADIANT_SECONDS, seen: false };
+      radiantNote("appear", item, { left: RADIANT_SECONDS });
+      return true;
+    }
+    // It is an ordinary animal again (or gone under, when its time ran out).
+    function endRadiant(stage, sink) {
+      const now = state.radiant;
+      if (!now) return;
+      const item = entities.get(now.id);
+      state.radiant = null;
+      radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]);
+      if (item) {
+        item.radiant = false;
+        if (item.wasTemper) item.temper = item.wasTemper;
+        if (sink) { scare(item, 5); item.restUntil = state.time + 20; item.shown = Math.min(item.shown, 0.2); }
+      }
+      if (stage) signal("radiant", "", { stage, id: now.id, species: now.species, x: item ? item.x : now.x, y: item ? item.y : now.y });
+    }
+    function callRadiant(force) {
+      const boat = state.boat;
+      let best = null, bestOff = Infinity;
+      for (const item of state.creatures) {
+        if (!radiantFit(item)) continue;
+        const off = distance(item, boat);
+        if (force ? off < 120 || off > 900 : off < RADIANT_RING[0] || off > RADIANT_RING[1]) continue;
+        // (Forced, the nearest; otherwise any in the ring, the middle of it first.)
+        const score = force ? off : Math.abs(off - (RADIANT_RING[0] + RADIANT_RING[1]) / 2) + random() * 80;
+        if (score < bestOff) { best = item; bestOff = score; }
+      }
+      return best ? makeRadiant(best) : false;
+    }
+    function maintainRadiant(dt) {
+      const now = state.radiant;
+      if (!now) {
+        if (radiantBusy()) return;
+        radiantIn -= dt;
+        if (radiantIn > 0 || state.time < RADIANT_FIRST) return;
+        // Nothing fit in the ring just now: look again in a few seconds.
+        if (!callRadiant(false)) radiantIn = 4;
+        return;
+      }
+      const item = entities.get(now.id);
+      if (!item || !item.visible || item.spent) { endRadiant("gone", false); return; }
+      now.x = item.x; now.y = item.y;
+      const off = distance(item, state.boat);
+      if (!now.seen && off < RADIANT_NEAR) { now.seen = true; radiantNote("near", item, { left: Math.round(now.left) }); }
+      // (Its time does not run while it is on the line.)
+      if (state.line?.targetId !== item.id && state.reel?.id !== item.id) now.left = Math.max(0, now.left - dt);
+      if (now.left <= 0 || off > 1500) endRadiant("gone", true);
     }
 
     // ---- chance events ---------------------------------------------------------------------------------------------
@@ -10960,11 +11344,12 @@ three/build/three.module.js:
       // (A barnacled one, hooked from ahead of its bow, mostly shrugs the hook off.)
       const probability = hookChance(target, quality, rod, line.bait) * (bowOn(target) ? 0.25 : 1);
       const firstCatch = state.catches === 0 && target.species === "reeffry" && quality > 0.53;
-      if (!firstCatch && random() >= probability) {
+      if (!firstCatch && !target.radiant && random() >= probability) {
         if (under > 0 && data.fierce) damage(Math.round((5 + data.fierce * 5) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " turned on the boat");
         return endLine(bowOn(target) ? "The hook skated off its armour. Try from abeam or astern." : under > 0 ? "Far too strong for this rod" : "It shook free", under > 0 ? "outmatched" : "slip");
       }
       spill(target);
+      if (target.radiant) radiantNote("hooked", target);
       if (!reelPlan(target, rod).fight) { rouse(target); return land(target, quality); }
       return startReel(target, quality, rod);
     }
@@ -10992,12 +11377,12 @@ three/build/three.module.js:
       const gap = Math.max(0, level - state.level);
       const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
       // (Anything that carries a mark fights, whatever its level.)
-      const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark);
+      const fight = gap > 0 || alpha || legend || giant || Boolean(target.mark) || Boolean(target.radiant);
       const under = Math.max(0, data.requiredRod - rod);
       // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
       // legend, one for a rare one or a marked one, two for every rod rank short.
       const score = Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under;
-      const beats = clamp(3 + Math.floor(score / 3), 3, 5);
+      const beats = clamp(3 + Math.floor(score / 3), target.radiant ? RADIANT_BEATS : 3, 5);
       // `seconds` is about how long it lasts if every cue is answered: the first cue, the gaps, the pause.
       const seconds = fight ? Math.round(((REEL_FIRST[0] + REEL_FIRST[1]) / 2 + (beats - 1) * (REEL_GAP[0] + REEL_GAP[1]) / 2 + REEL_PAUSE) * 10) / 10 : 0;
       return { fight, gap, seconds, under, hard: (alpha ? 1.25 : 1) * (legend ? 1.4 : 1), score, beats, window: clamp(0.55 - 0.045 * score, 0.28, 0.55), lead: clamp(1.2 - 0.05 * score, 0.9, 1.2),
@@ -11040,6 +11425,7 @@ three/build/three.module.js:
       if (!now) return false;
       const target = entities.get(now.id), data = species[now.species];
       state.reel = null;
+      if (target && target.radiant) endRadiant("lost", false);
       // It stays where the fight left it instead of swimming all the way home, and it does not come up again soon.
       if (target) { target.baseX = target.goalX = target.x; target.baseY = target.goalY = target.y; }
       endLine(message, reason);
@@ -11055,7 +11441,7 @@ three/build/three.module.js:
       now.cue = null;
       const [least, most] = grade === "miss" ? REEL_SOON : REEL_GAP;
       now.nextCue = now.time + least + random() * (most - least);
-      if (now.beat >= now.beats) now.doneAt = now.time + REEL_PAUSE;
+      if (now.beat >= now.beats) now.doneAt = Math.max(now.time + REEL_PAUSE, 10);
       reelNote(now, "hit", { grade });
       return grade;
     }
@@ -11208,7 +11594,32 @@ three/build/three.module.js:
       }
       if (state.wager && !quiet) state.wager.mine++;
       if (!quiet) errandCatch(target);
-      const result = { x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
+      // A radiant: glimmer, crowns, experience, one thing for the wheel, and that very animal as a pal.
+      let reward;
+      if (target.radiant) {
+        const pay = Math.max(40, Math.round((data.value || 8) * RADIANT_PAY));
+        state.credits += pay;
+        state.materials.glimmer += RADIANT_GLIMMER;
+        gained.push(["glimmer", RADIANT_GLIMMER]);
+        const bonus = gainXp(xpFor(RADIANT_XP, level));
+        const things = Object.keys(itemById).filter((key) => itemById[key].kind !== "bait"), thing = things[Math.floor(random() * things.length)];
+        const got = thing && giveItem(thing, 1) ? thing : null;
+        let pet = null;
+        if (state.friends.length + state.pets.length < PAL_SLOTS) {
+          do pet = radiantPet(target.species, Math.floor(random() * 4294967296), level); while (pet && state.pets.some((one) => one.id === pet.id));
+          if (pet) state.pets.push(pet);
+        }
+        reward = { crowns: pay, glimmer: RADIANT_GLIMMER, xp: bonus, item: got, pet };
+        state.offer = pet ? { kind: "radiant", pet, name: pet.name, species: target.species } : null;
+        const was = state.radiant;
+        if (was && was.id === target.id) { state.radiant = null; radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]); }
+        target.radiant = false;
+        if (target.wasTemper) target.temper = target.wasTemper;
+        signal("radiant", "", { stage: "caught", id: target.id, species: target.species, x: target.x, y: target.y, reward, pet, full: !pet });
+        // (That one is with the boat now, or gone: it is not seen again where it was.)
+        mark(target);
+      }
+      const result = { radiant: Boolean(reward), reward, x: target.x, y: target.y, species: target.species, quality, first, shiny, gained, total: state.caught[target.species], xp, level: target.level || 1, strain, age: target.age || "adult", size: target.size, big, trophy,
         mark: branded, name: called, crowns };
       if (quiet) return result;
       signal("catch", data.name + " caught", result);
@@ -11433,6 +11844,21 @@ three/build/three.module.js:
           return true;
         // With the chests up and no id, `tame` is the one try at talking the fallen boss round; with a species id it
         // is the old word for `befriend`.
+        // The radiant: "now" calls one up near the boat (for testing); "keep" takes the one just landed as the
+        // swimming companion, "later" leaves it in the roster.
+        case "radiant": {
+          if (id === "now") { if (state.radiant) endRadiant(null, false); return callRadiant(true); }
+          const offer = state.offer;
+          if (!offer || offer.kind !== "radiant" || (id !== "keep" && id !== "later")) return false;
+          state.offer = null;
+          if (id === "keep") {
+            state.companion = "pet:" + offer.pet.id;
+            state.escort = [];
+            syncHull();
+            signal("companion", "", { species: offer.species, pet: offer.pet, id: state.companion, x: state.boat.x, y: state.boat.y });
+          }
+          return true;
+        }
         case "tame":
           if (id === undefined || id === null || id === "") {
             const loot = state.spoils;
@@ -11727,6 +12153,7 @@ three/build/three.module.js:
     return pool[0];
   }
   globalThis.HushWorld = { create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+    radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
     // Things to use (`items`: the list, baits included; `itemById`), the quick wheel's size and the most pals.
@@ -13541,7 +13968,7 @@ vec3 hbDabs(vec2 p, float seed) {
             tab.A[j] = th; tab.Z[j] = z; tab.Y[j] = y; z += Math.cos(th) * step; y += Math.sin(th) * step;
           }
         }
-        const sway = .05 + walk * .05, curl = -bank * .5;
+        const sway = .17 + walk * .1, curl = -bank * .5;
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           const px = rest[i], py = rest[i + 1], pz = rest[i + 2], kind = part[v];
           if (kind === 1 || kind === 3) {
@@ -14282,7 +14709,7 @@ vec3 hbDabs(vec2 p, float seed) {
         if (cuttle) { finPh += cyc * TAU; beat = (beat + dt * G.idle * MV.k * .6 * rush) % 1; } else beat = (beat + cyc) % 1;
         const U = MV.U, f = Math.max(.08, MV.freq / rush);
         // An octopus going slowly in deep water does not swim at all: it turns round and walks on its arms.
-        const crawlWant = octo && !hooked ? sstep(.02, .08, U) * (1 - sstep(.3, .5, U)) * sstep(.6, 1.6, inp.depth ?? 2) * (1 - buried) : 0;
+        const crawlWant = octo && !hooked ? sstep(.02, .08, U) * (1 - sstep(.3, .5, U)) * (1 - buried) : 0;
         crawl += (crawlWant - crawl) * (1 - Math.exp(-dt * 2.5)); crawlPh += TAU * U / .5 * dt;
         face += ((crawl > .5 ? 1 : 0) - face) * (1 - Math.exp(-dt * 3.5)); group.rotation.y = face * Math.PI;
         // How hard the jet works: the ground gained per pulse against the most a pulse can give. A cuttlefish, and any
@@ -14294,33 +14721,36 @@ vec3 hbDabs(vec2 p, float seed) {
         const c = beat < .24 ? Math.sin(beat / .24 * Math.PI / 2) : Math.pow(Math.cos((beat - .24) / .76 * Math.PI / 2), 1.6), squeeze = (.035 + .17 * jet) * G.squeeze * (hooked ? 1.3 : 1) * c;
         bend += (clamp(turn * .12, -.5, .5) - bend) * (1 - Math.exp(-dt * 4)); bendLag += (bend - bendLag) * (1 - Math.exp(-dt * 1.5));
         // cLate: the shut as the arm tips feel it, a moment after the mantle.
-        cLate += (c - cLate) * (1 - Math.exp(-dt * 4.5 * Math.max(.7, f)));
+        const cA = beat < .2 ? Math.sin(beat / .2 * Math.PI / 2) : Math.pow(Math.cos((beat - .2) / .8 * Math.PI / 2), 5); cLate += (cA - cLate) * (1 - Math.exp(-dt * 7 * Math.max(.7, f)));
         // Fins: a wave from the leading tip back, all the time. A squid's fins beat at about twice its pulse rate and fold away at speed.
         const finHz = clamp(cuttle ? 0 : ears ? Math.max(.5 * MV.k, U / .5) : 1.6 * MV.k + U * .7, 0, 5) * G.finRate;
         finPh += dt * TAU * finHz * rush; phase += dt * (1.1 + Math.min(1.5, U) * 2.6) * Math.sqrt(MV.k) * rush;
-        const wrap = cuttle || ears ? 0 : fast * G.wrap;
+        const wrap = cuttle || ears ? 0 : flee * G.wrap;
         // Arms. What moves them, in this order:
         //  1 the jet: on every shut they snap together and stream; while the mantle fills they let go and spread a little;
         //  2 a slow wave from base to tip along each arm, every arm in its own time, biggest while the mantle fills;
         //  3 follow-through: the tips feel the shut and the turn later than the bases, the two long tentacles last of all;
         //  4 idle drift: hanging still, tips curl and uncurl and now and then one arm reaches out;
         //  5 the turn: all of them sweep to one side as a rudder;   6 flight: clamped to a spike, only the tips flutter.
-        const live = G.arms ?? 1, loose = (1 - flee) * live, relax = 1 - c, spread = octo ? lerp(.22, 1.25, still) : lerp(.2, .46, still);
-        const open = (spread * (.4 + .8 * relax) * (1 - .65 * flee) + buried * .4) * G.cone * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1);
+        // Sized for the game's view (53 degrees down, a body 60 to 200 pixels long): the arms open like a flower while the
+        // mantle fills (the tips flare furthest) and snap to a point on the shut; tips travel a third of a body length or more.
+        const live = G.arms ?? 1, loose = (1 - .55 * flee) * live, relax = 1 - cA;
+        const wide = (octo ? lerp(.55, 1.15, still) : lerp(1.2, 1.25, still)) * (1 - .3 * flee), shut = octo ? lerp(.06, .7, still) : lerp(.03, .4, still);
+        const openK = (G.cone + buried * .4) * (hooked ? 1.3 + .5 * Math.sin(time * 11) : 1) * (.4 + .6 * live);
         for (const l of limbs) {
-          const tent = l.tent, own = l.ph, K = l.K, late = 1 - cLate;
-          const wavA = (tent ? .08 + .26 * late : octo ? .14 + .22 * still + .1 * relax : .1 + .22 * relax + .14 * still) * loose * (hooked ? 2.5 : 1) + .035 * flee;
-          const curlA = l.twist * g.curl * (tent ? .3 : octo ? .3 + 2.6 * still : .22) + loose * still * (octo ? .7 : .6) * Math.sin(time * .43 + own * 2.1);
+          const tent = l.tent, own = l.ph, K = l.K, late = 1 - cLate, fn = tent ? .22 : octo ? l.fan : .25 + l.fan * 2.1;
+          const wavA = (tent ? .3 + .4 * late : octo ? .3 + .2 * still + .14 * relax : .2 + .26 * relax + .16 * still) * loose * (hooked ? 1.8 : 1);
+          const curlA = l.twist * g.curl * (tent ? .3 : octo ? .3 + 2.6 * still : .22) + loose * (.25 + .75 * still) * (octo ? 1.1 : .7) * Math.sin(time * .9 + own * 2.1);
           const reachOut = loose * still * Math.pow(Math.max(0, Math.sin(time * .27 + own * 3.3)), 6) * (octo ? .7 : .4);
-          const lagK = tent ? 6.4 : 4.6, pw = tent ? 1.7 : 1.1, rate = tent ? .8 : 1, step = Math.sin(crawlPh + (l.part % 2 ? Math.PI : 0) + (l.side > 0 ? 0 : 1.2));
+          const lagK = tent ? 6.4 : 4.6, pw = tent ? 1.4 : 1, rate = tent ? .8 : 1, step = Math.sin(crawlPh + (l.part % 2 ? Math.PI : 0) + (l.side > 0 ? 0 : 1.2));
           for (let k = 0; k <= K; k++) {
-            const t = k / K, sw = lerp(bend, bendLag, t), grip = t < .5 ? c : lerp(c, cLate, (t - .5) * 2);
-            let yaw = l.fan * open * (1 - .55 * grip * (1 - still * .6)) * (1 - flee * .6 * t) + reachOut * (1 - t * .5) + l.side * sw * t * 2.2
-              + wavA * Math.pow(t, pw) * Math.sin(phase * rate * (hooked ? 2.2 : flee > .5 ? 3 : 1) - t * lagK + own) + curlA * t * t;
-            let pitch = l.up * (l.lift * open * 2.4 - buried * .2 * t) + wavA * .8 * Math.pow(t, 1.2) * Math.sin(phase * .73 * rate - t * 3.4 + own * 1.7);
+            const t = k / K, sw = lerp(bend, bendLag, t), grip = t < .35 ? cA : lerp(cA, cLate, (t - .35) / .65), bloom = lerp(wide, shut, grip);
+            let yaw = fn * openK * bloom * (.45 + .95 * t) + reachOut * (1 - t * .5) + l.side * sw * t * 3
+              + wavA * Math.pow(t, pw) * Math.sin(phase * rate * (hooked ? 2.2 : 1 + 1.6 * flee) - t * lagK + own) + curlA * t * t;
+            let pitch = l.up * (l.lift * openK * bloom * 2.4 - buried * .2 * t) + wavA * .6 * Math.pow(t, 1.2) * Math.sin(phase * .73 * rate - t * 3.4 + own * 1.7);
             if (crawl > .01 && !tent) {
-              // Walking: the arm is thrown forward nearly straight, takes hold, and curls as it hauls the body up to it.
-              const haul = Math.max(0, -step), wyaw = l.fan * 1.45 + .2 - .34 * step * (1 - t * .4) + haul * 1.5 * t * t * Math.sign(l.twist || 1) + .12 * t * Math.sin(phase + own);
+              // Walking: the arm is thrown forward in an S, takes hold, and curls as it hauls the body up to it.
+              const haul = Math.max(0, -step), wyaw = l.fan * 1.45 + .2 - .5 * step * (1 - t * .4) + haul * 1.7 * t * t * Math.sign(l.twist || 1) + .5 * Math.sin(crawlPh * .5 - t * 5 + own) * (.3 + .7 * t);
               yaw = lerp(yaw, wyaw, crawl); pitch = lerp(pitch, l.up * (l.lift * 1.2 - .1 * Math.max(0, step) * (1 - t)), crawl);
             }
             l.yaw[k] = yaw; l.pitch[k] = pitch;
@@ -14330,7 +14760,7 @@ vec3 hbDabs(vec2 p, float seed) {
         rig.apply();
         // The whole animal lurches ahead on the shut and coasts while the mantle fills.
         group.position.x = cuttle ? 0 : MV.surge(beat, G.surge * (.2 + .8 * jet), .24) * (1 - buried);
-        const fa = W * (ears ? 1.3 : .6) * G.fin * (1 - wrap * .85) * (hooked ? 1.6 : 1), fk = ears ? 0 : 6 * G.lag, flat = 1 - buried * .4;
+        const fa = W * (ears ? 1.6 : 1.15) * G.fin * (1 - wrap * .7) * (hooked ? 1.6 : 1), fk = ears ? 0 : 6 * G.lag, flat = 1 - buried * .4;
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           if (who[v] >= 0) { P[i + 1] *= flat; continue; }
           let px = rest[i], py = rest[i + 1], pz = rest[i + 2]; const kind = part[v];
@@ -14963,12 +15393,12 @@ vec3 hbDabs(vec2 p, float seed) {
           CX[i] = cx; CY[i] = cy; SN[i] = Math.sin(th); CS[i] = Math.cos(th);
         }
         for (const l of limbs) {
-          if (l.whip) for (let k = 0; k <= l.K; k++) { const t = k / l.K; l.yaw[k] = lerp(.5 + .7 * t, .9 + 2 * t, Math.min(1, walk * 1.3)) + .16 * t * Math.sin(phase * .4 - t * 3 + l.ph) + l.side * bend * t + (hooked ? .5 * t * Math.sin(time * 15 + l.ph) : 0); l.pitch[k] = l.up * (.25 - .3 * t) * -1; }
+          if (l.whip) for (let k = 0; k <= l.K; k++) { const t = k / l.K; l.yaw[k] = lerp(.5 + .7 * t, .9 + 2 * t, Math.min(1, walk * 1.3)) + .42 * t * Math.sin(phase * .4 - t * 3 + l.ph) + .25 * Math.sin(time * .9 + l.ph) + l.side * bend * t + (hooked ? .5 * t * Math.sin(time * 15 + l.ph) : 0); l.pitch[k] = l.up * (.25 - .3 * t) * -1; }
           else { const open = (man ? .25 : .32) + .1 * Math.sin(time * .8 + l.ph) + (hooked ? .5 + .3 * Math.sin(time * 12 + l.ph) : 0) - Math.min(.25, walk * .3); l.yaw[0] = l.yaw[1] = open; l.pitch[0] = l.pitch[1] = l.up * .12; }
           rig.pose(l);
         }
         rig.apply();
-        const legA = (.16 + .2 * MV.go) * (1 - buried), beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
+        const legA = (.42 + .3 * MV.go) * (1 - buried), beatA = .85 * MV.amp * (hooked ? 1.3 : 1), flat = 1 - buried * .3;
         for (let k = 0; k < hinge.length; k++) { const a = -.25 + beatA * Math.sin(phase - k * 1.05 * GAIT.shrimp.lag); hinge[k][2] = Math.cos(a); hinge[k][3] = Math.sin(a); }
         for (let v = 0, i = 0; v < n; v++, i += 3) {
           let px, py, pz;
