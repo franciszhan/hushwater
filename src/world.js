@@ -3153,6 +3153,7 @@
         return;
       }
       if (data.hostile) return prowl(item, data, dt);
+      if (item.stalker) return stalk(item, data, dt);
       if (data.boss) return lurk(item, data, dt);
       if (item.chief) {
         // Roused, it fights the way a boss does, with the moves its body has; beaten down, it lies on the water.
@@ -3398,6 +3399,96 @@
     let hazardId = 0, mercyUntil = 0, hangBackUntil = 0;
     const bossPlan = (item) => (item.chief ? CHIEF_STYLES[item.style] || CHIEF_STYLES.biter : BOSSES[item.species] || BOSSES.knotmother);
     // In a fight just now: a boss that is awake, or a chief that has been roused.
+    // ---- stalkers ------------------------------------------------------------------------------------------------
+    // Now and then, well away from home, a shark finds the boat: it circles, comes in, and rams. The gun answers it;
+    // no hook or net will hold it. One at a time. Outrun it far enough and it gives up.
+    //   STALK_FIRST / STALK_EVERY  seconds at sea before the first and between them;  STALK_FAR  from home;  STALK_LEVEL
+    const STALK_FIRST = 75, STALK_EVERY = [100, 200], STALK_FAR = 900, STALK_LEVEL = 4, STALK_LOSE = 850, STALK_STAY = 75;
+    let stalkIn = STALK_FIRST, stalkOne = null;
+    const sharks = Object.keys(species).filter((id) => species[id].plan === "shark" && !species[id].boss && !species[id].legend && !species[id].chief && !species[id].hostile);
+    function dropStalker(text, extra) {
+      const item = stalkOne;
+      if (!item) return;
+      stalkOne = null;
+      stalkIn = STALK_EVERY[0] + random() * (STALK_EVERY[1] - STALK_EVERY[0]);
+      mark(item);
+      guests.creatures = guests.creatures.filter((other) => other !== item);
+      if (state.foe?.id === item.id) state.foe = null;
+      if (state.gunTarget === item.id) state.gunTarget = null;
+      syncGuests();
+      if (text) signal("notice", text, { x: item.x, y: item.y, species: item.species, ...extra });
+    }
+    function startStalker() {
+      const boat = state.boat, level = clamp(Math.round(ecologyOf(state.biome, boat.x, boat.y).level), STALK_LEVEL, MAX_LEVEL);
+      // The sharks of these waters first; else any that is not far above them.
+      const here = (residents[state.biome] || []).filter((id) => sharks.includes(id) && species[id].level <= level + 5);
+      const any = sharks.filter((id) => (species[id].level || 1) <= level + 5);
+      const pool = here.length ? here : any.length ? any : sharks;
+      if (!pool.length) return false;
+      const id = pool[Math.floor(random() * pool.length)], a = boat.angle + Math.PI + (random() - 0.5) * 1.6;
+      const item = guest("s" + (++eventSeq), id, boat.x + Math.cos(a) * 420, boat.y + Math.sin(a) * 420, a + Math.PI);
+      const hp = Math.max(4, Math.round(kitAt(level).dps * 6));
+      item.size = Math.max(item.size, 165);  // (big enough to be seen coming)
+      Object.assign(item, { stalker: { phase: "circle", t: 0, side: random() < 0.5 ? -1 : 1, age: 0, struck: false }, level, hp, maxHp: hp, name: "Hunting " + species[id].name, shown: 0.85, buried: 0, hide: 0, nap: 0 });
+      stalkOne = item;
+      guests.creatures.push(item);
+      syncGuests();
+      signal("notice", "Something is following you \u00b7 " + species[id].name + " \u00b7 use the gun", { x: item.x, y: item.y, species: id, stalker: true, danger: true });
+      return true;
+    }
+    function stalk(item, data, dt) {
+      const boat = state.boat, hunt = item.stalker, dx = item.x - boat.x, dy = item.y - boat.y, range = Math.hypot(dx, dy) || 1;
+      const bearing = Math.atan2(dy, dx), sail = Math.hypot(boat.vx, boat.vy);
+      hunt.t += dt;
+      item.buried = 0;
+      item.act = hunt.phase === "charge" ? "charge" : "prowl";
+      if (hunt.phase === "circle") {
+        // Round the boat, closing to two hundred units, a little faster than it is sailing.
+        const to = { x: boat.x + Math.cos(bearing + hunt.side * 0.7) * 200, y: boat.y + Math.sin(bearing + hunt.side * 0.7) * 200 };
+        swim(item, Math.atan2(to.y - item.y, to.x - item.x), Math.max(105, sail * 1.1), dt, 2.2, 3);
+        if (hunt.t > 4.5 && range < 340) {
+          Object.assign(hunt, { phase: "charge", t: 0, struck: false });
+          signal("stalk", "", { id: item.id, species: item.species, stage: "charge", x: item.x, y: item.y });
+        }
+      } else if (hunt.phase === "charge") {
+        swim(item, Math.atan2(boat.y - item.y, boat.x - item.x), Math.min(330, Math.max(210, sail * 1.35)), dt, 2.6, 3.5);
+        if (!hunt.struck && range < 30 + item.size * 0.22) {
+          hunt.struck = true;
+          damage(Math.max(3, Math.round(kitAt(item.level).hull * 0.07 * levelEdge(item.level, state.level).harm)), item, the(data) + " rammed the hull", "ram");
+        }
+        if (hunt.struck || hunt.t > 2.6) Object.assign(hunt, { phase: "veer", t: 0, side: -hunt.side });
+      } else {
+        swim(item, bearing + hunt.side * 0.5, Math.max(140, sail * 0.9), dt, 2.0, 3);
+        if (hunt.t > 2.2) Object.assign(hunt, { phase: "circle", t: 0 });
+      }
+    }
+    function maintainStalker(dt) {
+      const boat = state.boat;
+      if (stalkOne) {
+        const item = stalkOne;
+        item.stalker.age += dt;
+        if (state.wrecked > 0 || state.sinking) return dropStalker("");
+        if (distance(item, boat) > STALK_LOSE) return dropStalker("You have lost it");
+        if (item.stalker.age > STALK_STAY && item.stalker.phase === "circle") return dropStalker(the(species[item.species]) + " loses interest");
+        if (!state.foe) state.foe = { id: item.id, name: item.name, species: item.species, level: item.level, hp: item.hp, maxHp: item.maxHp, kind: "stalker", threat: item.threat,
+          part: 1, stagger: 0, attack: item.stalker.phase === "charge" ? "charge" : null, trial: null, x: item.x, y: item.y };
+        return;
+      }
+      if (state.level < STALK_LEVEL || state.wrecked > 0 || state.dockAt || state.haul || state.reel || state.spoils || state.foe || state.boss || distance(boat, state.port) < STALK_FAR) return;
+      if ((stalkIn -= dt) <= 0 && !startStalker()) stalkIn = 30;
+    }
+    function fellStalker(item) {
+      const level = item.level, crowns = 20 + level * 6, scale = 3 + Math.floor(level / 6), fiber = 2 + Math.floor(level / 8);
+      state.credits += crowns;
+      state.materials.scale += scale;
+      state.materials.fiber += fiber;
+      state.sunk++;
+      questTick("sink");
+      gainXp(xpFor(30 + level * 6, level) * firstOf("stalker"));
+      const data = species[item.species];
+      dropStalker(the(data) + " is finished \u00b7 +" + crowns + " crowns \u00b7 +" + scale + " scales \u00b7 +" + fiber + " fiber", { loot: true });
+    }
+
     const fighting = (item) => (item.chief ? Boolean(item.engaged) : Boolean(species[item.species].boss) && !item.asleep);
     function hazard(item, kind, shape, spec) {
       const made = { id: ++hazardId, kind, shape, x: item.x, y: item.y, radius: 0, angle: 0, length: 0, width: 0, spread: 0, warn: 1, t: 0, live: 0.25, harm: 0, from: item.id, species: item.species,
@@ -3716,7 +3807,7 @@
         const data = species[item.species];
         if (!item.visible || item === direct) continue;
         const range = distance(shot, item);
-        if (!data.hostile && !data.boss && !item.chief) {
+        if (!data.hostile && !data.boss && !item.chief && !item.stalker) {
           if (range < 220) scare(item, 2.4);
           continue;
         }
@@ -3734,7 +3825,7 @@
     // `how` is "assist" when the companion did it: that is counted apart and gets nothing from a stagger.
     // What the gun may hit: anything hostile, a boss that is awake, a chief that is neither beaten down nor shut in.
     function shootable(item, data) {
-      return Boolean(data.hostile || (data.boss && !item.asleep) || (item.chief && !item.downed && !item.sealed));
+      return Boolean(data.hostile || item.stalker || (data.boss && !item.asleep) || (item.chief && !item.downed && !item.sealed));
     }
     // Experience for something of a given level: a fifth, five or more levels under the player.
     const xpFor = (amount, level) => Math.round(amount * (state.level - level >= THREAT_UNDER ? XP_UNDER_SHARE : 1));
@@ -3800,6 +3891,7 @@
         return signal("hit", "", { x: item.x, y: item.y, species: item.species, stagger: Boolean(big && (item.stagger > 0 || state.time < (item.dazed || 0))), assist: how === "assist" });
       }
       if (item.chief) return downChief(item);
+      if (item.stalker) return fellStalker(item);
       mark(item);
       state.sunk++;
       questTick("sink");
@@ -4384,7 +4476,7 @@
       let best = null, nearest = stats.range;
       for (const item of state.creatures) {
         const data = species[item.species];
-        if (!item.visible || !(data.hostile ? item.alert : fighting(item))) continue;
+        if (!item.visible || !(data.hostile ? item.alert : item.stalker || fighting(item))) continue;
         // (It holds its fire on a grey ship that is only running away, and on one whose base has been broken:
         // the player can still shoot those by hand, and a grey one shot at turns and fights.)
         if (data.hostile && (item.routed || (item.level - state.level <= -THREAT_UNDER && !item.provoked))) continue;
@@ -4406,6 +4498,7 @@
     function surface(item, data, dt) {
       let goal;
       if (data.hostile || data.vessel) goal = 1;
+      else if (item.stalker) goal = item.stalker.phase === "charge" ? 1 : 0.82;
       // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (item.chief && (item.engaged || item.downed)) goal = 1;
@@ -4428,7 +4521,7 @@
 
     // Up where a hook can reach it, and not dug into the bottom.
     function catchable(item) {
-      if (species[item.species].vessel) return false;
+      if (species[item.species].vessel || item.stalker) return false;
       if (species[item.species].machine) return false;
       // (A lanternlit one only while it glows: well up, not merely rising.)
       return species[item.species].boss ? true : item.shown > (item.mark === "lanternlit" ? 0.6 : 0.3) && item.buried < 0.5;
@@ -4441,7 +4534,7 @@
         if (!item.visible) continue;
         const data = species[item.species];
         // How its name should be coloured beside the player's level, and whether a gauntlet still shuts it in.
-        if (data.hostile || data.boss || item.chief || item.mark) item.threat = threatOf(item.level || data.level || 1, state.level);
+        if (data.hostile || data.boss || item.chief || item.mark || item.stalker) item.threat = threatOf(item.level || data.level || 1, state.level);
         if (item.trial) item.sealed = sealedNow(item);
         if (item.mark && !data.hostile) markLife(item, dt);
         const fromX = item.x, fromY = item.y;
@@ -4478,6 +4571,7 @@
         }
       }
       maintainBoss(dt);
+      maintainStalker(dt);
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
       maintainEggs(dt);
@@ -5641,7 +5735,7 @@
     // Small plain animals need no hook: anything a Reed Rod would hold, under about 70 across, and not rare.
     function netable(item) {
       const data = species[item.species];
-      if (data.rare || data.boss || data.hostile || data.legend || data.vessel || data.machine || item.chief || item.mark || item.radiant) return false;
+      if (data.rare || data.boss || data.hostile || data.legend || data.vessel || data.machine || item.chief || item.mark || item.radiant || item.stalker) return false;
       // The old rule (small plain animals) still holds; and anything three levels under the boat goes in without a fight.
       return (data.requiredRod === 1 && item.size < 70) || ((item.level || data.level || 1) <= state.level - 3 && item.size < 120 && !heavy(data));
     }
@@ -6258,7 +6352,7 @@
       huntAt = state.time + 5 + random() * 6;
       for (const hunter of state.creatures) {
         const data = species[hunter.species];
-        if (!hunter.visible || !data.fierce || data.boss || data.size < 60 || distance(hunter, boat) > 620 || state.line?.targetId === hunter.id) continue;
+        if (!hunter.visible || hunter.stalker || !data.fierce || data.boss || data.size < 60 || distance(hunter, boat) > 620 || state.line?.targetId === hunter.id) continue;
         const prey = state.schools.find((shoal) => shoal.visible && distance(shoal, hunter) < 300);
         if (!prey) continue;
         hunter.angle = Math.atan2(prey.y - hunter.y, prey.x - hunter.x);
@@ -7409,6 +7503,10 @@
           if (state.haul) return false;
           state.tool = id === "gun" ? "gun" : id === "net" && state.level >= NET_LEVEL ? "net" : id === "harpoon" && state.level >= HARPOON_LEVEL ? "harpoon" : "rod";
           return true;
+        case "stalker": {
+          if (id === "off") { dropStalker(""); return true; }
+          return !stalkOne && startStalker();
+        }
         case "forgeHarpoon": {
           // The next iron on the ladder, at any port.
           const at = HARPOONS.findIndex((h) => h.id === state.harpoonId), next = HARPOONS[at + 1];

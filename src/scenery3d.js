@@ -82,7 +82,7 @@
 
     const builders = {
       // A circle of standing stones, some down, two still carrying their lintel.
-      ring(r) {
+      ring(r, shallow) {
         const { put, sprout, finish } = plan();
         const tops = [];
         for (let k = 0; k < 9; k++) {
@@ -94,7 +94,8 @@
         }
         for (let k = 0; k < 9; k++) {
           const a = tops[k], b = tops[(k + 1) % 9];
-          if (!a || !b || r() < .55) continue;
+          // Over shallow water the circle is squashed to fit, and a lintel would lie there as one long pale stripe.
+          if (shallow || !a || !b || r() < .55) continue;
           put(unit.box, stone, (a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 3, (a[2] + b[2]) / 2, Math.hypot(b[0] - a[0], b[2] - a[2]) + 12, 7, 10, 0, -Math.atan2(b[2] - a[2], b[0] - a[0]));
         }
         put(unit.rocks[0], stone, 0, 3, 0, 20, 6, 14);
@@ -258,8 +259,8 @@
         if (Math.hypot(mark.x - ax, mark.y - az) > (mark.kind === 'metropolis' ? 2300 : 1250) || !builders[mark.kind]) continue;
         live.add(mark.id);
         if (standing.has(mark.id)) continue;
-        const built = builders[mark.kind](seeded(mark.x, mark.y));
         const floor = mark.kind === 'metropolis' ? 300 : bedAt(mark.x, mark.y);
+        const built = builders[mark.kind](seeded(mark.x, mark.y), floor < 70);
         // In the shallows it stands on the bottom and is cut to fit; over deep water its top stays just under the keel
         // and the rest of it goes down out of sight.
         // It keeps its full spread either way: these are meant to be far bigger than the boat.
