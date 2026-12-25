@@ -2460,7 +2460,7 @@
     const deepMake = (kind, seed) => globalThis.HushDread ? globalThis.HushDread.build(T, kind, seed, { material: (k, m) => k === 'glow' ? m : aquatic(m) }) : null;
     function drawDread(state, dt) {
       if (!globalThis.HushDread) return;
-      const gaze = state.gaze;
+      const b = state.boat, gaze = state.gaze;
       if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; } }
       if (deep.eye) {
         const eye = deep.eye, want = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
@@ -2478,13 +2478,16 @@
       const worm = state.worm, humps = worm && worm.stage !== 'gone' ? worm.humps || [] : [];
       humps.forEach((h, i) => {
         let body = deep.humps[i];
-        if (!body) { body = deep.humps[i] = deepMake('hump', 11 + i * 17); if (!body) return; scene.add(body.group); body.was = 0; }
-        const r = h.r || 90, up = clamp(h.up ?? 1, 0, 1);
+        if (!body) { body = deep.humps[i] = deepMake('hump', 11 + i * 17); if (!body) return; scene.add(body.group); body.was = 0; body.slid = i * 37; }
+        const r = (h.r || 90) * .8, up = clamp(h.up ?? 1, 0, 1);
+        // It lies as still as an island until the head is up; then the whole back runs through the water.
+        body.rate = (body.rate || 0) + ((worm.stage === 'rise' || worm.stage === 'fight' ? 30 : h.sinking ? 16 : 0) - (body.rate || 0)) * Math.min(1, dt * .8);
+        body.slid += body.rate * dt;
         body.group.visible = up > .01;
-        body.group.position.set(h.x, (up - 1) * r * .85, h.y);
+        body.group.position.set(h.x, (up - 1) * r * .62, h.y);
         body.group.rotation.y = -(h.angle || 0);
         body.group.scale.setScalar(r);
-        body.update(dt, { time, up, slide: time * 26 });
+        body.update(dt, { time, up, slide: body.slid });
         // Water pours off it as it comes up, and closes over it as it goes.
         if (Math.abs(up - body.was) > .002 && up > .05 && up < .98 && Math.random() < dt * 14) { const a = Math.random() * TAU; spray(h.x + Math.cos(a) * r * .8, h.y + Math.sin(a) * r * .5, 6, 1.2, 20, 0); ripple(h.x, h.y, r * 1.5, 2.4, .7); }
         if (body.was < .08 && up >= .08) shake = Math.max(shake, 1.2);
@@ -2496,11 +2499,14 @@
       if (deep.maw) {
         deep.maw.group.visible = Boolean(head) && (head.up ?? 1) > .01;
         if (head) {
-          const up = clamp(head.up ?? 1, 0, 1), R = head.r || 120, dx = b.x - head.x, dy = b.y - head.y, d = Math.hypot(dx, dy) || 1;
-          deep.maw.group.position.set(head.x, (up - 1) * R * 2.6, head.y);
+          const up = clamp(head.up ?? 1, 0, 1), R = head.r || 105, dx = b.x - head.x, dy = b.y - head.y, d = Math.hypot(dx, dy) || 1;
+          deep.maw.group.position.set(head.x, (up - 1) * R * 3.9, head.y);
+          const moves = state.hazards || [], bite = moves.some(z => z.as === 'maw'), struck = state.boss && state.boss.id === worm.id ? clamp((state.boss.flash || state.boss.hurt || 0), 0, 1) : 0;
+          deep.lunge = (deep.lunge || 0) + ((bite ? 1 : 0) - (deep.lunge || 0)) * Math.min(1, dt * 3);
+          if (up > .05 && up < .97 && Math.random() < dt * 20) { const a = Math.random() * TAU; spray(head.x + Math.cos(a) * R * 1.1, head.y + Math.sin(a) * R * 1.1, 8, 1.6, 26, 0); ripple(head.x, head.y, R * 2.2, 2.6, .8); shake = Math.max(shake, .9); }
           deep.maw.group.rotation.y = -(head.angle || 0);
           deep.maw.group.scale.setScalar(R);
-          deep.maw.update(dt, { time, gape: clamp(head.gape ?? (state.boss && state.boss.attack ? 1 : .25), 0, 1), look: [dx / d, dy / d], hurt: 0, lunge: clamp(head.lunge || 0, 0, 1) });
+          deep.maw.update(dt, { time, gape: clamp(head.gape ?? (state.boss && state.boss.attack ? 1 : .22 + .1 * Math.sin(time * .7)), 0, 1), look: [dx / d, dy / d], hurt: struck, lunge: clamp(head.lunge ?? deep.lunge, 0, 1) });
         }
       }
       // Far down in the pit a loop of it lies still, and is only ever half seen.
@@ -3753,6 +3759,7 @@
           });
           continue;
         }
+        if (e.worm && globalThis.HushDread) continue;   // the worm's head is drawn by drawDread
         // The great ones are not built like the rest: each has its own body, its own moves and its own lights.
         if (globalThis.HushBosses?.has(e.species)) {
           let titan = titans.get(e.id);
