@@ -3831,7 +3831,7 @@
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
           if (!craft && e.species === 'merchant') {
-            // The travelling shop: an old elephant that wades the sea with a trading post on its back (trader3d.js).
+            // The travelling shop: a hermit crab carrying a shell with a town on it (trader3d.js).
             if (globalThis.HushTrader) {
               const tr = globalThis.HushTrader.build(T, Math.abs(Math.round((e.baseX ?? e.x) * 3 + (e.baseY ?? e.y) * 7)) % 997, { material: (kind, m) => { if (kind !== 'glow') m.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight * 1.45, diffuseColor.rgb * .62);\n#include <opaque_fragment>'); }; return m; } });
               tr.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });

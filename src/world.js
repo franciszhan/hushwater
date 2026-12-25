@@ -2672,7 +2672,7 @@
     function dockSpot() {
       if (distance(state.boat, state.port) <= state.port.radius) return { kind: "home", name: state.port.name };
       if (state.islands.some((island) => island.feature === "trader" && distance(state.boat, island) < island.size * 0.36 + 150)) return { kind: "island", name: "Trader's Landing" };
-      if (state.creatures.some((item) => item.visible && species[item.species].vessel && !species[item.species].npc && distance(state.boat, item) < 200)) return { kind: "ship", name: "Trading Junk" };
+      if (state.creatures.some((item) => item.visible && species[item.species].vessel && !species[item.species].npc && distance(state.boat, item) < 270)) return { kind: "ship", name: "The Shell Town" };
       return null;
     }
     function atPort() {
