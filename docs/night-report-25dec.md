@@ -40,9 +40,11 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Lamp light pillar softened (it was a flat slab); not seen clearly since.
 - The Fathomless has about 9,800 health: a long fight with the gun alone. Balance not judged.
 
+- The story goal no longer stays on the first lessons once a lamp is lit. Haze changes with the hour.
+
 ## Left
 - Opening: final AI render (your accounts needed), or a better in-game version.
-- Weather: mist banks, rain streaks, per-hour fog. Escape streak never seen on a fish.
+- Weather: separate mist banks. (Haze by the hour is in; rain streaks already existed.) Escape streak never seen on a fish.
 - Boss size and looks for the newer bosses (only a few seen).
 - Newer items never seen: weapon holds other than the blaster, rod swings, mangrove thinning during a fight.
 - Balance beyond level 10; weaker GPUs; WebGPU trial; Tiny Glade lighting order.
