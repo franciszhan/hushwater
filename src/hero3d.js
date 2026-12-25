@@ -1213,7 +1213,7 @@
             const hand = tkArm.hold === 'bow' ? B.handL : B.handR;
             tkArm.group.position.set(0, -DIM.grip, 0).applyQuaternion(hand.rq).add(hand.rp);
             tkArm.group.quaternion.setFromUnitVectors(armX, dir);
-            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1 : .85);
+            tkArm.group.scale.setScalar(tkArm.hold === 'bow' ? 1.45 : 1.3);   // (large in the hand, so it reads from the camera)
           }
           tkArm.update(dt, { time: s.time, recoil: a.recoil || 0, charge: a.charge ?? .6, draw: a.draw || 0, reload: a.reload || 0 });
         }
