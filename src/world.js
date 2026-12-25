@@ -3725,8 +3725,9 @@
       }
       // A share of a hull of its own level, and never less than three quarters of that share of the hull in front of
       // it; times what a boss's (or a chief's) blow weighs, the level rule, and a little more once it is enraged.
-      const harm = Math.max(1, Math.round(spec.harm * Math.max(kitAt(item.level).hull, boat.maxHull * 0.75) * (item.chief ? CHIEF_HARM : BOSS_HARM) *
-        levelEdge(item.level || 1, state.level).harm * (item.enraged ? RAGE_HARM : 1)));
+      // (No one blow takes more than six tenths of the hull: a small boat is punished, never ended outright.)
+      const harm = Math.min(Math.ceil(boat.maxHull * 0.6), Math.max(1, Math.round(spec.harm * Math.max(kitAt(item.level).hull, boat.maxHull * 0.75) * (item.chief ? CHIEF_HARM : BOSS_HARM) *
+        levelEdge(item.level || 1, state.level).harm * (item.enraged ? RAGE_HARM : 1))));
       const attack = { kind, t: 0, warn, live: spec.live ?? 0.3, x: tx, y: ty, after: 0.35 };
       if (kind === "slam") {
         if (spec.leap) {
