@@ -225,6 +225,8 @@
   }
 
   function makeWorld(saved) {
+    // (A voyage saved on the old, steeper experience curve keeps the level it had reached.)
+    if (saved && saved.curve !== 2 && globalThis.HushWorld.carryXp) saved = { ...saved, xp: globalThis.HushWorld.carryXp(saved), curve: 2 };
     return globalThis.HushWorld.create({seed: saved?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0],
       save: saved, emit: onEvent, touchesIsland:renderer.touchesIsland});
   }

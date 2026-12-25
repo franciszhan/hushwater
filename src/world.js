@@ -461,7 +461,12 @@
   // Experience needed to stand at a level: 14(L-1)^2 + 0.6(L-1)^3. Level 2 is two catches (15), level 5 is 262,
   // level 10 is 1571, level 30 is 26,407 and level 50, the cap, is 104,203: quick at first, a long goal at the end.
   const MAX_LEVEL = 50;
-  const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
+  // About 2 + level/2 catches a level (some 300 to reach thirty, 800 to fifty): each level's catches times what a catch of
+  // that water is worth, summed.
+  const xpForLevel = (level) => { const n = clamp(level, 1, MAX_LEVEL) - 1; return Math.round(12 * n + 2.6 * n * (n + 1) + 0.52 * n * (n + 1) * (2 * n + 1) / 6); };
+  // (A voyage saved on the old, far steeper curve keeps the level it had reached.)
+  const oldXpFor = (level) => { const n = level - 1; return Math.round(14 * n * n + 0.6 * n * n * n); };
+  const carryXp = (save) => { const xp = Math.max(0, Number(save?.xp) || 0); if (!save || save.curve === 2) return xp; let level = 1; while (level < MAX_LEVEL && xp >= oldXpFor(level + 1)) level++; return xpForLevel(level); };
   const levelFor = (xp) => { let level = 1; while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level++; return level; };
   // One companion at a time.
   const FLEET_MAX = 1;
@@ -540,7 +545,7 @@
     [3, "Reach level 45", (s) => s.level, 45, "Almost there."],
     [4, "Reach level 50", (s) => s.level, 50, "The last hull waits."],
     [4, "Relight fourteen lamps", bosses, 14, "Then the water is quiet again."],
-  ].map(([chapter, text, at, need, hint], i) => ({ chapter, text, at, need, hint, pay: { credits: 25 + i * i * 4, xp: 20 + i * i * 6, scale: 2 + Math.floor(i / 2) } }));
+  ].map(([chapter, text, at, need, hint], i) => ({ chapter, text, at, need, hint, pay: { credits: 25 + i * i * 4, xp: 15 + Math.round(i * i * 1.2), scale: 2 + Math.floor(i / 2) } }));
   // Five families, eight rungs each: a weapon is built on the one below it. Four elements, and every great beast
   // gives way to one of them.
   const ELEMENTS = ["fire", "frost", "shock", "void"];
@@ -7900,7 +7905,7 @@
         items: { ...state.items }, quick: [...state.quick], buffs: state.buffs.map((one) => ({ id: one.id, t: one.t })),
         passiveIn: state.passiveIn, catches: state.catches,
         marks: [...marks], rareClock: [...rareClock], line: state.line && !state.reel ? { ...state.line } : null,
-        sunk: state.sunk, favour: state.favour, xp: state.xp, boatId: state.boatId, boats: Object.keys(state.boats),
+        sunk: state.sunk, favour: state.favour, xp: state.xp, curve: 2, boatId: state.boatId, boats: Object.keys(state.boats),
         decos: Object.keys(state.decos), wearing: Object.keys(state.wearing).filter((id) => state.wearing[id]), caught: { ...state.caught },
         curios: Object.keys(state.curios), raised: state.raised, flags: state.flags.map((flag) => ({ ...flag, colors: [...flag.colors] })),
         look: { ...state.look }, quests: state.quests.map((q) => ({ ...q, reward: { ...q.reward } })),
@@ -7961,7 +7966,7 @@
     for (const entry of pool) { left -= entry.weight; if (left < 0) return entry; }
     return pool[0];
   }
-  globalThis.HushWorld = { lampCount: LAMPS, story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
+  globalThis.HushWorld = { carryXp, lampCount: LAMPS, story: STORY, chapters: CHAPTERS, arms: ARMS, armClasses: ARM_CLASS, weaknessOf, harpoons: HARPOONS, ladder: LADDER, nextRung, gunModes: GUN_MODES, gunModeOrder: GUN_MODE_ORDER, eggTiers: EGG_TIERS, eggHold: EGG_HOLD, rodStyle, rodBook, slotWork, sets, hasSet, parts, partSlots, fitsGun, gunBuild, create, roles: ROLES, mergedMaterials, spoils, spoilAt, relics: relicById, gunMods: gunModById, gunBonus, rarityShare: RARITY_SHARE, duplicate: DUPLICATE,
     radiantRules: { RADIANT_EVERY, RADIANT_FIRST, RADIANT_RING, RADIANT_SECONDS, RADIANT_NEAR, RADIANT_UP, RADIANT_WARY, RADIANT_PACE, RADIANT_BEATS, RADIANT_PAY, RADIANT_XP, RADIANT_GLIMMER, RADIANT_SKILL }, radiantPet,
     bosses: bossTable, bossHealth, bossLevelAt, kitAt, moves: MOVES, SEA,
     // Stage 2: the level rule, ranks, chiefs, pirates, wanderers, gauntlets and named variants (`marks`: name and text of each).
