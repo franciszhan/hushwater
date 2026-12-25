@@ -3199,8 +3199,12 @@
 
     // What the Lamplighter is doing: one pose a frame, picked from the game state (hero3d.js cross-fades them).
     let dashAt = -9;
-    const beamShape = new T.CylinderGeometry(9, 26, 520, 12, 1, true).translate(0, 260, 0);
-    const beamSkin = (opacity) => new T.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const beamShape = new T.CylinderGeometry(5, 15, 520, 20, 1, true).translate(0, 260, 0);
+    const beamSkin = (opacity) => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uGlow: { value: opacity } },
+      vertexShader: `varying float vUp; varying float vSide;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); vUp = uv.y; vec3 w = (modelMatrix * vec4(position, 1.)).xyz; vSide = abs(dot(normalize(normal.xz), normalize(cameraPosition.xz - w.xz))); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vUp; varying float vSide; uniform float uGlow;
+        void main() { float a = uGlow * pow(vSide, 2.5) * (1. - smoothstep(.05, .75, vUp)); gl_FragColor = vec4(1., .85, .54, a); }` });
     const beams = [];
     function keepBeams(state, world) {
       const list = world?.lampList?.() || [], b = state.boat;
@@ -3213,7 +3217,7 @@
         const lit = l.n < state.lamps;
         m.position.set(l.x, -6, l.y);
         m.scale.setScalar(lit ? .5 : 1);
-        m.material.opacity = (lit ? .12 : .17) + .05 * Math.sin(time * 1.6 + l.n);
+        m.material.uniforms.uGlow.value = (lit ? .2 : .3) + .06 * Math.sin(time * 1.6 + l.n);
       });
     }
     let armShot = null, armModelNow = null;

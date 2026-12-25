@@ -3585,6 +3585,8 @@
         signal("lamp", state.lamps < LAMPS ? "Lamp " + state.lamps + " burns. The next star shows." : "The last lamp burns.", { n: state.lamps, x: state.boat.x, y: state.boat.y });
         return;
       }
+      // (A keeper left over from another lamp never stands in for this one.)
+      if (keeper && !String(keeper.id).endsWith("lamp" + n)) { guests.creatures = guests.creatures.filter((other) => other !== keeper); keeper = null; syncGuests(); }
       if (n >= LAMPS) { state.lamp = null; return; }
       const spot = lampSpot(n), range = Math.hypot(spot.x - state.boat.x, spot.y - state.boat.y);
       const road = n % 6 === 5, stage = road ? state.lampStage : 2;
