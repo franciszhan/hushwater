@@ -809,7 +809,7 @@
       P.hyaw = .3 + .1 * Math.sin(tm * .27); P.hpitch = -.14 + .04 * Math.sin(tm * .4);
     },
     cast(P, s, t) {
-      POSES.wait(P, s); const u = clamp(t / .5, 0, 1), wind = step(0, .42, u), thr = step(.42, .74, u), set = step(.74, 1, u), back = wind * (1 - thr), fore = thr * (1 - set);
+      POSES.wait(P, s); const u = clamp(t / (s.castDur || .5), 0, 1), wind = step(0, .42, u), thr = step(.42, .74, u), set = step(.74, 1, u), back = wind * (1 - thr), fore = thr * (1 - set);
       aimRod(P, lerp(lerp(lerp(.42, 2.25, wind), .05, thr), .42, set), .1 - .3 * back);
       P.rbx = 1.7 - 1.3 * back + 1.1 * fore; P.rby = 9.7 + P.py + 3.9 * back + 2.7 * fore; P.rbz = 1.5 + .8 * back + .3 * fore;
       P.bnx = -.6 * bump(thr) + .3 * bump(set); P.bny = .5 * bump(thr) - .35 * bump(set) - .14 * set;
@@ -972,6 +972,22 @@
     // ---- motion ----
     const V = () => new T.Vector3(), Q = () => new T.Quaternion();
     const v1 = V(), v2 = V(), v3 = V(), v4 = V(), an = V(), ax = V(), ay = V(), az = V(), nn = V(), tt = V(), Sh = V(), tw = V(), acc = V(), gx = V(), gp = V(), pole = V(), dir = V(), perp = V(), El = V(), Wr = V(), nrm = V(), oarX = V(), rodX = V(), harpX = V(), bn = V();
+    // The rod and the harpoon he carries are real models from tackle3d.js (HushTackle), laid over the hero's own grip.
+    let tkRod = null, tkHarp = null, tkRodId = '', tkHarpId = '';
+    const tkX = V(), tkY = V(), tkZ = V(), tkP = V(), tkNone = V(), tkM = new T.Matrix4();
+    function tackle(rodId, harpId) {
+      const HT = globalThis.HushTackle; if (!HT) return;
+      const swapIn = (old, make) => { if (old) { group.remove(old.group); old.dispose(); } const tk = make(); group.add(tk.group); tk.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return tk; };
+      if (rodId && rodId !== tkRodId) { tkRod = swapIn(tkRod, () => HT.rod(T, rodId, {})); tkRodId = rodId; }
+      if (harpId && harpId !== tkHarpId) { tkHarp = swapIn(tkHarp, () => HT.harpoon(T, harpId, {})); tkHarpId = harpId; }
+    }
+    // The model lies along +Y with its bend plane on +Z: stand it along `axis`, turned so +Z looks toward `side`.
+    const place = (tk, pos, axis, side, scale) => {
+      tkY.copy(axis).normalize(); tkZ.copy(side).addScaledVector(tkY, -side.dot(tkY));
+      if (tkZ.lengthSq() < 1e-6) { tkZ.set(0, 1, 0).addScaledVector(tkY, -tkY.y); if (tkZ.lengthSq() < 1e-6) tkZ.set(0, 0, 1); }
+      tkZ.normalize(); tkX.crossVectors(tkY, tkZ); tkM.makeBasis(tkX, tkY, tkZ);
+      tk.group.quaternion.setFromRotationMatrix(tkM); tk.group.position.copy(pos); tk.group.scale.setScalar(Math.max(scale, .001)); tk.group.updateMatrixWorld(true);
+    };
     const q1 = Q(), q2 = Q(), q3 = Q(), qi = Q(), m1 = new T.Matrix4(), eu = new T.Euler(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0);
     const fk = (b) => { const p = b.par; b.rp.copy(b.position).applyQuaternion(p.rq).add(p.rp); b.rq.copy(p.rq).multiply(b.quaternion); };
     const setWorld = (b, q) => { const p = b.par; b.quaternion.copy(p.rq).invert().multiply(q); b.rq.copy(q); b.rp.copy(b.position).applyQuaternion(p.rq).add(p.rp); };
@@ -1046,7 +1062,8 @@
         b.position.copy(v1).lerp(v3, stowed); b.quaternion.copy(q1).slerp(q2, stowed); fk(b); out.set(1, 0, 0).applyQuaternion(b.rq);
       };
       carry(B.rod, P.rbx, P.rby, P.rbz, P.rdx, P.rdy, P.rdz, STOW.rod, clamp(P.rst, 0, 1), rodX); B.rod.scale.setScalar(Math.max(gear, .001));
-      carry(B.harp, P.hbx, P.hby, P.hbz, P.hdx, P.hdy, P.hdz, STOW.harp, clamp(P.hst, 0, 1), harpX); B.harp.scale.setScalar(Math.max(gear * clamp(P.hvis, 0, 1), .001));
+      carry(B.harp, P.hbx, P.hby, P.hbz, P.hdx, P.hdy, P.hdz, STOW.harp, clamp(P.hst, 0, 1), harpX); B.harp.scale.setScalar(Math.max(tkHarp ? 0 : gear * clamp(P.hvis, 0, 1), .001));
+      if (tkHarp) { place(tkHarp, B.harp.rp, harpX, tkNone, gear * clamp(P.hvis, 0, 1) * .62); tkHarp.update(dt, { time: s.time, bend: 0, strain: 0, glow: 1 }); }
 
       // arms: every hand is a blend of where the pose wants it and what it is holding
       const hr = hatR(L.hat.style), big = L.rod.rank >= 4 ? 1.3 : 1;
@@ -1142,8 +1159,15 @@
         toG(bn, P.bnx, P.bny, P.bnz); bn.multiplyScalar(1 - clamp(P.rst, 0, 1)); bn.addScaledVector(rodX, -bn.dot(rodX)); const amt = bn.length(); if (amt > 1e-4) bn.multiplyScalar(1 / amt);
         const ds = (rodLong - 5.6) * gear / (RN - 1); v1.copy(B.rod.rp).addScaledVector(rodX, 5.6 * gear);
         for (let i = 0; i < RN; i++) { pts[i * 3] = v1.x; pts[i * 3 + 1] = v1.y; pts[i * 3 + 2] = v1.z; const th = amt * Math.pow((i + .5) / (RN - 1), 1.5), c = Math.cos(th), sn = Math.sin(th); v1.addScaledVector(rodX, c * ds).addScaledVector(bn, sn * ds); }
-        fillTube(oRod, RN, RS, f => lerp(.27, .075, f) * gear);
+        fillTube(oRod, RN, RS, f => tkRod ? 0 : lerp(.27, .075, f) * gear);
         rodTip.position.set(pts[(RN - 1) * 3], pts[(RN - 1) * 3 + 1], pts[(RN - 1) * 3 + 2]);
+        if (tkRod) {
+          const sc = rodLong * gear / tkRod.length * 1.3;
+          tkP.copy(B.rod.rp).addScaledVector(rodX, 3.4 * sc);
+          place(tkRod, tkP, rodX, amt > 1e-4 ? bn : tkNone, sc);
+          tkRod.update(dt, { time: s.time, bend: clamp(amt * .9, 0, 1), strain: s.strain || 0, glow: 1 });
+          tkRod.tip.getWorldPosition(tkP); group.worldToLocal(tkP); rodTip.position.copy(tkP);
+        }
       }
       // the oar's lanyard to the deck, and the cord the hat hangs on when it leaves his head
       {
@@ -1166,7 +1190,7 @@
       if (group.parent) group.parent.remove(group);
     }
     dress(null);
-    const api = { group, height: 25.6, hold, rodTip, bladeTip, update, dress, dispose, info: () => ({ triangles: Math.round(tris), calls: 3, bones: bones.length, pose, look: L }), bones: B };
+    const api = { group, height: 25.6, hold, rodTip, bladeTip, update, dress, tackle, dispose, info: () => ({ triangles: Math.round(tris), calls: 3, bones: bones.length, pose, look: L }), bones: B };
     update(0, { pose: 'idle', time: 0 });
     return api;
   }

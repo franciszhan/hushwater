@@ -27,7 +27,7 @@ const three = fs.readFileSync(path.join(__dirname,'vendor','three.min.js'),'utf8
 // Creatures edited in CreatureStudio.html and saved to lab/creatures.json replace the species of the same id.
 const labFile = path.join(__dirname,'lab','creatures.json');
 const labGenes = fs.existsSync(labFile) ? JSON.stringify(JSON.parse(fs.readFileSync(labFile,'utf8'))) : '{}';
-const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','strokes3d.js','scenery3d.js','creaturelab.js','creatures3d.js','lairs3d.js','bosses3d.js','bosses3d-b.js','bosses3d-c.js','ships3d.js','hero3d.js','folk3d.js','trader3d.js','dread3d.js','bossicons.js','render3d.js','workshop.js','chart.js','hud.js','radar.js','stage.js','music.js','main.js'].map(text).join('\n');
+const game = three + '\n' + ['creature-catalog.js','legends.js','bestiary.js','boats.js','world.js','strokes3d.js','scenery3d.js','creaturelab.js','creatures3d.js','lairs3d.js','bosses3d.js','bosses3d-b.js','bosses3d-c.js','ships3d.js','tackle3d.js','hero3d.js','folk3d.js','trader3d.js','dread3d.js','bossicons.js','render3d.js','workshop.js','chart.js','hud.js','radar.js','stage.js','music.js','main.js'].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can a luminous world and unreachable creatures make quiet fishing enticing?

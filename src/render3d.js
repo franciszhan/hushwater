@@ -3057,7 +3057,22 @@
 
     // What the Lamplighter is doing: one pose a frame, picked from the game state (hero3d.js cross-fades them).
     let dashAt = -9;
-    let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0;
+    let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0, heroHarp = 'h1';
+    // Tackle effects (HushTackle.fx): the ribbon behind a cast, the streak behind a thrown harpoon, the hit.
+    const tackleFx = [], flyers = new Map(), flyUp = new T.Vector3(0, 1, 0), flyDir = new T.Vector3();
+    function tackleEffect(kind, color, params) {
+      const HT = globalThis.HushTackle; if (!HT?.fx) return null;
+      try { const f = HT.fx(T, kind, color); scene.add(f.group); f.start({ camera, ...params }); tackleFx.push(f); return f; } catch (error) { console.warn('tackle fx', error); return null; }
+    }
+    function runTackleFx(dt) {
+      for (let i = tackleFx.length - 1; i >= 0; i--) { const f = tackleFx[i]; f.update(dt); if (f.done) { scene.remove(f.group); f.dispose?.(); tackleFx.splice(i, 1); } }
+    }
+    function flyer(id) {
+      const HT = globalThis.HushTackle; if (!HT) return null;
+      let m = flyers.get(id);
+      if (!m) { m = HT.harpoon(T, id, {}); m.group.visible = false; m.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); scene.add(m.group); flyers.set(id, m); }
+      return m;
+    }
     function heroFrame(state, crew, wear, b, cos, sin, speed, dt) {
       const hero = crew.hero, worn = state.worn || {}, W = globalThis.HushWorld || {};
       const piece = (slot) => (((W.forge || []).find(item => item.id === worn[slot]) || (W.relics || []).find?.(item => item.id === worn[slot]) || {}).look) || {};
@@ -3101,6 +3116,10 @@
         hero.group.rotation.set(0, -heroSwim.yaw, 0);
         if (t > .55 && time > heroSplash) { heroSplash = time + (t < .8 ? .08 : .3); ripple(hx, hz, t < .8 ? 34 : 15, 1.2, t < .8 ? .95 : .7); }
       }
+      // His rod is the one he wears; his harpoon grows with his level until harpoons are forged like rods.
+      heroHarp = 'h' + clamp(1 + Math.floor(((state.level || 1) - 5) / 4), 1, 12);
+      hero.tackle?.(state.worn?.rod || 'reed', heroHarp);
+      if (s.pose === 'cast') s.castDur = .95;
       hero.update(dt, s);
       // The catch sits in his hands: held out for a small one, overhead for a giant.
       if (cheer?.model) {
@@ -3634,9 +3653,12 @@
         if (e.type === 'hunt') { ripple(e.x, e.y, 46, 1.2, 1); sandPuff(e.x, -3, e.y, 30, 1); }
         if (e.type === 'pickup') ripple(e.x, e.y, 30, 1.1, .9);
         if (e.type === 'cast' && state.line) {
-          castFlight = { line: state.line, at: time, duration: .2 + Math.min(.16, Math.hypot(e.x - b.x, e.y - b.y) * .0006) };
+          castFlight = { line: state.line, at: time, wind: .52, duration: .52 + .3 + Math.min(.3, Math.hypot(e.x - b.x, e.y - b.y) * .0008) };
+          { const sw = globalThis.HushTackle?.swing?.(state.worn?.rod || 'reed'), hero = skiff.crew.hero;
+            if (hero && sw) tackleEffect('castTrail', sw.trail?.color || sw.lineColor || '#f4ecd4', { follow: hero.rodTip, width: sw.trail?.width || 1.6, life: sw.trail?.life || .5 }); }
         } else if (e.type === 'harpoon' && Number.isFinite(e.fromX)) {
-          harpoon = { ...e, at: time };
+          // The throw is drawn back first: the iron leaves his hand when the arm comes through.
+          harpoon = { ...e, at: time + .44, thrown: true };
         } else if (e.type === 'strike' && e.kind === 'iron') {
           // Another iron into what is towing the boat: the throw, then blood-dark water and spray where it lands.
           harpoon = { ...e, hit: !e.miss, at: time };
@@ -3669,7 +3691,7 @@
         rod.visible = !hero;
         let tipX = b.x + cos * 3, tipZ = b.y + sin * 3, tipY = 41;
         if (hero) { hero.rodTip.getWorldPosition(handAt); tipX = handAt.x; tipY = handAt.y; tipZ = handAt.z; }
-        const flight = castFlight ? clamp((time - castFlight.at) / castFlight.duration, 0, 1) : 1;
+        const flight = castFlight ? clamp((time - castFlight.at - (castFlight.wind || 0)) / (castFlight.duration - (castFlight.wind || 0)), 0, 1) : 1;
         if (castFlight && flight >= 1) { ripple(line.x, line.y, 30, 1.3, .95); ripple(line.x, line.y, 16, .9, .9); castFlight = null; }
         const biting = line.phase === 'bite', towing = line.phase === 'towing';
         const jig = Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
@@ -3693,10 +3715,25 @@
         if (time > haulAt) { haulAt = time + (h.phase === 'surge' ? .12 : .3); spray(h.x, h.y, h.phase === 'surge' ? 5 : 2, .8, 14, 0); if (h.phase !== 'dive') ripple(h.x, h.y, 26, 1, .7); }
       }
       harpoonStrand.visible = false;
+      runTackleFx(dt);
+      for (const m of flyers.values()) m.group.visible = false;
       if (harpoon) {
         const age = time - harpoon.at;
         if (age > .64) harpoon = null;
-        else {
+        else if (age >= 0) {
+          // The iron itself, point first, with a streak behind it and a burst where it lands.
+          const fly = flyer(heroHarp), sw = globalThis.HushTackle?.swing?.(heroHarp), k = Math.min(1, age / .2);
+          if (fly) {
+            const x0 = harpoon.fromX, z0 = harpoon.fromY, x1 = harpoon.x, z1 = harpoon.y;
+            flyDir.set(x1 - x0, -10 - 8 * k, z1 - z0).normalize();
+            fly.group.position.set(x0 + (x1 - x0) * k, 12 - 10 * k + Math.sin(Math.PI * k) * 6, z0 + (z1 - z0) * k);
+            fly.group.quaternion.setFromUnitVectors(flyUp, flyDir);
+            if (sw?.spinRate && k < 1) fly.group.rotateY(age * sw.spinRate);
+            fly.group.scale.setScalar(.95); fly.group.visible = k < 1 || harpoon.hit;
+            fly.update(dt, { time, bend: 0, strain: 0, glow: 1 });
+            if (!harpoon.trailed) { harpoon.trailed = true; tackleEffect('throwTrail', sw?.trail?.color || '#f4ecd4', { follow: fly.group, width: sw?.trail?.width || 2, life: sw?.trail?.life || .4 }); }
+            if (k >= 1 && !harpoon.burst) { harpoon.burst = true; const im = sw?.impact || {}; tackleEffect('impact', im.color || '#f4ecd4', { at: [x1, 2, z1], count: im.count || 10, ring: im.ring || 30, flash: im.flash ?? .8 }); if (harpoon.hit) spray(x1, z1, 14, 1.2, 16, 0); }
+          }
           const t = Math.min(1, age / .2);
           hang(harpoonStrand, harpoon.fromX, 12, harpoon.fromY, harpoon.fromX + (harpoon.x - harpoon.fromX) * t, 2,
             harpoon.fromY + (harpoon.y - harpoon.fromY) * t, Math.max(0, age - .2) * 18);

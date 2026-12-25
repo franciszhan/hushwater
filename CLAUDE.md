@@ -28,6 +28,19 @@ Rules (`world.js`), all passing `node tools/check-game.cjs`:
 - Yard camera: orbit counted from docking and wrapped to half a turn (`yardAt`), so no spin on entering.
 - `bosses3d-b.js` is in `build.cjs`.
 
+Added after that note (all pushed):
+- Gun modes (`GUN_MODES` blast / single / burst, `state.gunMode`, `interact('gunMode', 'next'|'prev'|id)`, Left/Right arrows with the gun in
+  hand; the gun aims and fires by itself while it is the tool). Chip `#hud-gunmode` in `stage.js` (`drawKit`).
+- Eggs (`EGG_TIERS` six tiers, `state.eggSites`, `state.eggs`, `maintainEggs`, `netEggs`, `hatchEgg`, `interact('hatch', id)`; real-time
+  timers 5 min to 8 h; legendary and god hatch a boss pal). `drawEggs` in `render3d.js`, `#hud-eggs` in `stage.js`.
+- Four more bosses in the rules (wreckbearer, hulkclaw, tidepaladin, lanternwarden); bodies `src/bosses3d-d.js` + `src/bossicons-d.js`
+  were still being built: add to `build.cjs` after `bosses3d-c.js` / `bossicons.js`, add `THEMES`.
+- `src/trader3d.js` is the hermit crab with a shell town (25 looks, input `asleep`); docking range for a shop vessel is 270.
+- `src/tackle3d.js` (`HushTackle`) is in the build before `hero3d.js`. `hero.tackle(rodId, harpoonId)` lays the real rod / harpoon model
+  over the hero's grip (`place`), rod id = `state.worn.rod`, harpoon = `'h' + tier by level` (`heroHarp` in `render3d.js`; harpoons are
+  NOT yet a crafted ladder in the rules or the yard). Cast has a .52 s wind-up (`castFlight.wind`, `s.castDur`), `tackleEffect` runs
+  HushTackle.fx trails and impacts, `flyer` is the thrown harpoon model. Seen: the rod in his hands. Not seen: the throw, trails,
+  `HushTackle.pose` swing styles (not used yet; the hero still has one cast and one throw pose).
 In flight when written (helpers; check for the result, then wire in): `src/trader3d.js` rebuilt as a hermit crab carrying a shell city
 (input `asleep`, seed variants); new `src/tackle3d.js` (`HushTackle`: 18 rod and 12 harpoon models, swing data, line path, effects) to be
 added to `build.cjs` before `hero3d.js` and driven from `heroFrame` / the cast and harpoon events; harpoons as a craftable ladder in the
