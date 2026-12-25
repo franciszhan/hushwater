@@ -4051,6 +4051,14 @@
             const mood = paint.uniforms.uMood.value;
             if (m?.tint) mood.set(1 + (m.tint[0] - 1) * k, 1 + (m.tint[1] - 1) * k, 1 + (m.tint[2] - 1) * k); else mood.set(1, 1, 1);
           }
+          {
+            // Haze belongs to the hour: a rose dawn lies thickest, dusk goes magenta, the small hours blue; noon is clear.
+            const h = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1;
+            const haze = [[0, .92, .76, .78, .24], [.10, .90, .90, .92, 0], [.56, 1, .80, .60, 0], [.66, .86, .48, .62, .2], [.76, .30, .40, .68, .14], [.88, .28, .42, .62, .24], [.95, .86, .62, .74, .34], [1, .92, .76, .78, .24]];
+            let i = 1; while (i < haze.length - 1 && h > haze[i][0]) i++;
+            const u = haze[i - 1], v = haze[i], s = clamp((h - u[0]) / Math.max(1e-4, v[0] - u[0]), 0, 1), thick = (u[4] + (v[4] - u[4]) * s) * .7;
+            if (thick > paint.uniforms.uFogAmt.value) { paint.uniforms.uFog.value.set(u[1] + (v[1] - u[1]) * s, u[2] + (v[2] - u[2]) * s, u[3] + (v[3] - u[3]) * s); paint.uniforms.uFogAmt.value = thick; }
+          }
           for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
           pale += (near * near * (3 - 2 * near) - pale) * (1 - Math.exp(-dt * .6));
           paint.uniforms.uPale.value = pale;
