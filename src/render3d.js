@@ -2082,7 +2082,7 @@
           // the boat, in the middle of the frame, stays sharp.
           { float rush = length(uRush);
             if(rush > .0008) {
-              float edge = smoothstep(.06,.46,length((vUv-vec2(.5,.52))*vec2(1.,1.25)));
+              float edge = smoothstep(.22,.62,length((vUv-vec2(.5,.52))*vec2(1.,1.25)));
               float jit = hash21(gl_FragCoord.xy + uTime*61.);
               vec3 acc = vec3(0.);
               for(int k = 0; k < 9; k++) acc += texture2D(tScene, vUv + uRush*edge*((float(k)+jit)/9.-.5)).rgb;
@@ -3103,10 +3103,10 @@
         shared.uStorm.value = dread * dread * (3 - 2 * dread) * .9;
         paint.uniforms.uDread.value = dread;
         {
-          // Motion blur by pace: a dash, a fast hull or being dragged streaks the sea along the boat's way.
-          const pace = Math.hypot(b.vx, b.vy), want = Math.max(clamp((pace - 128) / 150, 0, 1), state.haul ? clamp((state.haul.speed || 0) / 140, 0, 1) * (state.haul.phase === 'surge' ? .6 : .2) : 0), step = clamp(time - rushAt, 0, .1);
+          // Motion blur only while the Lamplighter sprints (Shift), and soft: the far edge of the frame streaks a little.
+          const sprinting = Boolean((state.dash && state.dash.t > 0) || (state.sprint && state.sprint.on)), want = sprinting ? .34 : 0, step = clamp(time - rushAt, 0, .1);
           rushAt = time;
-          rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 9 : 3.5));
+          rushNow += (want - rushNow) * Math.min(1, step * (want > rushNow ? 5 : 4));
           rushA.set(b.x, 0, b.y).project(camera); rushB.set(b.x + b.vx * .1, 0, b.y + b.vy * .1).project(camera);
           const rx = rushB.x - rushA.x, ry = rushB.y - rushA.y, rl = Math.hypot(rx, ry);
           if (rl > 1e-6 && rushNow > .004) paintUniforms.uRush.value.set(rx / rl * rushNow * .075, ry / rl * rushNow * .075); else paintUniforms.uRush.value.set(0, 0);
