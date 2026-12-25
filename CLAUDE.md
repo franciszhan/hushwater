@@ -83,6 +83,12 @@ Frogs are `src/frogs3d.js` (`KINDS`: one per drawing the owner gave; do not inve
 must stay small and cute, the owner found big glossy staring eyes creepy). Rules under "the great frogs" in `world.js`.
 Latest done / not done list: end of `docs/night-report-25dec.md`.
 
+### 25 Dec, review pass with GPT and Gemini
+Fixed: save/reload losses and repeats, economy loopholes, story to 30 lamps (end of `docs/night-report-25dec.md`).
+Rules to keep: anything a player earned or used up must be in `serialize()`; guest entities that matter need a permanent
+id (not `ev<seq>/...`) and an exemption in `pruneGuests`; declare constants used by `generateChunk` above `create`'s first
+`refreshNeighborhood`.
+
 ## First-time setup (do this before anything else)
 
 This folder holds the project files but is **not a git repository yet**: it was copied here from a cloud session

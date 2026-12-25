@@ -83,3 +83,26 @@ Running report: what was done, what failed, what is left. Test build: `node buil
 - Escape streak never seen on a fleeing fish; rod swing differences not judged by eye.
 - Tiny Glade lighting, colossal scale for the newer bosses, balance past level 10 by hand: partly or not done.
 - Pull request to `main`: not opened (needs your GitHub sign-in).
+
+## 25 Dec, two-hour pass with GPT and Gemini (all pushed)
+
+### Added
+- Brushstrokes follow contours and the current; planked hulls with rope coil, brass studs and cleats.
+- Each weapon family behaves differently (burst, knockback, pierce, long-range bonus, slow); fish families have their own
+  reel rhythms; steering against a harpooned fish helps; holding the mouse or Space loads a longer cast; bosses are bigger.
+- A painted seven-shot opening (by Gemini) replaces the placeholder. Watched through once: no errors.
+
+### Fixed
+- Saves and reloads: a fallen lamp keeper stayed fallen only sometimes; unopened chests, floating trophies, event ids,
+  bottle charts, hatched pals and carried items were lost; chiefs, shinies and wrecks could be repeated or dodged.
+- Money and healing: port repairs locked for good after a rescue; swapping boats healed for free; the tinker sold without
+  end; the shrine handed out a charm on every visit; one alpha could be landed again and again.
+- Progress: The Veil could never appear; the story stopped at 14 of 30 lamps; the mapmaker sold empty lairs; the two best
+  eggs averaged about a thousand hours.
+- Traps: the next keeper surfaced on the heels of the last; early hand weapons were weaker than the gun they replaced;
+  sprinting against a harpooned fish cost breath and did nothing; bait was eaten on fish too strong to hook.
+
+### Still open
+- Balance past level 10 has not been played by hand. A boss can be fought only once a voyage, so its rare drops and its
+  taming are one roll. Hand weapon and ship's cannon fire together once the ship is up-gunned (left as designed).
+- Gemini's design suggestions (cut overlapping progression systems, repeatable bosses): `docs/gemini-critique.md`.

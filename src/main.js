@@ -355,7 +355,7 @@
     if (!hud.isPaused()) act(renderer.point(event.clientX, event.clientY));
   });
   canvas.addEventListener('pointerdown', event => {
-    if (!ready || (event.button !== 0 && event.button !== 2) || hud.isPaused()) return;
+    if (!ready || (event.button !== 0 && event.button !== 2) || hud.isPaused() || world.state.spoils) return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
     if (event.button === 2) {
@@ -369,6 +369,8 @@
   });
   window.addEventListener('pointermove', event => {
     pointer = {x:event.clientX, y:event.clientY};
+    // With a second button down, letting go of the left one arrives here and not as a pointerup.
+    if (loadingCast && event.pointerType === 'mouse' && typeof loadingCast.key === 'number' && !(event.buttons & 1)) releaseCast(loadingCast.key, pointer);
     if (rightDown || wheelKey) hud.aimRadial(event.clientX, event.clientY);
     currentPoint = event.target === canvas ? {x:event.clientX,y:event.clientY} : null;
   });
@@ -408,6 +410,8 @@
   window.addEventListener('keydown', event => {
     if (!ready || event.ctrlKey || event.metaKey || event.altKey) return;
     unlockAudio();
+    // The chests are chosen first: nothing else answers while they are up.
+    if(world.state.spoils) return;
     if(event.code==='KeyM'&&!event.repeat&&!hud.isPaused()){event.preventDefault();chart.show();return;}
     if (hud.keyboard(event) || hud.isPaused()) return;
     if(world.state.reel) {
@@ -522,7 +526,7 @@
   }
 
   let previousTime, cruised = 0;
-  let autosave = 0;
+  let autosave = 0, chestsUp = false;
   function frame(at) {
     if (loadingCast) {
       if (canLoad()) globalThis.__charge = castPower();
@@ -531,8 +535,9 @@
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
     if(chart.open()){requestAnimationFrame(frame);return;}
+    if (Boolean(world.state.spoils) !== chestsUp) { chestsUp = !chestsUp; if (chestsUp) { resetInput(); rightDown = false; wheelKey = false; hud.setRadial(false); } }
     chart.update();
-    if (!hud.isPaused()) {
+    if (!hud.isPaused() && !globalThis.HushIntro?.open) {
       let x = 0;
       let y = 0;
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }

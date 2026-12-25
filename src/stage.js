@@ -378,8 +378,9 @@
     burst: '<circle cx="5" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="19" cy="12" r="2.2" fill="currentColor"/>' };
   const clockText = (sec) => sec >= 3600 ? Math.floor(sec / 3600) + 'h ' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') : Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
   // The harpoon forge: one quiet line at the foot of the yard with the next iron, what it costs, and H to forge it.
-  let ironRow = null, ironKey = '';
+  let ironRow = null, ironKey = '', ironWorld = null;
   function drawIron(world, hud) {
+    ironWorld = world;
     const s = world.state, list = globalThis.HushWorld?.harpoons || [], at = list.findIndex(h => h.id === s.harpoonId), now = list[at], next = list[at + 1];
     const show = Boolean(hud?.isDocked?.() && now && s.level >= 5);
     if (!ironRow) {
@@ -388,7 +389,7 @@
       st.textContent = '#hud-iron{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(10,20,26,.72);color:#e9e2cf;font:11px/1 "Century Gothic",Avenir,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}#hud-iron b{font-weight:400;color:#f0c66a}#hud-iron i{font-style:normal;opacity:.6}#hud-iron kbd{font:inherit;border:1px solid rgba(233,226,207,.5);border-radius:4px;padding:2px 6px}#hud-iron.no kbd,#hud-iron.no .c{opacity:.4}';
       document.head.appendChild(st);
       ironRow = document.createElement('div'); ironRow.id = 'hud-iron'; document.body.appendChild(ironRow);
-      addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat) world.interact('forgeHarpoon'); });
+      addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && ironRow.style.display !== 'none' && !e.repeat && !document.querySelector('dialog[open]')) ironWorld.interact('forgeHarpoon'); });
     }
     ironRow.style.display = show ? 'flex' : 'none';
     if (!show) return;

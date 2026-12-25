@@ -2503,6 +2503,7 @@
     }
     const work=Object.fromEntries(slotWork.map(job=>[job.id,clamp(save?.work?.[job.id]|0,0,job.costs.length)]));
     const slain = Object.fromEntries(Object.entries(save?.slain && typeof save.slain === "object" ? save.slain : {}).filter(([id, kind]) => typeof id === "string" && species[kind]?.boss));
+    for (const [id, kind] of Object.entries(slain)) { const old = /^ev\d+\/lamp(\d+)$/.exec(id); if (old) slain["lamp" + old[1] + "/keeper"] = kind; }
     const worn = Object.fromEntries(FORGE_SLOTS.map((slot) => {
       const id = save?.worn?.[slot];
       if(slot==="rod" && rodCase.includes(id))return [slot,id];
@@ -3574,7 +3575,7 @@
       const at = lampFigure((seed % 628) / 100)[i];
       return { n: i, x: at[0], y: at[1], level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
-    let keeper = null, guard = null, lampRest = 0;
+    let keeper = null, guard = null, lampRest = Math.max(0, Number(save?.lampRest) || 0);
     function lampIsle(spot, k) {
       const a = spot.n * 2.3 + k * 2.6;
       return { id: "lamp" + spot.n + "/isle" + k, x: spot.x + Math.cos(a) * 320, y: spot.y + Math.sin(a) * 320, size: 150 + k * 50, angle: a, radius: (150 + k * 50) * 0.33, variant: k };
@@ -4673,7 +4674,7 @@
     function armStats(arm) {
       const c = ARM_CLASS[arm.cls];
       let damage = kitAt(arm.level).dps * c.reload * c.share;
-      if (!boatArmed()) { const own = gunNow(); damage = Math.max(damage, own.damage / own.reload * c.reload); }
+      if (!boatArmed()) { const own = gunNow(); damage = Math.max(damage, own.damage * (own.count || 1) / own.reload * c.reload); }
       return { ...c, damage: Math.max(1, Math.round(damage * 10) / 10) };
     }
     function fireArm(x, y, auto = false) {
@@ -4973,7 +4974,7 @@
     }
 
     // After a wreck the sea puts the boat down somewhere else, whole. Nothing is taken.
-    function washUp() {
+    function washUp(paid = false) {
       const boat = state.boat;
       const from = { x: boat.x, y: boat.y };
       // Somewhere else, in open water: at least 300 from any shore, 900 from any boss (asleep or not, loaded or
@@ -5004,9 +5005,9 @@
       boat.angle = random() * TAU;
       // The first few levels the sea gives everything back. After that it keeps something: the hull comes back half
       // mended, and a tenth of the purse (200 crowns at most) is gone with the wreck.
-      const lost = state.level >= 4 ? Math.min(200, Math.floor(state.credits * 0.1)) : 0;
+      const lost = !paid && state.level >= 4 ? Math.min(200, Math.floor(state.credits * 0.1)) : 0;
       state.credits -= lost;
-      boat.hull = state.level >= 4 ? Math.ceil(boat.maxHull * 0.5) : boat.maxHull;
+      if (!paid) boat.hull = state.level >= 4 ? Math.ceil(boat.maxHull * 0.5) : boat.maxHull;
       openWater.x = boat.x;
       openWater.y = boat.y;
       state.sinking = false;
@@ -5082,6 +5083,7 @@
         const haul = state.haul;
         if (haul && (haul.phase === "surge" || haul.phase === "dive") && (dx * haul.pull[0] + dy * haul.pull[1]) / Math.max(0.01, Math.hypot(dx, dy)) < -0.5) {
           haulPhase(haul, "stun", HAUL_YANK);
+          haul.stunned = HAUL_YANK;
           haul.wind = Math.max(0, haul.wind - 0.15);
           haul.fatigue = Math.min(1, haul.fatigue + 0.35);
           haul.rope = Math.min(0.98, haul.rope + 0.06);
@@ -6234,6 +6236,7 @@
       if (!visible(target)) return void endHaul(false, "gone", "It tore free and is gone");
       haul.t += dt;
       haul.left -= dt;
+      if (haul.stunned > 0 && (haul.stunned -= dt) <= 0) haul.phase = "surge";
       if (haul.left <= 0) { haul.want = haul.heading + (random() - 0.5) * 1.8; haul.left = 0.6 + random() * 0.5; }
       const swing = Math.atan2(Math.sin(haul.want - haul.heading), Math.cos(haul.want - haul.heading));
       haul.heading += clamp(swing, -2.4 * dt, 2.4 * dt);
@@ -8058,7 +8061,7 @@
         case "useBoat":
           if (!state.boats[id] || state.boatId === id) return false;
           if (!atPort()) return refuse("Change boats at a port");
-          { const whole = state.boat.hull / state.boat.maxHull; launch(id); state.boat.hull = clamp(Math.round(state.boat.maxHull * whole), 1, state.boat.maxHull); }
+          { const whole = state.boat.hull / state.boat.maxHull; launch(id); state.boat.hull = clamp(Math.floor(state.boat.maxHull * whole), 1, state.boat.maxHull); }
           signal("purchase", boats.byId[id].name + " launched");
           return true;
         case "wearDeco":
@@ -8127,7 +8130,7 @@
 
     function serialize() {
       const data = {
-        version: 1, rev: 2, seed, rng, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
+        version: 1, rev: 2, seed, rng, lampRest, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
         spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
@@ -8156,6 +8159,7 @@
         else data.boat.hull = data.boat.maxHull;
         data.allies = [];
         data.passenger = null;
+        data.adrift = true;
       }
       for (const piece of state.flotsam) {
         if (!piece.keeps || piece.gone) continue;
@@ -8183,6 +8187,7 @@
     state.snareAt = state.time + SNARE_FIRST;
     // The breath bar starts full, whatever size it is.
     state.sprint.energy = state.sprint.max = sprintMost();
+    if (save?.adrift) washUp(true);
     const seaAt = (x, y) => atlas.seaAt(x, y);
     // The graveyards whose middle is within `radius` of a point: { id, x, y, radius, level, name, wormId, slain, wrecks }.
     const graveyards = (x, y, radius = 3000) => gravesNear(x, y, radius).map((field) => ({ id: field.id, x: field.x, y: field.y, radius: field.radius, level: field.level, name: field.name, wormId: field.wormId,
