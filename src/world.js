@@ -4670,7 +4670,9 @@
     const boatArmed = () => state.gear.cannon > 1 || rig().guns > 1;
     function armStats(arm) {
       const c = ARM_CLASS[arm.cls];
-      return { ...c, damage: Math.max(1, Math.round(kitAt(arm.level).dps * c.reload * c.share * 10) / 10) };
+      let damage = kitAt(arm.level).dps * c.reload * c.share;
+      if (!boatArmed()) { const own = gunNow(); damage = Math.max(damage, own.damage / own.reload * c.reload); }
+      return { ...c, damage: Math.max(1, Math.round(damage * 10) / 10) };
     }
     function fireArm(x, y, auto = false) {
       const arm = armInHand();
@@ -5079,6 +5081,7 @@
         if (haul && (haul.phase === "surge" || haul.phase === "dive") && (dx * haul.pull[0] + dy * haul.pull[1]) / Math.max(0.01, Math.hypot(dx, dy)) < -0.5) {
           haulPhase(haul, "stun", HAUL_YANK);
           haul.wind = Math.max(0, haul.wind - 0.15);
+          haul.fatigue = Math.min(1, haul.fatigue + 0.35);
           haul.rope = Math.min(0.98, haul.rope + 0.06);
           run.energy -= SPRINT_YANK;
         }
