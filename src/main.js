@@ -232,6 +232,7 @@
   }
 
   function newVoyage() {
+    globalThis.HushIntro?.show();
     world = makeWorld();
     renderer.yard?.(false);
     held.clear();

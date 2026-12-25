@@ -524,7 +524,7 @@
   function drawSky(world, hud) {
     if (!sky) {
       const style = document.createElement('style');
-      style.textContent = '#hud-sky{position:fixed;right:22px;bottom:172px;width:140px;color:#fff6d8;font:9px "Century Gothic",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:6;opacity:.72;text-shadow:0 1px 4px #00121acc;transition:opacity .4s}' +
+      style.textContent = '#hud-sky{position:fixed;right:22px;bottom:212px;width:140px;color:#fff6d8;font:9px "Century Gothic",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:6;opacity:.72;text-shadow:0 1px 4px #00121acc;transition:opacity .4s}' +
         '#hud-sky.off{opacity:0}#hud-sky svg{display:block;width:140px;height:132px;overflow:visible;filter:drop-shadow(0 0 3px #00121a99)}' +
         '#hud-sky .lit{animation:hudGlint 3.4s ease-in-out infinite alternate}#hud-sky .next{animation:hudStar 1.3s ease-in-out infinite alternate}@keyframes hudGlint{from{opacity:.55}to{opacity:1}}@keyframes hudStar{from{opacity:.25}to{opacity:1}}';
       document.head.appendChild(style);
