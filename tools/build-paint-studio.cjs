@@ -41,10 +41,11 @@ ${scripts.map(f => `<script>\n${safe(read(f))}\n</script>`).join('\n')}
     ['rock', 'Plain boulder (smooth mesh)'], ['terrain', 'Ground and stones'], ['tower', 'Plain tower']];
   if (!FRAME) {
     const shell = document.getElementById('shell'); shell.hidden = false;
-    const stages = [['The mesh', 'strokes=0&normals=0', 'What the generator makes: simple forms, smooth light.'],
-      ['+ painted normals', 'strokes=0&normals=1', 'Each dab is one flat plane of the brush, leaning its own way, so the light breaks into painted facets.'],
-      ['+ dabs and stepped light', 'strokes=1&normals=1', 'Light is cut into bands along dab edges, shade turns cool and rich, every dab is its own tone. This is the game.'],
-      ['Pushed (x2)', 'strokes=2&normals=2', 'The same, doubled, to see what each part does.']];
+    const stages = [['The mesh', 'strokes=0&normals=0&edges=.001&soft=0', 'What the generator makes: hard polygon faces.'],
+      ['+ soft edges', 'strokes=0&normals=0&edges=1', 'Every crease is rolled over in a ragged band, like a worn chamfer. Done in the drawing, not the model.'],
+      ['+ painted normals', 'strokes=0&normals=1&edges=1', 'Each dab is one flat plane of the brush, leaning its own way, so the light breaks into painted facets.'],
+      ['+ dabs and stepped light', 'strokes=1&normals=1&edges=1', 'Light is cut into bands along dab edges, shade turns cool and rich, every dab is its own tone. This is the game.'],
+      ];
     const row = document.getElementById('row'), frames = [];
     for (const [name, q, text] of stages) { const cell = document.createElement('div'); cell.innerHTML = '<iframe src="' + location.pathname.split('/').pop() + '?frame=1&' + q + '"></iframe><b>' + name + '</b><i>' + text + '</i>'; row.appendChild(cell); frames.push(cell.firstChild); }
     const subject = document.getElementById('subject'), seed = document.getElementById('seed'), sun = document.getElementById('sun'), spin = document.getElementById('spin'), flat = document.getElementById('flat'), walk = document.getElementById('walk');
@@ -79,10 +80,10 @@ ${scripts.map(f => `<script>\n${safe(read(f))}\n</script>`).join('\n')}
     hero: () => HushHero.build(T, {}),
     creature: seed => { const kinds = Object.keys(HushLab.kinds), k = HushLab.kinds[kinds[seed % kinds.length]]; return HushLab.build(T, k.random(seed), {}); },
     eye: seed => HushDread.build(T, 'eye', seed, {}), hump: seed => HushDread.build(T, 'hump', seed, {}), maw: seed => HushDread.build(T, 'maw', seed, {}),
-    rock: seed => { const g = new T.Group(), m = new T.Mesh(lumpy(40, 4, seed, .22), new T.MeshLambertMaterial({ color: '#a39a88' })); m.position.y = 14; g.add(m); return g; },
-    tower: seed => { const g = new T.Group(), stone = new T.MeshLambertMaterial({ color: '#cdbf9c' }), roof = new T.MeshLambertMaterial({ color: '#b5452f' }), q = rand(seed);
+    rock: seed => { const g = new T.Group(), m = new T.Mesh(lumpy(40, 2, seed, .22), new T.MeshLambertMaterial({ color: '#a39a88', flatShading: true })); m.position.y = 14; g.add(m); return g; },
+    tower: seed => { const g = new T.Group(), stone = new T.MeshLambertMaterial({ color: '#cdbf9c', flatShading: true }), roof = new T.MeshLambertMaterial({ color: '#b5452f', flatShading: true }), q = rand(seed);
       const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-      add(new T.CylinderGeometry(14, 17, 60, 28), stone, 0, 30, 0); add(new T.ConeGeometry(18, 26, 28), roof, 0, 73, 0);
+      add(new T.CylinderGeometry(14, 17, 60, 9), stone, 0, 30, 0); add(new T.ConeGeometry(18, 26, 9), roof, 0, 73, 0);
       for (let i = 0; i < 5; i++) { const a = q() * 6.28, d = 26 + q() * 14, w = 12 + q() * 8, h = 10 + q() * 10; add(new T.BoxGeometry(w, h, w * .8), stone, Math.cos(a) * d, h / 2, Math.sin(a) * d).rotation.y = a; add(new T.ConeGeometry(w * .72, 9, 4), roof, Math.cos(a) * d, h + 4.5, Math.sin(a) * d).rotation.y = a + .785; }
       return g; },
     terrain: seed => { const g = new T.Group(), q = rand(seed), geo = new T.PlaneGeometry(260, 260, 60, 60).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [], a = q() * 9, b = q() * 9, c1 = new T.Color('#c9b98a'), c2 = new T.Color('#5d8f45'), c = new T.Color();
@@ -116,6 +117,7 @@ ${scripts.map(f => `<script>\n${safe(read(f))}\n</script>`).join('\n')}
     const az = state.sun * Math.PI * 2 + 1, el = .35 + .55 * Math.sin(state.sun * Math.PI);
     sun.position.set(Math.cos(az) * Math.cos(el) * 300, Math.sin(el) * 300, Math.sin(az) * Math.cos(el) * 300);
     try { subject && subject.update && subject.update(dt, { time, speed: state.walk ? 14 : 0, open: .5 + .5 * Math.sin(time * .5), up: 1, gape: .5 + .5 * Math.sin(time * .8), look: [Math.sin(time * .4), Math.cos(time * .3)], slide: time * 20, night: 0, wind: [.4, .2] }); } catch (error) { /* keep drawing */ }
+    if (!/soft=0/.test(location.search)) HushStrokes.soften && HushStrokes.soften(scene, 8);
     renderer.render(scene, camera); requestAnimationFrame(frame);
   }
   rebuild(); requestAnimationFrame(frame); parent.postMessage('ready', '*');

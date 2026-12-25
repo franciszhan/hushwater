@@ -3886,8 +3886,72 @@ three/build/three.module.js:
   if (!T || !T.ShaderChunk) return;
   const query = new URLSearchParams(globalThis.location ? globalThis.location.search : ''), given = globalThis.HushStrokesOptions || {};
   const pick = (name, preset) => { const asked = query.get(name); return Math.max(0, Math.min(2, Number.isFinite(preset) ? preset : asked === null ? 1 : Number(asked) || 0)); };
-  const amount = pick('strokes', given.amount), relief = pick('normals', given.normals);
-  const api = { amount, normals: relief, on: amount > 0 || relief > 0 };
+  const amount = pick('strokes', given.amount), relief = pick('normals', given.normals), edges = pick('edges', given.edges), glow = pick('glow', given.glow);
+  const api = { amount, normals: relief, edges, glow, on: amount > 0 || relief > 0 || edges > 0 };
+
+  // Soft edges. Nothing real has a knife edge, and a faceted model shows every polygon. This is done in the drawing, not
+  // in the model: each geometry gets, once, a smooth normal per corner (the faces round it averaged) and, per triangle,
+  // its distance to every edge that is a real crease. The fragment shader then keeps the flat face in the middle and
+  // rolls the normal over to the smooth one in a band along each crease, the band's width broken by the dabs, so an edge
+  // reads as worn and rounded and catches the light like a chamfer. `?edges=0` turns it off, `?edges=2` doubles the band.
+  const softened = new WeakSet();
+  function softenGeometry(g) {
+    if (softened.has(g)) return false;
+    softened.add(g);
+    const p0 = g.attributes.position;
+    if (!p0 || g.morphAttributes.position || p0.isInterleavedBufferAttribute || p0.usage !== T.StaticDrawUsage || p0.count < 3 || p0.count > 400000) return false;
+    if (g.index) { const flat = g.toNonIndexed(); g.setIndex(null); for (const name of Object.keys(flat.attributes)) g.setAttribute(name, flat.attributes[name]); }
+    const p = g.attributes.position, count = p.count - p.count % 3, tris = count / 3;
+    const face = new Float32Array(tris * 3), keyOf = new Int32Array(count), ids = new Map();
+    let minX = Infinity, maxX = -Infinity; for (let i = 0; i < count; i++) { const x = p.getX(i); if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    const q = 4096 / Math.max(1e-6, maxX - minX);
+    for (let i = 0; i < count; i++) { const k = Math.round(p.getX(i) * q) + ',' + Math.round(p.getY(i) * q) + ',' + Math.round(p.getZ(i) * q); let id = ids.get(k); if (id === undefined) { id = ids.size; ids.set(k, id); } keyOf[i] = id; }
+    const sum = new Float32Array(ids.size * 3), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), e = new T.Vector3();
+    for (let t = 0; t < tris; t++) {
+      a.fromBufferAttribute(p, t * 3); b.fromBufferAttribute(p, t * 3 + 1); c.fromBufferAttribute(p, t * 3 + 2);
+      n.subVectors(b, a).cross(e.subVectors(c, a));              // length = twice the area: big faces weigh more
+      for (let j = 0; j < 3; j++) { const o = keyOf[t * 3 + j] * 3; sum[o] += n.x; sum[o + 1] += n.y; sum[o + 2] += n.z; }
+      n.normalize(); face[t * 3] = n.x; face[t * 3 + 1] = n.y; face[t * 3 + 2] = n.z;
+    }
+    // Which edges are creases: the face on the other side leans more than a few degrees away.
+    const edgeFace = new Map(), ek = (i, j) => { const u = keyOf[i], v = keyOf[j]; return u < v ? u * 2097152 + v : v * 2097152 + u; };
+    for (let t = 0; t < tris; t++) for (let j = 0; j < 3; j++) { const k = ek(t * 3 + j, t * 3 + (j + 1) % 3), was = edgeFace.get(k); if (was === undefined) edgeFace.set(k, t); else if (was >= 0 && was !== t) edgeFace.set(k, encode(was, t)); }
+    function encode(t1, t2) { const d = face[t1 * 3] * face[t2 * 3] + face[t1 * 3 + 1] * face[t2 * 3 + 1] + face[t1 * 3 + 2] * face[t2 * 3 + 2]; return d < .985 ? -1 : -3; }   // -1 crease, -3 flat
+    const normal = new Float32Array(count * 3), edge = new Float32Array(count * 4);
+    for (let t = 0; t < tris; t++) {
+      a.fromBufferAttribute(p, t * 3); b.fromBufferAttribute(p, t * 3 + 1); c.fromBufferAttribute(p, t * 3 + 2);
+      const area2 = n.subVectors(b, a).cross(e.subVectors(c, a)).length(), pts = [a, b, c];
+      for (let j = 0; j < 3; j++) {
+        const i = t * 3 + j, o = keyOf[i] * 3;
+        // The corner's smooth normal; a corner where the faces disagree wildly keeps more of its own face.
+        n.set(sum[o], sum[o + 1], sum[o + 2]).normalize().multiplyScalar(1.6).add(e.set(face[t * 3], face[t * 3 + 1], face[t * 3 + 2])).normalize();
+        normal[i * 3] = n.x; normal[i * 3 + 1] = n.y; normal[i * 3 + 2] = n.z;
+        // Component j: distance from this corner to the edge opposite it (0 at that edge's two corners).
+        const u = (j + 1) % 3, v = (j + 2) % 3, kind = edgeFace.get(ek(t * 3 + u, t * 3 + v));
+        const height = area2 / Math.max(1e-9, pts[u].distanceTo(pts[v]));
+        const far = kind === -3 ? 1e4 : 0;                       // a flat neighbour is no edge at all
+        for (let m = 0; m < 3; m++) { edge[(t * 3 + m) * 4 + j] = (m === j ? height : 0) + far; edge[(t * 3 + m) * 4 + 3] = Math.sqrt(area2 * .5); }
+      }
+    }
+    g.setAttribute('normal', new T.BufferAttribute(normal, 3));
+    g.setAttribute('aEdge', new T.BufferAttribute(edge, 4));
+    return true;
+  }
+  // Soften every flat-shaded mesh under `root` that has not been done; `budget` is how many milliseconds it may take
+  // (the rest is done on a later call). Returns how many geometries it did.
+  api.soften = (root, budget = 6) => {
+    if (!(edges > 0) || !root) return 0;
+    const start = performance.now(); let done = 0;
+    root.traverse(o => {
+      if (!o.isMesh || !o.geometry || softened.has(o.geometry) || performance.now() - start > budget) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (!mats.some(m => m && (m.flatShading || m.userData.hbSoft) && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial || m.isMeshToonMaterial))) return;
+      if (!softenGeometry(o.geometry)) return;
+      done++;
+      for (const m of mats) if (m && m.flatShading) { m.flatShading = false; m.userData.hbSoft = true; m.defines = Object.assign(m.defines || {}, { HB_SOFT: 1 }); m.needsUpdate = true; }
+    });
+    return done;
+  };
   globalThis.HushStrokes = api;
   if (!api.on) return;
   const f = v => v.toFixed(3);
@@ -3896,6 +3960,9 @@ three/build/three.module.js:
 #ifndef HB_STROKES
 #define HB_STROKES
 varying vec3 vBrushAt;
+#ifdef HB_SOFT
+varying vec4 vEdge;
+#endif
 float hbH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // One coat of overlapping dabs. x: the flat tone of the dab that was laid last over this point (0..1, .5 where the ground
 // coat shows); y: the bristle streak inside it (-1..1); z: 1 inside a dab.
@@ -3933,6 +4000,9 @@ vec3 hbDabs(vec2 p, float seed) {
     hbO = instanceMatrix[3].xyz * .731;
   #endif
   vBrushAt = position * hbS + hbO;
+  #ifdef HB_SOFT
+    vEdge = aEdge * hbS;
+  #endif
 }
 #endif
 `;
@@ -3963,6 +4033,15 @@ vec3 hbDabs(vec2 p, float seed) {
   float hbTemp = hbSmall.x * hbFine + hbBig.x * (1. - hbFine);
   outgoingLight *= (1. + (hbTone - .5) * ${f(.30 * k)} + hbHair * ${f(.035 * k)}) * mix(vec3(1.035, 1., .955), vec3(.96, 1., 1.045), hbTemp);
 
+  #ifdef HB_WET
+  ${glow > 0 ? `{
+    // Small lights on what lives under water: sparse points that show as the daylight goes, down deep or at night.
+    vec2 hbC = floor(hbUv / 2.6), hbQ = fract(hbUv / 2.6) - .5 - (vec2(hbH(hbC + 9.), hbH(hbC + 13.)) - .5) * .56;
+    float hbLit = step(.915, hbH(hbC + 5.)) * smoothstep(.17, .05, length(hbQ)) * smoothstep(3., 7., 2.6 / hbPx);
+    float hbDim = 1. - smoothstep(.06, .34, dot(outgoingLight, vec3(.30, .59, .11)));
+    outgoingLight += mix(vec3(.30, 1., .82), vec3(1., .78, .34), step(.7, hbH(hbC + 21.))) * hbLit * hbDim * (.75 + .25 * sin(hbH(hbC + 3.) * 40.)) * ${f(1.5 * glow)};
+  }` : ''}
+  #endif
   // One hard accent where a form turns away on its lit side.
   #if NUM_DIR_LIGHTS > 0
   {
@@ -3989,6 +4068,17 @@ vec3 hbDabs(vec2 p, float seed) {
   float hbFine = smoothstep(4., 9., 3.6 / hbPx), hbBroad = smoothstep(3., 8., 10.5 / hbPx);
   float hbTone = .5 + ((hbBig.x - .5) * .62 * hbBroad + (hbSmall.x - .5) * .38 * hbFine) * ${f(Math.min(1, amount))};
   float hbHair = hbBig.y * .6 * hbBroad + hbSmall.y * .4 * hbFine;
+  #ifdef HB_SOFT
+  {
+    // Flat in the middle of a face, rolled over to the smooth normal in a ragged band along each crease.
+    vec3 hbFace = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+    float hbNear = min(vEdge.x, min(vEdge.y, vEdge.z));
+    // The band is a third of the face, but never wider than a hand's breadth on a big wall.
+    float hbBand = min(vEdge.w * .42, ${f(5.5 * edges)}) * (.6 + hbBig.x * .8) + hbPx * 1.2;
+    float hbRoll = 1. - smoothstep(0., hbBand, hbNear + (hbSmall.x - .5) * hbBand * .5 * hbFine);
+    normal = normalize(mix(hbFace, normal, hbRoll * hbRoll * (3. - 2. * hbRoll) * .96));
+  }
+  #endif
   ${relief > 0 ? `{
     // The painted normal map: every dab is one flat plane of the brush and leans its own way.
     vec3 hbT = normalize(cross(normal, vec3(.13, .97, .21))), hbB = cross(normal, hbT);
@@ -4003,6 +4093,7 @@ vec3 hbDabs(vec2 p, float seed) {
 `;
   T.ShaderChunk.normal_fragment_maps = T.ShaderChunk.normal_fragment_maps + COATS;
   T.ShaderChunk.common = T.ShaderChunk.common + DABS;
+  T.ShaderChunk.uv_pars_vertex = T.ShaderChunk.uv_pars_vertex + '\n#ifdef HB_SOFT\nattribute vec4 aEdge;\n#endif\n';
   T.ShaderChunk.begin_vertex = T.ShaderChunk.begin_vertex + PLACE;
   if (amount > 0) T.ShaderChunk.opaque_fragment = PAINT + T.ShaderChunk.opaque_fragment;
 })();
@@ -4083,7 +4174,7 @@ vec3 hbDabs(vec2 p, float seed) {
     const [rx, rz] = rim(g, th), x = rx * rho, z = rz * rho;
     const h = (1 - rho ** 2.6) ** .55;
     const lump = g.lumps * .2 * (Math.cos(x * 7.5 + .6) * Math.cos(Math.abs(z) * 6.2 / g.width + .4) + .5 * Math.cos(x * 15) * Math.cos(Math.abs(z) * 13 / g.width)) * (1 - rho * rho);
-    return [x, g.dome * (h + lump * h), z];
+    return [x, g.dome * 1.45 * (h + lump * h), z];                              // a crab's back is a deep box, not a plate
   }
 
   // ---- painting the skin ----
@@ -4249,9 +4340,9 @@ vec3 hbDabs(vec2 p, float seed) {
     const shellGeo = new T.BufferGeometry();
     shellGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); shellGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); shellGeo.setIndex(idx); shellGeo.computeVertexNormals();
     const shell = mesh(shellGeo, shellMat);
-    // Underside: a shallow pale bowl.
+    // Underside: a deep pale box with a flat breastplate, about as deep as the back is high.
     const under = [], uidx = [];
-    for (let r = 0; r <= 8; r++) for (let s = 0; s <= 48; s++) { const rho = r / 8, q = rim(g, s / 48 * TAU); under.push(q[0] * rho * K * .985, -g.dome * .42 * Math.sqrt(1 - rho * rho) * K - .001, q[1] * rho * K * .985); }
+    for (let r = 0; r <= 8; r++) for (let s = 0; s <= 48; s++) { const rho = r / 8, q = rim(g, s / 48 * TAU); under.push(q[0] * rho * K * .985, -(.16 + g.dome * .5) * Math.pow(1 - rho * rho * rho, .6) * K - .001, q[1] * rho * K * .985); }
     for (let r = 0; r < 8; r++) for (let s = 0; s < 48; s++) { const a = r * 49 + s, b = a + 49; uidx.push(a, b, a + 1, b, b + 1, a + 1); }
     const underGeo = new T.BufferGeometry(); underGeo.setAttribute('position', new T.Float32BufferAttribute(under, 3)); underGeo.setIndex(uidx); underGeo.computeVertexNormals();
     mesh(underGeo, paleMat);
@@ -4278,19 +4369,21 @@ vec3 hbDabs(vec2 p, float seed) {
     // and splayed so the whole leg reads from above.
     const legs = [], thick = .024 * g.legThick;
     for (const side of [1, -1]) for (let i = 0; i < 4; i++) {
-      const th = (1.6 + i * .34) * side, at = edge(th, .8), fan = (-.5 + i * .4), L = g.leg * [.94, 1.06, 1, .84][i], sweep = side * (.1 + i * .08);
-      const hip = pivot(group, at.x, -.004, at.z); hip.rotation.y = -(side * (Math.PI / 2 + fan));
-      const lift = pivot(hip); lift.rotation.z = .3;
+      const th = (1.6 + i * .34) * side, at = edge(th, .8), fan = (-.5 + i * .4), L = g.leg * [.94, 1.06, 1, .84][i] * .88, sweep = side * (.1 + i * .08);
+      // The thigh climbs from under the rim to a knee about as high as the back, and the leg comes down steeply from there:
+      // the arch a crab stands in.
+      const hip = pivot(group, at.x, -.014, at.z); hip.rotation.y = -(side * (Math.PI / 2 + fan));
+      const lift = pivot(hip); lift.rotation.z = .8;
       mesh(segment(.2 * L, thick * 1.2, thick, legMat), legMat, lift);
-      const knee = pivot(lift, .2 * L); knee.rotation.z = -.62; knee.rotation.y = -sweep;
+      const knee = pivot(lift, .2 * L); knee.rotation.z = -1.25; knee.rotation.y = -sweep;
       mesh(ball(thick * .98, 1, .66, 1), jointMat, knee);
       mesh(segment(.08 * L, thick * .95, thick * .88, legMat), legMat, knee);
-      const shin = pivot(knee, .08 * L); shin.rotation.z = -.2; shin.rotation.y = -sweep;
+      const shin = pivot(knee, .08 * L); shin.rotation.z = -.35; shin.rotation.y = -sweep;
       mesh(ball(thick * .86, 1, .66, 1), jointMat, shin);
       mesh(segment(.14 * L, thick * .86, thick * .62, legMat), legMat, shin);
       // Bristles along the back edge of the shin.
       for (let q = 0; q < 3; q++) { const h = mesh(horn([[0, 0, 0], [.009, 0, 0], [.02, 0, 0]], thick * .22, .6, 3), legTip, shin); h.position.set((.03 + q * .035) * L, 0, side * thick * .7); h.rotation.y = -side * 1.2; }
-      const ankle = pivot(shin, .14 * L); ankle.rotation.z = -.25; ankle.rotation.y = -sweep * 1.4;
+      const ankle = pivot(shin, .14 * L); ankle.rotation.z = -.35; ankle.rotation.y = -sweep * 1.4;
       if (g.paddle > .5 && i === 3) mesh(ball(.055 * L, 1, .14, .6), legMat, ankle).position.x = .05 * L;
       else mesh(horn([[0, 0, 0], [.06 * L, 0, 0], [.115 * L, -.012 * L, -side * .02 * L]], thick * .6, .62), legTip, ankle);
       legs.push({ hip, lift, knee, side, i, yaw: hip.rotation.y });
@@ -4321,7 +4414,7 @@ vec3 hbDabs(vec2 p, float seed) {
     // Eyes on stalks, with a spark in each; two feelers between them.
     const eyes = [];
     for (const side of [1, -1]) {
-      const at = edge(.34 * side, .93), stalk = pivot(group, at.x, g.dome * K * .2, at.z); stalk.rotation.z = -.5; stalk.rotation.y = -side * .3;
+      const at = edge(.34 * side, .93), stalk = pivot(group, at.x, g.dome * K * .3, at.z); stalk.rotation.z = -.5; stalk.rotation.y = -side * .3;
       const len = .03 * g.stalk, r = .017 * g.eyeSize;
       mesh(new T.CylinderGeometry(.006, .008, len, 8).translate(0, len / 2, 0), jointMat, stalk);
       mesh(ball(r, 1, 1.15, 1), eyeMat, stalk).position.y = len + r * .6;
@@ -4341,25 +4434,37 @@ vec3 hbDabs(vec2 p, float seed) {
       for (const side of [1, -1]) { const q = shellPoint(g, rho, th * side); mesh(ball(r, 1, .7, 1), knobMat).position.set(q[0] * K, q[1] * K, q[2] * K); }
     }
 
-    let walked = 0;
+    let walked = 0, gait = 0;
     return {
       group, shell, materials, genes: g,
       // walk: 0 standing .. 1 hurrying. Each call advances the animal's own clock.
+      // A crab goes sideways (the game turns it so that -z leads). The legs do not swing fore and aft: each works in its own
+      // plane, out from the body and back. The four leading legs reach out, plant and pull the body to them by bending;
+      // the four trailing legs plant close in and push by straightening. Neighbours on a side step in turn and each leg is
+      // opposite in step to its partner across the body (the alternating tetrapod), so four feet are always down. A foot
+      // is lifted only on its way back to where the next step starts.
       update(dt, { walk = 0, time = 0 } = {}) {
-        walked += dt * (2 + walk * 9) * (walk > .02 ? 1 : 0);
+        walked += dt * (2.4 + walk * 9) * (walk > .02 ? 1 : 0);
+        gait += ((walk > .02 ? Math.min(1, .35 + walk * 2) : 0) - gait) * (1 - Math.exp(-dt * 8));
+        const w = gait;
         for (const leg of legs) {
-          const ph = walked + (leg.i % 2 ? Math.PI : 0) + (leg.side > 0 ? 0 : Math.PI), up = Math.max(0, Math.cos(ph)), w = Math.min(1, walk * 3);
-          leg.hip.rotation.y = leg.yaw + Math.sin(ph) * .26 * w + Math.sin(time * .6 + leg.i) * .015;
-          leg.lift.rotation.z = .3 + up * .34 * w + Math.sin(time * 1.1 + leg.i * 1.7) * .012;
-          leg.knee.rotation.z = -.62 - up * .2 * w;
+          const ph = walked + (leg.i % 2 ? Math.PI : 0) + (leg.side > 0 ? 0 : Math.PI), sn = Math.sin(ph), up = Math.max(0, -sn);
+          // reach: +1 foot far out, -1 foot drawn in. Feet on the ground (sn > 0) move against the way the crab is going.
+          const reach = (leg.side < 0 ? 1 : -1) * Math.cos(ph) * w, air = up * up * (3 - 2 * up) * w;
+          leg.hip.rotation.y = leg.yaw + Math.cos(ph) * .05 * w * (leg.i - 1.5) + Math.sin(time * .6 + leg.i) * .015;
+          leg.lift.rotation.z = .8 - reach * .22 + air * .26 + Math.sin(time * 1.1 + leg.i * 1.7) * .012;
+          leg.knee.rotation.z = -1.25 + reach * .4 - air * .12;
         }
+        // Claws are carried folded in front of the face; in a hurry they are drawn in tighter. The fingers work now and then.
         for (const c of claws) {
-          c.shoulder.rotation.y = c.yaw + Math.sin(time * .7 + c.side) * .07;
-          c.elbow.rotation.y = c.bend + Math.sin(time * .5 + c.side * 2) * .08;
+          c.shoulder.rotation.y = c.yaw + Math.sin(time * .7 + c.side) * .07 * (1 - w * .6) + c.side * .1 * w;
+          c.elbow.rotation.y = c.bend + Math.sin(time * .5 + c.side * 2) * .08 * (1 - w * .6) + c.side * .12 * w;
           c.thumb.rotation.y = c.side * (.12 + .45 * Math.max(0, Math.sin(time * 1.3 + c.side * 2.2)) ** 3);
         }
         for (const e of eyes) e.stalk.rotation.z = -.5 + Math.sin(time * 2.3 + e.side) * .05 + (Math.sin(time * .37 + e.side * 3) > .96 ? .5 : 0);
-        group.position.y = Math.sin(time * 1.8) * .003 + Math.abs(Math.sin(walked)) * .006 * Math.min(1, walk * 3);
+        // The body rides level, dipping a little twice a stride as the sets change over, and leans into the way it is going.
+        group.position.y = Math.sin(time * 1.8) * .003 + (1 - Math.abs(Math.cos(walked))) * .005 * w;
+        group.rotation.x = -.05 * w + Math.sin(walked * 2) * .012 * w;
       },
       dispose() { for (const d of disposables) d.dispose(); for (const m of materials) m.dispose(); },
     };
@@ -4636,10 +4741,12 @@ vec3 hbDabs(vec2 p, float seed) {
     return {
       group, shell: first, materials: k.materials, genes: g,
       update(dt, { walk = 0, time = 0 } = {}) {
+        // Eel swimming (anguilliform): the whole body carries the wave, more than one wavelength of it, and the swing
+        // grows steadily from just behind the head to the tail tip.
         phase += dt * (1.1 + walk * 5.5);
-        const amp = .21 * g.coil;
+        const amp = .21 * g.coil * (.85 + .3 * walk);
         for (let i = 1; i < N; i++) {
-          const env = Math.min(1, i / 4);
+          const env = Math.min(1, i / 4) * (.62 + .6 * i / N);
           joints[i].rotation.y = amp * env * Math.sin(phase - i * .55);
           joints[i].rotation.z = .035 * env * Math.sin(phase * .7 - i * .4);
         }
@@ -4763,7 +4870,7 @@ vec3 hbDabs(vec2 p, float seed) {
     const g = { ...fishDefaults(), ...genes }, group = new T.Group(), made = [];
     const map = new T.CanvasTexture(paintFish(g)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; made.push(map);
     const material = opts.material ? opts.material('skin', { map, gloss: g.gloss, glow: g.glow }) : new T.MeshLambertMaterial({ map });
-    const BL = .82, Hh = .17 * g.depth, Wd = .075 * g.width, VS = Hh * 1.5, TOT = 320;
+    const BL = .82, Hh = .17 * g.depth, Wd = .09 * g.width, VS = Hh * 1.5, TOT = 320;      // seen from above a fish is its back: wide enough to read
     const chip = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + g.seed) * 43758.5453; return v - Math.floor(v); };
     const uvSkin = (px, py) => [clamp(.5 - px, 0, 1), 1 - (128 - clamp(py / VS, -1, 1) * 126) / TOT];
     const uvSw = name => [(SW[name] + .5) * 64 / 512, .1];
@@ -4846,13 +4953,18 @@ vec3 hbDabs(vec2 p, float seed) {
     return {
       group, shell, materials: [material], genes: g,
       update(dt, { walk = 0, time = 0 } = {}) {
+        // Body and tail fin swimming of the usual kind (carangiform): the head and shoulders are held nearly still, the bend
+        // is small in the trunk and grows fast toward the tail stalk, and the wave runs back about one body length long. The
+        // beat quickens with speed and so does its reach, so the tail's sideways travel per stroke keeps step with the ground
+        // covered (a Strouhal number that stays put). The head yaws a little the other way: the recoil of the tail.
         phase += dt * (2.2 + walk * 11);
-        const amp = .07 + walk * .13;
-        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.35 + i / N) * Math.sin(phase - i * .75);
+        const amp = .06 + walk * .14, fast = Math.min(1, walk * 1.6);
+        for (let i = 0; i < N; i++) joints[i].rotation.y = amp * (.1 + 1.15 * Math.pow((i + 1) / N, 1.6)) * Math.sin(phase - i * .75);
         tail.rotation.y = amp * 2 * Math.sin(phase - N * .75);
-        root.rotation.y = -amp * .55 * Math.sin(phase + .4);
+        root.rotation.y = -amp * .32 * Math.sin(phase + .4);
         jaw.rotation.z = -(.05 + g.jaw * .1 + .14 * Math.max(0, Math.sin(time * 1.1 + g.seed)) ** 6);
-        for (const o of oars) { o.o.rotation.x = o.side * (1.05 + .35 * Math.sin(phase * .8 + o.side)); o.o.rotation.y = o.side * .25 * Math.sin(phase * .8 + 1); }
+        // Side fins: hovering or idling, they scull in turn and hold the fish; at speed they are laid back along the flanks.
+        for (const o of oars) { const scull = 1 - fast * .8; o.o.rotation.x = o.side * (1.05 - .7 * fast + .38 * scull * Math.sin(time * 3.1 + o.side * 1.4)); o.o.rotation.y = o.side * (.28 * scull * Math.sin(time * 3.1 + o.side * 1.4 + 1) - .2 * fast); }
       },
       dispose() { for (const m of made) m.dispose(); material.dispose(); },
     };
@@ -6125,11 +6237,12 @@ vec3 hbDabs(vec2 p, float seed) {
     const F = { croc: [1, 1, 1, 0, 1], gharial: [1.42, .42, .92, 0, 1], caiman: [.78, 1.3, 1.08, 0, 1], monitor: [.8, .7, .68, .8, 1.15] }[g.form] || [1, 1, 1, 0, 1], mon = g.form === 'monitor';
     const raw = [.105 * F[0] * g.snoutLen, .085 * (mon ? .8 : 1), .03 + .06 * (g.neck + F[3]), mon ? .26 : .3, .42 * g.tailLen * F[4]], S = 1 / raw.reduce((a, b) => a + b, 0);
     const Ls = raw[0] * S, Lk = raw[1] * S, Ln = raw[2] * S, Lt = raw[3] * S, Ll = raw[4] * S, tE = Ls, tJ = Ls + Lk, tS = tJ + Ln, tH = tS + Lt;
-    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .062 : .08) * g.girth, top = (mon ? .036 : .039) * g.girth, bot = .034 * g.girth, yS = top - .034 * F[2] - .004;
+    const sw = .03 * F[1] * g.snoutW, KW = .054 * F[2] * Math.pow(g.girth, .5), BW = (mon ? .056 : .068) * g.girth, top = (mon ? .045 : .052) * g.girth, bot = .042 * g.girth, yS = top * .84 - .034 * F[2] - .004;   // a barrel, not a plank: the trunk is about two thirds as deep as it is wide
     // t, half width, height above the middle line, depth below it, how far the middle line is lifted
     const rows = [[0, sw * .72, .01, .006, yS], [Ls * .14, sw * (g.form === 'gharial' ? 1.25 : 1.02), .013, .007, yS], [Ls * .5, sw * (g.form === 'gharial' ? .8 : .95), .013, .007, yS], [Ls * .9, lerp(sw, KW, .6), .02 * F[2], .008, yS],
-      [tE + Lk * .3, KW, .034 * F[2], .009, yS], [tJ, KW * 1.06, .034 * F[2], .014, yS], [tJ + Ln * .5, lerp(KW, BW, .3), top * .82, bot * .8, yS * .3], [tS, BW * .86, top, bot, 0], [tS + Lt * .45, BW, top * 1.06, bot * 1.1, 0], [tH, BW * .82, top, bot * .92, 0],
-      [tH + Ll * .16, BW * .52, top * .96, bot * .8, 0], [tH + Ll * .45, BW * (mon ? .22 : .27), top * (mon ? .6 : .86), bot * .68, 0], [tH + Ll * .8, BW * .12, top * (mon ? .3 : .6), bot * .45, 0], [1, .004, top * .2, .008, 0]];
+      [tE + Lk * .3, KW, .034 * F[2], .009, yS], [tJ, KW * 1.06, .034 * F[2], .014, yS], [tJ + Ln * .5, lerp(KW, BW, .3), top * .82, bot * .8, yS * .3], [tS, BW * .86, top, bot, 0], [tS + Lt * .45, BW, top * 1.08, bot * 1.28, 0], [tH, BW * .82, top, bot * .92, 0],
+      // The tail is the oar: thick at the root, then a blade taller than it is wide all the way to the tip.
+      [tH + Ll * .16, BW * .56, top * .96, bot * .84, 0], [tH + Ll * .45, BW * (mon ? .22 : .27), top * (mon ? .6 : .92), bot * .74, 0], [tH + Ll * .8, BW * .1, top * (mon ? .32 : .74), bot * .56, 0], [1, .004, top * (mon ? .12 : .36), bot * .22, 0]];
     const at = (t, k) => { for (let i = 0; i < rows.length - 1; i++) if (t <= rows[i + 1][0]) { const f = clamp((t - rows[i][0]) / (rows[i + 1][0] - rows[i][0]), 0, 1); return lerp(rows[i][k], rows[i + 1][k], f); } return rows[rows.length - 1][k]; };
     return { mon, F, Ls, Lk, Ln, Lt, Ll, tE, tJ, tS, tH, sw, KW, BW, top, bot, yS, rows, at };
   }
@@ -6233,7 +6346,7 @@ vec3 hbDabs(vec2 p, float seed) {
         phase += dt * (1.5 + walk * 7) * (hooked ? 1.7 : 1);
         curl += (clamp(turn * .12, -.3, .3) - curl) * (1 - Math.exp(-dt * 4));
         // The tail sculls; the front of the animal hardly moves.
-        const amp = (.016 + walk * .075) * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
+        const amp = (.02 + walk * .1) * (hooked ? 1.9 : 1) * (mon ? 1.2 : 1);
         spineWave(tab, phase, amp, mon ? 8 : 6.4, t => .03 + .97 * Math.pow(sstep(tS * .8, 1, t), 1.35), curl);
         // The jaw hangs a little open, snaps now and then, gapes wide on the hook.
         const snap = Math.max(0, Math.sin(time * .7 + g.seed)) ** 12, want = hooked ? .7 : .03 + snap * .5 * Math.min(1, .4 + g.jaw);
@@ -6335,10 +6448,11 @@ vec3 hbDabs(vec2 p, float seed) {
   // head, trunk, hind leg, front leg (lengths); half width, height, depth (parts of the body length); head width (part of the
   // body's), neck, hips; kicks or not; eye size, how far out the eyes sit, how far up they look.
   const FROGFORM = {
-    frog: [.2, .25, .56, .2, .34, .17, .13, .84, .96, .62, 1, .07, .58, 1],
-    toad: [.2, .29, .4, .19, .4, .2, .14, .8, .98, .7, 1, .056, .56, 1],
-    newt: [.15, .33, .125, .11, .125, .1, .09, 1.2, .8, .86, 0, .03, .78, .45],
-    axolotl: [.2, .3, .115, .1, .15, .1, .09, 1.5, .76, .86, 0, .021, .64, .8],
+    // A frog seen from the front is a hump, not a shield: about three fifths as deep as it is wide, deepest at the shoulders.
+    frog: [.2, .25, .56, .2, .29, .215, .15, .9, .96, .62, 1, .07, .58, 1],
+    toad: [.2, .29, .4, .19, .35, .25, .17, .86, .98, .7, 1, .056, .56, 1],
+    newt: [.15, .33, .125, .11, .12, .11, .1, 1.2, .8, .86, 0, .03, .78, .45],
+    axolotl: [.2, .3, .115, .1, .14, .115, .1, 1.5, .76, .86, 0, .021, .64, .8],
   };
   function frogShape(g) {
     const K = FROGFORM[g.form] || FROGFORM.frog, kick = !!K[10], body = K[0] + K[1], tail = .5 * g.tailLen * (kick ? .6 : 1), leg = K[2] * g.legs, S = 1 / Math.max(body + tail + (tail ? 0 : .008), body * .9 + (kick ? leg : 0));
@@ -11587,7 +11701,7 @@ vec3 hbDabs(vec2 p, float seed) {
     const mix = (a, b, t) => { a = rgb(a); b = rgb(b); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
     const through = (kind, m) => { made.push(m); const r = opts.material ? opts.material(kind, m) : null; if (r && r !== m) made.push(r); return r || m; };
     const bodyMaterial = () => through('body', new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
-    const glowMaterial = () => through('glow', new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    const glowMaterial = () => through('glow', new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, forceSinglePass: true }));
     const group = new T.Group();
     const parts = [];
     const part = () => { const p = { id: parts.length, w: new T.Matrix4() }; parts.push(p); return p; };
@@ -11815,7 +11929,7 @@ vec3 hbDabs(vec2 p, float seed) {
         angerWas = anger; const out = Dm.cattr.array, o = irisFrom * 3;
         for (let i = 0; i < calm.length; i += 3) {
           const r = calm[i], gr = calm[i + 1], b = calm[i + 2], lum = clamp((r + gr) * .8, 0, 1);
-          out[o + i] = lerp(r, Math.min(1, Math.max(r, gr) * 1.2 + .04), anger); out[o + i + 1] = lerp(gr, gr * lerp(.3, .72, lum * lum), anger); out[o + i + 2] = lerp(b, b * .3, anger);
+          out[o + i] = lerp(r, Math.min(1, Math.max(r, gr) * 1.2 + .04), anger); out[o + i + 1] = lerp(gr, gr * lerp(.2, .6, lum * lum), anger); out[o + i + 2] = lerp(b, b * .3, anger);
         }
         Dm.cattr.needsUpdate = true;
       }
@@ -11902,10 +12016,11 @@ vec3 hbDabs(vec2 p, float seed) {
           continue;
         }
         g.hidden = false;
-        const br = 1 + breath * Math.sin(time * .7 - a0 * 1.6);
+        const br = 1 + breath * Math.sin(time * .7 - a0 * 1.6), s0 = Math.sin(a0), c0 = Math.cos(a0);
         for (let i = g.from * 3; i < g.to * 3; i += 3) {
-          const a = a0 + rest[i] / RC, rho = RC + rest[i + 1] * br, dv = Math.max(0, Math.abs(a) - DIVE);
-          out[i] = rho * Math.sin(a); out[i + 1] = YC + rho * Math.cos(a) - 3 * dv * dv; out[i + 2] = rest[i + 2] * br;
+          // the turn within one segment is small, so its sine and cosine are taken from a short series
+          const d = rest[i] / RC, d2 = d * d, sd = d * (1 - d2 / 6), cd = 1 - d2 / 2 + d2 * d2 / 24, rho = RC + rest[i + 1] * br, dv = Math.max(0, Math.abs(a0 + d) - DIVE);
+          out[i] = rho * (s0 * cd + c0 * sd); out[i + 1] = YC + rho * (c0 * cd - s0 * sd) - 3 * dv * dv; out[i + 2] = rest[i + 2] * br;
         }
       }
       M.attr.needsUpdate = true;
@@ -11946,15 +12061,19 @@ vec3 hbDabs(vec2 p, float seed) {
       segs.push({ from, to: b.verts(), k });
     }
     const M = b.mesh(K.bodyMaterial(), 1.5), rest = M.rest, out = M.attr.array;
+    const F0 = new Float32Array(9), F1 = new Float32Array(9);
+    const frameAt = (at, F) => { const f = mod(at, LEN) / LEN * TAB, n = Math.min(TAB - 1, Math.floor(f)), w = f - n, o = n * 9; for (let c = 0; c < 9; c++) F[c] = tab[o + c] + (tab[o + 9 + c] - tab[o + c]) * w; };
     let clock = 0;
     function update(dt, s) {
       s = s || {}; dt = clamp(+dt || 0, 0, .1); clock += dt;
       const time = s.time ?? clock, slide = (+s.slide || 0) / (K.group.scale.x || 1);
       for (const g of segs) {
-        const s0 = g.k * L + slide;
+        // a frame at each end of the segment; its vertices lie between (or a little beyond) the two
+        const s0 = g.k * L + slide; frameAt(s0, F0); frameAt(s0 + L, F1);
+        const u0 = .03 * Math.sin(s0 / LEN * TAU * 5 - time * .5), u1 = .03 * Math.sin((s0 + L) / LEN * TAU * 5 - time * .5);
         for (let i = g.from * 3; i < g.to * 3; i += 3) {
-          const along = mod(s0 + rest[i], LEN), f = along / LEN * TAB, n = Math.min(TAB - 1, Math.floor(f)), w = f - n, o = n * 9, y = rest[i + 1], z = rest[i + 2] + .03 * Math.sin(along / LEN * TAU * 5 - time * .5);
-          for (let c = 0; c < 3; c++) out[i + c] = lerp(tab[o + c], tab[o + 9 + c], w) + lerp(tab[o + 3 + c], tab[o + 12 + c], w) * y + lerp(tab[o + 6 + c], tab[o + 15 + c], w) * z;
+          const w = rest[i] / L, y = rest[i + 1], z = rest[i + 2] + u0 + (u1 - u0) * w;
+          for (let c = 0; c < 3; c++) out[i + c] = F0[c] + (F1[c] - F0[c]) * w + (F0[3 + c] + (F1[3 + c] - F0[3 + c]) * w) * y + (F0[6 + c] + (F1[6 + c] - F0[6 + c]) * w) * z;
         }
       }
       M.attr.needsUpdate = true;
@@ -12104,10 +12223,11 @@ vec3 hbDabs(vec2 p, float seed) {
     ['rock', 'Plain boulder (smooth mesh)'], ['terrain', 'Ground and stones'], ['tower', 'Plain tower']];
   if (!FRAME) {
     const shell = document.getElementById('shell'); shell.hidden = false;
-    const stages = [['The mesh', 'strokes=0&normals=0', 'What the generator makes: simple forms, smooth light.'],
-      ['+ painted normals', 'strokes=0&normals=1', 'Each dab is one flat plane of the brush, leaning its own way, so the light breaks into painted facets.'],
-      ['+ dabs and stepped light', 'strokes=1&normals=1', 'Light is cut into bands along dab edges, shade turns cool and rich, every dab is its own tone. This is the game.'],
-      ['Pushed (x2)', 'strokes=2&normals=2', 'The same, doubled, to see what each part does.']];
+    const stages = [['The mesh', 'strokes=0&normals=0&edges=.001&soft=0', 'What the generator makes: hard polygon faces.'],
+      ['+ soft edges', 'strokes=0&normals=0&edges=1', 'Every crease is rolled over in a ragged band, like a worn chamfer. Done in the drawing, not the model.'],
+      ['+ painted normals', 'strokes=0&normals=1&edges=1', 'Each dab is one flat plane of the brush, leaning its own way, so the light breaks into painted facets.'],
+      ['+ dabs and stepped light', 'strokes=1&normals=1&edges=1', 'Light is cut into bands along dab edges, shade turns cool and rich, every dab is its own tone. This is the game.'],
+      ];
     const row = document.getElementById('row'), frames = [];
     for (const [name, q, text] of stages) { const cell = document.createElement('div'); cell.innerHTML = '<iframe src="' + location.pathname.split('/').pop() + '?frame=1&' + q + '"></iframe><b>' + name + '</b><i>' + text + '</i>'; row.appendChild(cell); frames.push(cell.firstChild); }
     const subject = document.getElementById('subject'), seed = document.getElementById('seed'), sun = document.getElementById('sun'), spin = document.getElementById('spin'), flat = document.getElementById('flat'), walk = document.getElementById('walk');
@@ -12142,10 +12262,10 @@ vec3 hbDabs(vec2 p, float seed) {
     hero: () => HushHero.build(T, {}),
     creature: seed => { const kinds = Object.keys(HushLab.kinds), k = HushLab.kinds[kinds[seed % kinds.length]]; return HushLab.build(T, k.random(seed), {}); },
     eye: seed => HushDread.build(T, 'eye', seed, {}), hump: seed => HushDread.build(T, 'hump', seed, {}), maw: seed => HushDread.build(T, 'maw', seed, {}),
-    rock: seed => { const g = new T.Group(), m = new T.Mesh(lumpy(40, 4, seed, .22), new T.MeshLambertMaterial({ color: '#a39a88' })); m.position.y = 14; g.add(m); return g; },
-    tower: seed => { const g = new T.Group(), stone = new T.MeshLambertMaterial({ color: '#cdbf9c' }), roof = new T.MeshLambertMaterial({ color: '#b5452f' }), q = rand(seed);
+    rock: seed => { const g = new T.Group(), m = new T.Mesh(lumpy(40, 2, seed, .22), new T.MeshLambertMaterial({ color: '#a39a88', flatShading: true })); m.position.y = 14; g.add(m); return g; },
+    tower: seed => { const g = new T.Group(), stone = new T.MeshLambertMaterial({ color: '#cdbf9c', flatShading: true }), roof = new T.MeshLambertMaterial({ color: '#b5452f', flatShading: true }), q = rand(seed);
       const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-      add(new T.CylinderGeometry(14, 17, 60, 28), stone, 0, 30, 0); add(new T.ConeGeometry(18, 26, 28), roof, 0, 73, 0);
+      add(new T.CylinderGeometry(14, 17, 60, 9), stone, 0, 30, 0); add(new T.ConeGeometry(18, 26, 9), roof, 0, 73, 0);
       for (let i = 0; i < 5; i++) { const a = q() * 6.28, d = 26 + q() * 14, w = 12 + q() * 8, h = 10 + q() * 10; add(new T.BoxGeometry(w, h, w * .8), stone, Math.cos(a) * d, h / 2, Math.sin(a) * d).rotation.y = a; add(new T.ConeGeometry(w * .72, 9, 4), roof, Math.cos(a) * d, h + 4.5, Math.sin(a) * d).rotation.y = a + .785; }
       return g; },
     terrain: seed => { const g = new T.Group(), q = rand(seed), geo = new T.PlaneGeometry(260, 260, 60, 60).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [], a = q() * 9, b = q() * 9, c1 = new T.Color('#c9b98a'), c2 = new T.Color('#5d8f45'), c = new T.Color();
@@ -12179,6 +12299,7 @@ vec3 hbDabs(vec2 p, float seed) {
     const az = state.sun * Math.PI * 2 + 1, el = .35 + .55 * Math.sin(state.sun * Math.PI);
     sun.position.set(Math.cos(az) * Math.cos(el) * 300, Math.sin(el) * 300, Math.sin(az) * Math.cos(el) * 300);
     try { subject && subject.update && subject.update(dt, { time, speed: state.walk ? 14 : 0, open: .5 + .5 * Math.sin(time * .5), up: 1, gape: .5 + .5 * Math.sin(time * .8), look: [Math.sin(time * .4), Math.cos(time * .3)], slide: time * 20, night: 0, wind: [.4, .2] }); } catch (error) { /* keep drawing */ }
+    if (!/soft=0/.test(location.search)) HushStrokes.soften && HushStrokes.soften(scene, 8);
     renderer.render(scene, camera); requestAnimationFrame(frame);
   }
   rebuild(); requestAnimationFrame(frame); parent.postMessage('ready', '*');

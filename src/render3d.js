@@ -70,6 +70,7 @@
   // Anything that can sit below the waterline is tinted by the water above it and lit by moving light nets.
   function aquatic(material, { bed = false, sway = false, swim = false, shoal = false, rock = false, moss = false, extra = null } = {}) {
     material.customProgramCacheKey = () => `aquatic-${bed}-${sway}-${swim}-${shoal}-${rock}-${moss}-${extra?.key || ''}`;
+    if (!bed && !rock && !moss) material.defines = Object.assign(material.defines || {}, { HB_WET: 1 });   // may carry small lights (strokes3d.js)
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uZones = shared.uZones;
@@ -2441,9 +2442,32 @@
     const PYRE = 110;
     const pyres = Array.from({ length: PYRE }, () => ({ age: 9, life: 0 }));
     let pyreCursor = 0;
-    const pyreSmoke = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: '#34303a', flatShading: true }), PYRE);
-    const pyreFire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#ffa238' }), PYRE);
-    for (const mesh of [pyreSmoke, pyreFire]) { mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); }
+    // Smoke and flame are soft cards that face the eye: a ragged, rolling puff painted in the shader (lit on the sun's
+    // side, darker and bluer underneath), never a solid lump. The instance colour carries turn, age and a seed.
+    const puffMaterial = (fire) => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: fire ? T.AdditiveBlending : T.NormalBlending,
+      uniforms: { uSunTint: shared.uSunTint, uTime: shared.uTime },
+      vertexShader: `varying vec2 vP; varying vec3 vI;
+        void main() { vI = instanceColor; vP = position.xy * 2.;
+          vec3 c = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz; float s = length(instanceMatrix[0].xyz), a = vI.x * 6.2832;
+          vec4 mv = viewMatrix * vec4(c, 1.); mv.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * s * 2.; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec2 vP; varying vec3 vI; uniform vec4 uSunTint; uniform float uTime;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+        float fbm(vec2 p) { return vn(p) * .55 + vn(p * 2.1 + 7.) * .3 + vn(p * 4.3 + 13.) * .15; }
+        void main() { float t = vI.y; vec2 p = vP, q = p * 1.7 + vI.z * 31. + vec2(0., -t * 1.4);
+          float roll = fbm(q), d = length(p) + (roll - .5) * .62;
+          float body = 1. - smoothstep(.34, .98, d); if (body < .01) discard;
+          ${fire ? `float core = 1. - smoothstep(0., .62, d); vec3 col = mix(vec3(1., .22, .04), vec3(1., .86, .42), core * core);
+            gl_FragColor = vec4(col * body * (1. - t) * 1.25, 1.);`
+          : `float lump = fbm(q * 2.3 + 3.), top = clamp(p.y * .5 + .5 + (lump - .5) * .7, 0., 1.);
+            vec3 col = mix(vec3(.085, .08, .105), vec3(.34, .31, .30) * mix(vec3(1.), uSunTint.rgb, .6) * (.55 + uSunTint.a * .6), top * top);
+            col = mix(col, vec3(.52, .50, .50), smoothstep(.45, 1., t) * .5);                       // it pales as it thins
+            float fade = smoothstep(0., .10, t) * (1. - smoothstep(.55, 1., t));
+            gl_FragColor = vec4(col, body * fade * (.86 - lump * .25));`} }` });
+    const pyreSmoke = new T.InstancedMesh(new T.PlaneGeometry(1, 1), puffMaterial(false), PYRE);
+    const pyreFire = new T.InstancedMesh(new T.PlaneGeometry(1, 1), puffMaterial(true), PYRE);
+    const puffInk = new T.Color();
+    for (const mesh of [pyreSmoke, pyreFire]) { mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 9; mesh.setColorAt(0, puffInk); scene.add(mesh); }
     function burn(x, z, size, fire = true) {
       const w = shared.uWind.value, r1 = Math.random(), r2 = Math.random();
       Object.assign(pyres[pyreCursor], { x: x + (r1 - .5) * size * .8, y: 4 + r2 * 4, z: z + (r2 - .5) * size * .8, vx: w.x * (9 + r1 * 8), vz: w.y * (9 + r1 * 8), rise: 20 + r2 * 14,
@@ -2527,14 +2551,16 @@
         p.x += p.vx * dt * (.4 + t); p.z += p.vz * dt * (.4 + t); p.y += p.rise * dt * (p.fire ? 1 : 1 - t * .45);
         const s = p.fire ? p.size * (1 - t) : p.size * Math.min(1, .35 + t * 2.4) * (t > .72 ? (1 - t) / .28 : 1);
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(p.spin + t * 1.3, p.spin * 2 + t, 0);
-        dummy.scale.setScalar(Math.max(.001, s));
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(Math.max(.001, s * (p.fire ? 1.25 : 1.7)));
         dummy.updateMatrix();
-        if (p.fire) pyreFire.setMatrixAt(nf++, dummy.matrix); else pyreSmoke.setMatrixAt(ns++, dummy.matrix);
+        puffInk.setRGB((p.spin / TAU + t * .12) % 1, t, (p.spin * 7.13) % 1);
+        if (p.fire) { pyreFire.setColorAt(nf, puffInk); pyreFire.setMatrixAt(nf++, dummy.matrix); } else { pyreSmoke.setColorAt(ns, puffInk); pyreSmoke.setMatrixAt(ns++, dummy.matrix); }
       }
       dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0);
       pyreSmoke.count = ns; pyreFire.count = nf;
       pyreSmoke.instanceMatrix.needsUpdate = true; pyreFire.instanceMatrix.needsUpdate = true;
+      pyreSmoke.instanceColor.needsUpdate = true; pyreFire.instanceColor.needsUpdate = true;
     }
     function shed(x, z, vx, vz, turn, length, life, strength) {
       Object.assign(streaks[streakCursor], { x, z, vx, vz, turn, length, life, age: 0, strength });
@@ -3920,6 +3946,7 @@
       drawPuffs(dt);
       drawSpray(dt);
       drawPyre(dt);
+      globalThis.HushStrokes?.soften?.(scene, 3);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {
         const sky = state.weather, veer = .6 + Math.sin(time * .011) * .7 + Math.sin(time * .0037 + 2) * .5, w = shared.uWind.value;

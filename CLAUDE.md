@@ -372,6 +372,33 @@ git push -u origin 3d-rebuild
 - The trader is the wading elephant (`src/trader3d.js`, `HushTrader`); the camera stands back near it.
 - Seabed relief in `seabed()`: rock spines, tide gullies, shelves, dunes; the bed grid is 89 x 89 at 20 units.
 
+- Stroke engine, second part (`strokes3d.js`): painted normal maps (every dab leans the normal its own way; `?normals=0|2`), soft
+  edges (`HushStrokes.soften(root, ms)`, called every frame on the scene: each flat-shaded geometry gets smooth corner normals and
+  `aEdge` = distance to each crease + face size; the fragment shader rolls the normal over in a ragged band along creases, define
+  `HB_SOFT`; `?edges=0|2`), and small lights on underwater models where the light is low (define `HB_WET`, set by `aquatic()`; `?glow=0|2`).
+- `PaintStudio.html` (`node tools/build-paint-studio.cjs`, committed): the same model four times (mesh, + soft edges, + painted normals,
+  + dabs and stepped light) for the crab, ships, lab animals, hero, dread bodies and plain test meshes.
+- Dread (`src/dread3d.js`, `HushDread`: eye, hump, maw, coil; `drawDread` in `render3d.js`): rules give `state.gaze`, `state.worm`
+  (graveyard landmark, humps one by one, head, fight as boss `abyssworm`), `world.graveyards()`. The trader is the castle crab now.
+- Smoke and fire on burning ships are soft camera-facing puffs (`puffMaterial`), not lumps. Not yet seen on screen.
+- Steam data study (Tiny Glade json, Wallpaper Engine particle presets): smoke = 100-200 soft overlapping cards, alpha .15-.4, grow 3x,
+  fade in 20% / out 50%, darken over life, drag, no gravity; mist = ~20 huge cards at alpha .1-.2; rain = streaks along velocity + faint
+  sheets; snow/dust sway ~1 Hz and flicker; every glow = hot core + faint halo 10-20x bigger; fog authored per hour (10-30x thicker at
+  dawn/night, magenta dusk, blue pre-dawn); particles fade into fog and against scene depth.
+
+## Owner's asks of 24 Dec night, NOT done yet (do these next, in this order)
+
+1. Icons and notices: "Hunter near" is not understood. Every bubble/notice must say at a glance: danger, treasure, rare sighting,
+   friend. Check why treasure drops (flotsam, chests, bird parcels, dig finds) are not seen in play.
+2. Fonts and graphic design are "really poor": study the owner's Pinterest pins in their Chrome first, then redo type and HUD.
+3. Flickering shadows; is the game too heavy? Measure, streamline (paint filter taps, shadow map, soften sweep cost).
+4. Castle crab movement (helper was redoing it: pause, settle, rise, sideways tetrapod walk, pivot). Check it in game.
+5. Creature anatomy/motion audit helper was fixing the worst lab kinds (creaturelab.js, creatures3d.js): check its report, build, commit.
+6. Move all other smoke/dust/splash (sandPuff, cannon smoke, chimney smoke, spray) to soft puffs; mist cards; rain streaks; per-hour fog keys.
+7. Glow: add the halo layer; lighting ambience toward the owner's two Tiny Glade castle refs (warm window lights at night, snow day).
+8. Recruits (rules helper part 3: state.allies, state.errand) to draw; worm: HUD/music for gaze and worm events, wreck models, no chests yet.
+9. Bosses redesign toward colossal scale; ruins, shops, ships, equipment upgrades.
+
 ## Next up (asked for by the owner on 24 Dec 2026, not done yet; continue here)
 
 1. Owner's newest asks (24 Dec, evening), partly done: check with them that the painted look is now right (broad strokes back,
