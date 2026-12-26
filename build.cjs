@@ -40,7 +40,7 @@ const game = three + '\n' + [
   'bosses3d.js', 'bosses3d-b.js', 'bosses3d-c.js', 'bosses3d-d.js', 'ships3d.js',
   'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogs3d.js', 'folk3d.js', 'trader3d.js', 'dread3d.js',
   'bossicons.js', 'bossicons-d.js', 'render-pools.js', 'render3d.js',
-  'workshop.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'music.js', 'intro.js', 'main.js'
+  'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'music.js', 'intro.js', 'main.js'
 ].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
@@ -59,11 +59,12 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 #voyage-loading{position:fixed;z-index:2;inset:0;display:grid;place-items:center;font:26px Georgia,serif;letter-spacing:.08em;pointer-events:none}
 #voyage-loading[hidden]{display:none}
 ${text('hud.css')}
+${text('chart.css')}
 </style>
 </head>
 <body>
 <canvas id="sea-surface" aria-hidden="true"></canvas>
-<canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
+<canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 ${text('hud.html')}
 <script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushOpening = "data:video/mp4;base64,${opening}";\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>

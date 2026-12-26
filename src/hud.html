@@ -110,9 +110,10 @@
   <symbol id="h-bait-glow" viewBox="0 0 24 24"><circle cx="12" cy="13" r="9.500" fill="#bfffd0" opacity=".18" stroke="none"/><path d="m17 12 1-4m1 4 2-3" stroke="#e8fff0" stroke-width="1.200" fill="none" stroke-linecap="round"/><path d="M4 16c0-3 3-6 7-6 3 0 4 2 6 2 1.500 0 2.500-1 3-2 .5 4-2 7-6 7H6c-1.200 0-2-.4-2-1Z" fill="#9af0b4" stroke="#e8fff0" stroke-width="1" stroke-linejoin="round"/></symbol>
 </svg>
 <div id="hush-hud" role="region" aria-label="Voyage controls" hidden>
+  <div id="hull-stress" aria-hidden="true"></div><div id="hull-impact" aria-hidden="true"></div>
   <div class="hud-shade" aria-hidden="true"></div>
   <div class="hud-navigation">
-    <div id="hud-vitals" class="hud-gauge" role="group" aria-label="Hull and level">
+    <div id="hud-vitals" class="hud-gauge" tabindex="0" role="group" aria-label="Hull and level">
       <div class="hud-bar hud-bar-hull" title="Hull">
         <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
         <div class="hud-meter"><i id="hud-hull-meter"></i></div>
@@ -124,8 +125,8 @@
         <output id="hud-xp-count" aria-label="Experience"></output>
       </div>
     </div>
-    <div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b><span id="hud-ground"></span> · Lv <output id="hud-area-level"></output></b></div>
-    <div class="hud-area" title="Sell catches at Trade. Spend crowns on bait, repairs and equipment."><svg aria-hidden="true"><use href="#h-icon-coin"/></svg><b id="hud-funds"></b></div>
+    <div class="hud-purse"><div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b><output id="hud-area-level"></output></b></div>
+    <div class="hud-area" title="Sell catches at Trade. Spend crowns on bait, repairs and equipment."><svg aria-hidden="true"><use href="#h-icon-coin"/></svg><b id="hud-funds"></b></div></div>
   </div>
   <div id="hud-boss" class="hud-boss" role="status" aria-hidden="true">
     <div class="hud-boss-head">
@@ -148,7 +149,7 @@
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Harpoon · steer against the pull, tap on the beat</span>
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Rod · pull on gold, wait through feints</span>
-        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart · dotted fishing grounds and passage</span>
+        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart · click explored water for local catches</span>
         <span><kbd>Scroll</kbd><svg aria-hidden="true"><use href="#h-icon-wheel"/></svg>Zoom in / out</span>
         <span><kbd>Numbers</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">1 Rod / 3 Gun</em></span>
         <span><kbd>Hold Q</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Items and bait · right mouse: companions</span>
@@ -171,9 +172,9 @@
   </div>
   <div id="hud-kit" class="hud-kit" data-tool="rod" role="group" aria-label="Tool in hand">
     <div class="hud-kit-row">
-      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-prev-icon" href="#h-icon-cannon"/></svg></span>
+      <button type="button" class="hud-kit-side" hidden><svg aria-hidden="true"><use id="hud-kit-prev-icon"/></svg></button>
       <div id="hud-tool" class="hud-kit-main" title="Rod"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><b id="hud-kit-slot">1</b></div>
-      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-next-icon" href="#h-icon-cannon"/></svg></span>
+      <button type="button" class="hud-kit-side" hidden><svg aria-hidden="true"><use id="hud-kit-next-icon"/></svg></button>
     </div>
     <div id="hud-kit-item" class="hud-kit-item"></div>
     <div id="hud-kit-pal" class="hud-kit-pal" hidden></div>

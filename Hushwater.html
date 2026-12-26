@@ -135,7 +135,6 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 .hud-prompt-more { display: inline-flex; align-items: center; gap: 5px; }
 .hud-prompt-more::before { content: ""; width: 8px; height: 1px; background: currentColor; opacity: .5; }
 #hush-hud .hud-prompt-more svg { width: 17px; height: 17px; color: #e4cc81; }
-.hud-prompt.hud-biting { color: #fff2cd; border-color: #f0c772cc; background: #4b4b30e8; box-shadow: 0 0 24px #e9bb5938; animation: hud-pulse .6s ease-in-out infinite; }
 .hud-prompt.hud-danger { border-color: #e6937086; color: #ffd9c6; }
 .hud-prompt.hud-dockable { pointer-events: auto; cursor: pointer; border-color: #e5c78a99; background: linear-gradient(180deg,#4a5142eb,#1a3b3bdc); transition: transform .15s ease, border-color .15s ease; }
 .hud-prompt.hud-dockable:hover { transform: translateY(-2px); border-color: #ffe7a8; }
@@ -159,8 +158,6 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 #hush-hud .hud-hint svg:nth-of-type(2) { animation-delay: .8s; }
 #hush-hud .hud-hint svg:nth-of-type(3) { animation-delay: 1.2s; }
 .hud-hint i { width: 8px; height: 1px; background: currentColor; opacity: .5; }
-#hush-hud .hud-hint[data-hint="bite"] svg { animation: none; }
-#hush-hud .hud-hint[data-hint="bite"] svg:nth-of-type(n+2) { opacity: 1; color: #ffe08a; animation: hud-pulse .5s ease-in-out infinite; }
 @keyframes hud-hint-step { 0%, 45%, 100% { opacity: .35; transform: none; } 12%, 30% { opacity: 1; transform: scale(1.18); } }
 /* Something rare has come up: an eye opens at the edge of the screen, on the side it is on. */
 .hud-spot { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border: 1px solid #e5c78a99; border-radius: 50%; background: #10282bb8; color: #f6e2b0; opacity: 0; }
@@ -219,7 +216,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 @keyframes hud-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes hud-appear { from { opacity: 0; } to { opacity: 1; } }
 
-/* The tool in hand, bottom left: a large disc, the neighbours scroll would bring, what it is loaded with, the keys. */
+/* The tool in hand, bottom left: a large disc, clickable neighbours, what it is loaded with, the keys. */
 .hud-kit { --kit: #e5c78a; position: absolute; left: var(--h-gutter); bottom: var(--h-bottom); display: grid; justify-items: center; gap: 5px; text-shadow: 0 1px 4px #021c25d0; }
 .hud-kit[data-tool="gun"] { --kit: #f2a78c; }
 .hud-kit[data-tool="net"] { --kit: #8fd8c8; }
@@ -232,7 +229,8 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 }
 #hush-hud .hud-kit-main > svg { width: 32px; height: 32px; stroke-width: 1.5; filter: drop-shadow(0 2px 3px #0009); }
 .hud-kit-main > b { position: absolute; right: -1px; bottom: -1px; min-width: 17px; height: 17px; display: grid; place-items: center; border: 1px solid #d9e2c455; border-radius: 4px; background: #0c2224; color: #f4ecd0; font: 600 10px/1 var(--h-mono); }
-.hud-kit-side { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #d4dfa32e; border-radius: 50%; background: #10282b9e; color: #c5cfbb; opacity: .8; }
+.hud-kit-side:hover, .hud-kit-side:focus-visible { border-color: #ffe1a5; color: #fff1c5; opacity: 1; }
+.hud-kit-side { padding:0; cursor:pointer; pointer-events:auto; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #d4dfa32e; border-radius: 50%; background: #10282b9e; color: #c5cfbb; opacity: .8; }
 #hush-hud .hud-kit-side svg { width: 15px; height: 15px; stroke-width: 1.6; }
 .hud-kit-item { min-height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border: 1px solid #d4dfa338; border-radius: 99px; background: #10282bc4; color: #f1e8c9; }
 .hud-kit-item:empty { display: none; }
@@ -718,25 +716,13 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .bench-list h3{color:#ffe7bb;margin:3px 0 9px}
 @media(max-width:850px){.bench-layout{grid-template-columns:1.25fr 1fr}.hw-bench header{font-size:12px}.hw-bench aside{padding:10px}.hw-bench footer{flex-wrap:wrap}.hw-bench footer span{max-width:100%}}
 
-#chart-button,#chart-note{position:fixed;top:21px;left:50%;transform:translateX(-50%);z-index:16;background:#0b2d35c9;color:#ffedbc;font:600 13px 'Avenir Next',sans-serif;border:1px solid #e7d2a459;border-radius:22px;padding:8px 16px;cursor:pointer}
-#chart-note{top:15%;pointer-events:none}
-.sea-chart{width:min(1024px,92vw);padding:20px 30px;border:1px solid #badccd47;border-radius:15px;background:#113238;color:#f0ebd3;font:14px/1.55 'Avenir Next',sans-serif}
-.sea-chart::backdrop{background:#061f25bf;backdrop-filter:blur(7px)}
-.sea-chart h2,.sea-chart h3{font:normal 26px Georgia,serif;margin:10px 0;color:#ffe2a7}
-.sea-chart .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.sea-chart button{padding:8px 14px;color:#f2f2dd;border:1px solid #9ed5ca66;background:#21515a;border-radius:9px;cursor:pointer;font:inherit}
-.sea-chart button:hover:enabled{background:#387673}
-.sea-chart button:disabled{opacity:.46;cursor:default}
-.sea-chart canvas{display:block;margin:12px auto;object-fit:contain;width:100%;max-height:44vh;cursor:crosshair}
-.sea-chart small{color:#bbd4c7}
-
 #hud-reel span { font-size: 12px; }
 .hud-task-summary { margin: 0 0 14px; color: #cee4d9; font-size: 13px; line-height: 1.55; }
 .hud-task-summary b, .hud-paid, #hud-funds { color: #ffdf91; }
 .hud-task-hint, .hud-paid { font-size: 13px; line-height: 1.45; }
 .hud-quests + .hud-task-summary { margin-top: 18px; }
 .hud-chip small { font-size: 11px; }
-body:has(#hud-result:not([hidden])) #hud-track { opacity: 0; }
+body:has(#hud-result:not([hidden])) #hud-track { visibility: hidden; }
 
 .hud-arm-art { width: 46px; height: 44px; }
 .hud-arm-need { margin: 6px 0 0; font-size: 12px; opacity: .85; }
@@ -750,11 +736,6 @@ body:has(#hud-result:not([hidden])) #hud-track { opacity: 0; }
 #hud-vitals, #hud-kit { transition: opacity 1.2s ease; }
 body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
 
-/* the voyage chart and its button speak in the same sans */
-.sea-chart, .sea-chart *, #chart-button, #chart-note { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
-.sea-chart h2, .sea-chart h3 { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; }
-
-/* Preserve the whole opening frame, including both coasts on narrow screens. */
 #hud-intro {
   position:fixed; inset:0; z-index:3000; display:grid; place-items:center;
   background:#020508; cursor:pointer; color:#fff6dc; transition:opacity .7s;
@@ -772,11 +753,101 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
   font:500 clamp(10px,.8vw,13px) 'Century Gothic',sans-serif; letter-spacing:.15em; text-transform:uppercase;
 }
 
+/* Eyes on the water. Exact counts live behind hover or keyboard focus. */
+.hud-gauge {pointer-events:auto; width:clamp(135px,12vw,184px); border-radius:8px; background:#07262e8a}
+.hud-gauge:not(:hover,:focus-within) .hud-bar>output{position:absolute;opacity:0}
+.hud-gauge:is(:hover,:focus-within){width:208px;background:#07262ee6}
+.hud-navigation{gap:9px}
+.hud-purse{display:flex;gap:6px;pointer-events:auto}
+.hud-purse .hud-area{border:0;padding:3px 9px}
+#hush-hud .hud-purse svg{width:16px;height:16px}
+#hush-hud .hud-purse .hud-area:last-child{color:#ffdc86}
+.hud-reel{display:flex;gap:12px;align-items:center;padding:9px 16px;border-radius:25px}
+.hud-reel b{font-size:12px;font-variant-numeric:tabular-nums}
+.hud-reel svg{color:#ffdb78}
+#hull-impact,#hull-stress{position:absolute;inset:0;pointer-events:none;opacity:0}
+#hull-impact{
+  background:radial-gradient(ellipse 62% 65% at var(--source),#ff6c47cc,#c635217a 32%,transparent 72%),
+    radial-gradient(ellipse at center,transparent 57%,#aa2b2090);
+}
+#hull-impact.struck{animation:hull-impact .69s ease-out}
+#hull-stress{
+  background:radial-gradient(ellipse at center,transparent 55%,#76161259 72%,#c8432bb8 100%);
+  box-shadow:inset 0 0 7vmin #701d1aad;
+}
+#hull-stress.critical{animation:hull-stress 2.4s ease-in-out infinite}
+@keyframes hull-impact{0%{opacity:var(--impact)}100%{opacity:0}}
+@keyframes hull-stress{0%,100%{opacity:calc(var(--stress)*.55)}45%{opacity:var(--stress)}}
+@media(prefers-reduced-motion:reduce){
+  #hull-stress.critical{animation:none;opacity:var(--stress)}
+  #hull-impact.struck{animation-duration:.35s;--impact:.36!important}
+}
+body:has(#hud-reel:not([hidden])) :is(.hud-navigation,#hud-kit,#hud-react,#hud-hint,#hud-coach,#hud-radar,#chart-button){visibility:hidden}
+body:has(#hud-chapter.on) :is(#hud-coach,#hud-track,#hud-goal,#hud-hint){visibility:hidden}
+
+#chart-button {
+  position:fixed;z-index:6;bottom:22px;right:22px;width:150px;height:150px;
+  border:1px solid #ffe7ab70;background:none;border-radius:50%;padding:0;cursor:pointer;
+  color:#ffe9b6;box-shadow:0 2px 12px #00151a48;transition:box-shadow .2s;
+}
+#chart-button:hover,#chart-button:focus-visible{box-shadow:0 0 0 3px #ffdb8766,0 0 24px #ffe4a348}
+#chart-button kbd{position:absolute;bottom:0;left:4px;border:1px solid #ffe1a599;border-radius:5px;padding:2px 6px;background:#0c2930;font:600 12px 'Avenir Next',sans-serif}
+.sea-chart {
+  position:fixed;inset:0;margin:auto;padding:0;border:0;background:#0d2230;color:#f6e9c8;
+  width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;user-select:none;
+  font:500 14px/1.2 "Avenir Next",Avenir,sans-serif;isolation:isolate;
+}
+.sea-chart::backdrop{background:#0a1e29}
+.sea-chart .chart{width:100%;height:100%;outline:none;display:block;touch-action:none;cursor:crosshair}
+.sea-chart .chart.drag{cursor:grabbing!important}
+.chart-frame{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 100px #031019ba}
+.chart-frame:after{content:"";position:absolute;inset:13px;border:1px solid #ecce894d;outline:1px solid #ecce891f;outline-offset:4px}
+.sea-chart header{position:absolute;left:38px;top:36px;pointer-events:none;text-shadow:0 2px 5px #02212b,0 0 22px #01151d}
+.sea-chart header div{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#ebcc87}
+.sea-chart h2{font:normal clamp(24px,3vw,42px)/1.24 Georgia,serif;letter-spacing:.015em;margin:4px 0}
+.sea-chart button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;gap:9px;
+  min-width:40px;height:40px;padding:0 10px;background:#0b222def;color:inherit;
+  border:1px solid #dcb97963;border-radius:50%;font:inherit;box-shadow:0 2px 8px #021b2399}
+.sea-chart button:is(:hover,:focus-visible):enabled{color:#fff7dd;background:#29545b;border-color:#ffe7ac;outline:none}
+.sea-chart svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:19px;height:19px}
+.sea-chart button:disabled,.sea-chart button[aria-pressed=false]{opacity:.48;filter:grayscale(1)}
+.sea-chart button:disabled{cursor:default}
+.sea-chart nav,.chart-zoom,.passage,.pin-state,.chart-hints{position:absolute;display:flex;align-items:center;gap:8px}
+.sea-chart nav{top:clamp(104px,14vh,132px);left:38px}
+#layer-fish{color:#a0f3ce}#layer-anchor,#layer-route{color:#ffe299}#layer-skull{color:#ffa089}
+.chart-zoom{right:34px;bottom:34px;flex-direction:column}
+#resume{position:absolute;right:34px;top:32px}
+.sea-chart .passage,.chart-hints,.pin-state{bottom:31px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.sea-chart .passage button{padding:0 18px;border-radius:24px}
+.pin-state{top:32px;bottom:auto;color:#ffcd93;padding:4px 4px 4px 16px;background:#0a2431e8;border:1px solid #ebc1887a;border-radius:28px}
+
+#clear{min-width:30px;height:30px;padding:0 5px;background:none;border:none;box-shadow:none}
+.chart-hints{font-size:13px;text-shadow:0 1px 4px #051b21;color:#e5e9db;pointer-events:none}
+.chart-hints i{height:14px;border-left:1px solid #e7dfb957;margin:0 6px}
+.chart-tip{position:absolute;background:#09232ffa;color:#f8efd3;border:1px solid #d5ce9666;border-radius:6px;padding:8px 13px;pointer-events:none;box-shadow:0 4px 12px #051b2144}
+.chart-tip[data-tone=danger]{color:#ff997e}.chart-tip[data-tone=warn]{color:#f5cf7c}
+.sea-chart [hidden],#chart-button[hidden]{display:none}
+@media(max-width:760px){.chart-hints{display:none}.sea-chart .pin-state{top:100px}.sea-chart .passage{bottom:75px}.sea-chart header{left:24px}.sea-chart nav{left:24px;top:100px;flex-direction:column}}
+.sea-chart aside {
+  position:absolute;top:50%;transform:translateY(-50%);width:min(252px,64vw);padding:14px 16px 16px;
+  background:linear-gradient(160deg,#123f47f7,#081e29f7);border:1px solid #ddc89782;border-radius:12px;
+  box-shadow:0 8px 35px #03131f66,inset 0 0 0 4px #071e2a42;backdrop-filter:blur(8px);
+}
+.sea-chart .catch-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sea-chart h3{margin:0;font:normal 19px/1.25 Georgia,serif}
+.sea-chart #dismiss{min-width:28px;height:28px;padding:0;box-shadow:none;background:transparent;border:0}
+.catch-list{margin:10px 0 13px;border-block:1px solid #e2cd9740;padding:5px 0;display:grid;gap:2px}
+.catch-list div{display:flex;align-items:center;gap:10px;font-size:14px;color:#fff7da}
+.catch-list img{width:71px;height:51px;object-fit:contain;filter:drop-shadow(0 4px 4px #051a23aa)}
+.sea-chart #pin{width:100%;background:#eccb89;color:#152f36;border-radius:7px;border:0;box-shadow:none;font-weight:600}
+.sea-chart #pin:hover{background:#ffe2a6;color:#132e36}
+@media(max-height:570px){.catch-list img{height:34px;width:49px}.sea-chart aside{top:52%}}
+
 </style>
 </head>
 <body>
 <canvas id="sea-surface" aria-hidden="true"></canvas>
-<canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
+<canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
      Question: Can quiet sailing and one-chance encounters share a readable interface?
@@ -890,9 +961,10 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
   <symbol id="h-bait-glow" viewBox="0 0 24 24"><circle cx="12" cy="13" r="9.500" fill="#bfffd0" opacity=".18" stroke="none"/><path d="m17 12 1-4m1 4 2-3" stroke="#e8fff0" stroke-width="1.200" fill="none" stroke-linecap="round"/><path d="M4 16c0-3 3-6 7-6 3 0 4 2 6 2 1.500 0 2.500-1 3-2 .5 4-2 7-6 7H6c-1.200 0-2-.4-2-1Z" fill="#9af0b4" stroke="#e8fff0" stroke-width="1" stroke-linejoin="round"/></symbol>
 </svg>
 <div id="hush-hud" role="region" aria-label="Voyage controls" hidden>
+  <div id="hull-stress" aria-hidden="true"></div><div id="hull-impact" aria-hidden="true"></div>
   <div class="hud-shade" aria-hidden="true"></div>
   <div class="hud-navigation">
-    <div id="hud-vitals" class="hud-gauge" role="group" aria-label="Hull and level">
+    <div id="hud-vitals" class="hud-gauge" tabindex="0" role="group" aria-label="Hull and level">
       <div class="hud-bar hud-bar-hull" title="Hull">
         <svg aria-hidden="true"><use href="#h-icon-hull"/></svg>
         <div class="hud-meter"><i id="hud-hull-meter"></i></div>
@@ -904,8 +976,8 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
         <output id="hud-xp-count" aria-label="Experience"></output>
       </div>
     </div>
-    <div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b><span id="hud-ground"></span> · Lv <output id="hud-area-level"></output></b></div>
-    <div class="hud-area" title="Sell catches at Trade. Spend crowns on bait, repairs and equipment."><svg aria-hidden="true"><use href="#h-icon-coin"/></svg><b id="hud-funds"></b></div>
+    <div class="hud-purse"><div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b><output id="hud-area-level"></output></b></div>
+    <div class="hud-area" title="Sell catches at Trade. Spend crowns on bait, repairs and equipment."><svg aria-hidden="true"><use href="#h-icon-coin"/></svg><b id="hud-funds"></b></div></div>
   </div>
   <div id="hud-boss" class="hud-boss" role="status" aria-hidden="true">
     <div class="hud-boss-head">
@@ -928,7 +1000,7 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Harpoon · steer against the pull, tap on the beat</span>
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Rod · pull on gold, wait through feints</span>
-        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart · dotted fishing grounds and passage</span>
+        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart · click explored water for local catches</span>
         <span><kbd>Scroll</kbd><svg aria-hidden="true"><use href="#h-icon-wheel"/></svg>Zoom in / out</span>
         <span><kbd>Numbers</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">1 Rod / 3 Gun</em></span>
         <span><kbd>Hold Q</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Items and bait · right mouse: companions</span>
@@ -951,9 +1023,9 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
   </div>
   <div id="hud-kit" class="hud-kit" data-tool="rod" role="group" aria-label="Tool in hand">
     <div class="hud-kit-row">
-      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-prev-icon" href="#h-icon-cannon"/></svg></span>
+      <button type="button" class="hud-kit-side" hidden><svg aria-hidden="true"><use id="hud-kit-prev-icon"/></svg></button>
       <div id="hud-tool" class="hud-kit-main" title="Rod"><svg aria-hidden="true"><use id="hud-tool-icon" href="#h-icon-hook"/></svg><b id="hud-kit-slot">1</b></div>
-      <span class="hud-kit-side" aria-hidden="true"><svg><use id="hud-kit-next-icon" href="#h-icon-cannon"/></svg></span>
+      <button type="button" class="hud-kit-side" hidden><svg aria-hidden="true"><use id="hud-kit-next-icon"/></svg></button>
     </div>
     <div id="hud-kit-item" class="hud-kit-item"></div>
     <div id="hud-kit-pal" class="hud-kit-pal" hidden></div>
@@ -6955,7 +7027,7 @@ three/build/three.module.js:
   const bosses = (s) => s.lamps, tier = (id) => Number(String(id).slice(1)) || 1;
   // [chapter, what to do, where the player stands, how much is wanted, how to do it]
   const STORY = [
-    [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, hook the bite, then click as the fish leaps."],
+    [0, "Land your first catch", (s) => s.catches, 1, "Cast into the water. Click when the float dives, then follow the ring."],
     [0, "Catch three kinds of animal", (s) => count(s.caught), 3, "Try the shallows by Mosslight. Each new species gives bonus XP."],
     [0, "Reach level 3 to unlock the net", (s) => s.level, 3, "Catch fish and finish tasks. The rod nets small schools automatically."],
     [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
@@ -9104,7 +9176,8 @@ three/build/three.module.js:
     }
 
     refreshNeighborhood();
-    if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
+    if (save?.line && (save.line.water ? species[save.line.species] && Number.isFinite(save.line.x) && Number.isFinite(save.line.y)
+        : entities.get(save.line.targetId)?.species === save.line.species) &&
         ["waiting", "bite"].includes(save.line.phase) && Number.isFinite(save.line.elapsed)) {
       state.line = { ...save.line };
     }
@@ -12674,7 +12747,7 @@ three/build/three.module.js:
       let fry = 0;
       for (const item of entities.values()) {
         const data = species[item.species];
-        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > NET_RADIUS) continue;
+        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > Math.min(NET_RADIUS,27)) continue;
         fry += data.shoal || item.species === "reeffry" ? 2 : 1;
       }
       return fry >= 2;
@@ -13506,50 +13579,48 @@ three/build/three.module.js:
       sky.storm = state.storm;
     }
 
-    function eligibleWater(item) {
-      return true;
+    // The chart and an untargeted cast use the same local population. Rare animals and
+    // harpoon quarry still need to be found at sea. Bait changes the odds, not the field guide.
+    function rodPool(x,y) {
+      return ecologyOf(biomeAt(x,y),x,y).species.filter(({id})=>{
+        const d=species[id];
+        return !d.hostile && !d.boss && !d.vessel && !d.machine && !d.rare && !d.legend && !heavy(d);
+      });
     }
-
-    let tooDeep = null;
-    function chooseTarget(x, y, reach) {
-      const point = { x, y };
-      const boat = state.boat;
-      let best = null;
-      let direct = null;
-      let directDistance = Infinity;
-      let score = Infinity;
-      tooDeep = null;
-      for (const item of entities.values()) {
-        if (!visible(item) || species[item.species].hostile) continue;
-        if (distance(boat, item) > (species[item.species].boss ? 430 : reach)) continue;
-        const fromClick = distance(point, item);
-        const selected = fromClick - Math.min(125, item.size * 0.20);
-        if (fromClick > Math.max(124, item.size * (species[item.species].boss ? 0.47 : 0.34))) continue;
-        if (state.time < (item.restUntil ?? 0)) continue;
-        // Only what has come up can be hooked.
-        if (!catchable(item)) { tooDeep = item; continue; }
-        if (fromClick < 34 && fromClick < directDistance) {
-          direct = item;
-          directDistance = fromClick;
-        }
-        if (selected < score) {
-          best = item;
-          score = selected;
-        }
-      }
-      if (direct) return direct;
-      if (!best) return null;
-      if (score > 42) {
-        for (const item of state.schools) {
-          if (!visible(item) || !catchable(item) || species[item.species].bait !== state.equippedBait || state.time < (item.restUntil ?? 0)) continue;
-          if (distance(boat, item) > 270 || distance(point, item) > 141) continue;
-          if (distance(point, item) - 43 < score) {
-            best = item;
-            score = distance(point, item) - 43;
-          }
-        }
+    function drawCatch(x,y,bait) {
+      const choices=rodPool(x,y);
+      const weight=entry=>entry.weight*(bait!=="none" && species[entry.id].bait===bait ? 3 : 1);
+      let roll=random()*choices.reduce((n,entry)=>n+weight(entry),0);
+      return choices.find(entry=>(roll-=weight(entry))<0) || choices.at(-1);
+    }
+    // Snap only to an animal the player actually aimed at. Empty water belongs to the float.
+    function chooseTarget(x,y,reach) {
+      const point={x,y};
+      let best=null,score=Infinity;
+      for(const item of entities.values()){
+        const d=species[item.species];
+        if(!visible(item)||d.hostile||!catchable(item)||state.time<(item.restUntil??0))continue;
+        if(distance(state.boat,item)>(d.boss?430:reach))continue;
+        const gap=distance(point,item);
+        if(gap>Math.max(25,item.size*(d.boss?.47:.34)))continue;
+        if(gap<score){best=item;score=gap}
       }
       return best;
+    }
+    // Until the hook sets, a cast in open water is just a saved float. The ordinary
+    // reel owns its one fish during the fight. It never becomes a permanent spawn.
+    function hookWater(line) {
+      const target=entity(line.targetId,line.species,line.x,line.y,Math.atan2(line.y-state.boat.y,line.x-state.boat.x),line.salt);
+      Object.assign(target,{waterCatch:true,visible:true,shown:1,placed:true,level:Math.min(target.level,state.level+LEVEL_OVER.animal)});
+      entities.set(target.id,target);
+      state.schools.push(target);
+      return target;
+    }
+    function releaseWater(target) {
+      target.visible=false;
+      entities.delete(target.id);
+      const at=state.schools.indexOf(target);
+      if(at>=0)state.schools.splice(at,1);
     }
 
     // The rod brings up things as well as fish: a cast on a barrel, crate or chest drags it in, and a cast on a site
@@ -13614,13 +13685,20 @@ three/build/three.module.js:
         signal("cast", "", { x: target.x, y: target.y, species: target.species });
         return hookChief(target);
       }
-      if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
-        return refuse("Move closer to cast there", { x, y });
-      }
       if (!target && (hookSunk(x, y) || hookEgg(x, y, 70))) return true;
-      if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
-      if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
-      const data = species[target.species];
+      const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
+      let drawn;
+      if(!target){
+        const b=state.boat,range=distance(point,b);
+        // A distant click sets the bearing. Rod and charge still limit how far the float travels.
+        const d=clamp(range,38,maxRange),a=range?Math.atan2(y-b.y,x-b.x):b.angle;
+        x=b.x+Math.cos(a)*d;y=b.y+Math.sin(a)*d;
+        if(solidAt(x,y,2)||state.islands.some(isle=>Math.hypot(isle.x-x,isle.y-y)<islandR(isle)))
+          return refuse("Cast into water",{x,y,reason:"range"});
+        drawn=drawCatch(x,y,bait);
+        if(!drawn)return refuse("No fish here",{x,y});
+      }
+      const id=target?.species ?? drawn.id, data=species[id];
       if(heavy(data)&&state.level>=HARPOON_LEVEL&&["rod-flintjaw","rod-narwhal","relic-xuanwu-rod"].includes(state.worn.rod)){
         const pair=hasSet(state,sets[2]);
         target.tiredUntil=state.time+(pair?30:18);
@@ -13629,26 +13707,27 @@ three/build/three.module.js:
         return true;
       }
       if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Press 2 for the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
-      { const far = (target.level || data.level || 1) - state.level; if (far > 15) return refuse("Too strong for this rod · it is " + far + " levels above you", { x: target.x, y: target.y }); }
-      const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
+      if (target) { const far = (target.level || data.level || 1) - state.level; if (far > 15) return refuse("Too strong for this rod · it is " + far + " levels above you", { x: target.x, y: target.y }); }
       if (bait !== "none") state.bait[bait]--;
+      const wait=target?3.4+random()*3.4:4.6+random()*6;
       state.line = {
-        x: target.x, y: target.y, phase: "waiting", depth: 0.48, elapsed: 0,
-        targetId: target.id, species: target.species, bait, rod: state.equippedRod,
-        charge, biteAt: 1.10 - 0.18 * charge + random() * 1.25 - (bait === data.bait ? 0.23 : 0),
+        x: target?.x ?? x, y: target?.y ?? y, phase: "waiting", depth: 0.48, elapsed: 0,
+        targetId: target?.id ?? "water/"+(++eventSeq), species: id, bait, rod: state.equippedRod,
+        ...(!target ? {water:true,salt:Math.floor(random()*4294967296)} : {}),
+        charge, biteAt: Math.max(3,wait-.3*charge-(bait!=="none" && bait===data.bait ? .9 : 0)),
         biteWindow: data.rare ? 2 : 2.6,
       };
-      signal("cast", "", { x: target.x, y: target.y, species: target.species });
+      signal("cast", "", { x: state.line.x, y: state.line.y, species: target?.species ?? null });
       return true;
     }
 
     function maintainLine(dt) {
       const line = state.line;
       if (!line) return;
-      const target = entities.get(line.targetId);
-      if (!visible(target)) return endLine("The shadow disappeared", "gone");
+      const target = line.water ? line : entities.get(line.targetId);
+      if (!line.water && !visible(target)) return endLine("The shadow disappeared", "gone");
       line.elapsed += dt;
-      placeLine(target);
+      if (!line.water) placeLine(target);
       // Hooked: from here the line is in `maintainReel`'s hands.
       if (line.phase === "towing") return;
       if (distance(target, state.boat) > tackle().reach * (1 + 0.35 * (line.charge || 0)) + 115) {
@@ -13680,10 +13759,10 @@ three/build/three.module.js:
     function fish() {
       const line = state.line;
       if (!line || line.phase === "towing") return false;
-      const target = entities.get(line.targetId);
-      if (!visible(target)) return endLine("The shadow disappeared", "gone");
-      // (A click before the bite is not an answer to anything: the line stays out.)
+      // Early clicks leave the float alone and cannot spawn extra fish.
       if (line.phase !== "bite") return false;
+      const target = line.water ? hookWater(line) : entities.get(line.targetId);
+      if (!visible(target)) return endLine("The shadow disappeared", "gone");
       const age = line.elapsed - line.biteAt;
       const quality = clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
       {
@@ -13725,7 +13804,8 @@ three/build/three.module.js:
       const line = state.line;
       if (!line) return false;
       const target = entities.get(line.targetId);
-      if (species[line.species].rare) {
+      if (target?.waterCatch) releaseWater(target);
+      else if (species[line.species].rare) {
         mark(target);
         if (!target) marks.add(line.targetId);
         if (reason !== "wrecked") message += " · The rare encounter is over";
@@ -13742,7 +13822,8 @@ three/build/three.module.js:
     function land(target, quality, quiet = false, {gift,bonus=0}={}) {
       const data = species[target.species];
       const grownAs = target.age, mutant = target.strain || 0;
-      if (data.rare || data.legend || data.boss || target.radiant) mark(target);
+      if (target.waterCatch) releaseWater(target);
+      else if (data.rare || data.legend || data.boss || target.radiant) mark(target);
       else {
         target.visible = false;
         target.shown = 0;
@@ -14460,7 +14541,7 @@ three/build/three.module.js:
       return true;
     }
     while (state.quests.length < 3) state.quests.push(newQuest());
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -37698,7 +37779,7 @@ globalThis.HushFrogs = (() => {
     }
 
     // The focus round a fight, shared by the catch and the harpoon: the sea falls dark, one ring fills, nothing is counted.
-    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, prompt, pulse 0..1,
+    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, grade, pulse 0..1,
     //    approach 0..1 (a second ring closing on the first: press as they meet), hot (press now), done ('won' | 'lost' | null), burst 0..1
     function drawFocus(o) {
       const g = overlay, R = o.radius * (1 + .12 * (o.pop || 0)), x = o.x + (o.shudder ? Math.sin(time * 61) * o.shudder : 0), y = o.y;
@@ -37735,12 +37816,31 @@ globalThis.HushFrogs = (() => {
         g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = o.done === 'won' ? '#fff0b0' : '#ff9a80';
         g.beginPath(); g.arc(x, y, R * (o.done === 'won' ? 1 + k * 1.6 : 1 - k * .5), 0, TAU); g.stroke(); g.globalAlpha = 1;
       }
-      if (o.prompt) {
-        const s = 1 + .08 * (o.pulse || 0), w = (g.measureText(o.prompt).width, 0);
-        g.font = '600 ' + Math.round(15 * s) + 'px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34 > view.height - 90 ? y - R - 30 : y + R + 34;
-        g.fillStyle = o.hot ? '#ffd66b' : 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(x - half, py - 15 * s, half * 2, 30 * s, 15 * s); g.fill();
-        g.fillStyle = o.hot ? '#1c2b22' : '#f4f8ec'; g.fillText(o.prompt, x, py + 1);
+      // One cue at the animal. A solid gold mouse opens the input window. A
+      // feint breaks the ring, and a scored beat leaves a check, star or cross.
+      const grade=o.done ? (o.done==='won'?'good':'miss') : o.grade;
+      if(o.bluff&&!grade){
+        g.strokeStyle='#adc9c6';g.lineWidth=2;g.setLineDash([4,8]);g.beginPath();g.arc(x,y,R+5,0,TAU);g.stroke();g.setLineDash([]);
+      }
+      if(o.hot||grade||o.bluff){
+        const py=y+R+45>view.height-74?y-R-27:y+R+27;
+        g.translate(x,py);
+        const gold=grade==='perfect'||o.hot;
+        g.fillStyle=gold?'#ffdc70':grade==='miss'?'#ff9279':grade?'#d0ffed':'#acc5ca';
+        g.shadowColor=gold?'#ffe299':'#022637';g.shadowBlur=gold?16:6;
+        g.beginPath();g.arc(0,0,gold?17:14,0,TAU);g.fill();g.shadowBlur=0;
+        g.strokeStyle=g.fillStyle='#102d36';g.lineWidth=2.6;g.beginPath();
+        if(grade==='miss'){g.moveTo(-5,-5);g.lineTo(5,5);g.moveTo(5,-5);g.lineTo(-5,5)}
+        else if(grade==='perfect'){
+          for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?5:11;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+          g.fill();
+        } else if(grade){g.moveTo(-6,0);g.lineTo(-1,5);g.lineTo(7,-5)}
+        else if(o.bluff){g.moveTo(-3,-5);g.lineTo(-3,5);g.moveTo(3,-5);g.lineTo(3,5)}
+        else{
+          g.lineWidth=2;g.roundRect(-6.5,-10,13,20,6.5);g.moveTo(0,-10);g.lineTo(0,-1);g.moveTo(-6,-1);g.lineTo(6,-1);
+          g.fillRect(-5,-6,5,5);
+        }
+        g.stroke();
       }
       g.restore();
     }
@@ -37759,7 +37859,7 @@ globalThis.HushFrogs = (() => {
       drawFocus({ x, y, radius, fill: haulShown, pop: haulPop, shudder: h.grade === 'miss' && since < .3 ? 5 : haulPop * 3,
         dark: clamp(h.t / .4, 0, 1), color: haulShown >= .99 ? '#ffe27a' : '#ff9a5c',
         approach: !over && to < .9 ? clamp(1 - to / .9, 0, 1) : null, hot, pulse: hot ? 1 : .5 + .5 * Math.sin(time * 6),
-        prompt: verdict ? (verdict === 'won' ? 'HAUL IT IN' : 'IT TORE FREE') : over ? '. . .' : hot ? 'SPACE!' : 'THROW ON THE RING',
+        grade:since>=0 && since<.43 ? h.grade : null,
         done: verdict, burst: verdict ? clamp((held - .3) / .5, 0, 1) : 0 });
       // One notch for each iron wanted, one red mark for each beat lost.
       overlay.save();
@@ -37771,13 +37871,6 @@ globalThis.HushFrogs = (() => {
       for (let i = 0; i < h.maxSlips; i++) {
         overlay.fillStyle = i < h.slips ? '#ff8a70' : 'rgba(6,26,32,.6)';
         overlay.fillRect(x - h.maxSlips * 9 + i * 18 + 3, y - 4, 12, 4);
-      }
-      if (h.grade && since >= 0 && since < .7) {
-        overlay.globalAlpha = clamp((.7 - since) * 4, 0, 1);
-        overlay.font = '700 22px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign = 'center';
-        overlay.fillStyle = h.grade === 'perfect' ? '#ffe292' : h.grade === 'good' ? '#f7fff9' : '#ffab92';
-        overlay.shadowBlur = 6; overlay.shadowColor = '#082630';
-        overlay.fillText(h.grade === 'perfect' ? 'PERFECT' : h.grade === 'good' ? 'IRON IN' : 'MISSED', x, y - 24 - since * 26);
       }
       overlay.restore();
     }
@@ -37797,9 +37890,9 @@ globalThis.HushFrogs = (() => {
         g.strokeStyle = color; g.lineWidth = 2; g.stroke();
         g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 10; g.beginPath(); g.ellipse(0, 1, 7.5, 10, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
         g.font = '600 11px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
-        const words = far < 300 ? 'HOOK IT' : 'SOMETHING BELOW', half = g.measureText(words).width / 2 + 8;
-        g.shadowBlur = 0; g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(-half, 23, half * 2, 17, 8); g.fill();
-        g.fillStyle = '#f6f1dc'; g.fillText(words, 0, 35);
+        if(far<300){
+          g.strokeStyle='#fff1c9';g.lineWidth=2;g.beginPath();g.moveTo(0,22);g.lineTo(0,32);g.arc(-4,32,4,0,Math.PI);g.lineTo(-8,29);g.stroke();
+        }
         g.restore();
       }
     }
@@ -37824,22 +37917,13 @@ globalThis.HushFrogs = (() => {
       // The held breath: the ring shudders three times, then says which way it went.
       const held=waiting?r.time-(last+r.window/2):0, verdict=waiting&&held>1.05?(landed?'won':'lost'):null;
       const jolt=waiting&&!verdict?Math.max(0,Math.sin(held*TAU/.36))**6*7:0;
-      const move=r.moves?.[r.beat]||'leap';
       const radius=clamp(Math.min(view.width,view.height)*(r.simple ? .052 : .072),30,62);
       const feint=r.feints?.[r.beat], bluff=feint && Math.abs(r.time-feint)<.46;
       drawFocus({ x:mx, y:my, radius, fill:reelShown, pop:f.yank,
         shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(r.simple ? .36 : .7), color:landed?'#ffe27a':'#ffc46b',
         approach:!answered&&!waiting&&!bluff&&(r.simple?hot:to<.9)?(r.simple?1:clamp(1-to/.9,0,1)):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
-        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'PULL!':bluff?'WAIT':move==='dive'?'DIVING':move==='rush'?'AT THE HULL':move==='run'?'RUNNING':r.simple?'WAIT FOR THE LEAP':'RISING',
+        bluff:!answered&&bluff, grade:f.since>=0&&f.since<.45?f.grade:null,
         done:verdict, burst:verdict?clamp((held-1.05)/.4,0,1):0 });
-      if(f.since>=0&&f.since<.72&&f.grade){
-        overlay.save(); overlay.globalAlpha=clamp((.72-f.since)*4,0,1);
-        overlay.font='700 '+Math.round(22+8*f.yank)+'px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign='center';
-        overlay.fillStyle=f.grade==='perfect'?'#ffe292':f.grade==='good'?'#f7fff9':'#ffab92';
-        overlay.shadowBlur=6; overlay.shadowColor='#082630';
-        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-radius-20-f.since*30);
-        overlay.restore();
-      }
     }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
@@ -37973,7 +38057,7 @@ globalThis.HushFrogs = (() => {
       for (const m of [drift.body, drift.cap, drift.halo]) m.instanceMatrix.needsUpdate = true;
     }
     const recoil = { x: 0, z: 0, at: 0 };
-    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null, loadWas = 1;
+    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null;
     // Loading is seen: a fat brass round tumbles down into the breech (or into his hands), and it shuts with a clack.
     function drawReload(state, b) {
       if (!loadShell) {
@@ -37995,8 +38079,6 @@ globalThis.HushFrogs = (() => {
         loadShell.position.y += 4 + fall * 26;
         loadShell.rotation.set(fall * 5, 0, fall * 3);
       }
-      if (k >= .98 && loadWas < .98 && secs > .8 && hand) pop('CLACK', '#e8e2d0', b.x, 34, b.y, .7);
-      loadWas = k;
     }
     let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
     // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
@@ -38006,10 +38088,8 @@ globalThis.HushFrogs = (() => {
       scene.remove(burst.group);
       pools.bursts.release(burst.poolKey, burst, time);
     }
-    // Comic words for what each weapon says, and what it hits says back.
+    // Short reactions for special catches.
     const pops = [], freePops = [];
-    const SHOUTS = { blaster: ['PLOOP!', 'BLORP!', 'FWOMP!'], launcher: ['POONK!', 'THWUMP!', 'FOOMP!'], bow: ['TWANG!', 'FWIP!', 'THRUM!'], knuckle: ['BOING!', 'SPRONG!', 'HAH!'], rifle: ['PEW!', 'PTANG!', 'KRAK!'], laser: ['BZZZT!', 'PEWWW!', 'ZZAP!'] };
-    const THUDS = { blaster: ['SPLOOSH', 'GLOMP', 'SPLAT'], launcher: ['KABLOOEY', 'BOOMPF', 'KER-SPLOSH'], bow: ['THOK', 'TUNK', 'PLINK'], knuckle: ['BONK', 'BIFF', 'THWACK'], rifle: ['PING', 'SPAK', 'TOK'], laser: ['FSSST', 'SIZZLE', 'ZIT'] };
     const pick = list => list[Math.floor(Math.random() * list.length)];
     function pop(text, color, x, y, z, big = 1) {
       const p = pops.length === 10 ? pops.shift() : freePops.pop() || {};
@@ -38031,7 +38111,7 @@ globalThis.HushFrogs = (() => {
           g.beginPath(); g.moveTo(x - 7, -10); g.lineTo(x + 3, 0); g.lineTo(x - 7, 10);
           g.lineWidth = 8; g.strokeStyle = 'rgba(8,24,30,.6)'; g.stroke(); g.lineWidth = 4; g.strokeStyle = on ? '#ffd456' : '#f4efe0'; g.stroke();
         }
-        g.rotate(-turn); g.font = '700 13px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = on ? '#ffd456' : '#f4efe0'; g.fillText(on ? 'HOLDING' : 'ROW THIS WAY', 0, -20); g.restore();
+        g.restore();
       }
       // A held cast: a ring round the Lamplighter closes as the rod loads.
       const load = globalThis.__charge || 0;
@@ -38112,7 +38192,6 @@ globalThis.HushFrogs = (() => {
       }
       for (const [shot, fly] of armFlying) if (!live.has(shot)) {
         armBurst(fly.id, 'impact', fly.x, 4, fly.z, fly.dx, fly.dz); ripple(fly.x, fly.z, 46, 1.4, .9);
-        pop(pick(THUDS[fly.kind] || THUDS.blaster), '#f6f1dc', fly.x, 8, fly.z, fly.kind === 'launcher' ? 1.4 : .8);
         if (fly.kind === 'launcher') { spray(fly.x, fly.z, 46, 2.1, 34, 0); ripple(fly.x, fly.z, 120, 2.2, 1); shake = Math.max(shake, 3.4); }
         else spray(fly.x, fly.z, 9, 1, 12, 0);
         scene.remove(fly.model.group); pools.shots.release(fly.id, fly.model, time); armFlying.delete(shot);
@@ -38332,9 +38411,7 @@ globalThis.HushFrogs = (() => {
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
         if (a && HA) {
           armModelNow?.fire();
-          const kind = isLaser(a) ? 'laser' : a.cls;
           armKick = { at: time, big: a.cls === 'launcher' ? 1 : a.cls === 'blaster' ? .8 : .5, angle: e.angle };
-          pop(pick(SHOUTS[kind] || SHOUTS.blaster), a.shot, e.x + Math.cos(e.angle) * 22, 34, e.y + Math.sin(e.angle) * 22, a.cls === 'launcher' ? 1.25 : 1);
           shake = Math.max(shake, .8 + 2.2 * (globalThis.HushWorld.armClasses[a.cls].recoil || .5));
           if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
         }
@@ -38968,7 +39045,7 @@ globalThis.HushFrogs = (() => {
       // Line, rod and float.
       const line = state.line;
       fishingStrand.visible = float.visible = rod.visible = false;
-      if (castFlight && castFlight.line !== line) castFlight = null;
+      if (castFlight && (castFlight.line !== line || line?.phase !== 'waiting')) castFlight = null;
       if (line) {
         const hero = skiff.crew.hero;
         rod.visible = !hero;
@@ -38977,17 +39054,18 @@ globalThis.HushFrogs = (() => {
         const flight = castFlight ? clamp((time - castFlight.at - (castFlight.wind || 0)) / (castFlight.duration - (castFlight.wind || 0)), 0, 1) : 1;
         if (castFlight && flight >= 1) { ripple(line.x, line.y, 30, 1.3, .95); ripple(line.x, line.y, 16, .9, .9); castFlight = null; }
         const biting = line.phase === 'bite', towing = line.phase === 'towing';
-        const jig = Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
+        const nibble = line.phase==='waiting' ? Math.max(0,1-Math.abs(line.biteAt-line.elapsed-1.25)*2) : 0;
+        const jig = nibble*Math.sin(time*19)*1.65 + Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
         const fx = tipX + (line.x - tipX) * flight, fz = tipZ + (line.y - tipZ) * flight;
         const fy = leap ? leap.y : castFlight ? tipY * (1 - flight) + Math.sin(Math.PI * flight) * 30 : jig * .5 - (biting ? 1.2 : 0);
         float.position.set(fx, fy, fz);
-        float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
+        float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12) + nibble*.22;
         float.visible = !leap;
         const feel = state.reel ? reelFeel(state.reel) : null;
         const sag = feel ? feel.slip * 9 + Math.sin(time * 57) * (.25 + .5 * feel.near + 1.8 * feel.yank) : towing || castFlight ? 1 : biting ? 3 : 10;
         hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, sag);
         if (!leap && !castFlight && time > floatAt) {
-          floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
+          floatAt = time + (biting ? .32 : nibble ? .38 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);
         }
       }
@@ -39613,7 +39691,7 @@ globalThis.HushFrogs = (() => {
       labels.length = 0;
       labels.push([state.port.x, 20, state.port.y + 30, state.port.name || 'Reedhaven', 'rgba(228,219,178,.92)']);
       if (hover && !state.line) {
-        const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
+        const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(25, e.size * (speciesInfo()[e.species]?.boss ? .47 : .34)));
         if (target) {
           const known = state.known?.[target.species];
           const name = speciesInfo()[target.species]?.hostile ? speciesInfo()[target.species].name : known ? speciesInfo()[target.species]?.name : '?';
@@ -39622,6 +39700,15 @@ globalThis.HushFrogs = (() => {
       }
       drawEggMarks(state);
       drawPops();
+      if (line?.phase === 'bite' && !yardOn) {
+        // Keep the hook and pull gestures in the same visual language. At the
+        // limit of a long cast, keep the cue inside the screen in that direction.
+        projector.set(line.x, 0, line.y).project(camera);
+        const x = clamp((projector.x * .5 + .5) * view.width, 62, view.width - 62);
+        const y = clamp((.5 - projector.y * .5) * view.height, 92, view.height - 90);
+        const left = 1 - (line.elapsed - line.biteAt) / line.biteWindow;
+        drawFocus({x, y, radius:23, hot:true, fill:left, dark:0, color:'#ffdf80'});
+      }
       drawReelRing(state);
       drawHaulRing(state);
       keepArmShots(state, dt);
@@ -39666,7 +39753,7 @@ globalThis.HushFrogs = (() => {
       }
     }
 
-    return { ready, resize, draw, point, event, view, adjustZoom, touchesIsland,
+    return { ready, resize, draw, point, event, view, touchesIsland, adjustZoom,
       yard: on => { yardOn = Boolean(on); },
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };
@@ -39866,102 +39953,496 @@ globalThis.HushFrogs = (() => {
   globalThis.HushWorkshop={open};
 })();
 
-// A chart follows a voyage seed. A recall breaks the trail rather than charting the skipped sea.
-globalThis.HushChart = function(game){
-  const dialog=document.createElement('dialog');
-  dialog.className='sea-chart';
-  document.body.append(dialog);
-  const $=q=>dialog.querySelector(q),text=(q,v)=>$(q).textContent=v;
-  function read(key,fallback){try{return JSON.parse(localStorage.getItem('hushwater-'+key))||fallback}catch{return fallback}}
-  function store(key,value){try{localStorage.setItem('hushwater-'+key,JSON.stringify(value))}catch{}}
-  function pane(html){dialog.innerHTML=html;if(!dialog.open)dialog.showModal()}
-  function hide(){dialog.close();game.reset()}
-let trail,seed,lastSample=-1,station,note,timer,home={x:-157,y:105,name:'Mosslight'},zoom=1;
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function notice(t){if(!note)return;note.textContent=t;note.hidden=false;clearTimeout(timer);timer=setTimeout(()=>note.hidden=true,3400)}
-function record(){if(trail)store('route-'+seed,trail)}
-function route(w){
- const s=w.state,b=s.boat;
- if(s.seed!==seed){seed=s.seed;trail=read('route-'+seed,{path:[],ports:[],charge:1,base:null,pin:null});lastSample=-1}
- if(s.time<lastSample)return;
- lastSample=s.time+.6;
- const prev=trail.path.at(-1);
- if(!prev||dist(prev,b)>115){
- trail.path.push({x:Math.round(b.x),y:Math.round(b.y),skip:!prev||dist(prev,b)>540});if(trail.path.length>5000)trail.path.shift();
- const nearby=w.atlasNear(b.x,b.y,1300);
- for(const port of nearby.ports)if(dist(port,b)<1170&&dist(port,home)>500&&!trail.ports.some(p=>p.sea===port.sea))trail.ports.push(port);
- record()}
- const p=trail.pin;
- if(p&&dist(p,b)<115){trail.pin=null;notice('Waypoint reached');record()}
- station.textContent='M · Chart'+(trail.pin?'   '+bearing(b,p)+' '+Math.round(dist(b,p)):'');
-}
-function bearing(b,p){return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(p.y-b.y,p.x-b.x)*4/Math.PI)+8)%8]}
-function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s.errand?.stage==='on'||s.passenger||s.wager||s.trial&&!s.trial.done||s.digging||s.hazards.length||s.shots.some(p=>p.enemy)||s.creatures.some(e=>e.visible&&e.alert&&dist(e,s.boat)<850)||s.event&&dist(s.event,s.boat)<s.event.radius||s.worm&&['stir','rise','fight'].includes(s.worm.stage)}
-// Use the same water level and fishing grounds as the simulation. Keep unknown biomes off the chart.
-function describeWater(w,q){
- const biome=w.biomeAt(q.x,q.y),far=Math.hypot(q.x,q.y);
- const level=Math.round(HushWorld.dangerAt(biome,far)),gap=level-w.state.level;
- const label=HushWorld.isGround(biome,far)?'Fishing grounds':'Open water';
- return HushWorld.biomes[biome].name+' · '+label+' Lv '+level+(gap>=6?' · High danger':gap>=3?' · Tough':gap<=-5?' · Reduced XP':'');
-}
-function chart(){
- const w=game.world(),s=w.state,b=s.boat,off=dist(home,b),blocked=unsafe(s),far=off>550;
- const atBase=trail.base&&dist(trail.base,b)<260,atHome=off<275;
- const canSet=far&&w.atPort()&&(s.dockAt?.kind==='island'||w.atlasNear(b.x,b.y,600).ports.some(p=>dist(p,b)<265))&&!blocked&&!atBase,canReturn=far&&!blocked&&(atBase||trail.charge),canVisit=trail.base&&atHome&&!blocked;
- pane('<h2>Voyage chart</h2><p>'+s.sea.name+' · '+describeWater(w,b)+' · Angler Lv '+s.level+'  ／  Home '+bearing(b,home)+' '+Math.round(off)+' units  ／  Recall '+trail.charge+' of 1</p>'+
- '<div class="row"><button id="wide">Whole route</button><button id="local">Nearby</button><button id="clear">Clear pin</button><span id="distance"></span></div><canvas class="chart" width="1080" height="460" aria-label="Click the chart to set a waypoint"></canvas>'+
- '<div id="readout">Hover over explored water for levels. Dotted areas have more small fish.</div><small>Gold line · sailed route　 ◆ port　 ✦ pin　 ▲ you　 /　North is up. Click to mark a bearing. Unseen waters stay dark.</small>'+
- '<h3>Passage</h3><div class="row"><button id="return" '+(canReturn?'':'disabled')+'>'+(atBase?'Sail home free':'Recall to home')+'</button><button id="base" '+(canSet?'':'disabled')+'>'+(trail.base?'Move second home here':'Set second home here')+'</button><button id="visit" '+(canVisit?'':'disabled')+'>Return to second home</button><button id="resume">Resume sailing</button></div>'+
- '<p>'+(blocked?'Travel is unavailable during encounters, active jobs and danger.':(trail.base?'Second home in '+trail.base.name+'. ':'')+'Dock with E to refill your recall. Set a base beside a distant port before docking. Travel between the two homes is free.')+'</p>');
- const cv=$('.chart'),c=cv.getContext('2d'),pts=zoom===1?[home,b,...trail.path,...(trail.base?[trail.base]:[])]:[b];
- const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
- const span=Math.max(zoom===1?3800:1800,(Math.max(...xs)-Math.min(...xs))+1250,((Math.max(...ys)-Math.min(...ys))+950)*108/46),u=1080/span;
- const loc=p=>[540+(p.x-cx)*u,230+(p.y-cy)*u],worldAt=(x,y)=>({x:cx+(x-540)/u,y:cy+(y-230)/u});
- function paint(){
- c.fillStyle='#072c36';c.fillRect(0,0,1080,460);c.save();c.beginPath();
- for(const p of [...trail.path,home,b]){const [x,y]=loc(p),r=Math.max(5,820*u);c.moveTo(x+r,y);c.arc(x,y,r,0,Math.PI*2)}c.clip();
- for(let x=0;x<1080;x+=8)for(let y=0;y<460;y+=8){const q=worldAt(x,y);c.fillStyle=HushWorld.biomes[w.biomeAt(q.x,q.y)].color;c.fillRect(x,y,8,8)}
- c.fillStyle='#07393e40';c.fillRect(0,0,1080,460);
- c.fillStyle='#baffe78f';
- for(let x=10;x<1080;x+=18)for(let y=10;y<460;y+=18){
-   const q=worldAt(x,y);
-   if(HushWorld.isGround(w.biomeAt(q.x,q.y),Math.hypot(q.x,q.y)))c.fillRect(x,y,2,2);
- }
- c.restore();
- c.strokeStyle='#c5dbd31c';c.lineWidth=1;for(let x=0;x<1080;x+=68)for(let y=0;y<460;y+=68)c.strokeRect(x,y,68,68);
- c.beginPath();for(const p of trail.path){if(p.skip)c.moveTo(...loc(p));else c.lineTo(...loc(p))}c.strokeStyle='#ffdf84';c.lineWidth=3;c.stroke();
- function pin(p,t,clr,align='left'){c.fillStyle=clr;c.font='600 17px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.textAlign=align;c.shadowBlur=4;c.shadowColor='#052731';c.fillText(t,...loc(p));c.shadowBlur=0}
- for(const p of trail.ports)pin(p,'◆','#fdf2d1','center');
- for(const p of s.marks||[])if(Number.isFinite(p.x)&&Number.isFinite(p.y))pin(p,'✦','#9fdfff','center');
- pin(home,'◆ Mosslight','#ffe191',off<600?'right':'left');if(trail.base)pin(trail.base,'◆ Second home','#ffe191','right');
- pin(b,'▲ You','#fff','left');
- if(trail.pin){pin(trail.pin,'✦','#ffbb75','center');c.setLineDash([6,6]);c.beginPath();c.moveTo(...loc(b));c.lineTo(...loc(trail.pin));c.strokeStyle='#fff4d5';c.stroke();c.setLineDash([])}
- const length=10**Math.floor(Math.log10(span/5));c.fillStyle='#fff5d4';c.fillRect(26,430,length*u,3);c.font='15px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.fillText(length+' units',26,420);c.fillText('N ↑',1018,38);
- text('#distance',trail.pin?'Waypoint '+bearing(b,trail.pin)+' '+Math.round(dist(b,trail.pin))+' units':'');
- const area=q=>[b,home,...trail.path].some(p=>dist(p,q)<=820)?describeWater(w,q):'Uncharted water';
- const point=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/460);return worldAt((e.clientX-r.left-r.width/2)/k+540,(e.clientY-r.top-r.height/2)/k+230)};
- cv.onpointermove=e=>{const q=point(e);text('#readout',area(q)+' · '+bearing(b,q)+' '+Math.round(dist(b,q))+' units')};
- cv.onpointerleave=()=>text('#readout','Hover over explored water for levels. Dotted areas have more small fish.');
- }
- paint();cv.onclick=e=>{let r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/460);trail.pin=worldAt((e.clientX-r.left-r.width/2)/k+540,(e.clientY-r.top-r.height/2)/k+230);record();paint()};
- $('#clear').onclick=()=>{trail.pin=null;record();paint()};$('#wide').onclick=()=>{zoom=1;chart()};$('#local').onclick=()=>{zoom=2;chart()};
- $('#base').onclick=()=>{if(canSet){trail.base={x:b.x,y:b.y,name:s.sea.name};record();chart()}};
- const trip=(p,cost)=>{if(cost)trail.charge=0;trail.pin=null;record();game.travel(p);lastSample=-1;route(w);hide();notice('Arrived · '+p.name)};
- $('#return').onclick=()=>{if(canReturn)trip(home,!atBase)};$('#visit').onclick=()=>{if(canVisit)trip(trail.base,false)};$('#resume').onclick=hide;
-}
+// The voyage chart uses the world's biome sampler and the islands seen by this boat.
+// Paint the fog at lower resolution than the ink so labels stay sharp on large screens.
+globalThis.HushCartography = (() => {
+  'use strict';
+  const tau = Math.PI * 2;
+  const waters = {
+    shelf:[44,147,145], reef:[68,187,171], kelp:[52,121,96], shoal:[143,177,135],
+    current:[43,102,146], trench:[40,58,97], mangrove:[94,128,68], ice:[148,196,216],
+    volcano:[147,75,58], marsh:[127,152,87], canyon:[43,91,128]
+  };
+  // Tileable wash, in world coordinates so it moves with the chart.
+  let texture;
+  function wash() {
+    if (texture) return texture;
+    texture = new Float32Array(512*512);
+    let seed = 917;
+    for (let cells=4,amp=1;cells<=256;cells*=2,amp*=.62) {
+      const knots=Float32Array.from({length:cells*cells},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5);
+      for(let y=0;y<512;y++) {
+        const v=y*cells/512, j=Math.floor(v), a=j*cells, b=(j+1)%cells*cells;
+        const t=(v-j)**2*(3-2*(v-j));
+        for(let x=0;x<512;x++) {
+          const u=x*cells/512, i=Math.floor(u), k=(i+1)%cells;
+          const f=(u-i)**2*(3-2*(u-i));
+          texture[y*512+x]+=amp*((knots[a+i]*(1-f)+knots[a+k]*f)*(1-t)+(knots[b+i]*(1-f)+knots[b+k]*f)*t);
+        }
+      }
+    }
+    return texture;
+  }
+  const noise=(x,y)=>texture[((y&511)<<9)+(x&511)];
+  function terrain(canvas,world,camera,points,radius,showGrounds,selection) {
+    wash();
+    const {x:cx,y:cy,scale,width,height}=camera;
+    const w=canvas.width=Math.ceil(width/3), h=canvas.height=Math.ceil(height/3);
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    const sx=w/width*scale, sy=h/height*scale, r=Math.max(2,radius*sx);
+    g.fillStyle='#000';g.fillRect(0,0,w,h);
+    g.globalCompositeOperation='lighten';
+    // A maximum of soft discs avoids a brighter patch when a player sails in circles.
+    const stamp=document.createElement('canvas');
+    stamp.width=stamp.height=Math.ceil(2*r);
+    const brush=stamp.getContext('2d'), grad=brush.createRadialGradient(r,r,0,r,r,r);
+    grad.addColorStop(0,'white');grad.addColorStop(1,'black');
+    brush.fillStyle=grad;brush.fillRect(0,0,2*r,2*r);
+    const used=new Set();
+    for(const p of points) {
+      const x=Math.round(w/2+(p.x-cx)*sx),y=Math.round(h/2+(p.y-cy)*sy);
+      if(x< -r||y< -r||x>w+r||y>h+r)continue;
+      const key=x+','+y;
+      if(!used.has(key))g.drawImage(stamp,x-r,y-r);
+      used.add(key);
+    }
+    const selected=selection && world.biomeAt(selection.x,selection.y);
+    const zones=new Uint8Array(w*h), ids=Object.keys(waters);
+    const image=g.getImageData(0,0,w,h), pixels=image.data, known=new Uint8Array(w*h);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++) {
+      const at=j*w+i, k=at*4, x=cx+(i+.5-w/2)/sx, y=cy+(j+.5-h/2)/sy;
+      const n=noise(x*.11,y*.11), detail=noise(x*.49,y*.49), fine=noise(x*1.8,y*1.8);
+      const explored=pixels[k]/255;
+      const edge=explored+Math.min(1,explored*5)*(.21*n+.09*detail);
+      const a=Math.max(0,Math.min(1,(edge-.07)*5.8,explored*9));
+      const billow=16*n+7*detail+6*fine+Math.max(0,edge)*33;
+      const fog=[11+billow*.65,30+billow,44+billow*1.18];
+      const tint=detail*15+fine*8+n*19;
+      // Do not query terrain behind the veil, even at the widest zoom.
+      const biome=a?world.biomeAt(x,y):null;
+      const sea=waters[biome]||fog;
+      if(a>.56)zones[at]=ids.indexOf(biome)+1;
+      known[at]=a>.56;
+      for(let c=0;c<3;c++)pixels[k+c]=fog[c]*(1-a)+(sea[c]+tint)*a;
+    }
+    g.putImageData(image,0,0);
+    // Soft shorelines between habitats. The same-biome patch under the click
+    // brightens together, so a species preview reads as an area, not a spawn pin.
+    if(showGrounds || selected){
+      const border=document.createElement('canvas');
+      border.width=w;border.height=h;
+      const ctx=border.getContext('2d'), ink=ctx.createImageData(w,h);
+      const region=new Uint8Array(w*h);
+      if(selected) {
+        const center=Math.floor(h/2+(selection.y-cy)*sy)*w+Math.floor(w/2+(selection.x-cx)*sx);
+        const code=ids.indexOf(selected)+1, queue=[];
+        if(zones[center]===code && Math.abs(selection.x-cx)*sx<w/2){region[center]=1;queue.push(center)}
+        while(queue.length){
+          const at=queue.pop();
+          for(const near of [at-1,at+1,at-w,at+w]){
+            if(zones[near]!==code||region[near]||Math.abs(near%w-at%w)>1)continue;
+            region[near]=1;queue.push(near);
+          }
+        }
+      }
+      for(let at=0;at<zones.length;at++){
+        const zone=zones[at];if(!zone)continue;
+        const lit=region[at], k=at*4;
+        const boundary=at%w && zones[at-1] && zones[at-1]!==zone || zones[at-w] && zones[at-w]!==zone;
+        const edge=lit && (!region[at-1]||!region[at+1]||!region[at-w]||!region[at+w]);
+        ink.data[k]=lit?255:170;ink.data[k+1]=lit?231:252;ink.data[k+2]=lit?152:224;
+        ink.data[k+3]=edge?245:lit?61:boundary&&showGrounds?154:0;
+      }
+      ctx.putImageData(ink,0,0);
+      g.filter='blur(1.6px)';g.drawImage(border,0,0);g.filter='none';
+      g.globalAlpha=.28;g.drawImage(border,0,0);g.globalAlpha=1;
+    }
+    return (x,y)=>Boolean(known[Math.floor(y*h/height)*w+Math.floor(x*w/width)]);
+  }
+  function island(g,x,y,r,angle,variant) {
+    if(r<1)return;
+    g.save();g.translate(x,y);g.rotate(angle||0);g.scale(1,.82);
+    const path=new Path2D();
+    for(let i=0;i<40;i++){
+      const a=i*tau/40, len=r*(1+.11*Math.cos(3*a+variant)+.09*Math.sin(5*a+angle)+.055*Math.cos(9*a));
+      path.lineTo(len*Math.cos(a),len*Math.sin(a));
+    }
+    path.closePath();
+    g.lineJoin='round';
+    for(const [width,color] of [[r*.84,'#80edce39'],[r*.44,'#9bf6df59'],[2,'#fff5bd']]){
+      g.strokeStyle=color;g.lineWidth=width;g.stroke(path);
+    }
+    g.fillStyle='#e3c98b';g.fill(path);
+    if(r>4) {
+      g.scale(.83,.84);g.fillStyle='#536e50';g.fill(path);
+      g.translate(-r*.05,-r*.12);g.scale(.95,.91);g.fillStyle='#91ad69';g.fill(path);
+      g.translate(-r*.1,-r*.13);g.scale(.74,.65);g.fillStyle='#b5c77c';g.fill(path);
+    }
+    g.restore();
+  }
+  function compass(g,x,y,r) {
+    g.save();g.translate(x,y);g.strokeStyle='#e4d1a487';g.lineWidth=1;
+    for(const size of [.63,.72]){g.beginPath();g.arc(0,0,r*size,0,tau);g.stroke()}
+    for(let i=0;i<32;i++){
+      g.rotate(tau/32);
+      if(i%4){g.beginPath();g.moveTo(0,-r*.72);g.lineTo(0,-r*.78);g.stroke();continue}
+      const d=i%8?.54:.92;
+      for(const dir of [-1,1]){
+        g.fillStyle=dir<0?'#d9c38c':'#526269';
+        g.beginPath();g.moveTo(0,-r*d);g.lineTo(r*.11*dir,-r*.1);g.lineTo(0,0);g.fill();
+      }
+    }
+    g.fillStyle='#ffdf94';g.beginPath();g.arc(0,0,3,0,tau);g.fill();
+    g.textAlign='center';g.font='bold 13px Georgia,serif';g.fillText('N',0,-r-2);g.restore();
+  }
+  return {waters,terrain,island,compass,reach:820};
+})();
 
-  station=document.createElement('button');station.id='chart-button';station.hidden=true;
-  note=document.createElement('div');note.id='chart-note';note.hidden=true;
-  document.body.append(station,note);
-  const show=()=>{
+// Map memory belongs to the voyage seed. Travel reveals the destination, never the water skipped.
+globalThis.HushChart = function(game) {
+  'use strict';
+  const dialog=document.createElement('dialog'), station=document.createElement('button');
+  const art=HushCartography, radius=art.reach, home={x:-157,y:105,name:'Mosslight Mooring'};
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), $=q=>dialog.querySelector(q);
+  const icon=id=>'<svg aria-hidden="true"><use href="#h-icon-'+id+'"/></svg>';
+  const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+  dialog.className='sea-chart';dialog.setAttribute('aria-label','Sea chart');
+  station.id='chart-button';station.hidden=true;station.title='Open chart (M)';
+  station.setAttribute('aria-label',station.title);station.setAttribute('aria-keyshortcuts','M');
+  station.innerHTML='<kbd>M</kbd>';
+  document.body.append(station,dialog);
+
+  let seed,trail,lastSample=-1,visited,frame,drag,selection;
+  const camera={x:0,y:0,scale:1,width:0,height:0};
+  const layers={fish:true,anchor:true,skull:true,route:true};
+  const fog=document.createElement('canvas');
+  const cell=p=>Math.round(p.x/140)+','+Math.round(p.y/140);
+  function record(){
+    try{localStorage.setItem('hushwater-route-'+seed,JSON.stringify(trail))}catch{}
+  }
+  function route(w,force=false) {
+    const s=w.state,b=s.boat;
+    if(seed!==s.seed) {
+      seed=s.seed;lastSample=-1;
+      let old;
+      try{old=JSON.parse(localStorage.getItem('hushwater-route-'+seed))}catch{}
+      trail={path:[],ports:[],charge:1,base:null,pin:null,islands:{},lairs:{},seen:{},...old};
+      for(const p of trail.path)trail.seen[cell(p)]??=[p.x,p.y];
+      visited=Object.values(trail.seen).map(([x,y])=>({x,y}));
+    }
+    if(!force && s.time<lastSample)return;
+    lastSample=s.time+.45;
+    const prev=trail.path.at(-1), moved=!prev||dist(prev,b)>110;
+    let changed=false;
+    if(moved||force) {
+      if(moved) {
+        const p={x:Math.round(b.x),y:Math.round(b.y),skip:!prev||dist(prev,b)>540};
+        trail.path.push(p);if(trail.path.length>5000)trail.path.shift();
+        if(!trail.seen[cell(p)]){trail.seen[cell(p)]=[p.x,p.y];visited.push(p)}
+        changed=true;
+      }
+      const around=w.atlasNear(b.x,b.y,radius);
+      for(const p of around.ports)if(dist(p,b)<radius && dist(p,home)>500 && !trail.ports.some(t=>t.sea===p.sea)){
+        trail.ports.push(p);changed=true;
+      }
+      for(const p of around.lairs)if(dist(p,b)<radius) {
+        trail.lairs[p.sea]={x:p.x,y:p.y,boss:p.boss,slain:p.slain,level:p.level};changed=true;
+      }
+      for(const p of s.islands)if(dist(p,b)<radius && !trail.islands[p.id]) {
+        trail.islands[p.id]=[p.x,p.y,p.radius,p.angle||0,p.variant||0];changed=true;
+      }
+    }
+    if(trail.pin && dist(trail.pin,b)<115) {
+      trail.pin=null;changed=true;game.arrived();
+    }
+    if(changed)record();
+  }
+function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s.errand?.stage==='on'||s.passenger||s.wager||s.trial&&!s.trial.done||s.digging||s.hazards.length||s.shots.some(p=>p.enemy)||s.creatures.some(e=>e.visible&&e.alert&&dist(e,s.boat)<850)||s.event&&dist(s.event,s.boat)<s.event.radius||s.worm&&['stir','rise','fight'].includes(s.worm.stage)}
+
+  const glyphs={
+    route:'M3 18Q9 5 12 13T21 5M3 16v4m18-17v4',
+    center:'M12 2v5m0 10v5M2 12h5m10 0h5M12 4a8 8 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0',
+    fit:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+    plus:'M4 12h16M12 4v16', minus:'M4 12h16',
+    home:'M3 11l9-8 9 8M6 9v11h12V9m-8 11v-6h4v6'
+  };
+  const image=id=>glyphs[id]?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[id]+'"/></svg>':icon(id);
+  function control(id,pic,label,caption='') {
+    return '<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+image(pic)+caption+'</button>';
+  }
+  dialog.innerHTML='<canvas class="chart" tabindex="0" aria-label="Drag to pan, scroll to zoom, click water to inspect it. Shift-click to pin. Arrow keys pan, Enter inspects the center."></canvas>'+
+    '<div class="chart-frame"></div><header><div></div><h2></h2></header>'+
+    '<nav aria-label="Chart layers">'+[['anchor','Ports'],['fish','Habitat borders'],['skull','Lairs'],['route','Sailed route']].map(([id,name])=>control('layer-'+id,id,name)).join('')+'</nav>'+
+    '<div class="chart-zoom">'+control('local','center','Center on boat')+control('wide','fit','Fit voyage')+control('plus','plus','Zoom in')+control('minus','minus','Zoom out')+'</div>'+
+    control('resume','close','Close chart (M)')+'<div class="passage"></div><div class="chart-tip" hidden></div>'+
+    '<div class="pin-state" hidden>'+icon('flag')+'<span></span>'+control('clear','close','Clear waypoint')+'</div>'+
+    '<aside hidden aria-live="polite"><div class="catch-head"><h3></h3>'+control('dismiss','close','Close habitat')+'</div><div class="catch-list"></div>'+control('pin','flag','Set waypoint','Mark course')+'</aside>'+
+    '<div class="chart-hints">'+icon('wheel')+' Zoom <i></i>'+icon('click')+' Inspect <i></i> Drag to pan</div>';
+  const cv=$('.chart'),g=cv.getContext('2d'),tip=$('.chart-tip');
+  const worldAt=(x,y)=>({x:camera.x+(x-camera.width/2)/camera.scale,y:camera.y+(y-camera.height/2)/camera.scale});
+  const project=p=>[camera.width/2+(p.x-camera.x)*camera.scale,camera.height/2+(p.y-camera.y)*camera.scale];
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  let known=()=>false,hits=[],minScale,fit;
+  function measure() {
+    const width=camera.width=cv.clientWidth,height=camera.height=cv.clientHeight,dpr=Math.min(devicePixelRatio,2);
+    cv.width=Math.round(width*dpr);cv.height=Math.round(height*dpr);g.setTransform(dpr,0,0,dpr,0,0);
+    const b=game.world().state.boat;
+    let left=b.x,right=b.x,top=b.y,bottom=b.y;
+    for(const p of [home,...visited,trail.base,trail.pin])if(p) {
+      left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
+    }
+    fit={x:(left+right)/2,y:(top+bottom)/2,scale:Math.min((width-156)/(right-left+1700),(height-125)/(bottom-top+1700))};
+    minScale=Math.min(.05,fit.scale);
+  }
+  function center(){
+    deselect();const b=game.world().state.boat;
+    camera.x=b.x;camera.y=b.y;camera.scale=Math.min(camera.height/2120,camera.width/2040);paint();
+  }
+  function zoom(factor,x=camera.width/2,y=camera.height/2) {
+    const p=worldAt(x,y);
+    camera.scale=clamp(camera.scale*factor,minScale,1.7);
+    const q=worldAt(x,y);camera.x+=p.x-q.x;camera.y+=p.y-q.y;
+    schedule();
+  }
+  function schedule(){
+    tip.hidden=true;
+    if(!frame)frame=requestAnimationFrame(()=>{frame=null;if(dialog.open)paint()});
+  }
+  function drawGrid(width,height,u) {
+    const unit=2**Math.round(Math.log2(132/u/100))*100, gap=unit*u;
+    const [sx,sy]=project({x:0,y:0});
+    g.lineWidth=1;g.strokeStyle='#c7ead512';g.beginPath();
+    for(let x=sx%gap;x<width;x+=gap){g.moveTo(x,0);g.lineTo(x,height)}
+    for(let y=sy%gap;y<height;y+=gap){g.moveTo(0,y);g.lineTo(width,y)}
+    g.stroke();
+    g.strokeStyle='#ffedc4af';g.beginPath();g.moveTo(36,height-40);g.lineTo(36,height-35);g.lineTo(36+gap,height-35);g.lineTo(36+gap,height-40);g.stroke();
+    g.textAlign='center';g.fillStyle='#efdfb9';g.font='12px "Avenir Next", sans-serif';
+    g.fillText(unit>=1000?(unit/1000)+' km':unit+' m',36+gap/2,height-46);
+    if(width>650)art.compass(g,width-85,138,43);
+  }
+  // Inked symbols stay the same size through zooms. The boat, port, and selected course have priority.
+  const paths={
+    anchor:'M0 -5a3 3 0 1 0 -.01 0M0 -5V9M-5 -2H5M-9 2Q-7 8 0 9Q7 8 9 2M-10 5L-9 2L-6 4M6 4L9 2L10 5',
+    skull:'M-4 8v-3C-13 2 -9 -9 0 -9S13 2 4 5V8ZM-5 -1a1.5 1.5 0 1 0 .01 0M3 -1a1.5 1.5 0 1 0 .01 0M0 6V8',
+    flag:'M-5 10V-9L8 -5L-5 1',star:'M0 -11 Q1 -1 10 0 Q1 1 0 11 Q-1 1 -10 0 Q-1 -1 0 -11Z'
+  };
+  for(const k of Object.keys(paths))paths[k]=new Path2D(paths[k]);
+  const colors={anchor:'#ffdb8c',skull:'#ff9477',flag:'#ffab65',star:'#fff3ae'};
+  function marker(p,type,name,label='',always=false) {
+    const [x,y]=project(p);
+    if(type==='anchor'&&hits.some(h=>Math.hypot(x-h.x,y-h.y)<33))return;
+    if(x<0||y<0||x>=camera.width||y>=camera.height||(!always&&!known(x,y)))return;
+    if(type!=='flag' && trail.pin && dist(p,trail.pin)*camera.scale<36)return;
+    if(!always&&hits.some(h=>Math.hypot(x-h.x,y-h.y)<42))return;
+    const color=colors[type];
+    g.save();g.translate(x,y);g.shadowColor='#001521';g.shadowBlur=8;
+    g.fillStyle='#082731ed';g.strokeStyle=color;g.lineWidth=1.4;
+    g.beginPath();g.arc(0,0,17,0,Math.PI*2);g.fill();g.stroke();
+    g.shadowBlur=0;g.lineCap='round';g.lineJoin='round';g.lineWidth=1.8;
+    g.stroke(paths[type]);if(type==='star'||type==='flag'){g.fillStyle=color;g.fill(paths[type])}
+    if(label) {
+      g.font='600 13px "Avenir Next",sans-serif';g.textAlign='center';g.strokeStyle='#092530';g.lineWidth=4;
+      g.strokeText(label,0,36);g.fillStyle=color;g.fillText(label,0,36);
+    }
+    g.restore();hits.push({x,y,p,name});
+  }
+  function paint(){
+    const w=game.world(),s=w.state,b=s.boat,{width,height,scale:u}=camera;
+    const [bx,by]=project(b);
+    hits=[];tip.hidden=true;
+    known=art.terrain(fog,w,camera,[...visited,b,home],radius,layers.fish,selection);
+    g.drawImage(fog,0,0,width,height);
+    drawGrid(width,height,u);
+    // Low waves over sounded waters. Positions are stable while panning.
+    const step=2**Math.round(Math.log2(54/u)),start=worldAt(0,0);
+    g.strokeStyle='#daffef40';g.lineWidth=1;g.beginPath();
+    for(let j=Math.floor(start.y/step);j*step<start.y+height/u;j++){
+      for(let i=Math.floor(start.x/step);i*step<start.x+width/u;i++){
+        const phase=i*71+j*43, [x,y]=project({x:(i+.43*Math.cos(phase))*step,y:(j+.35*Math.sin(phase*4))*step});
+        if(x<8||y<0||x>=width-8||y>=height||!known(x,y))continue;
+        g.moveTo(x-6,y);g.quadraticCurveTo(x-3,y-3,x,y);g.quadraticCurveTo(x+3,y+3,x+6,y);
+      }
+    }
+    g.stroke();
+    for(const [a,b,r,angle,v] of Object.values(trail.islands)){
+      const [x,y]=project({x:a,y:b});
+      if(x>=0&&y>=0&&x<width&&y<height&&known(x,y))art.island(g,x,y,r*u,angle,v);
+    }
+    if(layers.route) {
+      g.beginPath();
+      for(const p of trail.path)if(p.skip)g.moveTo(...project(p));else g.lineTo(...project(p));
+      if(trail.path.length)g.lineTo(bx,by);
+      g.strokeStyle='#102e39a0';g.lineWidth=4;g.stroke();
+      g.strokeStyle='#ffde98';g.lineWidth=1.7;g.setLineDash([4,5]);g.stroke();g.setLineDash([]);
+    }
+    if(trail.pin){
+      g.beginPath();g.moveTo(bx,by);g.lineTo(...project(trail.pin));
+      g.strokeStyle='#fff3ce';g.lineWidth=2;g.setLineDash([8,6]);g.stroke();g.setLineDash([]);
+    }
+    hits.push({x:bx,y:by,p:b,name:'Your boat'});
+    if(layers.anchor){
+      if(trail.base)marker(trail.base,'anchor',trail.base.name,'Second home',true);
+      marker(home,'anchor',home.name,'Mosslight',true);
+      for(const port of trail.ports)marker(port,'anchor',port.kind==='island'?'Trading port':'Tea house');
+    }
+    if(layers.skull)for(const l of Object.values(trail.lairs))if(!l.slain)marker(l,'skull',HushWorld.species[l.boss].name+' · Lv '+l.level);
+    if(s.lamp)marker(s.lamp,'star','Lamp '+(s.lamp.n+1)+' · Lv '+s.lamp.level,'',true);
+    for(const p of s.marks||[])if(Number.isFinite(p.x))marker(p,'star','Discovery');
+    if(selection){
+      const [x,y]=project(selection);
+      g.save();g.strokeStyle='#ffe8aa';g.lineWidth=1.5;g.setLineDash([5,4]);
+      g.beginPath();g.arc(x,y,18,0,Math.PI*2);g.stroke();
+      g.fillStyle='#fff5d4';g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill();g.restore();
+      const panel=$('aside');
+      panel.style.left=(x>width/2?32:width-panel.offsetWidth-32)+'px';
+    }
+    if(trail.pin)marker(trail.pin,'flag','Clear waypoint','',true);
+    g.save();g.translate(bx,by);g.rotate(b.angle);
+    g.fillStyle='#f7fffa2e';g.beginPath();g.moveTo(0,0);g.arc(0,0,54,-.45,.45);g.fill();
+    g.strokeStyle='#fffdeaa6';g.lineWidth=1.5;g.beginPath();g.arc(0,0,21,0,Math.PI*2);g.stroke();
+    g.fillStyle='#ffffef';g.strokeStyle='#0b2936';g.lineWidth=2.5;g.shadowBlur=8;g.shadowColor='#03222e';
+    g.beginPath();g.moveTo(16,0);g.lineTo(-11,-10);g.lineTo(-6,0);g.lineTo(-11,10);g.closePath();g.fill();g.stroke();g.restore();
+    $('.pin-state').hidden=!trail.pin;
+    if(trail.pin)$('.pin-state span').textContent=Math.round(dist(b,trail.pin))+' m';
+    $('#plus').disabled=u>=1.7;$('#minus').disabled=u<=minScale;
+  }
+  function passage(){
+    const w=game.world(),s=w.state,b=s.boat,off=dist(home,b),blocked=unsafe(s);
+    const atBase=trail.base&&dist(trail.base,b)<260,far=off>550;
+    const canSet=far&&w.atPort()&&(s.dockAt?.kind==='island'||w.atlasNear(b.x,b.y,600).ports.some(p=>dist(p,b)<265))&&!atBase;
+    const row=$('.passage');
+    row.replaceChildren();
+    function action(id,glyph,label,title,allowed,run){
+      row.insertAdjacentHTML('beforeend',control(id,glyph,blocked?'Finish the encounter or job first':title,label));
+      const button=$('#'+id);button.disabled=blocked||!allowed;
+      button.onclick=()=>{if(!button.disabled)run()};
+    }
+    function trip(p,cost){
+      if(cost)trail.charge=0;
+      trail.pin=null;record();game.travel(p);lastSample=-1;route(w,true);hide();game.arrived();
+    }
+    if(far)action('return','home',atBase?'Sail home':'Recall',atBase?'Free passage to Mosslight':trail.charge?'Use one recall to return to Mosslight':'Dock to recharge',atBase||trail.charge,()=>trip(home,!atBase));
+    if(canSet)action('base','anchor',trail.base?'Move base':'Set base','Free passage between both ports',true,()=>{
+      trail.base={x:b.x,y:b.y,name:s.sea.name};record();passage();paint();
+    });
+    if(trail.base&&off<275)action('visit','anchor',trail.base.name,'Sail to your second home',true,()=>trip(trail.base,false));
+    $('.chart-hints').hidden=!!row.childElementCount;
+  }
+  function deselect(){
+    selection=null;$('aside').hidden=true;
+  }
+  function inspect(p) {
+    selection=p;tip.hidden=true;
+    const w=game.world(),area=w.ecology(p.x,p.y);
+    const list=$('.catch-list');
+    list.replaceChildren();
+    $('aside h3').textContent=HushWorld.biomes[area.biome].name+' · Lv '+area.level;
+    // Three common rod catches in descending ecological weight, before bait bonuses.
+    for(const {id} of w.rodPool(p.x,p.y).slice(0,3)){
+      const row=document.createElement('div');
+      const url=globalThis.HushGallery?.[id]||globalThis.HushAssets?.[id];
+      if(url){
+        const img=document.createElement('img');img.src=url;img.alt='';row.append(img);
+      }
+      row.append(HushWorld.species[id].name);list.append(row);
+    }
+    $('aside').hidden=false;paint();
+  }
+  $('#dismiss').onclick=()=>{deselect();paint()};
+  $('#pin').onclick=()=>pin(selection);
+  function pin(p) {
+    deselect();trail.pin=p;record();measure();paint();
+  }
+  const hitAt=(x,y)=>hits.findLast(h=>Math.hypot(h.x-x,h.y-y)<19);
+  function onLand(p) {
+    return Object.values(trail.islands).some(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<r);
+  }
+  function place(x,y,direct=false) {
+    const hit=hitAt(x,y);
+    if(hit && hit.p===trail.pin)return pin(null);
+    const q=hit?.p||worldAt(x,y),p={x:q.x,y:q.y};
+    if(!direct && known(x,y) && !onLand(p) && (!hit||hit.p===game.world().state.boat))return inspect(p);
+    pin(p);
+  }
+  cv.onpointerdown=e=>{
+    if(e.button!==0)return;
+    const [x,y]=pos(e);drag={x,y,cx:camera.x,cy:camera.y};cv.setPointerCapture(e.pointerId);tip.hidden=true;
+  };
+  cv.onpointermove=e=>{
+    const [x,y]=pos(e);
+    if(drag){
+      if(Math.hypot(x-drag.x,y-drag.y)>4)drag.pan=true;
+      if(drag.pan){
+        cv.classList.add('drag');camera.x=drag.cx-(x-drag.x)/camera.scale;camera.y=drag.cy-(y-drag.y)/camera.scale;schedule();
+      }
+      return;
+    }
+    const hit=hitAt(x,y),q=worldAt(x,y),w=game.world(),s=w.state;
+    let label='Uncharted water',tone='';
+    if(known(x,y)&&onLand(q))label='Island';
+    else if(known(x,y)){
+      const id=w.biomeAt(q.x,q.y),far=Math.hypot(q.x,q.y);
+      const level=Math.round(HushWorld.dangerAt(id,far));
+      label=HushWorld.biomes[id].name+' · Lv '+level;
+      tone=level>=s.level+6?'danger':level>=s.level+3?'warn':'';
+    }
+    tip.textContent=(hit?.name||label)+'　'+Math.round(dist(s.boat,hit?.p||q))+' m';
+    tip.dataset.tone=tone;tip.hidden=false;cv.style.cursor=hit||known(x,y)?'pointer':'crosshair';
+    tip.style.left=clamp(x+17,8,camera.width-tip.offsetWidth-8)+'px';
+    tip.style.top=(y>camera.height-63?y-44:y+19)+'px';
+  };
+  cv.onpointerleave=()=>{tip.hidden=true};
+  cv.onlostpointercapture=()=>{drag=null;cv.classList.remove('drag')};
+  cv.onpointerup=e=>{
+    if(drag&&!drag.pan&&e.button===0)place(...pos(e),e.shiftKey);
+    drag=null;cv.classList.remove('drag');
+  };
+  cv.oncontextmenu=e=>{e.preventDefault();pin(null)};
+  cv.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.metaKey||drag)return;
+    e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?35:e.deltaMode===2?300:1)*.002,-.6,.6)),...pos(e));
+  },{passive:false});
+  for(const id of Object.keys(layers)){
+    const button=$('#layer-'+id);
+    button.setAttribute('aria-pressed',layers[id]);
+    button.onclick=()=>{layers[id]=!layers[id];button.setAttribute('aria-pressed',layers[id]);paint()};
+  }
+  $('#clear').onclick=()=>pin(null);
+  $('#resume').onclick=hide;$('#local').onclick=center;
+  $('#wide').onclick=()=>{deselect();Object.assign(camera,fit);paint()};
+  $('#plus').onclick=()=>zoom(1.4);$('#minus').onclick=()=>zoom(1/1.4);
+  window.addEventListener('resize',()=>{if(dialog.open){measure();paint()}});
+  function hide(){deselect();dialog.close();game.reset();drag=null}
+  function show(){
     if(dialog.open)return hide();
     if(game.blocked())return;
-    game.reset();zoom=1;route(game.world());chart();
-  };
+    game.reset();
+    const w=game.world(),s=w.state;
+    route(w,true);dialog.showModal();cv.focus();measure();
+    $('header div').textContent=s.sea.name;
+    $('h2').textContent=HushWorld.biomes[s.biome].name;
+    passage();center();
+  }
   station.onclick=show;
-  dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'||e.code==='KeyM'){e.preventDefault();hide()}};
+  dialog.oncancel=e=>{e.preventDefault();hide()};
+  dialog.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'&&selection){e.preventDefault();deselect();paint();return}
+    if(e.key==='Escape'||e.code==='KeyM'){e.preventDefault();if(!e.repeat)hide();return}
+    if(e.key==='+'||e.key==='=')zoom(1.4);
+    else if(e.key==='-')zoom(1/1.4);
+    else if(e.key==='Home')center();
+    else if(e.key==='Delete'||e.key==='Backspace')pin(null);
+    else if(e.key==='Enter'&&e.target===cv)place(camera.width/2,camera.height/2);
+    else if(e.key.startsWith('Arrow')){
+      camera.x+=((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*80/camera.scale;
+      camera.y+=((e.key==='ArrowDown')-(e.key==='ArrowUp'))*80/camera.scale;schedule();
+    }else return;
+    e.preventDefault();
+  };
   return {show,open:()=>dialog.open,charge(){if(trail){trail.charge=1;record()}},
-    update(){const w=game.world();route(w);station.hidden=!!game.blocked()||!!w.state.boss||!!w.state.foe;}
+    waypoint:()=>trail?.pin,
+    update(){const w=game.world();route(w);station.hidden=!!game.blocked()||!!w.state.sinking||!!w.state.haul}
   };
 };
 
@@ -40126,7 +40607,7 @@ function chart(){
     const have = (s, id) => id === "credits" || id === "crowns" ? s.credits : s.materials[id] || 0;
     const chip = (id, n, o = {}) => '<span class="hud-chip' + (o.short ? ' hud-chip-short' : '') + '" title="' + attr(matName(id) + (o.have !== undefined ? ' · you have ' + o.have : '')) + '">' +
       ico(id === "credits" ? "crowns" : id) + '<b>' + (o.sign || '') + attr(n) + '</b>' +
-      (o.label || o.sign === "+" || o.have !== undefined ? '<small>' + attr(id==="xp" ? "XP" : matName(id)) + '</small>' : '') + '</span>' ;
+      (o.label || o.have !== undefined ? '<small>' + attr(id==="xp" ? "XP" : matName(id)) + '</small>' : '') + '</span>' ;
     // What a thing costs: the level it needs, then an icon and a number for each part, red while the player is short.
     function costs(cost, s, level = 0) {
       const parts = Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count, { short: have(s, id) < count, have: have(s, id) }));
@@ -40509,7 +40990,7 @@ function chart(){
       switch (e.type) {
         case "notice": return show(refusal(e), "notice");
         case "escape": return show(getaway(e), "escape");
-        case "damage": return pill("hull", e.amount ? "-" + Math.max(1, Math.round(e.amount)) : "", { tone: "danger", key: "damage" });
+        case "damage": return;
         case "omen": return pill("eye", "", { tone: "danger", key: "omen" });
         case "boss": return pill("skull", "", { tone: "danger", key: "boss" });
         case "wreck": return pill("dive", "", { tone: "danger", key: "wreck" });
@@ -40665,7 +41146,8 @@ function chart(){
       if (!reactNow) { node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
       const [icon, note, tone] = REACTS[reactNow.kind];
       el("hud-react-icon").setAttribute("href", "#h-icon-" + icon);
-      el("hud-react-note").textContent = reactNow.note || note;
+      el("hud-react-note").textContent = reactNow.note || "";
+      node.setAttribute("aria-label",reactNow.note || note);
       node.dataset.tone = tone;
       node.dataset.kind = reactNow.kind;
       node.dataset.state = "in";
@@ -40759,7 +41241,7 @@ function chart(){
 
     function event(e) {
       if (!e) return;
-      bubble(e);
+      if (!["damage","reel","catch","quest","levelup","boss","omen","wreck"].includes(e.type)) bubble(e);
       if (silent.has(e.type)) return;
       gained(e);
       if (e.type === "forge") return forged(e);
@@ -40769,6 +41251,13 @@ function chart(){
         gauge.classList.remove("hud-hit");
         void gauge.offsetWidth;
         gauge.classList.add("hud-hit");
+        // The impact glow comes from the direction of the blow, opposite the knockback.
+        const edge=el("hull-impact"),a=e.impact?.angle;
+        const force=clamp(e.amount / Math.max(1,getWorld().state.boat.maxHull)*2,0,1);
+        edge.style.setProperty("--impact",.42+force*.55);
+        edge.style.setProperty("--source",Number.isFinite(a)?(50-53*Math.cos(a))+"% "+(50-53*Math.sin(a))+"%":"50% 100%");
+        edge.classList.remove("struck");void edge.offsetWidth;edge.classList.add("struck");
+        return;
       }
       if (e.type === "reel") return reelEvent(e);
       if (e.type === "spot") return spot(e);
@@ -40780,10 +41269,11 @@ function chart(){
       if (e.type === "catch") return void setTimeout(() => celebrate(e), 1900);
       if (e.type === "quest" || e.type === "story" && e.stage === "done") {
         const title = e.quest ? catalog().taskName(e.quest) : e.title;
-        const paid = payment(e.quest?.reward || e.reward);
+        const reward = e.quest?.reward || e.reward, paid = payment(reward);
         if (docked || dialog.open) toast(title + " complete · " + paid, { tone:"good" });
         showResult(resultInfo(e.quest ? "Task complete" : "Goal complete", title,
-          '<div class="hud-paid">' + attr(paid) + '</div>'), "first", 3.2, true);
+          '<div class="hud-chips" aria-label="'+attr(paid)+'">'+chip('crowns',reward.crowns,{sign:'+'})+chip('xp',reward.xp,{sign:'+'})+
+          (reward.material?chip(reward.material,reward.amount,{sign:'+'}):'')+'</div>'), "first", 3.2, true);
         return;
       }
       if (e.type === "rod") {
@@ -40815,14 +41305,14 @@ function chart(){
       prompt.className = "hud-prompt" + (cls ? " " + cls : "");
     }
 
-    // The first minutes: beside the tool, a small looping picture. Click on a ripple; then wait, and click on the splash.
+    // The first minutes: beside the tool, a small looping picture. Click the water; then wait, and click on the splash.
     function showHint(kind) {
       if (kind === lastHint) return;
       lastHint = kind;
       const hint = el("hud-hint");
       hint.hidden = !kind;
       hint.dataset.hint = kind;
-      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
+      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("wave") : kind ? icons("early") : "";
     }
 
     // The tool in hand, bottom left: a large disc, the other tools on either side, and under it what the
@@ -40849,8 +41339,15 @@ function chart(){
         el("hud-tool").title = toolLook[tool][1];
         el("hud-tool-icon").setAttribute("href", "#h-icon-" + toolLook[tool][0]);
         el("hud-kit-slot").textContent = String(toolOrder.indexOf(tool) + 1);
-        el("hud-kit-prev-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + open.length - 1) % open.length]][0]);
-        el("hud-kit-next-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + 1) % open.length]][0]);
+        for (const [side, step] of [["prev",-1],["next",1]]) {
+          const icon = el("hud-kit-" + side + "-icon"), button = icon.closest("button");
+          const id = open[(at + open.length + step) % open.length];
+          button.hidden = open.length < (step < 0 ? 3 : 2);
+          icon.setAttribute("href", "#h-icon-" + toolLook[id][0]);
+          button.title = toolLook[id][1] + " (" + (toolOrder.indexOf(id) + 1) + ")";
+          button.setAttribute("aria-label", button.title);
+          button.onclick = () => onTool?.(id);
+        }
         el("hud-kit-digits").textContent = open.length === toolOrder.length ? "1-3" : open.map((id) => toolOrder.indexOf(id) + 1).join(" ");
         if (swapped) {
           kit.classList.remove("hud-kit-swap");
@@ -40899,9 +41396,10 @@ function chart(){
       if(key===reelWho)return;
       reelWho=key;
       const secured=r.clean>=r.need;
-      box.innerHTML='<strong>'+attr(r.name)+'</strong><span class="breach-marks">'+
-        Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span><span>'+
-        (secured?"Secured · aim for gold":(r.simple ? "Click or Space on the leap" : "Click or Space on gold · wait through feints") + " · "+r.clean+" / "+r.need)+(r.guard?" · guarded":"")+'</span>';
+      box.setAttribute("aria-label",r.name+" · "+r.clean+" / "+r.need+(secured?" secured":""));
+      box.innerHTML='<span class="breach-marks">'+
+        Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span>'+
+        (secured?icons("tick"):'<b>'+r.clean+' / '+r.need+'</b>')+(r.guard?icons("shield"):"");
     }
     function reelEvent(){ updateReel(getWorld().state); }
 
@@ -40914,11 +41412,12 @@ function chart(){
       if (!(level > 0)) return;
       if (el("hud-area-level").textContent !== String(level)) el("hud-area-level").textContent = String(level);
       const water = catalog().isGround(s.biome, far) ? "Fishing grounds" : "Open water";
-      if (el("hud-ground").textContent !== water) el("hud-ground").textContent = water;
+      chip.title = water + " · Lv " + level;
       const gap = level - s.level, tone = gap >= 6 ? "danger" : gap >= 3 ? "warn" : "calm";
-      if (chip.dataset.tone !== tone) {
+      if (chip.dataset.tone !== tone || chip.dataset.water !== water) {
+        chip.dataset.water = water;
         chip.dataset.tone = tone;
-        el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : "wave"));
+        el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : water==="Fishing grounds" ? "fish" : "wave"));
       }
     }
 
@@ -40937,7 +41436,7 @@ function chart(){
       if (level && badge.textContent !== "Lv " + level) badge.textContent = "Lv " + level;
       if (bossBar.dataset.stage !== (stalking ? "stalk" : "fight")) {
         bossBar.dataset.stage = stalking ? "stalk" : "fight";
-        el("hud-boss-icon").setAttribute("href", stalking ? "#h-icon-eye" : "#h-icon-skull");
+        el("hud-boss-icon").setAttribute("href", stalking ? "#h-icon-alert" : "#h-icon-skull");
       }
       el("hud-boss-meter").style.transform = "scaleX(" + clamp(boss.health / Math.max(1, boss.maxHealth), 0, 1) + ")";
       el("hud-boss-flee").hidden = !stalking;
@@ -40956,6 +41455,10 @@ function chart(){
       const s = w.state;
       const b = s.boat;
       const hull = clamp(b.hull / Math.max(1, b.maxHull), 0, 1);
+      const danger = hull>0 && hull<.4 && !s.sinking && !s.wrecked;
+      const stress=el("hull-stress");
+      stress.classList.toggle("critical",danger);
+      if(danger) stress.style.setProperty("--stress",(.2+.6*(1-hull/.4)).toFixed(2));
       const hullLabel = Math.ceil(b.hull) + " / " + b.maxHull;
       if (el("hud-hull-count").textContent !== hullLabel) el("hud-hull-count").textContent = hullLabel;
       el("hud-hull-meter").style.transform = "scaleX(" + hull + ")";
@@ -40966,7 +41469,7 @@ function chart(){
       if (el("hud-level").textContent !== String(s.level)) el("hud-level").textContent = s.level;
       el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / Math.max(1, next - floor), 0, 1)) + ")";
       const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor) + " XP";
-      const funds = s.credits + " crowns";
+      const funds = String(s.credits);
       if (el("hud-funds").textContent !== funds) el("hud-funds").textContent = funds;
       if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       updateKit(s);
@@ -40987,23 +41490,22 @@ function chart(){
 
       const threat = Boolean(s.boss?.active) || s.shots?.some((shot) => shot.enemy);
       const biting = s.line?.phase === "bite";
-      if (s.reel) showPrompt("");
-      else if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
+      if (s.reel || biting) showPrompt("");
       else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
-      else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
+      else if (s.boss?.stage === "stalk") showPrompt("alert", { cls: "hud-danger", more: "out" });
       else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
       else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "3" });
       else if (s.digging || (s.digSite && !s.line)) showPrompt("winch", { key: "Hold E" });
       else if (s.line) showPrompt("");
       else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
       else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("harpoon", { more: "early" });
-      else if (!docked && w.atPort()) showPrompt("anchor", { copy: "Dock", cls: "hud-dockable", key: "E" });
+      else if (!docked && w.atPort()) showPrompt("anchor", { cls: "hud-dockable", key: "E" });
       else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("harpoon", { more: "fish", key: "Click" });
       else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
       // Until three catches are in the hold, the rod comes with its picture.
       const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.reel && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
-      showHint(!learning ? "" : s.line ? (biting ? "bite" : "wait") : s.digSite || w.atPort() ? "" : "cast");
+      showHint(!learning || biting ? "" : s.line ? "wait" : s.digSite || w.atPort() ? "" : "cast");
     }
 
     // ---- the field book
@@ -41961,11 +42463,8 @@ function chart(){
 // the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
 (() => {
   'use strict';
-  const TAU = Math.PI * 2, SIZE = 150, REACH = 1500, CELLS = 26;
-  const WATERS = {
-    shelf: [72, 176, 170], reef: [255, 150, 130], kelp: [58, 128, 84], shoal: [214, 200, 140], current: [44, 96, 170],
-    trench: [22, 32, 74], mangrove: [96, 120, 62], ice: [214, 234, 244], volcano: [150, 52, 34], marsh: [128, 142, 76], canyon: [36, 66, 150],
-  };
+  const TAU = Math.PI * 2, SIZE = 150, REACH = HushCartography.reach, CELLS = 26;
+  const WATERS = HushCartography.waters;
   let root = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
 
   function mount() {
@@ -42002,6 +42501,7 @@ function chart(){
     const out = [], species = globalThis.HushWorld?.species || {}, b = state.boat;
     const put = (kind, x, y, extra) => { if (Math.hypot(x - b.x, y - b.y) < REACH * 1.05) out.push({ kind, x, y, ...extra }); };
     for (const c of state.creatures || []) {
+      if(c.visible===false)continue;
       const d = species[c.species] || {};
       if (c.npc) put('folk', c.x, c.y);
       else if (c.chief) { if (!c.downed && !c.spent) put('chief', c.x, c.y, { sealed: c.sealed, threat: c.threat }); }
@@ -42021,7 +42521,7 @@ function chart(){
     return out;
   }
 
-  function draw(state) {
+  function draw(state, pin) {
     const W = SIZE * 2, mid = W / 2, scale = mid / REACH, b = state.boat;
     g.clearRect(0, 0, W, W);
     g.save();
@@ -42081,6 +42581,21 @@ function chart(){
       const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy);
       if (d > REACH) { const a = Math.atan2(dy, dx); g.fillStyle = '#9adfff'; g.beginPath(); g.arc(mid + Math.cos(a) * (mid - 10), mid + Math.sin(a) * (mid - 10), 5, 0, TAU); g.fill(); }
     }
+    // Keep the selected course visible even beyond radar range.
+    function bearing(p,flag){
+      const dx=p.x-b.x,dy=p.y-b.y,angle=Math.atan2(dy,dx),len=Math.min(mid-25,Math.hypot(dx,dy)*scale);
+      const x=mid+Math.cos(angle)*len,y=mid+Math.sin(angle)*len;
+      g.save();
+      g.strokeStyle=flag?'#ffb86c':'#ffdf91';g.lineWidth=2;g.setLineDash([5,6]);
+      g.beginPath();g.moveTo(mid,mid);g.lineTo(x,y);g.stroke();g.setLineDash([]);
+      g.translate(x,y);g.strokeStyle='#162831';g.lineWidth=4;g.fillStyle=flag?'#ffaf64':'#fff2b2';
+      g.beginPath();
+      if(flag){g.moveTo(-5,13);g.lineTo(-5,-13);g.lineTo(14,-6);g.lineTo(-5,2)}
+      else {g.moveTo(0,-14);g.quadraticCurveTo(2,-2,12,0);g.quadraticCurveTo(2,2,0,14);g.quadraticCurveTo(-2,2,-12,0);g.quadraticCurveTo(-2,-2,0,-14)}
+      g.stroke();g.fill();g.restore();
+    }
+    if(pin)bearing(pin,true);
+    else if(state.lamp&&!state.boss)bearing(state.lamp,false);
     // The boat: a pale arrow that turns with the bow.
     g.translate(mid, mid); g.rotate(b.angle || 0);
     g.fillStyle = '#fffaf0'; g.strokeStyle = '#1c2226'; g.lineWidth = 2.5;
@@ -42100,16 +42615,16 @@ function chart(){
     const image = new Image(); image.src = url; faces.set(id, image);
     return null;
   }
-  function update(world, hud, dt) {
+  function update(world, hud, dt, pin) {
     mount();
     if (!root || !world?.state) return;
-    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking);
+    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.haul);
     root.classList.toggle('off', hidden);
     if (hidden) return;
     pulse += dt; clock -= dt;
     if (!sampled || Math.hypot(sampled.x - state.boat.x, sampled.y - state.boat.y) > REACH * .12) sample(world, state.boat.x, state.boat.y);
     if (clock <= 0) { clock = .4; spots = gather(state); }
-    draw(state);
+    draw(state, pin);
   }
 
   globalThis.HushRadar = { update, WATERS, REACH };
@@ -42158,11 +42673,12 @@ function chart(){
       #stage.place #stage-seal{display:none}
       #stage-face{position:absolute;left:-8.6em;top:-2.2em;width:8em;height:8em;font-size:clamp(13px,1.4vw,20px);display:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
       #stage.faced #stage-face{display:block}#stage.faced #stage-card{left:calc(9vw + 9em)}#stage.faced #stage-seal{left:-2.6em;top:3.4em}
-      #hud-track{position:fixed;right:16px;top:66px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none;font-family:'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;transition:opacity .4s}
-      #hud-track.off{opacity:0}
-      #hud-track .row{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:3px 8px 3px 10px;border-radius:20px;background:rgba(10,20,26,.34);backdrop-filter:blur(2px);color:#f4ecd4;font-size:12px;letter-spacing:.04em}
+      #hud-track{position:fixed;right:24px;top:72px;z-index:5;display:flex;gap:7px;transition:opacity .4s}
+      #hud-track.off{visibility:hidden;opacity:0}
+      #hud-track button{position:relative;display:grid;place-items:center;cursor:pointer;padding:0;border:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(#ffdb78 var(--progress),#c5eae45e 0);color:#fff1c9;box-shadow:0 2px 6px #0b253944}
       #hud-track .row.bump{animation:trackbump .7s}
-      #hud-track .pic{width:30px;height:30px;border-radius:50%;background:rgba(244,236,212,.14);display:grid;place-items:center;overflow:hidden;flex:none}
+      #hud-track .pic{width:30px;height:30px;border-radius:50%;background:#0e3036ec;display:grid;place-items:center;overflow:hidden}
+      #hud-track button:is(:hover,:focus-visible) .pic{background:#276060}
       #hud-track .pic img{width:130%;height:130%;object-fit:contain}
       #hud-track .pic svg{width:18px;height:18px}
       @keyframes trackbump{0%{transform:scale(1)}30%{transform:scale(1.14);background:rgba(240,200,80,.6)}100%{transform:scale(1)}}
@@ -42320,7 +42836,7 @@ function chart(){
   let track = null, trackKey = '';
   const haves = new Map();
   function drawTrack(world, hud) {
-    if (!track) { track = document.createElement('div'); track.id = 'hud-track'; document.body.appendChild(track); }
+    if (!track) { track = document.createElement('div'); track.id = 'hud-track'; track.onclick=()=>hud.open('quests'); document.body.appendChild(track); }
     const state = world.state, quests = Array.isArray(state.quests) ? state.quests.slice(0, 3) : [];
     track.classList.toggle('off', Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || state.boss || state.foe || state.reel || state.haul || root?.classList.contains('on') || !quests.length));
     const key = quests.map(q => q.id + ':' + q.have + ':' + (q.done ? 1 : 0)).join('|');
@@ -42335,8 +42851,9 @@ function chart(){
       const title = globalThis.HushWorld.taskName(q);
       const icon = {sell:'coin',haul:'harpoon',catch:'hook',variety:'fish'}[q.kind];
       const glyph = GLYPH[q.kind] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#h-icon-' + icon + '"/></svg>';
-      return '<div class="row' + (bump ? ' bump' : '') + '">' + title + ' <b>' + got + ' / ' + need + '</b><span class="pic">' +
-        (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : glyph) + '</span></div>';
+      const label = title + ' · ' + got + ' / ' + need;
+      return '<button class="row' + (bump ? ' bump' : '') + '" style="--progress:'+ (got/need*100) +'%" aria-label="'+label+'" title="'+label+'"><span class="pic">' +
+        (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : glyph) + '</span></button>';
     }).join('');
   }
 
@@ -42359,11 +42876,12 @@ function chart(){
   // The first voyage: one small picture at a time of the next thing to try, gone for good once it has been done.
   let coach = null, coachStep = -1, sailed = 0, lastAt = null;
   const MOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v7M7 10h10"/><path d="M7.5 9V8a4.5 4.500 0 0 1 4.500-4.500V9Z" fill="#f4d470" stroke="none"/></svg>';
+  const hintIcon=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><use href="#h-icon-'+id+'"/></svg>';
   const STEPS = [
-    ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'Sail'],
-    [MOUSE, 'Cast on a ring in the water'],
-    ['<kbd>Tab</kbd>', 'Field book'],
-    ['<kbd>1</kbd><kbd>3</kbd>', 'Rod and gun'],
+    ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'sail'],
+    [MOUSE, 'wave'],
+    ['<kbd>Tab</kbd>', 'book'],
+    ['<kbd>1</kbd>'+hintIcon('rod')+'<kbd>3</kbd>', 'cannon'],
   ];
   function teach(world, hud) {
     const state = world.state;
@@ -42375,8 +42893,8 @@ function chart(){
     const done = [sailed > 260, Boolean(state.line) || (state.catches | 0) > 0, Boolean(hud?.isPaused?.()), state.tool && state.tool !== 'rod'][coachStep];
     if (done) { coachStep++; try { localStorage.setItem('hushwater-coach', String(coachStep)); } catch (error) { /* private mode */ } if (coach) coach.dataset.step = ''; }
     if (!coach) { coach = document.createElement('div'); coach.id = 'hud-coach'; coach.className = 'off'; document.body.appendChild(coach); }
-    const busy = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.boss?.active || root?.classList.contains('on') || (coachStep === 2 && (state.catches | 0) < 1);
-    if (coachStep < STEPS.length && coach.dataset.step !== String(coachStep)) { coach.dataset.step = String(coachStep); coach.innerHTML = STEPS[coachStep][0] + '<span>' + STEPS[coachStep][1] + '</span>'; }
+    const busy = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.line || state.reel || state.haul || state.boss || root?.classList.contains('on') || (coachStep === 2 && (state.catches | 0) < 1);
+    if (coachStep < STEPS.length && coach.dataset.step !== String(coachStep)) { coach.dataset.step = String(coachStep); coach.innerHTML = STEPS[coachStep][0] + hintIcon(STEPS[coachStep][1]); }
     coach.classList.toggle('off', Boolean(busy) || coachStep >= STEPS.length);
   }
 
@@ -42458,7 +42976,7 @@ function chart(){
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif}
       #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
       #hud-dash.off{opacity:0}
-      #hud-breath{position:fixed;left:24px;top:71px;z-index:5;pointer-events:none;width:160px;height:7px;border-radius:4px;background:rgba(8,20,24,.62);box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(244,236,212,.14);overflow:hidden;transition:opacity .4s}
+      #hud-breath{position:fixed;left:24px;top:98px;z-index:5;pointer-events:none;width:160px;height:7px;border-radius:4px;background:rgba(8,20,24,.62);box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(244,236,212,.14);overflow:hidden;transition:opacity .4s}
       #hud-breath.off{opacity:0}
       #hud-breath i{display:block;height:100%;width:100%;transform-origin:0 50%;border-radius:4px;background:linear-gradient(90deg,#e9b93c,#f8e08a);transition:background-color .2s}
       #hud-breath.run i{background:linear-gradient(90deg,#f4c84a,#fff3b8)}
@@ -42472,7 +42990,7 @@ function chart(){
       #hud-crew b{display:block;font:700 17px/1.15 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;letter-spacing:.01em}
       #hud-yard-title,#hud-yard-heading,#hud-dialog-title,#hush-hud .hud-card h3{}
       #hud-crew span{display:block;font:12px/1.3 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;opacity:.8}
-      #hud-buffs{position:fixed;left:24px;top:104px;z-index:5;display:flex;gap:6px;pointer-events:none}
+      #hud-buffs{position:fixed;left:24px;top:116px;z-index:5;display:flex;gap:6px;pointer-events:none}
       #hud-buffs i{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f4d470 calc(var(--left)*360deg),rgba(10,22,26,.55) 0);box-shadow:0 2px 8px rgba(0,0,0,.35)}
       #hud-buffs i::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#123034}
       #hud-buffs i svg{position:relative;width:22px;height:22px}
@@ -42604,24 +43122,24 @@ function chart(){
     rope.classList.toggle('hot', (h.rope || 0) > .7);
     haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
     // The mash: the key to hammer, the pulls so far, and the odds, big.
-    haulBar.querySelector('.now').textContent = 'IRONS  ' + (h.mash | 0) + ' / ' + (h.need | 0);
+    haulBar.querySelector('.now').textContent = (h.mash | 0) + ' / ' + (h.need | 0);
     haulBar.classList.toggle('dive', Boolean(h.dive));
     // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
     const p = h.pull || [0, -1];
     haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
-  // The one thing to do next, under the chart button; and a card when a new chapter opens.
+  // Keep one objective in sight. Clicking it opens the full entry and rewards.
   let goal = null, goalKey = '', chapterCard = null, chapterUntil = 0, chapterSeen = null, goalDone = -1, goalFlash = 0;
   function drawStory(world, hud) {
     if (!goal) {
       const style = document.createElement('style');
-      style.textContent = '#hud-goal{position:fixed;left:50%;top:54px;transform:translateX(-50%);max-width:44vw;padding:6px 16px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
-        '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
+      style.textContent = '#hud-goal{border:0;cursor:pointer;position:fixed;left:50%;top:20px;transform:translateX(-50%);max-width:44vw;padding:6px 16px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
+        '#hud-goal.off{visibility:hidden;opacity:0}#hud-goal:not(.off){pointer-events:auto}#hud-goal:hover b{color:#ffe292}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
         '#hud-goal .bar{width:150px;height:3px;border-radius:2px;background:#ffffff2e;overflow:hidden}#hud-goal .bar i{display:block;height:100%;background:#ffd66b;transition:width .6s}#hud-goal.flash b{color:#ffe292}' +
         '#hud-chapter{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;pointer-events:none;background:radial-gradient(ellipse at center,#04141ab8,#04141a22 70%);color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);z-index:6;opacity:0;transition:opacity 1s}' +
         '#hud-chapter.on{opacity:1}#hud-chapter small{letter-spacing:.5em;font-size:12px;text-transform:uppercase;color:#ffd66b}#hud-chapter h2{margin:0;font-weight:300;font-size:40px;letter-spacing:.22em;text-transform:uppercase}#hud-chapter p{margin:0;max-width:34em;font-size:14px;opacity:.85}';
       document.head.appendChild(style);
-      goal = document.createElement('div'); goal.id = 'hud-goal'; goal.className = 'off'; document.body.appendChild(goal);
+      goal = document.createElement('button'); goal.id = 'hud-goal'; goal.onclick=()=>hud.open('quests'); goal.className = 'off'; document.body.appendChild(goal);
       chapterCard = document.createElement('div'); chapterCard.id = 'hud-chapter'; document.body.appendChild(chapterCard);
     }
     const state = world.state, story = state.story, now = story?.now, t = performance.now();
@@ -42629,8 +43147,8 @@ function chart(){
     if (story && story.chapter > chapterSeen) {
       chapterSeen = story.chapter;
       const c = globalThis.HushWorld.chapters[story.chapter];
-      chapterCard.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2><p>' + c.line + '</p>';
-      chapterUntil = t + 5200;
+      chapterCard.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2>';
+      chapterUntil = t + 2900;
     }
     chapterCard.classList.toggle('on', t < chapterUntil);
     const quiet = !now || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.foe || state.spoils || state.sinking || (state.trial && !state.trial.done);
@@ -42642,52 +43160,16 @@ function chart(){
     const key = story.step + ':' + now.text + ':' + now.have;
     if (key === goalKey) return;
     goalKey = key;
-    goal.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
-      '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '</em>';
+    goal.title=now.hint;
+    goal.innerHTML='<b><span style="color:#ffdb78">✦</span> '+now.text+(now.need>1?'  '+now.have+' / '+now.need:'')+'</b>'+
+      (now.need>1?'<div class="bar"><i style="width:'+Math.round(now.have/now.need*100)+'%"></i></div>':'');
   }
-  // The constellation: stars drawn straight on the sea above the chart, no panel. The boat is the middle and the scale
-  // never changes; a star further off than the edge waits on the rim in its direction.
-  let sky = null, skyKey = '';
-  function drawSky(world, hud) {
-    if (!sky) {
-      const style = document.createElement('style');
-      style.textContent = '#hud-sky{position:fixed;right:22px;bottom:212px;width:140px;color:#fff6d8;font:9px "Century Gothic",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:6;opacity:.72;text-shadow:0 1px 4px #00121acc;transition:opacity .4s}' +
-        '#hud-sky.off{opacity:0}#hud-sky svg{display:block;width:140px;height:132px;overflow:visible;filter:drop-shadow(0 0 3px #00121a99)}' +
-        '#hud-sky .lit{animation:hudGlint 3.4s ease-in-out infinite alternate}#hud-sky .next{animation:hudStar 1.3s ease-in-out infinite alternate}@keyframes hudGlint{from{opacity:.55}to{opacity:1}}@keyframes hudStar{from{opacity:.25}to{opacity:1}}';
-      document.head.appendChild(style);
-      sky = document.createElement('div'); sky.id = 'hud-sky'; sky.className = 'off';
-      sky.innerHTML = '<svg viewBox="-70 -66 140 132"></svg><span></span>';
-      document.body.appendChild(sky);
-    }
-    const state = world.state, lamp = state.lamp;
-    const quiet = !lamp || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.spoils || state.sinking || !world.lampList;
-    sky.classList.toggle('off', Boolean(quiet));
-    if (quiet) return;
-    const b = state.boat, range = Math.hypot(lamp.x - b.x, lamp.y - b.y);
-    const key = lamp.n + ':' + Math.round(b.x / 30) + ':' + Math.round(b.y / 30);
-    if (key === skyKey) return;
-    skyKey = key;
-    const R = 60, K = R / 2400;
-    const at = p => { let x = (p.x - b.x) * K, y = (p.y - b.y) * K; const d = Math.hypot(x, y); if (d > R) { x *= R / d; y *= R / d; } return [+x.toFixed(1), +y.toFixed(1), d > R]; };
-    const stars = world.lampList(), next = at(lamp), home = at({ x: 0, y: 0 });
-    const spark = (x, y, r) => 'M' + x + ' ' + (y - r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'z';
-    const chain = [home, ...stars.map(at)];
-    sky.firstChild.innerHTML =
-      chain.slice(1).map((q, i) => { const p = chain[i]; return p[2] && q[2] ? '' : '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#fff6d8" stroke-width=".6" opacity="' + (i === chain.length - 2 ? .3 : .55) + '"/>'; }).join('') +
-      stars.slice(0, -1).map((p, i) => { const q = at(p); return '<path class="lit" style="animation-delay:-' + (i % 7) * .5 + 's" d="' + spark(q[0], q[1], q[2] ? 2.5 : 2.6 + ((i * 7919) % 11) / 11 * 4) + '" fill="' + ((i % 4) === 1 ? '#cfe0ff' : '#ffd66b') + '"/>'; }).join('') +
-      '<line x1="0" y1="0" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width=".7" stroke-dasharray="1.5 3.5" opacity=".7"/>' +
-      '<g class="next"><path d="' + spark(next[0], next[1], 9) + '" fill="#fff6d8"/><circle cx="' + next[0] + '" cy="' + next[1] + '" r="6" fill="#ffd66b" opacity=".25"/></g>' +
-      (home[2] ? '' : '<circle cx="' + home[0] + '" cy="' + home[1] + '" r="2" fill="none" stroke="#9fe0d0" stroke-width=".8"/>') +
-      '<circle cx="0" cy="0" r="1.8" fill="#fff"/>';
-    sky.lastChild.textContent = lamp.n + ' / ' + globalThis.HushWorld.lampCount + ' lamps  ·  ' + (range < 450 ? 'here' : Math.round(range / 10) * 10 + ' m');
-  }
-  // Danger, said plainly; and the brief on entering a dungeon.
+  // The boss bar already counts down the escape window. Local threats indicate their bearing.
   let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;
   function drawDanger(world, hud) {
     if (!warn) {
       const style = document.createElement('style');
-      style.textContent = '#hud-warn{position:fixed;left:50%;top:122px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 18px;border-radius:999px;background:#5a1410e0;border:1px solid #ff9a80;color:#fff1e6;font:600 13px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:4}' +
-        '#hud-warn.off,#hud-brief.off{display:none}#hud-warn b{font-size:30px;line-height:1;color:#ffd66b;font-variant-numeric:tabular-nums}#hud-warn.now{animation:hudWarn .5s infinite alternate}@keyframes hudWarn{to{background:#9a2416f0}}' +
+      style.textContent = '#hud-warn{position:fixed;top:96px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;align-items:center;gap:7px;font:600 14px Avenir,sans-serif;color:#ffe0b4;background:#541f16c4;padding:5px 10px;border-radius:22px;z-index:6}#hud-warn svg{width:21px;height:21px}#hud-warn.off,#hud-brief.off{display:none}' +
         '#hud-brief{position:fixed;left:24px;top:110px;width:270px;padding:16px 18px;border-radius:14px;background:#08242ae8;color:#f6f1dc;font:13px/1.45 var(--h-sans,"Century Gothic",sans-serif);box-shadow:0 8px 30px #00161c80;pointer-events:none;z-index:4}' +
         '#hud-brief small{letter-spacing:.3em;text-transform:uppercase;font-size:10px;color:#ffd66b}#hud-brief h3{margin:4px 0 8px;font-weight:300;font-size:19px;letter-spacing:.1em;text-transform:uppercase}#hud-brief ol{margin:8px 0;padding:0;list-style:none;display:grid;gap:5px}#hud-brief li{display:flex;justify-content:space-between;gap:8px}#hud-brief li.done{opacity:.45;text-decoration:line-through}#hud-brief li.now{color:#ffd66b}#hud-brief p{margin:6px 0 0;opacity:.8;font-size:12px}';
       document.head.appendChild(style);
@@ -42696,33 +43178,31 @@ function chart(){
     }
     const state = world.state, quiet = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils;
     const b = state.boat, safe = (s) => String(s || '').replace(/[&<>]/g, ''), far = (e) => Math.hypot(e.x - b.x, e.y - b.y);
-    let text = '', count = 0;
-    if (!quiet) {
-      const boss = state.boss;
-      if (boss && boss.stage === 'stalk') { text = 'Leave these waters  ·  Lv ' + boss.level + ' is surfacing'; count = boss.seconds; }
-      else if (!boss && !state.reel && !state.haul) {
-        const near = (state.creatures || []).filter((e) => e.visible !== false && !e.spent && far(e) < 560);
-        const stalker = near.find((e) => e.stalker), chief = near.filter((e) => e.chief && !e.downed && !e.sealed).sort((p, q) => far(p) - far(q))[0];
-        const alpha = near.find((e) => e.age === 'alpha' && (e.level || 1) >= state.level - 2);
-        if (stalker) text = safe(stalker.name || 'A shark') + ' is coming for you  ·  gun it or row';
-        else if (chief && state.foe?.id !== chief.id) text = 'Alpha close  ·  ' + safe(chief.name) + '  Lv ' + chief.level;
-        else if (alpha) text = 'Alpha close  ·  Lv ' + alpha.level;
+    const boss=state.boss;
+    let symbol='',label='',angle=null;
+    if(!quiet&&!state.reel&&!state.haul){
+      if(boss?.stage==='stalk'){symbol='clock';label=Math.ceil(boss.seconds)+'s'}
+      else if(!boss && !state.foe){
+        const danger=state.creatures.filter(e=>e.visible&&!e.spent&&!e.sealed&&!e.downed&&far(e)<560&&
+          (e.stalker||e.chief||e.age==='alpha'&&e.level>=state.level-2)).sort((a,b)=>far(a)-far(b))[0];
+        if(danger){
+          symbol=danger.stalker?'alert':'skull';label='Lv '+danger.level;
+          angle=Math.round(Math.atan2(danger.y-b.y,danger.x-b.x)*18/Math.PI)*10;
+        }
       }
     }
-    const key = text + '|' + count;
-    if (key !== warnKey) {
-      warnKey = key;
-      warn.className = text ? (count ? 'now' : '') : 'off';
-      warn.innerHTML = (count ? '<b>' + count + '</b>' : '') + '<span>' + text + '</span>';
+    const key=symbol+label+angle;
+    if(key!==warnKey){
+      warnKey=key;warn.classList.toggle('off',!symbol);
+      warn.innerHTML=symbol?hintIcon(symbol)+label+(angle===null?'':'<b style="transform:rotate('+angle+'deg)">➤</b>'):'';
     }
     // The brief: shown when a dungeon is first entered, and again after each guardian falls.
     const trial = state.trial, id = trial && !trial.done ? trial.id + ':' + trial.cleared : '';
     if (id && id !== briefId && trial.names) {
-      briefId = id; briefUntil = performance.now() + 11000;
+      briefId = id; briefUntil = performance.now() + 5500;
       const rank = ['Mini boss', 'Mid boss', 'Final boss'];
-      brief.innerHTML = '<small>' + (trial.cleared ? 'The road goes on' : 'You have entered a drowned road') + '</small><h3>' + safe(trial.name) + '</h3><ol>' +
-        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>' +
-        '<p>They come one at a time. Each that falls raises land from the bed and wakes the next. Row away and the road waits for you.</p>';
+      brief.innerHTML = '<h3>' + safe(trial.name) + '</h3><ol>' +
+        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>';
     }
     brief.classList.toggle('off', quiet || !trial || performance.now() > briefUntil || Boolean(state.boss) || Boolean(state.reel));
   }
@@ -42789,7 +43269,7 @@ function chart(){
       // Breath for the hard paddle: a yellow bar under the hull bar. It empties while Shift is held, turns red when he is winded.
       const breath = extra.querySelector('#hud-breath'), run = state.sprint;
       if (breath) {
-        const show = Boolean(run) && !quiet;
+        const show = run && (run.on || run.spent || run.energy < run.max) && !quiet;
         breath.classList.toggle('off', !show);
         if (show) {
           breath.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, run.energy / Math.max(1, run.max || 100))).toFixed(3) + ')';
@@ -42862,7 +43342,6 @@ function chart(){
     drawOrder(world, hud);
     drawStory(world, hud);
     drawDanger(world, hud);
-    drawSky(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);
@@ -44771,6 +45250,10 @@ function chart(){
     };
     const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
     // The harpoon: a whoosh on the throw, and a thunk if it bites.
+    if (event.type === 'damage') {
+      const force=event.impact?.force || .4;
+      thump(.22+force*.52,1);splash(.2+force*.3);
+    }
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
@@ -44978,8 +45461,8 @@ function chart(){
   hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   const chart=HushChart({
-    world:()=>world,reset:resetInput,
-    blocked:()=>!ready||hud.isBlocking()||world.state.reel||world.state.spoils,
+    world:()=>world,reset:resetInput,arrived:()=>{playSound({type:"purchase"});hud.pill("flag","",{tone:"good",key:"arrival"})},
+    blocked:()=>!ready||hud.isBlocking()||world.state.reel||world.state.haul||world.state.spoils,
     travel:p=>{world.travel(p);resetInput();save()}
   });
   window.addEventListener('resize', renderer.resize);
@@ -45156,7 +45639,26 @@ function chart(){
     hud.anchor(boatAt?.x, boatAt?.y);
   }
 
-  let previousTime, cruised = 0;
+  let previousTime, cruised = 0, stressIn = 0;
+  // A muffled double knock low in the hull. It fades into the water when the boat is safe.
+  function hullSound(s,dt) {
+    const hp=s.boat.hull/Math.max(1,s.boat.maxHull);
+    if(!audio || audioContext?.state!=="running" || hp>=.32 || hp<=0 || s.sinking || s.wrecked || hud.isPaused() || s.spoils || document.hidden) {
+      stressIn=0;return;
+    }
+    stressIn-=dt;
+    if(stressIn>0)return;
+    stressIn=1.1+hp*5;
+    for(const delay of [0,.19]){
+      const src=audioContext.createOscillator(),amp=audioContext.createGain(),t=audioContext.currentTime+delay;
+      src.frequency.setValueAtTime(delay?90:105,t);
+      src.frequency.exponentialRampToValueAtTime(39,t+.18);
+      amp.gain.setValueAtTime(.0001,t);
+      amp.gain.exponentialRampToValueAtTime((delay?.08:.14)*(1-hp*2),t+.022);
+      amp.gain.exponentialRampToValueAtTime(.0001,t+.28);
+      src.connect(amp).connect(audioGain);src.start(t);src.stop(t+.3);
+    }
+  }
   let autosave = 0, chestsUp = false;
   function frame(at) {
     if (loadingCast) {
@@ -45189,11 +45691,12 @@ function chart(){
     } else {
       music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
     }
+    hullSound(world.state,dt);
     strain(hud.isPaused() ? 0 : world.state.reel?.tension);
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     placeBubble(dt);
     hud.update(dt);
-    globalThis.HushRadar?.update(world, hud, dt);
+    globalThis.HushRadar?.update(world, hud, dt, chart.waypoint());
     globalThis.HushStage?.update(world, hud, dt);
     // After a few quiet seconds under way the corner furniture steps back; anything that needs it brings it forward.
     const s_ = world.state, under = Math.hypot(s_.boat.vx, s_.boat.vy) > 45 && !s_.foe && !s_.reel && !s_.haul && !s_.boss && s_.boat.hull > s_.boat.maxHull * .5;

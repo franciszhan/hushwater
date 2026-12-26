@@ -119,7 +119,6 @@
 .hud-prompt-more { display: inline-flex; align-items: center; gap: 5px; }
 .hud-prompt-more::before { content: ""; width: 8px; height: 1px; background: currentColor; opacity: .5; }
 #hush-hud .hud-prompt-more svg { width: 17px; height: 17px; color: #e4cc81; }
-.hud-prompt.hud-biting { color: #fff2cd; border-color: #f0c772cc; background: #4b4b30e8; box-shadow: 0 0 24px #e9bb5938; animation: hud-pulse .6s ease-in-out infinite; }
 .hud-prompt.hud-danger { border-color: #e6937086; color: #ffd9c6; }
 .hud-prompt.hud-dockable { pointer-events: auto; cursor: pointer; border-color: #e5c78a99; background: linear-gradient(180deg,#4a5142eb,#1a3b3bdc); transition: transform .15s ease, border-color .15s ease; }
 .hud-prompt.hud-dockable:hover { transform: translateY(-2px); border-color: #ffe7a8; }
@@ -143,8 +142,6 @@
 #hush-hud .hud-hint svg:nth-of-type(2) { animation-delay: .8s; }
 #hush-hud .hud-hint svg:nth-of-type(3) { animation-delay: 1.2s; }
 .hud-hint i { width: 8px; height: 1px; background: currentColor; opacity: .5; }
-#hush-hud .hud-hint[data-hint="bite"] svg { animation: none; }
-#hush-hud .hud-hint[data-hint="bite"] svg:nth-of-type(n+2) { opacity: 1; color: #ffe08a; animation: hud-pulse .5s ease-in-out infinite; }
 @keyframes hud-hint-step { 0%, 45%, 100% { opacity: .35; transform: none; } 12%, 30% { opacity: 1; transform: scale(1.18); } }
 /* Something rare has come up: an eye opens at the edge of the screen, on the side it is on. */
 .hud-spot { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border: 1px solid #e5c78a99; border-radius: 50%; background: #10282bb8; color: #f6e2b0; opacity: 0; }
@@ -203,7 +200,7 @@
 @keyframes hud-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes hud-appear { from { opacity: 0; } to { opacity: 1; } }
 
-/* The tool in hand, bottom left: a large disc, the neighbours scroll would bring, what it is loaded with, the keys. */
+/* The tool in hand, bottom left: a large disc, clickable neighbours, what it is loaded with, the keys. */
 .hud-kit { --kit: #e5c78a; position: absolute; left: var(--h-gutter); bottom: var(--h-bottom); display: grid; justify-items: center; gap: 5px; text-shadow: 0 1px 4px #021c25d0; }
 .hud-kit[data-tool="gun"] { --kit: #f2a78c; }
 .hud-kit[data-tool="net"] { --kit: #8fd8c8; }
@@ -216,7 +213,8 @@
 }
 #hush-hud .hud-kit-main > svg { width: 32px; height: 32px; stroke-width: 1.5; filter: drop-shadow(0 2px 3px #0009); }
 .hud-kit-main > b { position: absolute; right: -1px; bottom: -1px; min-width: 17px; height: 17px; display: grid; place-items: center; border: 1px solid #d9e2c455; border-radius: 4px; background: #0c2224; color: #f4ecd0; font: 600 10px/1 var(--h-mono); }
-.hud-kit-side { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #d4dfa32e; border-radius: 50%; background: #10282b9e; color: #c5cfbb; opacity: .8; }
+.hud-kit-side:hover, .hud-kit-side:focus-visible { border-color: #ffe1a5; color: #fff1c5; opacity: 1; }
+.hud-kit-side { padding:0; cursor:pointer; pointer-events:auto; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #d4dfa32e; border-radius: 50%; background: #10282b9e; color: #c5cfbb; opacity: .8; }
 #hush-hud .hud-kit-side svg { width: 15px; height: 15px; stroke-width: 1.6; }
 .hud-kit-item { min-height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border: 1px solid #d4dfa338; border-radius: 99px; background: #10282bc4; color: #f1e8c9; }
 .hud-kit-item:empty { display: none; }
@@ -702,25 +700,13 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 .bench-list h3{color:#ffe7bb;margin:3px 0 9px}
 @media(max-width:850px){.bench-layout{grid-template-columns:1.25fr 1fr}.hw-bench header{font-size:12px}.hw-bench aside{padding:10px}.hw-bench footer{flex-wrap:wrap}.hw-bench footer span{max-width:100%}}
 
-#chart-button,#chart-note{position:fixed;top:21px;left:50%;transform:translateX(-50%);z-index:16;background:#0b2d35c9;color:#ffedbc;font:600 13px 'Avenir Next',sans-serif;border:1px solid #e7d2a459;border-radius:22px;padding:8px 16px;cursor:pointer}
-#chart-note{top:15%;pointer-events:none}
-.sea-chart{width:min(1024px,92vw);padding:20px 30px;border:1px solid #badccd47;border-radius:15px;background:#113238;color:#f0ebd3;font:14px/1.55 'Avenir Next',sans-serif}
-.sea-chart::backdrop{background:#061f25bf;backdrop-filter:blur(7px)}
-.sea-chart h2,.sea-chart h3{font:normal 26px Georgia,serif;margin:10px 0;color:#ffe2a7}
-.sea-chart .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.sea-chart button{padding:8px 14px;color:#f2f2dd;border:1px solid #9ed5ca66;background:#21515a;border-radius:9px;cursor:pointer;font:inherit}
-.sea-chart button:hover:enabled{background:#387673}
-.sea-chart button:disabled{opacity:.46;cursor:default}
-.sea-chart canvas{display:block;margin:12px auto;object-fit:contain;width:100%;max-height:44vh;cursor:crosshair}
-.sea-chart small{color:#bbd4c7}
-
 #hud-reel span { font-size: 12px; }
 .hud-task-summary { margin: 0 0 14px; color: #cee4d9; font-size: 13px; line-height: 1.55; }
 .hud-task-summary b, .hud-paid, #hud-funds { color: #ffdf91; }
 .hud-task-hint, .hud-paid { font-size: 13px; line-height: 1.45; }
 .hud-quests + .hud-task-summary { margin-top: 18px; }
 .hud-chip small { font-size: 11px; }
-body:has(#hud-result:not([hidden])) #hud-track { opacity: 0; }
+body:has(#hud-result:not([hidden])) #hud-track { visibility: hidden; }
 
 .hud-arm-art { width: 46px; height: 44px; }
 .hud-arm-need { margin: 6px 0 0; font-size: 12px; opacity: .85; }
@@ -734,11 +720,6 @@ body:has(#hud-result:not([hidden])) #hud-track { opacity: 0; }
 #hud-vitals, #hud-kit { transition: opacity 1.2s ease; }
 body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
 
-/* the voyage chart and its button speak in the same sans */
-.sea-chart, .sea-chart *, #chart-button, #chart-note { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
-.sea-chart h2, .sea-chart h3 { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; }
-
-/* Preserve the whole opening frame, including both coasts on narrow screens. */
 #hud-intro {
   position:fixed; inset:0; z-index:3000; display:grid; place-items:center;
   background:#020508; cursor:pointer; color:#fff6dc; transition:opacity .7s;
@@ -755,3 +736,35 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
   position:absolute; right:2.5%; bottom:2%; color:#fff6dcad; text-shadow:0 1px 4px #000;
   font:500 clamp(10px,.8vw,13px) 'Century Gothic',sans-serif; letter-spacing:.15em; text-transform:uppercase;
 }
+
+/* Eyes on the water. Exact counts live behind hover or keyboard focus. */
+.hud-gauge {pointer-events:auto; width:clamp(135px,12vw,184px); border-radius:8px; background:#07262e8a}
+.hud-gauge:not(:hover,:focus-within) .hud-bar>output{position:absolute;opacity:0}
+.hud-gauge:is(:hover,:focus-within){width:208px;background:#07262ee6}
+.hud-navigation{gap:9px}
+.hud-purse{display:flex;gap:6px;pointer-events:auto}
+.hud-purse .hud-area{border:0;padding:3px 9px}
+#hush-hud .hud-purse svg{width:16px;height:16px}
+#hush-hud .hud-purse .hud-area:last-child{color:#ffdc86}
+.hud-reel{display:flex;gap:12px;align-items:center;padding:9px 16px;border-radius:25px}
+.hud-reel b{font-size:12px;font-variant-numeric:tabular-nums}
+.hud-reel svg{color:#ffdb78}
+#hull-impact,#hull-stress{position:absolute;inset:0;pointer-events:none;opacity:0}
+#hull-impact{
+  background:radial-gradient(ellipse 62% 65% at var(--source),#ff6c47cc,#c635217a 32%,transparent 72%),
+    radial-gradient(ellipse at center,transparent 57%,#aa2b2090);
+}
+#hull-impact.struck{animation:hull-impact .69s ease-out}
+#hull-stress{
+  background:radial-gradient(ellipse at center,transparent 55%,#76161259 72%,#c8432bb8 100%);
+  box-shadow:inset 0 0 7vmin #701d1aad;
+}
+#hull-stress.critical{animation:hull-stress 2.4s ease-in-out infinite}
+@keyframes hull-impact{0%{opacity:var(--impact)}100%{opacity:0}}
+@keyframes hull-stress{0%,100%{opacity:calc(var(--stress)*.55)}45%{opacity:var(--stress)}}
+@media(prefers-reduced-motion:reduce){
+  #hull-stress.critical{animation:none;opacity:var(--stress)}
+  #hull-impact.struck{animation-duration:.35s;--impact:.36!important}
+}
+body:has(#hud-reel:not([hidden])) :is(.hud-navigation,#hud-kit,#hud-react,#hud-hint,#hud-coach,#hud-radar,#chart-button){visibility:hidden}
+body:has(#hud-chapter.on) :is(#hud-coach,#hud-track,#hud-goal,#hud-hint){visibility:hidden}

@@ -11,7 +11,8 @@ function voyage(level = 1, extra = {}) {
   function hook(species = 'reeffry', fishLevel = level) {
     Object.assign(fish, {species, level:fishLevel, size:H.species[species].size, shown:1});
     assert.ok(w.cast(fish.x,fish.y));
-    for (let i=0; i<80 && s.line?.phase !== 'bite'; i++) tick(1);
+    assert.ok(!s.line.water && s.line.biteAt >= 3 && s.line.biteAt < 6.8);
+    for (let i=0; i<150 && s.line?.phase !== 'bite'; i++) tick(1);
     assert.ok(w.fish());
     assert.equal(s.reel.id, fish.id);
     return s.reel;
@@ -175,4 +176,61 @@ for (const [shape,kind] of [['circle','slam'],['line','beam'],['cone','sweep'],[
   console.log('Lairs within 8700 across 20 seeds', {low,mid,high});
   assert.ok(low>=20 && mid>=15 && high<=4);
 }
-console.log('Passed catch removal, restocking, sales, tasks, saves, net, harpoon, feints, rushes, lairs, worm gaze and impact physics.');
+{
+  // Empty water uses a stationary float, including across a reload. Only a real hook creates a fish.
+  const {w,s,tick} = voyage();
+  tick(1);
+  assert.ok(w.cast(0,-155));
+  const line=s.line;
+  assert.ok(line.water && line.biteAt>=3.7 && line.biteAt<10.6);
+  assert.ok(w.rodPool(line.x,line.y).some(e=>e.id===line.species));
+  tick(48);
+  assert.equal(w.fish(),false);
+  assert.equal(line.phase,'waiting');
+  assert.equal(s.schools.some(e=>e.id===line.targetId),false);
+  const resumed=voyage(1,w.serialize());
+  assert.deepEqual(resumed.s.line,line);
+  while(resumed.s.line?.phase==='waiting') resumed.tick(1);
+  assert.equal(resumed.s.line.phase,'bite');
+  assert.equal(resumed.s.line.y,-155);
+  const snapshot=resumed.w.serialize();
+  assert.ok(resumed.w.fish());
+  assert.equal(resumed.s.schools.filter(e=>e.waterCatch).length,1);
+  const r=resumed.s.reel;
+  for(const t of r.times) {resumed.advance(t);assert.equal(resumed.w.reel(),'perfect');}
+  resumed.advance(r.duration+.1);
+  assert.equal(resumed.s.inventory[line.species],1);
+  assert.equal(resumed.s.schools.some(e=>e.waterCatch),false);
+  assert.equal(resumed.s.line,null);
+  for(const hook of [true,false]){
+    const lost=voyage(1,snapshot);
+    if(hook) assert.ok(lost.w.fish());
+    lost.tick(400);
+    assert.equal(lost.s.line,null);
+    assert.equal(lost.s.schools.some(e=>e.waterCatch),false);
+    assert.equal(lost.s.inventory[line.species],0);
+  }
+  w.interact('cancelLine','');
+  w.setSolids('rock',[{x:0,y:-155,r:15}]);
+  assert.equal(w.cast(0,-155),false);
+  assert.equal(s.line,null);
+  assert.ok(w.cast(0,-5000));
+  assert.ok(Math.abs(Math.hypot(s.line.x,s.line.y)-w.tackle().reach)<.001);
+}
+{
+  const {w}=voyage(), checked=new Set();
+  for(let x=-10000;x<=10000;x+=500)for(let y=-10000;y<=10000;y+=500){
+    const biome=w.biomeAt(x,y);
+    if(checked.has(biome))continue;
+    checked.add(biome);
+    const pool=w.rodPool(x,y);
+    assert.ok(pool.length>=3,biome);
+    for(const [i,{id,weight}] of pool.entries()){
+      const data=H.species[id];
+      assert.ok(!data.boss && !data.rare && !data.hostile && !data.legend && weight>0);
+      if(i)assert.ok(pool[i-1].weight>=weight);
+    }
+  }
+  assert.equal(checked.size,Object.keys(H.biomes).length);
+}
+console.log('Passed open water, habitat previews, catch removal, restocking, sales, tasks, saves, net, harpoon, feints, rushes, lairs, worm gaze and impact physics.');

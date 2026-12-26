@@ -115,6 +115,10 @@
     };
     const failed = ['slip', 'outmatched', 'missed', 'early', 'break'].includes(event.reason);
     // The harpoon: a whoosh on the throw, and a thunk if it bites.
+    if (event.type === 'damage') {
+      const force=event.impact?.force || .4;
+      thump(.22+force*.52,1);splash(.2+force*.3);
+    }
     if (event.type === 'harpoon' && event.hit) thump(.3, 1);
     if (event.type === 'fire') thump(.5 + Math.min(.4, (event.tier || 1) * .05), event.guns || 1);
     if (event.type === 'splash' && event.kind === 'ball' && event.struck) thump(.34, 1);
@@ -322,8 +326,8 @@
   hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   const chart=HushChart({
-    world:()=>world,reset:resetInput,
-    blocked:()=>!ready||hud.isBlocking()||world.state.reel||world.state.spoils,
+    world:()=>world,reset:resetInput,arrived:()=>{playSound({type:"purchase"});hud.pill("flag","",{tone:"good",key:"arrival"})},
+    blocked:()=>!ready||hud.isBlocking()||world.state.reel||world.state.haul||world.state.spoils,
     travel:p=>{world.travel(p);resetInput();save()}
   });
   window.addEventListener('resize', renderer.resize);
@@ -500,7 +504,26 @@
     hud.anchor(boatAt?.x, boatAt?.y);
   }
 
-  let previousTime, cruised = 0;
+  let previousTime, cruised = 0, stressIn = 0;
+  // A muffled double knock low in the hull. It fades into the water when the boat is safe.
+  function hullSound(s,dt) {
+    const hp=s.boat.hull/Math.max(1,s.boat.maxHull);
+    if(!audio || audioContext?.state!=="running" || hp>=.32 || hp<=0 || s.sinking || s.wrecked || hud.isPaused() || s.spoils || document.hidden) {
+      stressIn=0;return;
+    }
+    stressIn-=dt;
+    if(stressIn>0)return;
+    stressIn=1.1+hp*5;
+    for(const delay of [0,.19]){
+      const src=audioContext.createOscillator(),amp=audioContext.createGain(),t=audioContext.currentTime+delay;
+      src.frequency.setValueAtTime(delay?90:105,t);
+      src.frequency.exponentialRampToValueAtTime(39,t+.18);
+      amp.gain.setValueAtTime(.0001,t);
+      amp.gain.exponentialRampToValueAtTime((delay?.08:.14)*(1-hp*2),t+.022);
+      amp.gain.exponentialRampToValueAtTime(.0001,t+.28);
+      src.connect(amp).connect(audioGain);src.start(t);src.stop(t+.3);
+    }
+  }
   let autosave = 0, chestsUp = false;
   function frame(at) {
     if (loadingCast) {
@@ -533,11 +556,12 @@
     } else {
       music?.hush?.(world.state.boss?.active || world.state.sinking ? 1 : world.state.shots.some(shot => shot.enemy) ? .7 : 0);
     }
+    hullSound(world.state,dt);
     strain(hud.isPaused() ? 0 : world.state.reel?.tension);
     renderer.draw(world, motionSetting.matches ? dt * .65 : dt);
     placeBubble(dt);
     hud.update(dt);
-    globalThis.HushRadar?.update(world, hud, dt);
+    globalThis.HushRadar?.update(world, hud, dt, chart.waypoint());
     globalThis.HushStage?.update(world, hud, dt);
     // After a few quiet seconds under way the corner furniture steps back; anything that needs it brings it forward.
     const s_ = world.state, under = Math.hypot(s_.boat.vx, s_.boat.vy) > 45 && !s_.foe && !s_.reel && !s_.haul && !s_.boss && s_.boat.hull > s_.boat.maxHull * .5;

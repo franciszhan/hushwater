@@ -41,11 +41,12 @@
       #stage.place #stage-seal{display:none}
       #stage-face{position:absolute;left:-8.6em;top:-2.2em;width:8em;height:8em;font-size:clamp(13px,1.4vw,20px);display:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
       #stage.faced #stage-face{display:block}#stage.faced #stage-card{left:calc(9vw + 9em)}#stage.faced #stage-seal{left:-2.6em;top:3.4em}
-      #hud-track{position:fixed;right:16px;top:66px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none;font-family:'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;transition:opacity .4s}
-      #hud-track.off{opacity:0}
-      #hud-track .row{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:3px 8px 3px 10px;border-radius:20px;background:rgba(10,20,26,.34);backdrop-filter:blur(2px);color:#f4ecd4;font-size:12px;letter-spacing:.04em}
+      #hud-track{position:fixed;right:24px;top:72px;z-index:5;display:flex;gap:7px;transition:opacity .4s}
+      #hud-track.off{visibility:hidden;opacity:0}
+      #hud-track button{position:relative;display:grid;place-items:center;cursor:pointer;padding:0;border:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(#ffdb78 var(--progress),#c5eae45e 0);color:#fff1c9;box-shadow:0 2px 6px #0b253944}
       #hud-track .row.bump{animation:trackbump .7s}
-      #hud-track .pic{width:30px;height:30px;border-radius:50%;background:rgba(244,236,212,.14);display:grid;place-items:center;overflow:hidden;flex:none}
+      #hud-track .pic{width:30px;height:30px;border-radius:50%;background:#0e3036ec;display:grid;place-items:center;overflow:hidden}
+      #hud-track button:is(:hover,:focus-visible) .pic{background:#276060}
       #hud-track .pic img{width:130%;height:130%;object-fit:contain}
       #hud-track .pic svg{width:18px;height:18px}
       @keyframes trackbump{0%{transform:scale(1)}30%{transform:scale(1.14);background:rgba(240,200,80,.6)}100%{transform:scale(1)}}
@@ -203,7 +204,7 @@
   let track = null, trackKey = '';
   const haves = new Map();
   function drawTrack(world, hud) {
-    if (!track) { track = document.createElement('div'); track.id = 'hud-track'; document.body.appendChild(track); }
+    if (!track) { track = document.createElement('div'); track.id = 'hud-track'; track.onclick=()=>hud.open('quests'); document.body.appendChild(track); }
     const state = world.state, quests = Array.isArray(state.quests) ? state.quests.slice(0, 3) : [];
     track.classList.toggle('off', Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || state.boss || state.foe || state.reel || state.haul || root?.classList.contains('on') || !quests.length));
     const key = quests.map(q => q.id + ':' + q.have + ':' + (q.done ? 1 : 0)).join('|');
@@ -218,8 +219,9 @@
       const title = globalThis.HushWorld.taskName(q);
       const icon = {sell:'coin',haul:'harpoon',catch:'hook',variety:'fish'}[q.kind];
       const glyph = GLYPH[q.kind] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#h-icon-' + icon + '"/></svg>';
-      return '<div class="row' + (bump ? ' bump' : '') + '">' + title + ' <b>' + got + ' / ' + need + '</b><span class="pic">' +
-        (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : glyph) + '</span></div>';
+      const label = title + ' · ' + got + ' / ' + need;
+      return '<button class="row' + (bump ? ' bump' : '') + '" style="--progress:'+ (got/need*100) +'%" aria-label="'+label+'" title="'+label+'"><span class="pic">' +
+        (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : glyph) + '</span></button>';
     }).join('');
   }
 
@@ -242,11 +244,12 @@
   // The first voyage: one small picture at a time of the next thing to try, gone for good once it has been done.
   let coach = null, coachStep = -1, sailed = 0, lastAt = null;
   const MOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v7M7 10h10"/><path d="M7.5 9V8a4.5 4.500 0 0 1 4.500-4.500V9Z" fill="#f4d470" stroke="none"/></svg>';
+  const hintIcon=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><use href="#h-icon-'+id+'"/></svg>';
   const STEPS = [
-    ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'Sail'],
-    [MOUSE, 'Cast on a ring in the water'],
-    ['<kbd>Tab</kbd>', 'Field book'],
-    ['<kbd>1</kbd><kbd>3</kbd>', 'Rod and gun'],
+    ['<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>', 'sail'],
+    [MOUSE, 'wave'],
+    ['<kbd>Tab</kbd>', 'book'],
+    ['<kbd>1</kbd>'+hintIcon('rod')+'<kbd>3</kbd>', 'cannon'],
   ];
   function teach(world, hud) {
     const state = world.state;
@@ -258,8 +261,8 @@
     const done = [sailed > 260, Boolean(state.line) || (state.catches | 0) > 0, Boolean(hud?.isPaused?.()), state.tool && state.tool !== 'rod'][coachStep];
     if (done) { coachStep++; try { localStorage.setItem('hushwater-coach', String(coachStep)); } catch (error) { /* private mode */ } if (coach) coach.dataset.step = ''; }
     if (!coach) { coach = document.createElement('div'); coach.id = 'hud-coach'; coach.className = 'off'; document.body.appendChild(coach); }
-    const busy = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.boss?.active || root?.classList.contains('on') || (coachStep === 2 && (state.catches | 0) < 1);
-    if (coachStep < STEPS.length && coach.dataset.step !== String(coachStep)) { coach.dataset.step = String(coachStep); coach.innerHTML = STEPS[coachStep][0] + '<span>' + STEPS[coachStep][1] + '</span>'; }
+    const busy = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.line || state.reel || state.haul || state.boss || root?.classList.contains('on') || (coachStep === 2 && (state.catches | 0) < 1);
+    if (coachStep < STEPS.length && coach.dataset.step !== String(coachStep)) { coach.dataset.step = String(coachStep); coach.innerHTML = STEPS[coachStep][0] + hintIcon(STEPS[coachStep][1]); }
     coach.classList.toggle('off', Boolean(busy) || coachStep >= STEPS.length);
   }
 
@@ -341,7 +344,7 @@
       #hud-hail kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:5px;border-radius:5px;border:1px solid rgba(244,236,212,.7);border-bottom-width:3px;font:700 11px/1 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif}
       #hud-dash{position:fixed;left:130px;bottom:64px;z-index:5;pointer-events:none;width:34px;height:34px;transition:opacity .3s}
       #hud-dash.off{opacity:0}
-      #hud-breath{position:fixed;left:24px;top:71px;z-index:5;pointer-events:none;width:160px;height:7px;border-radius:4px;background:rgba(8,20,24,.62);box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(244,236,212,.14);overflow:hidden;transition:opacity .4s}
+      #hud-breath{position:fixed;left:24px;top:98px;z-index:5;pointer-events:none;width:160px;height:7px;border-radius:4px;background:rgba(8,20,24,.62);box-shadow:0 1px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(244,236,212,.14);overflow:hidden;transition:opacity .4s}
       #hud-breath.off{opacity:0}
       #hud-breath i{display:block;height:100%;width:100%;transform-origin:0 50%;border-radius:4px;background:linear-gradient(90deg,#e9b93c,#f8e08a);transition:background-color .2s}
       #hud-breath.run i{background:linear-gradient(90deg,#f4c84a,#fff3b8)}
@@ -355,7 +358,7 @@
       #hud-crew b{display:block;font:700 17px/1.15 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;letter-spacing:.01em}
       #hud-yard-title,#hud-yard-heading,#hud-dialog-title,#hush-hud .hud-card h3{}
       #hud-crew span{display:block;font:12px/1.3 'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;opacity:.8}
-      #hud-buffs{position:fixed;left:24px;top:104px;z-index:5;display:flex;gap:6px;pointer-events:none}
+      #hud-buffs{position:fixed;left:24px;top:116px;z-index:5;display:flex;gap:6px;pointer-events:none}
       #hud-buffs i{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f4d470 calc(var(--left)*360deg),rgba(10,22,26,.55) 0);box-shadow:0 2px 8px rgba(0,0,0,.35)}
       #hud-buffs i::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#123034}
       #hud-buffs i svg{position:relative;width:22px;height:22px}
@@ -487,24 +490,24 @@
     rope.classList.toggle('hot', (h.rope || 0) > .7);
     haulBar.classList.toggle('open', Boolean(h.open) && !h.dive);
     // The mash: the key to hammer, the pulls so far, and the odds, big.
-    haulBar.querySelector('.now').textContent = 'IRONS  ' + (h.mash | 0) + ' / ' + (h.need | 0);
+    haulBar.querySelector('.now').textContent = (h.mash | 0) + ' / ' + (h.need | 0);
     haulBar.classList.toggle('dive', Boolean(h.dive));
     // The arrow shows the way it drags, as seen on screen (world x to the right, world y down the screen).
     const p = h.pull || [0, -1];
     haulBar.querySelector('.way').style.transform = 'rotate(' + (Math.atan2(p[0], -p[1]) * 180 / Math.PI).toFixed(0) + 'deg)';
   }
-  // The one thing to do next, under the chart button; and a card when a new chapter opens.
+  // Keep one objective in sight. Clicking it opens the full entry and rewards.
   let goal = null, goalKey = '', chapterCard = null, chapterUntil = 0, chapterSeen = null, goalDone = -1, goalFlash = 0;
   function drawStory(world, hud) {
     if (!goal) {
       const style = document.createElement('style');
-      style.textContent = '#hud-goal{position:fixed;left:50%;top:54px;transform:translateX(-50%);max-width:44vw;padding:6px 16px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
-        '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
+      style.textContent = '#hud-goal{border:0;cursor:pointer;position:fixed;left:50%;top:20px;transform:translateX(-50%);max-width:44vw;padding:6px 16px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
+        '#hud-goal.off{visibility:hidden;opacity:0}#hud-goal:not(.off){pointer-events:auto}#hud-goal:hover b{color:#ffe292}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
         '#hud-goal .bar{width:150px;height:3px;border-radius:2px;background:#ffffff2e;overflow:hidden}#hud-goal .bar i{display:block;height:100%;background:#ffd66b;transition:width .6s}#hud-goal.flash b{color:#ffe292}' +
         '#hud-chapter{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;pointer-events:none;background:radial-gradient(ellipse at center,#04141ab8,#04141a22 70%);color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);z-index:6;opacity:0;transition:opacity 1s}' +
         '#hud-chapter.on{opacity:1}#hud-chapter small{letter-spacing:.5em;font-size:12px;text-transform:uppercase;color:#ffd66b}#hud-chapter h2{margin:0;font-weight:300;font-size:40px;letter-spacing:.22em;text-transform:uppercase}#hud-chapter p{margin:0;max-width:34em;font-size:14px;opacity:.85}';
       document.head.appendChild(style);
-      goal = document.createElement('div'); goal.id = 'hud-goal'; goal.className = 'off'; document.body.appendChild(goal);
+      goal = document.createElement('button'); goal.id = 'hud-goal'; goal.onclick=()=>hud.open('quests'); goal.className = 'off'; document.body.appendChild(goal);
       chapterCard = document.createElement('div'); chapterCard.id = 'hud-chapter'; document.body.appendChild(chapterCard);
     }
     const state = world.state, story = state.story, now = story?.now, t = performance.now();
@@ -512,8 +515,8 @@
     if (story && story.chapter > chapterSeen) {
       chapterSeen = story.chapter;
       const c = globalThis.HushWorld.chapters[story.chapter];
-      chapterCard.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2><p>' + c.line + '</p>';
-      chapterUntil = t + 5200;
+      chapterCard.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][story.chapter] + '</small><h2>' + c.name + '</h2>';
+      chapterUntil = t + 2900;
     }
     chapterCard.classList.toggle('on', t < chapterUntil);
     const quiet = !now || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.foe || state.spoils || state.sinking || (state.trial && !state.trial.done);
@@ -525,52 +528,16 @@
     const key = story.step + ':' + now.text + ':' + now.have;
     if (key === goalKey) return;
     goalKey = key;
-    goal.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
-      '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '</em>';
+    goal.title=now.hint;
+    goal.innerHTML='<b><span style="color:#ffdb78">✦</span> '+now.text+(now.need>1?'  '+now.have+' / '+now.need:'')+'</b>'+
+      (now.need>1?'<div class="bar"><i style="width:'+Math.round(now.have/now.need*100)+'%"></i></div>':'');
   }
-  // The constellation: stars drawn straight on the sea above the chart, no panel. The boat is the middle and the scale
-  // never changes; a star further off than the edge waits on the rim in its direction.
-  let sky = null, skyKey = '';
-  function drawSky(world, hud) {
-    if (!sky) {
-      const style = document.createElement('style');
-      style.textContent = '#hud-sky{position:fixed;right:22px;bottom:212px;width:140px;color:#fff6d8;font:9px "Century Gothic",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;pointer-events:none;z-index:6;opacity:.72;text-shadow:0 1px 4px #00121acc;transition:opacity .4s}' +
-        '#hud-sky.off{opacity:0}#hud-sky svg{display:block;width:140px;height:132px;overflow:visible;filter:drop-shadow(0 0 3px #00121a99)}' +
-        '#hud-sky .lit{animation:hudGlint 3.4s ease-in-out infinite alternate}#hud-sky .next{animation:hudStar 1.3s ease-in-out infinite alternate}@keyframes hudGlint{from{opacity:.55}to{opacity:1}}@keyframes hudStar{from{opacity:.25}to{opacity:1}}';
-      document.head.appendChild(style);
-      sky = document.createElement('div'); sky.id = 'hud-sky'; sky.className = 'off';
-      sky.innerHTML = '<svg viewBox="-70 -66 140 132"></svg><span></span>';
-      document.body.appendChild(sky);
-    }
-    const state = world.state, lamp = state.lamp;
-    const quiet = !lamp || hud?.isPaused?.() || hud?.isDocked?.() || state.reel || state.haul || state.boss || state.spoils || state.sinking || !world.lampList;
-    sky.classList.toggle('off', Boolean(quiet));
-    if (quiet) return;
-    const b = state.boat, range = Math.hypot(lamp.x - b.x, lamp.y - b.y);
-    const key = lamp.n + ':' + Math.round(b.x / 30) + ':' + Math.round(b.y / 30);
-    if (key === skyKey) return;
-    skyKey = key;
-    const R = 60, K = R / 2400;
-    const at = p => { let x = (p.x - b.x) * K, y = (p.y - b.y) * K; const d = Math.hypot(x, y); if (d > R) { x *= R / d; y *= R / d; } return [+x.toFixed(1), +y.toFixed(1), d > R]; };
-    const stars = world.lampList(), next = at(lamp), home = at({ x: 0, y: 0 });
-    const spark = (x, y, r) => 'M' + x + ' ' + (y - r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'z';
-    const chain = [home, ...stars.map(at)];
-    sky.firstChild.innerHTML =
-      chain.slice(1).map((q, i) => { const p = chain[i]; return p[2] && q[2] ? '' : '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#fff6d8" stroke-width=".6" opacity="' + (i === chain.length - 2 ? .3 : .55) + '"/>'; }).join('') +
-      stars.slice(0, -1).map((p, i) => { const q = at(p); return '<path class="lit" style="animation-delay:-' + (i % 7) * .5 + 's" d="' + spark(q[0], q[1], q[2] ? 2.5 : 2.6 + ((i * 7919) % 11) / 11 * 4) + '" fill="' + ((i % 4) === 1 ? '#cfe0ff' : '#ffd66b') + '"/>'; }).join('') +
-      '<line x1="0" y1="0" x2="' + next[0] + '" y2="' + next[1] + '" stroke="#ffd66b" stroke-width=".7" stroke-dasharray="1.5 3.5" opacity=".7"/>' +
-      '<g class="next"><path d="' + spark(next[0], next[1], 9) + '" fill="#fff6d8"/><circle cx="' + next[0] + '" cy="' + next[1] + '" r="6" fill="#ffd66b" opacity=".25"/></g>' +
-      (home[2] ? '' : '<circle cx="' + home[0] + '" cy="' + home[1] + '" r="2" fill="none" stroke="#9fe0d0" stroke-width=".8"/>') +
-      '<circle cx="0" cy="0" r="1.8" fill="#fff"/>';
-    sky.lastChild.textContent = lamp.n + ' / ' + globalThis.HushWorld.lampCount + ' lamps  ·  ' + (range < 450 ? 'here' : Math.round(range / 10) * 10 + ' m');
-  }
-  // Danger, said plainly; and the brief on entering a dungeon.
+  // The boss bar already counts down the escape window. Local threats indicate their bearing.
   let warn = null, warnKey = '', brief = null, briefId = '', briefUntil = 0;
   function drawDanger(world, hud) {
     if (!warn) {
       const style = document.createElement('style');
-      style.textContent = '#hud-warn{position:fixed;left:50%;top:122px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 18px;border-radius:999px;background:#5a1410e0;border:1px solid #ff9a80;color:#fff1e6;font:600 13px var(--h-sans,"Century Gothic",sans-serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:4}' +
-        '#hud-warn.off,#hud-brief.off{display:none}#hud-warn b{font-size:30px;line-height:1;color:#ffd66b;font-variant-numeric:tabular-nums}#hud-warn.now{animation:hudWarn .5s infinite alternate}@keyframes hudWarn{to{background:#9a2416f0}}' +
+      style.textContent = '#hud-warn{position:fixed;top:96px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;align-items:center;gap:7px;font:600 14px Avenir,sans-serif;color:#ffe0b4;background:#541f16c4;padding:5px 10px;border-radius:22px;z-index:6}#hud-warn svg{width:21px;height:21px}#hud-warn.off,#hud-brief.off{display:none}' +
         '#hud-brief{position:fixed;left:24px;top:110px;width:270px;padding:16px 18px;border-radius:14px;background:#08242ae8;color:#f6f1dc;font:13px/1.45 var(--h-sans,"Century Gothic",sans-serif);box-shadow:0 8px 30px #00161c80;pointer-events:none;z-index:4}' +
         '#hud-brief small{letter-spacing:.3em;text-transform:uppercase;font-size:10px;color:#ffd66b}#hud-brief h3{margin:4px 0 8px;font-weight:300;font-size:19px;letter-spacing:.1em;text-transform:uppercase}#hud-brief ol{margin:8px 0;padding:0;list-style:none;display:grid;gap:5px}#hud-brief li{display:flex;justify-content:space-between;gap:8px}#hud-brief li.done{opacity:.45;text-decoration:line-through}#hud-brief li.now{color:#ffd66b}#hud-brief p{margin:6px 0 0;opacity:.8;font-size:12px}';
       document.head.appendChild(style);
@@ -579,33 +546,31 @@
     }
     const state = world.state, quiet = hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils;
     const b = state.boat, safe = (s) => String(s || '').replace(/[&<>]/g, ''), far = (e) => Math.hypot(e.x - b.x, e.y - b.y);
-    let text = '', count = 0;
-    if (!quiet) {
-      const boss = state.boss;
-      if (boss && boss.stage === 'stalk') { text = 'Leave these waters  ·  Lv ' + boss.level + ' is surfacing'; count = boss.seconds; }
-      else if (!boss && !state.reel && !state.haul) {
-        const near = (state.creatures || []).filter((e) => e.visible !== false && !e.spent && far(e) < 560);
-        const stalker = near.find((e) => e.stalker), chief = near.filter((e) => e.chief && !e.downed && !e.sealed).sort((p, q) => far(p) - far(q))[0];
-        const alpha = near.find((e) => e.age === 'alpha' && (e.level || 1) >= state.level - 2);
-        if (stalker) text = safe(stalker.name || 'A shark') + ' is coming for you  ·  gun it or row';
-        else if (chief && state.foe?.id !== chief.id) text = 'Alpha close  ·  ' + safe(chief.name) + '  Lv ' + chief.level;
-        else if (alpha) text = 'Alpha close  ·  Lv ' + alpha.level;
+    const boss=state.boss;
+    let symbol='',label='',angle=null;
+    if(!quiet&&!state.reel&&!state.haul){
+      if(boss?.stage==='stalk'){symbol='clock';label=Math.ceil(boss.seconds)+'s'}
+      else if(!boss && !state.foe){
+        const danger=state.creatures.filter(e=>e.visible&&!e.spent&&!e.sealed&&!e.downed&&far(e)<560&&
+          (e.stalker||e.chief||e.age==='alpha'&&e.level>=state.level-2)).sort((a,b)=>far(a)-far(b))[0];
+        if(danger){
+          symbol=danger.stalker?'alert':'skull';label='Lv '+danger.level;
+          angle=Math.round(Math.atan2(danger.y-b.y,danger.x-b.x)*18/Math.PI)*10;
+        }
       }
     }
-    const key = text + '|' + count;
-    if (key !== warnKey) {
-      warnKey = key;
-      warn.className = text ? (count ? 'now' : '') : 'off';
-      warn.innerHTML = (count ? '<b>' + count + '</b>' : '') + '<span>' + text + '</span>';
+    const key=symbol+label+angle;
+    if(key!==warnKey){
+      warnKey=key;warn.classList.toggle('off',!symbol);
+      warn.innerHTML=symbol?hintIcon(symbol)+label+(angle===null?'':'<b style="transform:rotate('+angle+'deg)">➤</b>'):'';
     }
     // The brief: shown when a dungeon is first entered, and again after each guardian falls.
     const trial = state.trial, id = trial && !trial.done ? trial.id + ':' + trial.cleared : '';
     if (id && id !== briefId && trial.names) {
-      briefId = id; briefUntil = performance.now() + 11000;
+      briefId = id; briefUntil = performance.now() + 5500;
       const rank = ['Mini boss', 'Mid boss', 'Final boss'];
-      brief.innerHTML = '<small>' + (trial.cleared ? 'The road goes on' : 'You have entered a drowned road') + '</small><h3>' + safe(trial.name) + '</h3><ol>' +
-        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>' +
-        '<p>They come one at a time. Each that falls raises land from the bed and wakes the next. Row away and the road waits for you.</p>';
+      brief.innerHTML = '<h3>' + safe(trial.name) + '</h3><ol>' +
+        trial.names.map((n, i) => '<li class="' + (i < trial.cleared ? 'done' : i === trial.cleared ? 'now' : '') + '"><span>' + rank[i] + '</span><span>' + (i <= trial.cleared ? safe(n) + (trial.levels[i] ? '  Lv ' + trial.levels[i] : '') : '???') + '</span></li>').join('') + '</ol>';
     }
     brief.classList.toggle('off', quiet || !trial || performance.now() > briefUntil || Boolean(state.boss) || Boolean(state.reel));
   }
@@ -672,7 +637,7 @@
       // Breath for the hard paddle: a yellow bar under the hull bar. It empties while Shift is held, turns red when he is winded.
       const breath = extra.querySelector('#hud-breath'), run = state.sprint;
       if (breath) {
-        const show = Boolean(run) && !quiet;
+        const show = run && (run.on || run.spent || run.energy < run.max) && !quiet;
         breath.classList.toggle('off', !show);
         if (show) {
           breath.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, run.energy / Math.max(1, run.max || 100))).toFixed(3) + ')';
@@ -745,7 +710,6 @@
     drawOrder(world, hud);
     drawStory(world, hud);
     drawDanger(world, hud);
-    drawSky(world, hud);
     drawEncounters(world, hud);
     drawBuffs(world, hud);
     drawCrews(world, hud);

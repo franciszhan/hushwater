@@ -2,11 +2,8 @@
 // the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
 (() => {
   'use strict';
-  const TAU = Math.PI * 2, SIZE = 150, REACH = 1500, CELLS = 26;
-  const WATERS = {
-    shelf: [72, 176, 170], reef: [255, 150, 130], kelp: [58, 128, 84], shoal: [214, 200, 140], current: [44, 96, 170],
-    trench: [22, 32, 74], mangrove: [96, 120, 62], ice: [214, 234, 244], volcano: [150, 52, 34], marsh: [128, 142, 76], canyon: [36, 66, 150],
-  };
+  const TAU = Math.PI * 2, SIZE = 150, REACH = HushCartography.reach, CELLS = 26;
+  const WATERS = HushCartography.waters;
   let root = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
 
   function mount() {
@@ -43,6 +40,7 @@
     const out = [], species = globalThis.HushWorld?.species || {}, b = state.boat;
     const put = (kind, x, y, extra) => { if (Math.hypot(x - b.x, y - b.y) < REACH * 1.05) out.push({ kind, x, y, ...extra }); };
     for (const c of state.creatures || []) {
+      if(c.visible===false)continue;
       const d = species[c.species] || {};
       if (c.npc) put('folk', c.x, c.y);
       else if (c.chief) { if (!c.downed && !c.spent) put('chief', c.x, c.y, { sealed: c.sealed, threat: c.threat }); }
@@ -62,7 +60,7 @@
     return out;
   }
 
-  function draw(state) {
+  function draw(state, pin) {
     const W = SIZE * 2, mid = W / 2, scale = mid / REACH, b = state.boat;
     g.clearRect(0, 0, W, W);
     g.save();
@@ -122,6 +120,21 @@
       const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy);
       if (d > REACH) { const a = Math.atan2(dy, dx); g.fillStyle = '#9adfff'; g.beginPath(); g.arc(mid + Math.cos(a) * (mid - 10), mid + Math.sin(a) * (mid - 10), 5, 0, TAU); g.fill(); }
     }
+    // Keep the selected course visible even beyond radar range.
+    function bearing(p,flag){
+      const dx=p.x-b.x,dy=p.y-b.y,angle=Math.atan2(dy,dx),len=Math.min(mid-25,Math.hypot(dx,dy)*scale);
+      const x=mid+Math.cos(angle)*len,y=mid+Math.sin(angle)*len;
+      g.save();
+      g.strokeStyle=flag?'#ffb86c':'#ffdf91';g.lineWidth=2;g.setLineDash([5,6]);
+      g.beginPath();g.moveTo(mid,mid);g.lineTo(x,y);g.stroke();g.setLineDash([]);
+      g.translate(x,y);g.strokeStyle='#162831';g.lineWidth=4;g.fillStyle=flag?'#ffaf64':'#fff2b2';
+      g.beginPath();
+      if(flag){g.moveTo(-5,13);g.lineTo(-5,-13);g.lineTo(14,-6);g.lineTo(-5,2)}
+      else {g.moveTo(0,-14);g.quadraticCurveTo(2,-2,12,0);g.quadraticCurveTo(2,2,0,14);g.quadraticCurveTo(-2,2,-12,0);g.quadraticCurveTo(-2,-2,0,-14)}
+      g.stroke();g.fill();g.restore();
+    }
+    if(pin)bearing(pin,true);
+    else if(state.lamp&&!state.boss)bearing(state.lamp,false);
     // The boat: a pale arrow that turns with the bow.
     g.translate(mid, mid); g.rotate(b.angle || 0);
     g.fillStyle = '#fffaf0'; g.strokeStyle = '#1c2226'; g.lineWidth = 2.5;
@@ -141,16 +154,16 @@
     const image = new Image(); image.src = url; faces.set(id, image);
     return null;
   }
-  function update(world, hud, dt) {
+  function update(world, hud, dt, pin) {
     mount();
     if (!root || !world?.state) return;
-    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking);
+    const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.haul);
     root.classList.toggle('off', hidden);
     if (hidden) return;
     pulse += dt; clock -= dt;
     if (!sampled || Math.hypot(sampled.x - state.boat.x, sampled.y - state.boat.y) > REACH * .12) sample(world, state.boat.x, state.boat.y);
     if (clock <= 0) { clock = .4; spots = gather(state); }
-    draw(state);
+    draw(state, pin);
   }
 
   globalThis.HushRadar = { update, WATERS, REACH };

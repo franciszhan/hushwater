@@ -3308,7 +3308,7 @@
     }
 
     // The focus round a fight, shared by the catch and the harpoon: the sea falls dark, one ring fills, nothing is counted.
-    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, prompt, pulse 0..1,
+    // o: x, y, radius (screen), fill 0..1, pop 0..1 (just gained), shudder (px), dark 0..1, color, grade, pulse 0..1,
     //    approach 0..1 (a second ring closing on the first: press as they meet), hot (press now), done ('won' | 'lost' | null), burst 0..1
     function drawFocus(o) {
       const g = overlay, R = o.radius * (1 + .12 * (o.pop || 0)), x = o.x + (o.shudder ? Math.sin(time * 61) * o.shudder : 0), y = o.y;
@@ -3345,12 +3345,31 @@
         g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = o.done === 'won' ? '#fff0b0' : '#ff9a80';
         g.beginPath(); g.arc(x, y, R * (o.done === 'won' ? 1 + k * 1.6 : 1 - k * .5), 0, TAU); g.stroke(); g.globalAlpha = 1;
       }
-      if (o.prompt) {
-        const s = 1 + .08 * (o.pulse || 0), w = (g.measureText(o.prompt).width, 0);
-        g.font = '600 ' + Math.round(15 * s) + 'px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const half = g.measureText(o.prompt).width / 2 + 18, py = y + R + 34 > view.height - 90 ? y - R - 30 : y + R + 34;
-        g.fillStyle = o.hot ? '#ffd66b' : 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(x - half, py - 15 * s, half * 2, 30 * s, 15 * s); g.fill();
-        g.fillStyle = o.hot ? '#1c2b22' : '#f4f8ec'; g.fillText(o.prompt, x, py + 1);
+      // One cue at the animal. A solid gold mouse opens the input window. A
+      // feint breaks the ring, and a scored beat leaves a check, star or cross.
+      const grade=o.done ? (o.done==='won'?'good':'miss') : o.grade;
+      if(o.bluff&&!grade){
+        g.strokeStyle='#adc9c6';g.lineWidth=2;g.setLineDash([4,8]);g.beginPath();g.arc(x,y,R+5,0,TAU);g.stroke();g.setLineDash([]);
+      }
+      if(o.hot||grade||o.bluff){
+        const py=y+R+45>view.height-74?y-R-27:y+R+27;
+        g.translate(x,py);
+        const gold=grade==='perfect'||o.hot;
+        g.fillStyle=gold?'#ffdc70':grade==='miss'?'#ff9279':grade?'#d0ffed':'#acc5ca';
+        g.shadowColor=gold?'#ffe299':'#022637';g.shadowBlur=gold?16:6;
+        g.beginPath();g.arc(0,0,gold?17:14,0,TAU);g.fill();g.shadowBlur=0;
+        g.strokeStyle=g.fillStyle='#102d36';g.lineWidth=2.6;g.beginPath();
+        if(grade==='miss'){g.moveTo(-5,-5);g.lineTo(5,5);g.moveTo(5,-5);g.lineTo(-5,5)}
+        else if(grade==='perfect'){
+          for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?5:11;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+          g.fill();
+        } else if(grade){g.moveTo(-6,0);g.lineTo(-1,5);g.lineTo(7,-5)}
+        else if(o.bluff){g.moveTo(-3,-5);g.lineTo(-3,5);g.moveTo(3,-5);g.lineTo(3,5)}
+        else{
+          g.lineWidth=2;g.roundRect(-6.5,-10,13,20,6.5);g.moveTo(0,-10);g.lineTo(0,-1);g.moveTo(-6,-1);g.lineTo(6,-1);
+          g.fillRect(-5,-6,5,5);
+        }
+        g.stroke();
       }
       g.restore();
     }
@@ -3369,7 +3388,7 @@
       drawFocus({ x, y, radius, fill: haulShown, pop: haulPop, shudder: h.grade === 'miss' && since < .3 ? 5 : haulPop * 3,
         dark: clamp(h.t / .4, 0, 1), color: haulShown >= .99 ? '#ffe27a' : '#ff9a5c',
         approach: !over && to < .9 ? clamp(1 - to / .9, 0, 1) : null, hot, pulse: hot ? 1 : .5 + .5 * Math.sin(time * 6),
-        prompt: verdict ? (verdict === 'won' ? 'HAUL IT IN' : 'IT TORE FREE') : over ? '. . .' : hot ? 'SPACE!' : 'THROW ON THE RING',
+        grade:since>=0 && since<.43 ? h.grade : null,
         done: verdict, burst: verdict ? clamp((held - .3) / .5, 0, 1) : 0 });
       // One notch for each iron wanted, one red mark for each beat lost.
       overlay.save();
@@ -3381,13 +3400,6 @@
       for (let i = 0; i < h.maxSlips; i++) {
         overlay.fillStyle = i < h.slips ? '#ff8a70' : 'rgba(6,26,32,.6)';
         overlay.fillRect(x - h.maxSlips * 9 + i * 18 + 3, y - 4, 12, 4);
-      }
-      if (h.grade && since >= 0 && since < .7) {
-        overlay.globalAlpha = clamp((.7 - since) * 4, 0, 1);
-        overlay.font = '700 22px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign = 'center';
-        overlay.fillStyle = h.grade === 'perfect' ? '#ffe292' : h.grade === 'good' ? '#f7fff9' : '#ffab92';
-        overlay.shadowBlur = 6; overlay.shadowColor = '#082630';
-        overlay.fillText(h.grade === 'perfect' ? 'PERFECT' : h.grade === 'good' ? 'IRON IN' : 'MISSED', x, y - 24 - since * 26);
       }
       overlay.restore();
     }
@@ -3407,9 +3419,9 @@
         g.strokeStyle = color; g.lineWidth = 2; g.stroke();
         g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 10; g.beginPath(); g.ellipse(0, 1, 7.5, 10, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
         g.font = '600 11px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
-        const words = far < 300 ? 'HOOK IT' : 'SOMETHING BELOW', half = g.measureText(words).width / 2 + 8;
-        g.shadowBlur = 0; g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.roundRect(-half, 23, half * 2, 17, 8); g.fill();
-        g.fillStyle = '#f6f1dc'; g.fillText(words, 0, 35);
+        if(far<300){
+          g.strokeStyle='#fff1c9';g.lineWidth=2;g.beginPath();g.moveTo(0,22);g.lineTo(0,32);g.arc(-4,32,4,0,Math.PI);g.lineTo(-8,29);g.stroke();
+        }
         g.restore();
       }
     }
@@ -3434,22 +3446,13 @@
       // The held breath: the ring shudders three times, then says which way it went.
       const held=waiting?r.time-(last+r.window/2):0, verdict=waiting&&held>1.05?(landed?'won':'lost'):null;
       const jolt=waiting&&!verdict?Math.max(0,Math.sin(held*TAU/.36))**6*7:0;
-      const move=r.moves?.[r.beat]||'leap';
       const radius=clamp(Math.min(view.width,view.height)*(r.simple ? .052 : .072),30,62);
       const feint=r.feints?.[r.beat], bluff=feint && Math.abs(r.time-feint)<.46;
       drawFocus({ x:mx, y:my, radius, fill:reelShown, pop:f.yank,
         shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(r.simple ? .36 : .7), color:landed?'#ffe27a':'#ffc46b',
         approach:!answered&&!waiting&&!bluff&&(r.simple?hot:to<.9)?(r.simple?1:clamp(1-to/.9,0,1)):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
-        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'PULL!':bluff?'WAIT':move==='dive'?'DIVING':move==='rush'?'AT THE HULL':move==='run'?'RUNNING':r.simple?'WAIT FOR THE LEAP':'RISING',
+        bluff:!answered&&bluff, grade:f.since>=0&&f.since<.45?f.grade:null,
         done:verdict, burst:verdict?clamp((held-1.05)/.4,0,1):0 });
-      if(f.since>=0&&f.since<.72&&f.grade){
-        overlay.save(); overlay.globalAlpha=clamp((.72-f.since)*4,0,1);
-        overlay.font='700 '+Math.round(22+8*f.yank)+'px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign='center';
-        overlay.fillStyle=f.grade==='perfect'?'#ffe292':f.grade==='good'?'#f7fff9':'#ffab92';
-        overlay.shadowBlur=6; overlay.shadowColor='#082630';
-        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-radius-20-f.since*30);
-        overlay.restore();
-      }
     }
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
@@ -3583,7 +3586,7 @@
       for (const m of [drift.body, drift.cap, drift.halo]) m.instanceMatrix.needsUpdate = true;
     }
     const recoil = { x: 0, z: 0, at: 0 };
-    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null, loadWas = 1;
+    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null;
     // Loading is seen: a fat brass round tumbles down into the breech (or into his hands), and it shuts with a clack.
     function drawReload(state, b) {
       if (!loadShell) {
@@ -3605,8 +3608,6 @@
         loadShell.position.y += 4 + fall * 26;
         loadShell.rotation.set(fall * 5, 0, fall * 3);
       }
-      if (k >= .98 && loadWas < .98 && secs > .8 && hand) pop('CLACK', '#e8e2d0', b.x, 34, b.y, .7);
-      loadWas = k;
     }
     let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
     // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
@@ -3616,10 +3617,8 @@
       scene.remove(burst.group);
       pools.bursts.release(burst.poolKey, burst, time);
     }
-    // Comic words for what each weapon says, and what it hits says back.
+    // Short reactions for special catches.
     const pops = [], freePops = [];
-    const SHOUTS = { blaster: ['PLOOP!', 'BLORP!', 'FWOMP!'], launcher: ['POONK!', 'THWUMP!', 'FOOMP!'], bow: ['TWANG!', 'FWIP!', 'THRUM!'], knuckle: ['BOING!', 'SPRONG!', 'HAH!'], rifle: ['PEW!', 'PTANG!', 'KRAK!'], laser: ['BZZZT!', 'PEWWW!', 'ZZAP!'] };
-    const THUDS = { blaster: ['SPLOOSH', 'GLOMP', 'SPLAT'], launcher: ['KABLOOEY', 'BOOMPF', 'KER-SPLOSH'], bow: ['THOK', 'TUNK', 'PLINK'], knuckle: ['BONK', 'BIFF', 'THWACK'], rifle: ['PING', 'SPAK', 'TOK'], laser: ['FSSST', 'SIZZLE', 'ZIT'] };
     const pick = list => list[Math.floor(Math.random() * list.length)];
     function pop(text, color, x, y, z, big = 1) {
       const p = pops.length === 10 ? pops.shift() : freePops.pop() || {};
@@ -3641,7 +3640,7 @@
           g.beginPath(); g.moveTo(x - 7, -10); g.lineTo(x + 3, 0); g.lineTo(x - 7, 10);
           g.lineWidth = 8; g.strokeStyle = 'rgba(8,24,30,.6)'; g.stroke(); g.lineWidth = 4; g.strokeStyle = on ? '#ffd456' : '#f4efe0'; g.stroke();
         }
-        g.rotate(-turn); g.font = '700 13px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = on ? '#ffd456' : '#f4efe0'; g.fillText(on ? 'HOLDING' : 'ROW THIS WAY', 0, -20); g.restore();
+        g.restore();
       }
       // A held cast: a ring round the Lamplighter closes as the rod loads.
       const load = globalThis.__charge || 0;
@@ -3722,7 +3721,6 @@
       }
       for (const [shot, fly] of armFlying) if (!live.has(shot)) {
         armBurst(fly.id, 'impact', fly.x, 4, fly.z, fly.dx, fly.dz); ripple(fly.x, fly.z, 46, 1.4, .9);
-        pop(pick(THUDS[fly.kind] || THUDS.blaster), '#f6f1dc', fly.x, 8, fly.z, fly.kind === 'launcher' ? 1.4 : .8);
         if (fly.kind === 'launcher') { spray(fly.x, fly.z, 46, 2.1, 34, 0); ripple(fly.x, fly.z, 120, 2.2, 1); shake = Math.max(shake, 3.4); }
         else spray(fly.x, fly.z, 9, 1, 12, 0);
         scene.remove(fly.model.group); pools.shots.release(fly.id, fly.model, time); armFlying.delete(shot);
@@ -3942,9 +3940,7 @@
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
         if (a && HA) {
           armModelNow?.fire();
-          const kind = isLaser(a) ? 'laser' : a.cls;
           armKick = { at: time, big: a.cls === 'launcher' ? 1 : a.cls === 'blaster' ? .8 : .5, angle: e.angle };
-          pop(pick(SHOUTS[kind] || SHOUTS.blaster), a.shot, e.x + Math.cos(e.angle) * 22, 34, e.y + Math.sin(e.angle) * 22, a.cls === 'launcher' ? 1.25 : 1);
           shake = Math.max(shake, .8 + 2.2 * (globalThis.HushWorld.armClasses[a.cls].recoil || .5));
           if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
         }
@@ -4578,7 +4574,7 @@
       // Line, rod and float.
       const line = state.line;
       fishingStrand.visible = float.visible = rod.visible = false;
-      if (castFlight && castFlight.line !== line) castFlight = null;
+      if (castFlight && (castFlight.line !== line || line?.phase !== 'waiting')) castFlight = null;
       if (line) {
         const hero = skiff.crew.hero;
         rod.visible = !hero;
@@ -4587,17 +4583,18 @@
         const flight = castFlight ? clamp((time - castFlight.at - (castFlight.wind || 0)) / (castFlight.duration - (castFlight.wind || 0)), 0, 1) : 1;
         if (castFlight && flight >= 1) { ripple(line.x, line.y, 30, 1.3, .95); ripple(line.x, line.y, 16, .9, .9); castFlight = null; }
         const biting = line.phase === 'bite', towing = line.phase === 'towing';
-        const jig = Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
+        const nibble = line.phase==='waiting' ? Math.max(0,1-Math.abs(line.biteAt-line.elapsed-1.25)*2) : 0;
+        const jig = nibble*Math.sin(time*19)*1.65 + Math.sin(time * (biting ? 17 : towing ? 9 : 2.6)) * (biting ? 2.2 : towing ? 1.3 : .6);
         const fx = tipX + (line.x - tipX) * flight, fz = tipZ + (line.y - tipZ) * flight;
         const fy = leap ? leap.y : castFlight ? tipY * (1 - flight) + Math.sin(Math.PI * flight) * 30 : jig * .5 - (biting ? 1.2 : 0);
         float.position.set(fx, fy, fz);
-        float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12);
+        float.rotation.z = Math.sin(time * 2.1) * (biting ? .5 : .12) + nibble*.22;
         float.visible = !leap;
         const feel = state.reel ? reelFeel(state.reel) : null;
         const sag = feel ? feel.slip * 9 + Math.sin(time * 57) * (.25 + .5 * feel.near + 1.8 * feel.yank) : towing || castFlight ? 1 : biting ? 3 : 10;
         hang(fishingStrand, tipX, tipY, tipZ, leap?.x??fx, fy + 2.6, leap?.z??fz, sag);
         if (!leap && !castFlight && time > floatAt) {
-          floatAt = time + (biting ? .32 : towing ? .5 : 1.25);
+          floatAt = time + (biting ? .32 : nibble ? .38 : towing ? .5 : 1.25);
           ripple(line.x, line.y, biting ? 22 : 15, biting ? .8 : 1.3, biting ? .95 : .6);
         }
       }
@@ -5223,7 +5220,7 @@
       labels.length = 0;
       labels.push([state.port.x, 20, state.port.y + 30, state.port.name || 'Reedhaven', 'rgba(228,219,178,.92)']);
       if (hover && !state.line) {
-        const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(31, e.size * .40));
+        const target = all.find(e => e.visible !== false && !e.spent && (swimmers.get(e.id)?.depth ?? 0) < 30 && Math.hypot(hover.x - e.x, hover.y - e.y) < Math.max(25, e.size * (speciesInfo()[e.species]?.boss ? .47 : .34)));
         if (target) {
           const known = state.known?.[target.species];
           const name = speciesInfo()[target.species]?.hostile ? speciesInfo()[target.species].name : known ? speciesInfo()[target.species]?.name : '?';
@@ -5232,6 +5229,15 @@
       }
       drawEggMarks(state);
       drawPops();
+      if (line?.phase === 'bite' && !yardOn) {
+        // Keep the hook and pull gestures in the same visual language. At the
+        // limit of a long cast, keep the cue inside the screen in that direction.
+        projector.set(line.x, 0, line.y).project(camera);
+        const x = clamp((projector.x * .5 + .5) * view.width, 62, view.width - 62);
+        const y = clamp((.5 - projector.y * .5) * view.height, 92, view.height - 90);
+        const left = 1 - (line.elapsed - line.biteAt) / line.biteWindow;
+        drawFocus({x, y, radius:23, hot:true, fill:left, dark:0, color:'#ffdf80'});
+      }
       drawReelRing(state);
       drawHaulRing(state);
       keepArmShots(state, dt);
@@ -5276,7 +5282,7 @@
       }
     }
 
-    return { ready, resize, draw, point, event, view, adjustZoom, touchesIsland,
+    return { ready, resize, draw, point, event, view, touchesIsland, adjustZoom,
       yard: on => { yardOn = Boolean(on); },
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };

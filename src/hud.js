@@ -159,7 +159,7 @@
     const have = (s, id) => id === "credits" || id === "crowns" ? s.credits : s.materials[id] || 0;
     const chip = (id, n, o = {}) => '<span class="hud-chip' + (o.short ? ' hud-chip-short' : '') + '" title="' + attr(matName(id) + (o.have !== undefined ? ' · you have ' + o.have : '')) + '">' +
       ico(id === "credits" ? "crowns" : id) + '<b>' + (o.sign || '') + attr(n) + '</b>' +
-      (o.label || o.sign === "+" || o.have !== undefined ? '<small>' + attr(id==="xp" ? "XP" : matName(id)) + '</small>' : '') + '</span>' ;
+      (o.label || o.have !== undefined ? '<small>' + attr(id==="xp" ? "XP" : matName(id)) + '</small>' : '') + '</span>' ;
     // What a thing costs: the level it needs, then an icon and a number for each part, red while the player is short.
     function costs(cost, s, level = 0) {
       const parts = Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count, { short: have(s, id) < count, have: have(s, id) }));
@@ -542,7 +542,7 @@
       switch (e.type) {
         case "notice": return show(refusal(e), "notice");
         case "escape": return show(getaway(e), "escape");
-        case "damage": return pill("hull", e.amount ? "-" + Math.max(1, Math.round(e.amount)) : "", { tone: "danger", key: "damage" });
+        case "damage": return;
         case "omen": return pill("eye", "", { tone: "danger", key: "omen" });
         case "boss": return pill("skull", "", { tone: "danger", key: "boss" });
         case "wreck": return pill("dive", "", { tone: "danger", key: "wreck" });
@@ -698,7 +698,8 @@
       if (!reactNow) { node.hidden = true; node.dataset.state = ""; reactEnds = -1; return; }
       const [icon, note, tone] = REACTS[reactNow.kind];
       el("hud-react-icon").setAttribute("href", "#h-icon-" + icon);
-      el("hud-react-note").textContent = reactNow.note || note;
+      el("hud-react-note").textContent = reactNow.note || "";
+      node.setAttribute("aria-label",reactNow.note || note);
       node.dataset.tone = tone;
       node.dataset.kind = reactNow.kind;
       node.dataset.state = "in";
@@ -792,7 +793,7 @@
 
     function event(e) {
       if (!e) return;
-      bubble(e);
+      if (!["damage","reel","catch","quest","levelup","boss","omen","wreck"].includes(e.type)) bubble(e);
       if (silent.has(e.type)) return;
       gained(e);
       if (e.type === "forge") return forged(e);
@@ -802,6 +803,13 @@
         gauge.classList.remove("hud-hit");
         void gauge.offsetWidth;
         gauge.classList.add("hud-hit");
+        // The impact glow comes from the direction of the blow, opposite the knockback.
+        const edge=el("hull-impact"),a=e.impact?.angle;
+        const force=clamp(e.amount / Math.max(1,getWorld().state.boat.maxHull)*2,0,1);
+        edge.style.setProperty("--impact",.42+force*.55);
+        edge.style.setProperty("--source",Number.isFinite(a)?(50-53*Math.cos(a))+"% "+(50-53*Math.sin(a))+"%":"50% 100%");
+        edge.classList.remove("struck");void edge.offsetWidth;edge.classList.add("struck");
+        return;
       }
       if (e.type === "reel") return reelEvent(e);
       if (e.type === "spot") return spot(e);
@@ -813,10 +821,11 @@
       if (e.type === "catch") return void setTimeout(() => celebrate(e), 1900);
       if (e.type === "quest" || e.type === "story" && e.stage === "done") {
         const title = e.quest ? catalog().taskName(e.quest) : e.title;
-        const paid = payment(e.quest?.reward || e.reward);
+        const reward = e.quest?.reward || e.reward, paid = payment(reward);
         if (docked || dialog.open) toast(title + " complete · " + paid, { tone:"good" });
         showResult(resultInfo(e.quest ? "Task complete" : "Goal complete", title,
-          '<div class="hud-paid">' + attr(paid) + '</div>'), "first", 3.2, true);
+          '<div class="hud-chips" aria-label="'+attr(paid)+'">'+chip('crowns',reward.crowns,{sign:'+'})+chip('xp',reward.xp,{sign:'+'})+
+          (reward.material?chip(reward.material,reward.amount,{sign:'+'}):'')+'</div>'), "first", 3.2, true);
         return;
       }
       if (e.type === "rod") {
@@ -848,14 +857,14 @@
       prompt.className = "hud-prompt" + (cls ? " " + cls : "");
     }
 
-    // The first minutes: beside the tool, a small looping picture. Click on a ripple; then wait, and click on the splash.
+    // The first minutes: beside the tool, a small looping picture. Click the water; then wait, and click on the splash.
     function showHint(kind) {
       if (kind === lastHint) return;
       lastHint = kind;
       const hint = el("hud-hint");
       hint.hidden = !kind;
       hint.dataset.hint = kind;
-      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
+      hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("wave") : kind ? icons("early") : "";
     }
 
     // The tool in hand, bottom left: a large disc, the other tools on either side, and under it what the
@@ -882,8 +891,15 @@
         el("hud-tool").title = toolLook[tool][1];
         el("hud-tool-icon").setAttribute("href", "#h-icon-" + toolLook[tool][0]);
         el("hud-kit-slot").textContent = String(toolOrder.indexOf(tool) + 1);
-        el("hud-kit-prev-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + open.length - 1) % open.length]][0]);
-        el("hud-kit-next-icon").setAttribute("href", "#h-icon-" + toolLook[open[(at + 1) % open.length]][0]);
+        for (const [side, step] of [["prev",-1],["next",1]]) {
+          const icon = el("hud-kit-" + side + "-icon"), button = icon.closest("button");
+          const id = open[(at + open.length + step) % open.length];
+          button.hidden = open.length < (step < 0 ? 3 : 2);
+          icon.setAttribute("href", "#h-icon-" + toolLook[id][0]);
+          button.title = toolLook[id][1] + " (" + (toolOrder.indexOf(id) + 1) + ")";
+          button.setAttribute("aria-label", button.title);
+          button.onclick = () => onTool?.(id);
+        }
         el("hud-kit-digits").textContent = open.length === toolOrder.length ? "1-3" : open.map((id) => toolOrder.indexOf(id) + 1).join(" ");
         if (swapped) {
           kit.classList.remove("hud-kit-swap");
@@ -932,9 +948,10 @@
       if(key===reelWho)return;
       reelWho=key;
       const secured=r.clean>=r.need;
-      box.innerHTML='<strong>'+attr(r.name)+'</strong><span class="breach-marks">'+
-        Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span><span>'+
-        (secured?"Secured · aim for gold":(r.simple ? "Click or Space on the leap" : "Click or Space on gold · wait through feints") + " · "+r.clean+" / "+r.need)+(r.guard?" · guarded":"")+'</span>';
+      box.setAttribute("aria-label",r.name+" · "+r.clean+" / "+r.need+(secured?" secured":""));
+      box.innerHTML='<span class="breach-marks">'+
+        Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span>'+
+        (secured?icons("tick"):'<b>'+r.clean+' / '+r.need+'</b>')+(r.guard?icons("shield"):"");
     }
     function reelEvent(){ updateReel(getWorld().state); }
 
@@ -947,11 +964,12 @@
       if (!(level > 0)) return;
       if (el("hud-area-level").textContent !== String(level)) el("hud-area-level").textContent = String(level);
       const water = catalog().isGround(s.biome, far) ? "Fishing grounds" : "Open water";
-      if (el("hud-ground").textContent !== water) el("hud-ground").textContent = water;
+      chip.title = water + " · Lv " + level;
       const gap = level - s.level, tone = gap >= 6 ? "danger" : gap >= 3 ? "warn" : "calm";
-      if (chip.dataset.tone !== tone) {
+      if (chip.dataset.tone !== tone || chip.dataset.water !== water) {
+        chip.dataset.water = water;
         chip.dataset.tone = tone;
-        el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : "wave"));
+        el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : water==="Fishing grounds" ? "fish" : "wave"));
       }
     }
 
@@ -970,7 +988,7 @@
       if (level && badge.textContent !== "Lv " + level) badge.textContent = "Lv " + level;
       if (bossBar.dataset.stage !== (stalking ? "stalk" : "fight")) {
         bossBar.dataset.stage = stalking ? "stalk" : "fight";
-        el("hud-boss-icon").setAttribute("href", stalking ? "#h-icon-eye" : "#h-icon-skull");
+        el("hud-boss-icon").setAttribute("href", stalking ? "#h-icon-alert" : "#h-icon-skull");
       }
       el("hud-boss-meter").style.transform = "scaleX(" + clamp(boss.health / Math.max(1, boss.maxHealth), 0, 1) + ")";
       el("hud-boss-flee").hidden = !stalking;
@@ -989,6 +1007,10 @@
       const s = w.state;
       const b = s.boat;
       const hull = clamp(b.hull / Math.max(1, b.maxHull), 0, 1);
+      const danger = hull>0 && hull<.4 && !s.sinking && !s.wrecked;
+      const stress=el("hull-stress");
+      stress.classList.toggle("critical",danger);
+      if(danger) stress.style.setProperty("--stress",(.2+.6*(1-hull/.4)).toFixed(2));
       const hullLabel = Math.ceil(b.hull) + " / " + b.maxHull;
       if (el("hud-hull-count").textContent !== hullLabel) el("hud-hull-count").textContent = hullLabel;
       el("hud-hull-meter").style.transform = "scaleX(" + hull + ")";
@@ -999,7 +1021,7 @@
       if (el("hud-level").textContent !== String(s.level)) el("hud-level").textContent = s.level;
       el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / Math.max(1, next - floor), 0, 1)) + ")";
       const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor) + " XP";
-      const funds = s.credits + " crowns";
+      const funds = String(s.credits);
       if (el("hud-funds").textContent !== funds) el("hud-funds").textContent = funds;
       if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       updateKit(s);
@@ -1020,23 +1042,22 @@
 
       const threat = Boolean(s.boss?.active) || s.shots?.some((shot) => shot.enemy);
       const biting = s.line?.phase === "bite";
-      if (s.reel) showPrompt("");
-      else if (biting) showPrompt("splash", { cls: "hud-biting", key: "Click" });
+      if (s.reel || biting) showPrompt("");
       else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
-      else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
+      else if (s.boss?.stage === "stalk") showPrompt("alert", { cls: "hud-danger", more: "out" });
       else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
       else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "3" });
       else if (s.digging || (s.digSite && !s.line)) showPrompt("winch", { key: "Hold E" });
       else if (s.line) showPrompt("");
       else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
       else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("harpoon", { more: "early" });
-      else if (!docked && w.atPort()) showPrompt("anchor", { copy: "Dock", cls: "hud-dockable", key: "E" });
+      else if (!docked && w.atPort()) showPrompt("anchor", { cls: "hud-dockable", key: "E" });
       else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("harpoon", { more: "fish", key: "Click" });
       else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
       // Until three catches are in the hold, the rod comes with its picture.
       const learning = (s.catches | 0) < 3 && s.tool === "rod" && !s.reel && !s.sinking && !threat && !s.digging && s.boss?.stage !== "stalk";
-      showHint(!learning ? "" : s.line ? (biting ? "bite" : "wait") : s.digSite || w.atPort() ? "" : "cast");
+      showHint(!learning || biting ? "" : s.line ? "wait" : s.digSite || w.atPort() ? "" : "cast");
     }
 
     // ---- the field book

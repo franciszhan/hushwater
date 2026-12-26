@@ -555,7 +555,7 @@
   const bosses = (s) => s.lamps, tier = (id) => Number(String(id).slice(1)) || 1;
   // [chapter, what to do, where the player stands, how much is wanted, how to do it]
   const STORY = [
-    [0, "Land your first catch", (s) => s.catches, 1, "Click a ripple, hook the bite, then click as the fish leaps."],
+    [0, "Land your first catch", (s) => s.catches, 1, "Cast into the water. Click when the float dives, then follow the ring."],
     [0, "Catch three kinds of animal", (s) => count(s.caught), 3, "Try the shallows by Mosslight. Each new species gives bonus XP."],
     [0, "Reach level 3 to unlock the net", (s) => s.level, 3, "Catch fish and finish tasks. The rod nets small schools automatically."],
     [0, "Winch something up from the bed", (s) => s.raised, 1, "Stop over a glint and hold E."],
@@ -2704,7 +2704,8 @@
     }
 
     refreshNeighborhood();
-    if (save?.line && entities.get(save.line.targetId)?.species === save.line.species &&
+    if (save?.line && (save.line.water ? species[save.line.species] && Number.isFinite(save.line.x) && Number.isFinite(save.line.y)
+        : entities.get(save.line.targetId)?.species === save.line.species) &&
         ["waiting", "bite"].includes(save.line.phase) && Number.isFinite(save.line.elapsed)) {
       state.line = { ...save.line };
     }
@@ -6274,7 +6275,7 @@
       let fry = 0;
       for (const item of entities.values()) {
         const data = species[item.species];
-        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > NET_RADIUS) continue;
+        if (!item.visible || data.hostile || data.boss || !catchable(item) || !netable(item) || distance(item, at) > Math.min(NET_RADIUS,27)) continue;
         fry += data.shoal || item.species === "reeffry" ? 2 : 1;
       }
       return fry >= 2;
@@ -7106,50 +7107,48 @@
       sky.storm = state.storm;
     }
 
-    function eligibleWater(item) {
-      return true;
+    // The chart and an untargeted cast use the same local population. Rare animals and
+    // harpoon quarry still need to be found at sea. Bait changes the odds, not the field guide.
+    function rodPool(x,y) {
+      return ecologyOf(biomeAt(x,y),x,y).species.filter(({id})=>{
+        const d=species[id];
+        return !d.hostile && !d.boss && !d.vessel && !d.machine && !d.rare && !d.legend && !heavy(d);
+      });
     }
-
-    let tooDeep = null;
-    function chooseTarget(x, y, reach) {
-      const point = { x, y };
-      const boat = state.boat;
-      let best = null;
-      let direct = null;
-      let directDistance = Infinity;
-      let score = Infinity;
-      tooDeep = null;
-      for (const item of entities.values()) {
-        if (!visible(item) || species[item.species].hostile) continue;
-        if (distance(boat, item) > (species[item.species].boss ? 430 : reach)) continue;
-        const fromClick = distance(point, item);
-        const selected = fromClick - Math.min(125, item.size * 0.20);
-        if (fromClick > Math.max(124, item.size * (species[item.species].boss ? 0.47 : 0.34))) continue;
-        if (state.time < (item.restUntil ?? 0)) continue;
-        // Only what has come up can be hooked.
-        if (!catchable(item)) { tooDeep = item; continue; }
-        if (fromClick < 34 && fromClick < directDistance) {
-          direct = item;
-          directDistance = fromClick;
-        }
-        if (selected < score) {
-          best = item;
-          score = selected;
-        }
-      }
-      if (direct) return direct;
-      if (!best) return null;
-      if (score > 42) {
-        for (const item of state.schools) {
-          if (!visible(item) || !catchable(item) || species[item.species].bait !== state.equippedBait || state.time < (item.restUntil ?? 0)) continue;
-          if (distance(boat, item) > 270 || distance(point, item) > 141) continue;
-          if (distance(point, item) - 43 < score) {
-            best = item;
-            score = distance(point, item) - 43;
-          }
-        }
+    function drawCatch(x,y,bait) {
+      const choices=rodPool(x,y);
+      const weight=entry=>entry.weight*(bait!=="none" && species[entry.id].bait===bait ? 3 : 1);
+      let roll=random()*choices.reduce((n,entry)=>n+weight(entry),0);
+      return choices.find(entry=>(roll-=weight(entry))<0) || choices.at(-1);
+    }
+    // Snap only to an animal the player actually aimed at. Empty water belongs to the float.
+    function chooseTarget(x,y,reach) {
+      const point={x,y};
+      let best=null,score=Infinity;
+      for(const item of entities.values()){
+        const d=species[item.species];
+        if(!visible(item)||d.hostile||!catchable(item)||state.time<(item.restUntil??0))continue;
+        if(distance(state.boat,item)>(d.boss?430:reach))continue;
+        const gap=distance(point,item);
+        if(gap>Math.max(25,item.size*(d.boss?.47:.34)))continue;
+        if(gap<score){best=item;score=gap}
       }
       return best;
+    }
+    // Until the hook sets, a cast in open water is just a saved float. The ordinary
+    // reel owns its one fish during the fight. It never becomes a permanent spawn.
+    function hookWater(line) {
+      const target=entity(line.targetId,line.species,line.x,line.y,Math.atan2(line.y-state.boat.y,line.x-state.boat.x),line.salt);
+      Object.assign(target,{waterCatch:true,visible:true,shown:1,placed:true,level:Math.min(target.level,state.level+LEVEL_OVER.animal)});
+      entities.set(target.id,target);
+      state.schools.push(target);
+      return target;
+    }
+    function releaseWater(target) {
+      target.visible=false;
+      entities.delete(target.id);
+      const at=state.schools.indexOf(target);
+      if(at>=0)state.schools.splice(at,1);
     }
 
     // The rod brings up things as well as fish: a cast on a barrel, crate or chest drags it in, and a cast on a site
@@ -7214,13 +7213,20 @@
         signal("cast", "", { x: target.x, y: target.y, species: target.species });
         return hookChief(target);
       }
-      if (distance(point, state.boat) > maxRange && (!target || distance(target, state.boat) > maxRange)) {
-        return refuse("Move closer to cast there", { x, y });
-      }
       if (!target && (hookSunk(x, y) || hookEgg(x, y, 70))) return true;
-      if (!target && tooDeep) return refuse("It is too deep to hook. Wait for it to come up.", { x: tooDeep.x, y: tooDeep.y });
-      if (!target) return refuse("Try a ripple or a moving shadow", { x, y });
-      const data = species[target.species];
+      const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
+      let drawn;
+      if(!target){
+        const b=state.boat,range=distance(point,b);
+        // A distant click sets the bearing. Rod and charge still limit how far the float travels.
+        const d=clamp(range,38,maxRange),a=range?Math.atan2(y-b.y,x-b.x):b.angle;
+        x=b.x+Math.cos(a)*d;y=b.y+Math.sin(a)*d;
+        if(solidAt(x,y,2)||state.islands.some(isle=>Math.hypot(isle.x-x,isle.y-y)<islandR(isle)))
+          return refuse("Cast into water",{x,y,reason:"range"});
+        drawn=drawCatch(x,y,bait);
+        if(!drawn)return refuse("No fish here",{x,y});
+      }
+      const id=target?.species ?? drawn.id, data=species[id];
       if(heavy(data)&&state.level>=HARPOON_LEVEL&&["rod-flintjaw","rod-narwhal","relic-xuanwu-rod"].includes(state.worn.rod)){
         const pair=hasSet(state,sets[2]);
         target.tiredUntil=state.time+(pair?30:18);
@@ -7229,26 +7235,27 @@
         return true;
       }
       if (heavy(data)) return refuse(state.level >= HARPOON_LEVEL ? "Too heavy for a line. Press 2 for the harpoon." : "Too heavy for a line. The harpoon comes at level " + HARPOON_LEVEL + ".", { x: target.x, y: target.y });
-      { const far = (target.level || data.level || 1) - state.level; if (far > 15) return refuse("Too strong for this rod · it is " + far + " levels above you", { x: target.x, y: target.y }); }
-      const bait = state.bait[state.equippedBait] > 0 ? state.equippedBait : "none";
+      if (target) { const far = (target.level || data.level || 1) - state.level; if (far > 15) return refuse("Too strong for this rod · it is " + far + " levels above you", { x: target.x, y: target.y }); }
       if (bait !== "none") state.bait[bait]--;
+      const wait=target?3.4+random()*3.4:4.6+random()*6;
       state.line = {
-        x: target.x, y: target.y, phase: "waiting", depth: 0.48, elapsed: 0,
-        targetId: target.id, species: target.species, bait, rod: state.equippedRod,
-        charge, biteAt: 1.10 - 0.18 * charge + random() * 1.25 - (bait === data.bait ? 0.23 : 0),
+        x: target?.x ?? x, y: target?.y ?? y, phase: "waiting", depth: 0.48, elapsed: 0,
+        targetId: target?.id ?? "water/"+(++eventSeq), species: id, bait, rod: state.equippedRod,
+        ...(!target ? {water:true,salt:Math.floor(random()*4294967296)} : {}),
+        charge, biteAt: Math.max(3,wait-.3*charge-(bait!=="none" && bait===data.bait ? .9 : 0)),
         biteWindow: data.rare ? 2 : 2.6,
       };
-      signal("cast", "", { x: target.x, y: target.y, species: target.species });
+      signal("cast", "", { x: state.line.x, y: state.line.y, species: target?.species ?? null });
       return true;
     }
 
     function maintainLine(dt) {
       const line = state.line;
       if (!line) return;
-      const target = entities.get(line.targetId);
-      if (!visible(target)) return endLine("The shadow disappeared", "gone");
+      const target = line.water ? line : entities.get(line.targetId);
+      if (!line.water && !visible(target)) return endLine("The shadow disappeared", "gone");
       line.elapsed += dt;
-      placeLine(target);
+      if (!line.water) placeLine(target);
       // Hooked: from here the line is in `maintainReel`'s hands.
       if (line.phase === "towing") return;
       if (distance(target, state.boat) > tackle().reach * (1 + 0.35 * (line.charge || 0)) + 115) {
@@ -7280,10 +7287,10 @@
     function fish() {
       const line = state.line;
       if (!line || line.phase === "towing") return false;
-      const target = entities.get(line.targetId);
-      if (!visible(target)) return endLine("The shadow disappeared", "gone");
-      // (A click before the bite is not an answer to anything: the line stays out.)
+      // Early clicks leave the float alone and cannot spawn extra fish.
       if (line.phase !== "bite") return false;
+      const target = line.water ? hookWater(line) : entities.get(line.targetId);
+      if (!visible(target)) return endLine("The shadow disappeared", "gone");
       const age = line.elapsed - line.biteAt;
       const quality = clamp(1 - Math.abs(age - 0.15) / line.biteWindow, 0, 1);
       {
@@ -7325,7 +7332,8 @@
       const line = state.line;
       if (!line) return false;
       const target = entities.get(line.targetId);
-      if (species[line.species].rare) {
+      if (target?.waterCatch) releaseWater(target);
+      else if (species[line.species].rare) {
         mark(target);
         if (!target) marks.add(line.targetId);
         if (reason !== "wrecked") message += " · The rare encounter is over";
@@ -7342,7 +7350,8 @@
     function land(target, quality, quiet = false, {gift,bonus=0}={}) {
       const data = species[target.species];
       const grownAs = target.age, mutant = target.strain || 0;
-      if (data.rare || data.legend || data.boss || target.radiant) mark(target);
+      if (target.waterCatch) releaseWater(target);
+      else if (data.rare || data.legend || data.boss || target.radiant) mark(target);
       else {
         target.visible = false;
         target.shown = 0;
@@ -8060,7 +8069,7 @@
       return true;
     }
     while (state.quests.length < 3) state.quests.push(newQuest());
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }

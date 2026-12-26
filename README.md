@@ -12,6 +12,7 @@ the browser. The opening plays on first launch and when you start a new voyage. 
 | --- | --- |
 | WASD or arrow keys | Sail |
 | Left click | Use the tool in hand: cast and hook, throw the net, throw the harpoon, fire the gun |
+| M or click the minimap | Open the chart. Drag to pan, scroll to zoom and click explored water to see common catches |
 | Mouse wheel | Scroll up to zoom in or down to zoom out, from the normal sailing view to the widest boss view |
 | Number keys | 1 rod (automatically nets small shoals from level 3), 2 harpoon from level 5, 3 or 4 gun |
 | Q, or hold right mouse | Bait wheel |
@@ -22,13 +23,18 @@ the browser. The opening plays on first launch and when you start a new voyage. 
 
 ## Breach and equipment
 
+Cast into open water for a local catch, or aim at a surfaced animal. A distant click casts as far as the rod reaches.
+Expect roughly 5–11 seconds in open water or 3–7 seconds for a visible fish. Matching bait shortens the wait.
 When the float dives, click to hook the fish. Watch the ring on a small fish and click or press Space as it leaps.
 Aim for the peak for gold. Larger creatures run and dive, and some hunters rush the hull. Wait through a false rise
 and pull on the real cue. Heavy harpoon targets still fight on a moving rope.
 
 Open **Tab → Tasks** for the current goal, automatic rewards and the last four payouts. **Bag** explains where to
-spend crowns and how to use the materials you collect. On the **M** chart, dots mark fishing grounds in explored water.
-Set a waypoint, recall to the mooring or set a second home beside a distant port.
+spend crowns and how to use the materials you collect.
+
+On the **M** chart, soft borders separate habitats. Click explored water to see the three most common local rod
+catches before bait bonuses. Choose **Mark course** to follow a bearing on the minimap. Shift-click to place
+a waypoint directly, or right-click to clear it. Recall to the mooring or set a second home beside a distant port.
 Dock to refill your recall.
 
 At the yard, open **Rod & tackle → Rod case** for individual rods, shared slot crafts and automatic equipment sets.
@@ -47,8 +53,7 @@ For local play, `node tools/serve.cjs` serves the build at [127.0.0.1:8765](http
 It compresses the page, streams [the opening](assets/opening.mp4) on demand and serves portraits as the HUD asks for them. The downloaded HTML includes the film and portraits for offline use. Both open in the original Fine look.
 
 After changing creature art, models or the portrait camera, rebuild the HTML, run `node tools/bake-portraits.cjs`,
-then rebuild again to include the new portraits. Only this optional art step uses Playwright with Chromium and
-Sharp. It saves lossless images and the colors sampled from the original artwork under `assets/portraits/`.
+then rebuild again to include the new portraits. This optional art step uses Playwright with Chromium and Sharp. It saves lossless images and the colors sampled from the original artwork under `assets/portraits/`.
 New species can still use the original on-demand painter until their first bake.
 
 ### Simulation modules
@@ -70,7 +75,9 @@ Use `equipment.wear` for slot changes and invalidate the cache when the buff lis
 Temporary pools and spatial grids belong to the running game and stay out of saves.
 Run `node tools/check-systems.cjs` for cache, steering, projectile and pooling checks.
 
-Run `node tools/check-game.cjs` for gear and gameplay regression checks and `node tools/check-voyage.cjs` for catches, tasks, saves, boss impacts and encounter distribution. `CLAUDE.md` contains historical handoff notes. `docs/ecosystem.md` holds the numbers: what lives where,
+Run `node tools/check-game.cjs` for gear and gameplay regression checks and `node tools/check-voyage.cjs` for catches, tasks, saves, boss impacts and encounter distribution. With Playwright and Chromium installed, run `node tools/check-chart.cjs` for habitat previews, fog, waypoints and recall.
+
+`CLAUDE.md` contains historical handoff notes. `docs/ecosystem.md` holds the numbers: what lives where,
 levels, the fight, companions, the forge. `CreatureStudio.html` (built by `node tools/build-studio.cjs`) is an offline
 editor for creature bodies.
 
