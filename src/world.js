@@ -2608,8 +2608,6 @@
     const entities = new Map();
     const rareClock = new Map(Array.isArray(save?.rareClock) ? save.rareClock.filter((entry) => Array.isArray(entry)) : []);
     let currentChunk = "";
-    let lastGate = "";
-    let gateNoticeAt = -10;
     const openWater = { x: 0, y: 0 };
     let fireAt = -10;
     let netAt = -10, harpoonAt = -10;
@@ -2680,28 +2678,8 @@
     state.seen.cairnback = true;
 
     const rig = () => boats.byId[state.boatId];
-    // What the companion and the worn kit add (see `perksOf`), worked out again only when one of them changes.
-    let perkKey = null, perkSum = null;
-    function perks() {
-      const key = state.level+"|"+state.boatId+"|"+(state.companion || "") + "|" + FORGE_SLOTS.map((slot) => state.worn[slot] || "").join(",") + "|" + (state.blessing?.key || "") + "|" + state.buffs.map((one) => one.id).join(",");
-      if (key !== perkKey) {
-        perkKey = key;
-        const mate = petBy(state.companion) || state.companion;
-        perkSum = perksOf(mate, state.worn);
-        // Personal conditioning applies to every hull, without upgrading its parts.
-        perkSum.speed += (state.level-1)*.002;
-        perkSum.damage += (state.level-1)*.004;
-        // A shrine's blessing is on top of all that, while it lasts.
-        if (state.blessing) for (const [stat, value] of Object.entries(BLESSINGS[state.blessing.key].stats)) perkSum[stat] = (perkSum[stat] || 0) + value;
-        // And whatever has been drunk, lit or fed: a buff's own numbers, and a treat's half again on the pal's skill.
-        for (const one of state.buffs) {
-          const row = itemById[one.id];
-          if (row.stats) for (const [stat, value] of Object.entries(row.stats)) perkSum[stat] = (perkSum[stat] || 0) + value;
-          if (row.boost && mate) for (const [stat, value] of Object.entries(perksOf(mate, null))) perkSum[stat] += value * row.boost;
-        }
-      }
-      return perkSum;
-    }
+    const equipment = globalThis.HushEquipment.create({state, perksOf, petBy, blessings: BLESSINGS, items: itemById});
+    const {perks} = equipment;
     // The tamed boss a companion string names ("pet:<id>"), or null; and what it is good for.
     function petBy(key) {
       return typeof key === "string" && key.startsWith("pet:") ? state.pets.find((one) => one.id === key.slice(4)) || null : null;
@@ -3180,46 +3158,7 @@
       return item.rs / 4294967296;
     }
 
-    // Nothing in the water ever jumps: a body moves by its speed and turns by a bounded rate, and that is all.
-    // Rock in the way bends its course along the shore; it slides past instead of stopping to spin.
-    function advance(item, aim, speed, dt, agility) {
-      if (item.slowUntil > state.time) speed *= 0.65;
-      const look = 34 + speed * 0.5;
-      let beside = false;
-      for (const island of state.islands) {
-        const clear = island.radius + 26;
-        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
-        if (d > clear + look) continue;
-        const out = Math.atan2(dy, dx);
-        if (Math.cos(aim - out) > 0.25 && d > clear) continue;
-        // It keeps to the side it first chose, so it does not dither in front of the rock.
-        if (item.dodgeAt !== island.id) { item.dodge = Math.sin(aim - out) >= 0 ? 1 : -1; item.dodgeAt = island.id; }
-        aim = out + item.dodge * (Math.PI / 2) * (1 - clamp((clear - d) / 24, 0, 1) * 0.85);
-        beside = true;
-        break;
-      }
-      if (!beside) item.dodgeAt = null;
-      turn(item, aim, dt, agility, (1.3 + agility * 0.9) * (item.size > 300 ? 0.5 : 1));
-      let stepX = Math.cos(item.angle) * speed * dt, stepY = Math.sin(item.angle) * speed * dt;
-      for (const island of state.islands) {
-        const clear = island.radius + 26;
-        const dx = item.x - island.x, dy = item.y - island.y, d = Math.hypot(dx, dy) || 1;
-        const next = Math.hypot(dx + stepX, dy + stepY);
-        if (next >= clear || next >= d) continue;
-        // Take out the part of the step that goes into the rock. What is left runs along it.
-        const inward = (stepX * dx + stepY * dy) / d;
-        stepX -= dx / d * inward;
-        stepY -= dy / d * inward;
-      }
-      item.x += stepX;
-      item.y += stepY;
-    }
-
-    // Speed is eased as well, so a start, a stop or a dart is a change of pace and never a skip.
-    function swim(item, aim, pace, dt, agility, snap = 4) {
-      item.v += (pace - item.v) * (1 - Math.exp(-dt * snap));
-      advance(item, aim, item.v, dt, agility);
-    }
+    const {advance, swim} = globalThis.HushNavigation.create({state, species, turn, clamp});
 
     // Something frightened it: a hull coming fast, or shot landing close. Bottom animals dig in; the rest run.
     function scare(item, seconds) {
@@ -3283,8 +3222,12 @@
         else swim(item, Math.atan2(haul.pull[1], haul.pull[0]), haul.speed, dt, 6, 8);
         return;
       }
-      if (!hooked && state.wrecked <= 0 && Math.hypot(boat.vx, boat.vy) > (rig().look.mount?95:58) &&
-          !(hasSet(state,sets[1])&&(item.species==="reeffry"||data.shoal))) {
+      // Quiet gear can only reduce the largest hearing radius. Distant swimmers
+      // still move and surface normally but don't need the boat's loadout or speed.
+      const earshot = item.radiant ? RADIANT_WARY : 190;
+      if (!hooked && state.wrecked <= 0 && Math.abs(item.x - boat.x) <= earshot &&
+          Math.abs(item.y - boat.y) <= earshot && Math.hypot(boat.vx, boat.vy) > (rig().look.mount ? 95 : 58) &&
+          !((item.species === "reeffry" || data.shoal) && hasSet(state, sets[1]))) {
         const wary = item.radiant ? RADIANT_WARY : (item.bottom ? 120 : item.temper === "elusive" ? 190 : 105) * (1 - Math.min(1, rig().quiet + perks().quiet) * 0.7);
         if (distance(item, boat) < wary) scare(item, item.radiant ? 1 : item.temper === "elusive" ? 3.2 : 1.4);
       }
@@ -3966,82 +3909,10 @@
       state.shots.push({ id: ++shotId, age: 0, ...shot });
     }
 
-    function maintainShots(dt) {
-      // A hit can empty or replace the list (a wreck, a boss going down), so this walks a copy.
-      for (const shot of [...state.shots]) {
-        if (!state.shots.includes(shot)) continue;
-        shot.age += dt;
-        if (shot.flat ? !flyShot(shot, dt) : shot.age < shot.life) continue;
-        const at = state.shots.indexOf(shot);
-        if (at >= 0) state.shots.splice(at, 1);
-        if (shot.flat) continue;
-        const struck = distance(shot, state.boat) < shot.radius;
-        signal("splash", "", { x: shot.x, y: shot.y, kind: shot.kind, struck, species: shot.species });
-        if (struck) damage(shot.damage, shot, "A shell hit the hull");
-      }
-    }
+    const maintainShots = globalThis.HushProjectiles.create({
+      state, entities, species, armById, distance, shootable, wound, wormStruck, scare, damage, signal
+    });
 
-    // The ship's own shot: flat, fast and straight. Each step is tested as a segment against every enemy's body,
-    // so however fast it goes it cannot pass through one between two frames. Returns true when it is spent.
-    function flyShot(shot, dt) {
-      if (shot.age <= 0) return false;
-      let step = Math.min(shot.speed * Math.min(dt, shot.age), shot.range - shot.gone);
-      while (step > 0) {
-        let first = null, reach = step;
-        for (const item of entities.values()) {
-          const data = species[item.species];
-          if (!item.visible || !shootable(item, data) || shot.hit?.includes(item.id)) continue;
-          const body = item.size * (data.boss ? 0.34 : 0.3) + 12;
-          const ox = item.x - shot.x, oy = item.y - shot.y;
-          const along = ox * shot.dx + oy * shot.dy;
-          const aside = ox * ox + oy * oy - along * along;
-          if (aside > body * body) continue;
-          const half = Math.sqrt(body * body - aside);
-          if (along + half < 0 || along - half > reach) continue;
-          first = item;
-          reach = Math.max(0, along - half);
-        }
-        shot.x += shot.dx * reach;
-        shot.y += shot.dy * reach;
-        shot.gone += reach;
-        step -= reach;
-        if (!first) break;
-        wound(first, species[first.species], shot.damage, undefined, shot);
-        // `pierce` is true for a gun that goes through everything, or a count of hulls it may still go through.
-        if (shot.pierce !== true) {
-          if (!(shot.pierce > 0)) { burst(shot, first); return true; }
-          shot.pierce--;
-        }
-        (shot.hit ||= []).push(first.id);
-        signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck: true, through: true, blast: shot.radius * 0.5 });
-      }
-      // (A hump of the worm's back stops it, and wakes what it belongs to.)
-      if (shot.gone < shot.range - 0.01 && !wormStruck(shot.x, shot.y)) return false;
-      burst(shot, null);
-      return true;
-    }
-
-    // Where the shot ends it bursts. The blast is weaker than the ball (half, never less than one), and it frightens
-    // whatever is living nearby.
-    function burst(shot, direct) {
-      let struck = Boolean(direct);
-      if (!shot.enemy && wormStruck(shot.x, shot.y)) struck = true;
-      for (const item of [...entities.values()]) {
-        const data = species[item.species];
-        if (!item.visible || item === direct) continue;
-        const range = distance(shot, item);
-        if (!data.hostile && !data.boss && !item.chief && !item.stalker) {
-          if (range < 220) scare(item, 2.4);
-          continue;
-        }
-        if (shot.arm && armById[shot.arm].cls !== "launcher") continue;
-        if (!shootable(item, data) || shot.hit?.includes(item.id)) continue;
-        if (range > shot.radius + item.size * (data.boss ? 0.34 : 0.3)) continue;
-        struck = true;
-        wound(item, data, Math.max(1, Math.ceil(shot.damage / 2)), undefined, shot);
-      }
-      signal("splash", "", { x: shot.x, y: shot.y, kind: "ball", struck, blast: shot.radius });
-    }
     function giveTrophy(id) {
       state.trophies[id] = (state.trophies[id] || 0) + 1;
       return id;
@@ -5075,174 +4946,12 @@
       signal("adrift", state.level >= 4 ? woke + " The hull is half mended" + (lost ? ", and " + lost + " crowns went down with the wreck." : ".") : woke + " The hull is whole again.", { x: boat.x, y: boat.y, lost });
     }
 
-    // The sprint: while it is wanted (Shift held: `world.sprint(true)`) and the boat is being steered, the Lamplighter
-    // paddles fast: SPRINT_SPEED times the boat's speed, for SPRINT_DRAIN breath a second out of `state.sprint.energy`.
-    // A second after he stops the breath comes back; run the bar dry and he is winded (`spent`): no sprint until it is
-    // back over SPRINT_BACK of full, and it comes back slower. It only moves the boat: a mark that lands on it still
-    // lands. Not while sinking, wrecked, with the chests up or with a fish fighting on the line.
-    const helm = { x: 0, y: 0, on: false };
-    const sprintMost = () => SPRINT_MAX + SPRINT_KEEL * (state.gear.keel || 0) + SPRINT_TEN * Math.floor(state.level / 10);
-    const sprintOpen = () => !state.sprint.spent && state.sprint.energy > 0 && !state.reel && !state.sinking && state.wrecked <= 0 && !state.spoils;
-    function sprint(on) {
-      const run = state.sprint;
-      run.want = Boolean(on);
-      if (!run.want) state.dash.t = 0;
-      return run.want && sprintOpen();
-    }
-    function stopSprint() {
-      const run = state.sprint;
-      state.dash.t = 0;
-      if (!run.on) return;
-      run.on = false;
-      run.rest = SPRINT_REST;
-      signal("sprint", "", { on: false, x: state.boat.x, y: state.boat.y, energy: run.energy, max: run.max });
-    }
-    // The old tap dash: now a sprint of DASH_SECONDS, along the helm if it is being steered and along the bow if not.
-    function dash() {
-      if (state.sprint.on || state.dash.t > 0 || !sprintOpen()) return false;
-      state.dash.angle = helm.on ? Math.atan2(helm.y, helm.x) : state.boat.angle;
-      state.dash.t = DASH_SECONDS;
-      return true;
-    }
-    // The most the boat can make just now (it is slower with a line out). The tug of war measures hauling against it.
-    let fightSpeed = 100, islandBump = 0;
-    function updateSailing(dt, axes) {
-      const boat = state.boat;
-      let dx = clamp(Number(axes.x) || 0, -1, 1);
-      let dy = clamp(Number(axes.y) || 0, -1, 1);
-      // (A tapped dash with no hand on the helm goes the way the bow points.)
-      const run = state.sprint, tap = state.dash;
-      if (tap.t > 0 && Math.hypot(dx, dy) < 0.2) { dx = Math.cos(tap.angle); dy = Math.sin(tap.angle); }
-      const magnitude = Math.min(1, Math.hypot(dx, dy));
-      let speed = (146 + sailSpeed[state.gear.sail]) * rig().speed * (1 + perks().speed);
-      if(state.boatId==="cutter" && ["kelp","reef"].includes(state.biome) && !run.want)speed*=1.25;
-      if (boat.hull < boat.maxHull * 0.49) speed *= 0.78;
-      if (state.line) speed *= state.reel ? 0.7 : state.line.phase === "towing" ? 0.17 : 0.43;
-      if (state.haul) speed *= HAUL_SAIL;
-      fightSpeed = speed;
-      helm.x = dx; helm.y = dy; helm.on = magnitude > 0.2;
-      // The bar grows a little with the keel and the level.
-      run.max = sprintMost();
-      run.energy = Math.min(run.energy, run.max);
-      const fizz = buffOf("tonic") ? itemById.tonic : null;
-      const going = (run.want || tap.t > 0) && helm.on && sprintOpen();
-      tap.t = Math.max(0, tap.t - dt);
-      if (going !== run.on) {
-        run.on = going;
-        signal("sprint", "", { on: going, x: boat.x, y: boat.y, energy: run.energy, max: run.max });
-      }
-      if (run.on) {
-        speed *= SPRINT_SPEED;
-        run.rest = SPRINT_REST;
-        run.energy -= SPRINT_DRAIN * (fizz ? fizz.drain : 1) * dt;
-        // Against a hauled animal's pull it is a yank on the rope: the sprint (or the dive) stops dead, for a lump of breath.
-        const haul = state.haul;
-        if (haul && (haul.phase === "surge" || haul.phase === "dive") && (dx * haul.pull[0] + dy * haul.pull[1]) / Math.max(0.01, Math.hypot(dx, dy)) < -0.5) {
-          haulPhase(haul, "stun", HAUL_YANK);
-          haul.stunned = HAUL_YANK;
-          haul.wind = Math.max(0, haul.wind - 0.15);
-          haul.fatigue = Math.min(1, haul.fatigue + 0.35);
-          haul.rope = Math.min(0.98, haul.rope + 0.06);
-          run.energy -= SPRINT_YANK;
-        }
-        if (run.energy <= 0) {
-          run.energy = 0;
-          run.spent = true;
-          stopSprint();
-          signal("winded", "", { x: boat.x, y: boat.y, max: run.max, back: run.max * SPRINT_BACK });
-        }
-      } else if (run.rest > 0) run.rest = Math.max(0, run.rest - dt);
-      else if (run.energy < run.max) run.energy = Math.min(run.max, run.energy + SPRINT_GAIN * (run.spent ? SPRINT_SPENT : 1) * (fizz ? fizz.gain : 1) * dt);
-      if (run.spent && run.energy >= run.max * SPRINT_BACK) run.spent = false;
-      const blend = 1 - Math.exp(-dt * (magnitude ? 4.5 : 3.6));
-      const norm = Math.max(1, Math.hypot(dx, dy));
-      boat.vx += (speed * dx / norm - boat.vx) * blend;
-      boat.vy += (speed * dy / norm - boat.vy) * blend;
-      if (magnitude) turn(boat, Math.atan2(dy, dx), dt, 6.2);
-      const line = state.line;
-      const target = entities.get(line?.targetId);
-      if (line?.phase === "towing" && !state.reel && visible(target)) {
-        const range = distance(boat, target);
-        const force = Math.min(range * 0.23, target.size > 260 ? 120 : 62);
-        if (range > 18) {
-          boat.vx += (target.x - boat.x) / range * force * blend;
-          boat.vy += (target.y - boat.y) / range * force * blend;
-          turn(boat, Math.atan2(target.y - boat.y, target.x - boat.x), dt, 3);
-        }
-      }
-      const pushing = false;
-      // There are no walls. Water the hull is not fitted for runs against the boat like an escalator going the other way:
-      // the further in it sails, the harder the current carries it back toward the last easy water.
-      const here = biomeAt(boat.x, boat.y);
-      const need = biomes[here].gear;
-      if (!need || state.gear[need]) {
-        openWater.x = boat.x;
-        openWater.y = boat.y;
-      }
-      const inX = boat.x - openWater.x;
-      const inY = boat.y - openWater.y;
-      const inward = Math.hypot(inX, inY);
-      // The boat may go anywhere. What decides whether it should is its hull and its gun.
-      const pushBack = 0;
-      const ease = 1 - Math.exp(-dt * 1.6);
-      state.drift.x += ((inward > 1 ? -inX / inward * pushBack : 0) - state.drift.x) * ease;
-      state.drift.y += ((inward > 1 ? -inY / inward * pushBack : 0) - state.drift.y) * ease;
-      const against = Math.hypot(state.drift.x, state.drift.y);
-      state.blocked = against > speed * 0.45 ? here : null;
-      if (state.blocked && magnitude && (lastGate !== here || state.time - gateNoticeAt > 9)) {
-        gateNoticeAt = state.time;
-        lastGate = here;
-        signal("notice", "The current is carrying you back. " + biomes[here].description, { biome: here, x: boat.x, y: boat.y });
-      }
-      // A whirlpool draws the hull in and round: nothing at its rim or its eye, strongest half way in.
-      let pullX = 0, pullY = 0;
-      const pool = state.event?.kind === "whirlpool" ? state.event : null;
-      if (pool) {
-        const ox = pool.x - boat.x, oy = pool.y - boat.y, off = Math.hypot(ox, oy);
-        if (off < pool.radius && off > 1) {
-          const pull = 88 * Math.sin(Math.PI * off / pool.radius);
-          pullX = (ox / off - oy / off * 0.45) * pull;
-          pullY = (oy / off + ox / off * 0.45) * pull;
-        }
-      }
-      // A boss that turns the sea draws the hull toward it: lightly while it winds up, fully once it is turning.
-      for (const h of state.hazards) {
-        if (!h.drag || h.t < h.warn * 0.5 || h.t >= h.warn + h.live) continue;
-        const ox = h.x - boat.x, oy = h.y - boat.y, off = Math.hypot(ox, oy);
-        if (off > h.radius || off < 1) continue;
-        const pull = h.drag * (h.t < h.warn ? 0.35 : 1);
-        pullX += (ox / off - oy / off * 0.3) * pull;
-        pullY += (oy / off + ox / off * 0.3) * pull;
-      }
-      // An animal on the iron tows the boat the way it is running.
-      if (state.haul) {
-        pullX += state.haul.pull[0] * state.haul.speed;
-        pullY += state.haul.pull[1] * state.haul.speed;
-      }
-      const stepX = (boat.vx + state.drift.x + pullX + (pushing ? 26 : 0)) * dt;
-      const stepY = (boat.vy + state.drift.y + pullY + (pushing ? -16 : 0)) * dt;
-      let newX = boat.x + stepX;
-      let newY = boat.y + stepY;
-      // The hull slides along rock instead of stopping dead. (Ships, big animals and scenery are dealt with in `settleSolids`.)
-      if (state.islands.some((island) => touchesIsland(island, newX, newY))) {
-        const way = Math.hypot(boat.vx, boat.vy);
-        if (way > BUMP_SPEED && state.time >= islandBump) signal("bump", "", { x: newX, y: newY, with: "island", speed: way, damage: 0 });
-        islandBump = state.time + BUMP_EVERY;
-        if (!state.islands.some((island) => touchesIsland(island, newX, boat.y))) { newY = boat.y; boat.vy *= 0.5; }
-        else if (!state.islands.some((island) => touchesIsland(island, boat.x, newY))) { newX = boat.x; boat.vx *= 0.5; }
-        else {
-          const rock = state.islands.find((island) => touchesIsland(island, newX, newY));
-          const away = Math.max(1, distance(rock, boat));
-          newX = boat.x + (boat.x - rock.x) / away * 30 * dt;
-          newY = boat.y + (boat.y - rock.y) / away * 30 * dt;
-          boat.vx *= 0.6;
-          boat.vy *= 0.6;
-        }
-      }
-      boat.x = newX;
-      boat.y = newY;
-      state.biome = biomeAt(newX, newY);
-    }
+    const {sprintMost, sprint, stopSprint, dash, updateSailing} = globalThis.HushSailing.create({
+      state, rig, perks, sailSpeed, entities, visible, signal, distance, turn, clamp, haulPhase,
+      openWater, biomeAt, biomes, touchesIsland, tonic: () => buffOf("tonic") ? itemById.tonic : null,
+      rules: {SPRINT_MAX, SPRINT_KEEL, SPRINT_TEN, SPRINT_REST, SPRINT_SPEED, SPRINT_DRAIN,
+        SPRINT_YANK, SPRINT_BACK, SPRINT_GAIN, SPRINT_SPENT, DASH_SECONDS, HAUL_SAIL, HAUL_YANK, BUMP_SPEED, BUMP_EVERY}
+    });
 
     // ---- solid things ----------------------------------------------------------------------------------------------
     // Scenery the renderer has placed (icebergs, trunks, stacks): `world.setSolids(key, list)` gives the circles
@@ -7410,31 +7119,6 @@
       return startReel(target, quality, line.rod ?? state.equippedRod);
     }
 
-    // Both input and the real 3D body read this same waterline-to-waterline interval.
-    function reelPlan(target, rod = state.equippedRod) {
-      const data = species[target.species];
-      const level = target.level || data.level || 1;
-      const gap = Math.max(0, level - state.level);
-      const alpha = target.age === "alpha", legend = Boolean(data.legend), giant = data.rarity === "Colossal";
-      const under = Math.max(0, data.requiredRod - rod);
-      // How hard it is, as one number: a point a level over the player, two for an alpha or a colossus, three for a
-      // legend, one for a rare one or a marked one, two for every rod rank short.
-      const score = Math.max(0, Math.min(12, gap) + (alpha ? 2 : 0) + (legend ? 3 : giant ? 2 : data.rare ? 1 : 0) + (target.mark ? 1 : 0) + 2 * under -
-        (data.rare&&["deep","relic-lanternwidow-rod"].includes(state.worn.rod)?2:0));
-      // The ladder (owner's rule): small fry 1 to 3 beats; above the player 4, 5, then 6. Over five levels above, every
-      // beat must be clean; over ten the rhythm breaks up and tightens; over fifteen this rod cannot hold it at all.
-      const below = state.level - level;
-      let beats = gap > 5 ? 6 : gap >= 3 ? 5 : gap >= 1 ? 4 : below >= 3 ? 1 : below >= 1 ? 2 : 3;
-      if (gap < 1 && (alpha || legend || giant || data.rare || under)) beats = Math.min(6, beats + 1 + (legend ? 1 : 0));
-      if (target.radiant) beats = Math.max(beats, RADIANT_BEATS);
-      const hard = gap > 10;
-      const interval=clamp(2.14-score*.052,1.62,2.14)*(hard?.82:1);
-      const window=clamp(.68-score*.027,.41,.68)*(hard?.82:1);
-      let need = gap > 5 ? beats : Math.max(1, beats - 1);
-      // The first three fish of a voyage are for learning the leaps: never more than three, and two will land it.
-      if (state.catches < 3 && !legend && !giant && !target.radiant) { beats = Math.min(beats, 3); need = Math.min(need, 2); }
-      return {gap,under,score,beats,interval,window,need,hard,blocked:gap>15};
-    }
     // Hooking or spearing a young one brings its alpha, if it has one and it has not already done this once.
     function rouse(target) {
       const guard = target.age === "baby" && target.leader ? entities.get(target.leader) : null;
@@ -7443,47 +7127,11 @@
       guard.ramUntil = state.time + 9;
       signal("charge", "The big " + species[guard.species].name + " is coming for the boat", { x: guard.x, y: guard.y, species: guard.species });
     }
-    const reelNote=(r,stage,more={})=>signal("reel","",{stage,id:r.id,species:r.species,beat:r.beat,beats:r.beats,x:r.x,y:r.y,...more});
-    function startReel(target,quality,rod) {
-      const data=species[target.species],line=state.line,b=state.boat,kit=tackle(),id=kit.rod.id;
-      const plan=reelPlan(target,rod);
-      const lucky=(rig().luck+perks().luck+huntLuck(target))*.5;
-      const timing=kit.rod.ease+state.work.grip*.04+perks().reel*.32;
-      const related=id==="glass"&&["reef","kelp"].includes(state.biome) ||
-        ["rod-sailspear","relic-stormroc-rod"].includes(id)&&distance(b,target)>300;
-      const help=timing+lucky+quality*.03+(line.bait===data.bait?.05:0)+(inFrenzy(target)?.05:0);
-      let window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
-      // When each beat peaks, and what the animal does on it: the first is always a leap; after that it may leap, pull
-      // under (dive) or run along the surface. Far above the player the gaps between beats are uneven.
-      const rhythm = state.catches < 3 ? "" :
-        data.motion === "coil" || ["mooneel","ribbonscale"].includes(target.species) ? "pair" :
-        data.motion === "ray" || target.species === "lilyray" ? "heavy" :
-        ["hunter","apex","ambusher"].includes(data.role) ? "hunt" :
-        data.habit === "school" || data.shoal ? "shoal" : "";
-      const first=1.65, times=[first], moves=["leap"];
-      for(let i=1;i<plan.beats;i++){
-        const swing=plan.hard?(random()<.5?.62:1.3):plan.gap>5?.88+random()*.28:1;
-        const gap = rhythm === "pair" ? (i%2 ? .84 : plan.interval*1.15) :
-          rhythm === "heavy" ? plan.interval*1.18 :
-          rhythm === "hunt" ? plan.interval*(i===plan.beats-1 ? 1.45 : .78) :
-          rhythm === "shoal" ? plan.interval*.68 : plan.interval*swing;
-        times.push(times[i-1]+Math.max(.46,gap));
-        const roll=random();
-        moves.push(rhythm==="heavy" && roll<.8 ? "dive" : rhythm==="hunt" && (i===plan.beats-1 || roll<.75) ? "run" :
-          roll<(plan.hard?.3:.42)?"leap":roll<.72?"dive":"run");
-      }
-      for(let i=1;i<times.length;i++)window=Math.min(window,(times[i]-times[i-1])*.78);
-      rouse(target);
-      stopSprint();
-      b.vx=b.vy=0;
-      line.phase="towing"; line.quality=quality;
-      const duration=times[times.length-1]+window/2+1.5;
-      state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
-        x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,window,quality,duration,beat:0,hits:[],
-        clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
-      reelNote(state.reel,"start",{name:data.name,seconds:duration,window});
-      return true;
-    }
+    const {reelPlan, startReel, reel, maintainReel} = globalThis.HushBreach.create({
+      state, species, entities, rig, perks, tackle, huntLuck, distance, inFrenzy, random, clamp, signal,
+      rouse, stopSprint, bolt, land, RADIANT_BEATS, pairBonus: () => hasSet(state, sets[1])
+    });
+
     function bolt(message, reason = "bolt") {
       const now = state.reel;
       if (!now) return false;
@@ -7497,51 +7145,6 @@
       if (data.fierce && target && reason === "bolt") damage(Math.round((2 + data.fierce * 2) * (target.mark ? MARK_HARM : 1)), target, "The " + data.name + " snapped at the hull as it went");
       return false;
     }
-    function gradeReel(r,grade) {
-      r.hits.push(grade);
-      r.feedbackAt=r.time;
-      if(grade!=="miss") r.clean++;
-      if(grade==="perfect") {
-        r.gold++;
-        if(!r.guard && ["rod-drowncoil","relic-mirrorkoi-rod"].includes(state.worn.rod)){
-          r.guard=true; r.need--;
-        }
-      }
-      r.armed=false;
-      reelNote(r,"hit",{grade,clean:r.clean,need:r.need});
-      return grade;
-    }
-    function reel() {
-      const r=state.reel;
-      if(!r || r.hits.length!==r.beat)return false;
-      const off=r.time-r.times[r.beat];
-      if(off < -r.window/2-.32)return false;
-      return gradeReel(r,Math.abs(off)>r.window/2?"miss":Math.abs(off)<=r.window*.18?"perfect":"good");
-    }
-    function maintainReel(dt) {
-      const r=state.reel,target=entities.get(r.id);
-      if(!target||!state.line)return bolt("The fish has gone under.");
-      r.time+=dt;
-      const off=r.time-r.times[r.beat];
-      r.tension=clamp(1-Math.abs(off)*1.4,0,1);
-      if(off>=-r.window/2&&!r.armed&&r.hits.length===r.beat){
-        r.armed=true;reelNote(r,"cue");
-      }
-      if(off>r.window/2){
-        if(r.hits.length===r.beat)gradeReel(r,"miss");
-        if(r.beat<r.beats-1)r.beat++;
-      }
-      if(r.time<r.duration)return;
-      const landed=r.clean>=r.need;
-      reelNote(r,"end",{landed,hits:[...r.hits]});
-      if(!landed)return bolt(r.need>=r.beats?"It got away · this one needs every beat":"It got away");
-      const id=state.worn.rod, bait=state.line.bait, flawless=r.clean===r.beats;
-      if(bait!=="none"&&((r.gold&&["trade","relic-kunwhale-rod"].includes(id))||(r.gold>=2&&id==="rod-tassel")))state.bait[bait]++;
-      const gift=id==="rod-tassel"&&r.gold>=2?"fiber":flawless&&hasSet(state,sets[1])?"scale":null;
-      const premium=id==="wire"&&flawless&&r.gold>=2?.5:id==="rod-keptone"?.1*r.gold:0;
-      land(target,r.quality,false,{gift,bonus:Math.ceil((species[r.species].value||0)*premium)});
-    }
-
     function endLine(message, reason) {
       const line = state.line;
       if (!line) return false;
@@ -7693,7 +7296,7 @@
       const row = itemById[id], had = buffOf(id);
       if (had) had.t = had.max = row.seconds;
       else state.buffs.push({ id, t: row.seconds, max: row.seconds });
-      perkKey = null;
+      equipment.invalidate();
       if (row.boost) syncHull();
       if (!had) signal("buff", row.name, { id, on: true, name: row.name, seconds: row.seconds, x: state.boat.x, y: state.boat.y });
     }
@@ -7701,7 +7304,7 @@
       const at = state.buffs.findIndex((one) => one.id === id);
       if (at < 0) return;
       state.buffs.splice(at, 1);
-      perkKey = null;
+      equipment.invalidate();
       if (itemById[id].boost) syncHull();
       signal("buff", "", { id, on: false, name: itemById[id].name, why, x: state.boat.x, y: state.boat.y });
     }
@@ -7833,7 +7436,7 @@
         else {
           state.relics.push(entry.id);
           // It goes on at once if nothing is worn there; otherwise it waits in the kit to be put on.
-          if (!state.worn[entry.slot]) { state.worn[entry.slot] = entry.id; item.worn = true; syncHull("add"); }
+          if (!state.worn[entry.slot]) { equipment.wear(entry.slot, entry.id); item.worn = true; syncHull("add"); }
         }
       } else if (entry.kind === "boat") {
         if (state.boats[entry.id]) twice(); else state.boats[entry.id] = true;
@@ -7878,7 +7481,7 @@
           }else if(action==="buyRod"){
             const r=shopRods.find(x=>x.id===id);
             if(!r||r.merchant||state.level<r.level||state.rodCase.includes(id)||!pay({credits:r.price}))return false;
-            state.rodCase.push(id);state.worn.rod=id;
+            state.rodCase.push(id);equipment.wear("rod", id);
           }else if(action==="buyPart"){
             const p=shopParts.find(x=>x.id===id);
             if(!p||state.level<p.level||state.hardware.includes(id)||!pay({credits:p.price}))return false;
@@ -8007,12 +7610,12 @@
           if (text.endsWith("=")) {
             const slot = text.slice(0, -1);
             if (!FORGE_SLOTS.includes(slot)) return false;
-            state.worn[slot] = null;
+            equipment.wear(slot, null);
           } else {
             // A forged piece or a relic: whichever it is, it has to be owned.
             const item = state.rodCase.includes(text) ? rodStock[text] : state.forged.includes(text) ? forgeById[text] : state.relics.includes(text) ? relicById[text] : null;
             if (!item) return false;
-            state.worn[item.slot] = item.id;
+            equipment.wear(item.slot, item.id);
           }
           syncHull();
           return true;
@@ -8046,7 +7649,7 @@
           if (!pay({ credits: item.needs.crowns, ...item.needs.materials })) return refuse("You need more materials or crowns");
           for (const [key, n] of Object.entries(item.needs.trophies)) if ((state.trophies[key] -= n) <= 0) delete state.trophies[key];
           state.forged.push(item.id);
-          state.worn[item.slot] = item.id;
+          equipment.wear(item.slot, item.id);
           syncHull("add");
           signal("forge", item.name + " made", { id: item.id, slot: item.slot, rung: item.rung });
           return true;

@@ -1,6 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Legend creatures: one-of-a-kind animals that haunt ruins. Each takes its body plan from an old bestiary
-// (docs/bestiary.md says which, and why) and is painted here at load time, seen from above and facing right
+// (docs/bestiary.md says which, and why) and has a source painting, seen from above and facing right
 // like the other posters, so the 3D renderer can raise it into a body the same way.
 (() => {
   'use strict';
@@ -300,13 +300,22 @@
   };
 
   const assets = globalThis.HushAssets || (globalThis.HushAssets = {});
-  for (const [id, paint] of Object.entries(painters)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 320;
-    paint(canvas.getContext('2d'));
-    assets[id] = canvas.toDataURL('image/png');
+  // The offline studio still needs the original brushwork. In the game, use the
+  // saved 3D portrait and only paint missing entries (e.g. newly authored animals) on demand.
+  function poster(id, draw) {
+    const baked = globalThis.HushGallery?.[id];
+    if (baked) { assets[id] = baked; return; }
+    Object.defineProperty(assets, id, { configurable: true, enumerable: true, get() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 320;
+      draw(canvas.getContext('2d'));
+      const value = canvas.toDataURL('image/png');
+      Object.defineProperty(assets, id, {value, enumerable: true, writable: true, configurable: true});
+      return value;
+    } });
   }
+  for (const [id, draw] of Object.entries(painters)) poster(id, draw);
 
-  globalThis.HushLegends = { catalog, paintbox: { lin, rad, shape, dot, eye, strap, torso, fluke, both, over, brush, MID, TAU } };
+  globalThis.HushLegends = { catalog, poster, paintbox: { lin, rad, shape, dot, eye, strap, torso, fluke, both, over, brush, MID, TAU } };
 })();

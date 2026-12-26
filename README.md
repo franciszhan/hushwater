@@ -40,6 +40,34 @@ keeps its original storage key.
 Run `node build.cjs` from the repository root to regenerate `Hushwater.html` from `src/`, `assets/` and `vendor/`.
 Node.js is the only build dependency. Never edit `Hushwater.html` by hand.
 
+For local play, `node tools/serve.cjs` serves the build at [127.0.0.1:8765](http://127.0.0.1:8765/).
+It compresses the page and serves portraits as the HUD asks for them. The downloaded HTML includes the same
+portraits for offline use. Both open in the original Fine look.
+
+After changing creature art, models or the portrait camera, rebuild the HTML, run `node tools/bake-portraits.cjs`,
+then rebuild again to include the new portraits. Only this optional art step uses Playwright with Chromium and
+Sharp. It saves lossless images and the colors sampled from the original artwork under `assets/portraits/`.
+New species can still use the original on-demand painter until their first bake.
+
+### Simulation modules
+
+The game and the Node tests load the same files in the order listed in `tools/simulation-files.cjs`.
+`world.js` owns voyage state, the update order, save data and encounter outcomes. Edit the relevant module for these systems.
+
+| Module | Responsibility |
+| --- | --- |
+| `src/sailing.js` | Helm, sprint, currents and hull contact with islands |
+| `src/breach.js` | Breach sequence, hit windows, grading and landing bonuses |
+| `src/equipment.js` | Cached companion, gear, conditioning, blessing and buff effects |
+| `src/navigation.js` | Creature steering and obstacle avoidance |
+| `src/projectiles.js` | Swept hits, piercing, splash and projectile lifetime |
+| `src/spatial.js` | Ordered grid queries for navigation and projectiles |
+| `src/render-pools.js` | Bounded reuse of detached animal rigs and weapon effects |
+
+Use `equipment.wear` for slot changes and invalidate the cache when the buff list changes.
+Temporary pools and spatial grids belong to the running game and stay out of saves.
+Run `node tools/check-systems.cjs` for cache, steering, projectile and pooling checks.
+
 Run `node tools/check-game.cjs` for the gameplay regression checks. `CLAUDE.md` contains historical handoff notes. `docs/ecosystem.md` holds the numbers: what lives where,
 levels, the fight, companions, the forge. `CreatureStudio.html` (built by `node tools/build-studio.cjs`) is an offline
 editor for creature bodies.

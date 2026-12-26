@@ -534,10 +534,11 @@
     }
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
-    if(chart.open()){requestAnimationFrame(frame);return;}
+    // The opening has its own opaque surface and clock. Resume the sea at the start of its fade.
+    if (chart.open() || globalThis.HushIntro?.open) { requestAnimationFrame(frame); return; }
     if (Boolean(world.state.spoils) !== chestsUp) { chestsUp = !chestsUp; if (chestsUp) { resetInput(); rightDown = false; wheelKey = false; hud.setRadial(false); } }
     chart.update();
-    if (!hud.isPaused() && !globalThis.HushIntro?.open) {
+    if (!hud.isPaused()) {
       let x = 0;
       let y = 0;
       for (const key of held) { x += direction[key][0]; y += direction[key][1]; }

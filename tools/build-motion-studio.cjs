@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 // The same order as build.cjs, cut down to what the bodies need: three, the species tables, the rules (for the species
 // list), the stroke engine, the lab and the body builder.
-const scripts = ['vendor/three.min.js', 'src/creature-catalog.js', 'src/legends.js', 'src/bestiary.js', 'src/boats.js', 'src/world.js', 'src/strokes3d.js', 'src/creaturelab.js', 'src/creatures3d.js'];
+const scripts = ['vendor/three.min.js', ...require('./simulation-files.cjs').map(name => 'src/' + name), 'src/strokes3d.js', 'src/creaturelab.js', 'src/creatures3d.js'];
 const labFile = path.join(root, 'lab', 'creatures.json'), labGenes = fs.existsSync(labFile) ? JSON.stringify(JSON.parse(fs.readFileSync(labFile, 'utf8'))) : '{}';
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hushwater motion studio</title>

@@ -923,6 +923,7 @@
     sun.shadow.bias = -.0006;
     sun.shadow.normalBias = .6;
     Object.assign(sun.shadow.camera, { left: -460, right: 460, top: 460, bottom: -460, near: 50, far: 1900 });
+    sun.shadow.camera.updateProjectionMatrix(); // culling runs before the first shadow pass
     scene.add(sun, sun.target);
     const shadowDir = new T.Vector3(), shadowSide = new T.Vector3(), shadowUp = new T.Vector3();
 
@@ -936,8 +937,8 @@
     bed.frustumCulled = false;
     scene.add(bed);
     const depths = new Float32Array(GRID * GRID);
-    const zoneField = new Float32Array(ZN * ZN * 4), climeField = new Float32Array(ZN * ZN * 4);
-    let zoneX = 0, zoneZ = 0;
+    // Build the next chart in isolation. The render and collision queries see only a complete patch.
+    let activeChart, nextBed;
     const smooth = (x, y) => {
       const ix = Math.floor(x), iy = Math.floor(y);
       let fx = x - ix, fy = y - iy;
@@ -945,18 +946,20 @@
       const a = randomAt(ix, iy), b = randomAt(ix + 1, iy), c = randomAt(ix, iy + 1), d = randomAt(ix + 1, iy + 1);
       return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
     };
-    function chartWaters(world, cx, cz) {
-      zoneX = Math.round(cx / ZCELL) * ZCELL - ZN / 2 * ZCELL;
-      zoneZ = Math.round(cz / ZCELL) * ZCELL - ZN / 2 * ZCELL;
-      let from = new Float32Array(ZN * ZN * 4), kinds = new Float32Array(ZN * ZN * 4);
+    function* prepareChart(world, cx, cz) {
+      const zoneX = Math.round(cx / ZCELL) * ZCELL - ZN / 2 * ZCELL;
+      const zoneZ = Math.round(cz / ZCELL) * ZCELL - ZN / 2 * ZCELL;
+      const from = new Float32Array(ZN * ZN * 4), kinds = new Float32Array(ZN * ZN * 4);
       for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) {
+        if (!i && j && j % 8 === 0) yield;
         const id = biomeOf(world, zoneX + (i + .5) * ZCELL, zoneZ + (j + .5) * ZCELL);
         from.set(WATERS[id] || WATERS.shelf, (j * ZN + i) * 4);
         if (id in CLIMES) kinds[(j * ZN + i) * 4 + CLIMES[id]] = 1;
       }
-      const blur = (from, out) => {
+      function* blur(from) {
+        let to = new Float32Array(from.length);
         for (let pass = 0; pass < 5; pass++) {
-          const to = pass === 4 ? out : new Float32Array(ZN * ZN * 4);
+          yield;
           for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) for (let k = 0; k < 4; k++) {
             let sum = 0, n = 0;
             for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -965,11 +968,17 @@
             }
             to[(j * ZN + i) * 4 + k] = sum / n;
           }
-          from = to;
+          [from, to] = [to, from];
         }
-      };
-      blur(from, zoneField);
-      blur(kinds, climeField);
+        return from;
+      }
+      const zoneField = yield* blur(from);
+      const climeField = yield* blur(kinds);
+      return { world, zoneX, zoneZ, zoneField, climeField };
+    }
+    function publishChart(chart) {
+      activeChart = chart;
+      const {zoneX, zoneZ, zoneField, climeField} = chart;
       for (let i = 0; i < ZN * ZN; i++) {
         zonePixels[i * 4] = zoneField[i * 4] * 255;
         zonePixels[i * 4 + 1] = zoneField[i * 4 + 1] * 255;
@@ -981,7 +990,7 @@
       shared.uZoneBox.value.set(zoneX, zoneZ, ZN * ZCELL, ZN * ZCELL);
     }
     const waters = [0, 0, 0, 95], climes = [0, 0, 0, 0];
-    const sampleField = (field, out, x, z) => {
+    const sampleField = (field, out, x, z, {zoneX, zoneZ}) => {
       const gx = clamp((x - zoneX) / ZCELL - .5, 0, ZN - 1.001), gz = clamp((z - zoneZ) / ZCELL - .5, 0, ZN - 1.001);
       const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
       for (let k = 0; k < 4; k++) {
@@ -991,9 +1000,9 @@
       }
       return out;
     };
-    const watersAt = (x, z) => sampleField(zoneField, waters, x, z);
+    const watersAt = (x, z, chart = activeChart) => sampleField(chart.zoneField, waters, x, z, chart);
     // How much of each shaping water a place is: [Cinderwater, Reedmere, Sunken Stair, Frostmere]. One array, reused.
-    const climesAt = (x, z) => sampleField(climeField, climes, x, z);
+    const climesAt = (x, z, chart = activeChart) => sampleField(chart.climeField, climes, x, z, chart);
 
     // Cinderwater's seamounts: at most one cone to a cell, its summit on a bed vertex so the mesh has a true peak.
     const CONE = 480;
@@ -1007,9 +1016,9 @@
       };
     }
     // The depth of the open bed at a place, before islands and the old city are cut into it.
-    function seabed(x, z) {
-      let depth = watersAt(x, z)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
-      const k = climesAt(x, z), cinder = k[0], mire = k[1], stair = k[2];
+    function seabed(x, z, chart = activeChart) {
+      let depth = watersAt(x, z, chart)[3] * (.20 + 1.35 * smooth(x * .0034 + 11, z * .0034 - 5) ** 1.3) * (.86 + .28 * smooth(x * .013, z * .013));
+      const k = climesAt(x, z, chart), cinder = k[0], mire = k[1], stair = k[2];
       {
         // Relief. The bed is not one slow ramp: spines of rock climb toward the light, the tide has cut winding gullies
         // that lie as dark ribbons through the shallows, the ground goes down in broad shelves with a slope between them,
@@ -1100,6 +1109,54 @@
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide })), 900);
     const corals = new T.InstancedMesh(tuftGeometry(4),
       aquatic(new T.MeshLambertMaterial({ color: '#ffffff' })), 520);
+    // Only rigid, opaque batches with no gl_InstanceID animation can safely be compacted.
+    // Keep an immutable copy of the scatter data, including rocks that can return on a camera turn.
+    const rigidBatches = [...rockShapes, corals].map(mesh => {
+      mesh.geometry.computeBoundingSphere();
+      const capacity = mesh.instanceMatrix.count;
+      return {mesh, count: 0, matrices: new Float32Array(capacity * 16), colors: new Float32Array(capacity * 3),
+        bounds: Array.from({length: capacity}, () => new T.Sphere()), indices: new Int32Array(capacity)};
+    });
+    const viewVolume = new T.Frustum(), clipMatrix = new T.Matrix4();
+    function rememberScenery() {
+      for (const batch of rigidBatches) {
+        const {mesh, matrices, colors, bounds, indices} = batch;
+        batch.count = mesh.count;
+        if (!mesh.count) continue;
+        matrices.set(mesh.instanceMatrix.array);
+        colors.set(mesh.instanceColor.array);
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, clipMatrix);
+          bounds[i].copy(mesh.geometry.boundingSphere).applyMatrix4(clipMatrix);
+          bounds[i].radius += 1; // conservative margin at the screen and shadow-map edges
+          indices[i] = i;
+        }
+      }
+    }
+    function cullScenery() {
+      camera.updateMatrixWorld();
+      viewVolume.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      // Offscreen objects can still cast a visible shadow. Use this frame's snapped light camera.
+      sun.updateMatrixWorld();
+      sun.target.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      const shadowVolume = sun.shadow.getFrustum();
+      for (const {mesh, matrices, colors, count, bounds, indices} of rigidBatches) {
+        let visible = 0, changed = false;
+        for (let i = 0; i < count; i++) {
+          if (!viewVolume.intersectsSphere(bounds[i]) && !shadowVolume.intersectsSphere(bounds[i])) continue;
+          if (indices[visible] !== i) {
+            indices[visible] = i;
+            for (let k = 0; k < 16; k++) mesh.instanceMatrix.array[visible * 16 + k] = matrices[i * 16 + k];
+            for (let k = 0; k < 3; k++) mesh.instanceColor.array[visible * 3 + k] = colors[i * 3 + k];
+            changed = true;
+          }
+          visible++;
+        }
+        mesh.count = visible;
+        if (changed) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+      }
+    }
     const padGeometry = new T.CircleGeometry(1, 22, .32, TAU - .64);
     padGeometry.rotateX(-Math.PI / 2);
     const padSpots = [];   // where the lily pads lie, for the frogs and dragonflies (scenery3d.js)
@@ -1361,21 +1418,71 @@
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+      rememberScenery();
     }
 
     const cityKey = state => (state.landmarks || []).filter(m => m.kind === 'metropolis' || m.kind === 'graveyard').map(m => m.id).join();
     // The lie of the bed never changes, and most of each new patch overlaps the last: keep what has been worked out.
     const bedSeen = new Map();
+    // The bed moves in 160-unit steps. Start staging once the first step is crossed.
+    // Speculative depths stay private so a U-turn cannot poison the chart-dependent cache.
+    function* prepareBed(patch) {
+      const {world, cx, cz} = patch;
+      patch.chart = yield* prepareChart(world, cx, cz);
+      for (let j = 0; j < GRID; j++) {
+        if (j % 3 === 0) yield;
+        const z = cz - HALF + j * STEP;
+        for (let i = 0; i < GRID; i++) {
+          const x = cx - HALF + i * STEP;
+          if (Math.abs(x - bedX) > HALF || Math.abs(z - bedZ) > HALF)
+            patch.depths[j * GRID + i] = seabed(x, z, patch.chart);
+        }
+      }
+    }
+    function warmBed(world, sx, sz) {
+      if (sx === bedX && sz === bedZ) return;
+      const dx = anchorX - bedX, dz = anchorZ - 120 - bedZ;
+      const cx = sx + (Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) * 160 : 0);
+      const cz = sz + (Math.abs(dx) < Math.abs(dz) ? Math.sign(dz) * 160 : 0);
+      if (!nextBed || nextBed.cx !== cx || nextBed.cz !== cz) {
+        nextBed = {world, cx, cz, depths: new Float64Array(GRID * GRID).fill(NaN)};
+        nextBed.work = prepareBed(nextBed);
+      }
+      if (!nextBed.work) return;
+      const until = performance.now() + .45;
+      do {
+        if (nextBed.work.next().done) { nextBed.work = null; break; }
+      } while (performance.now() < until);
+    }
     function rebuildBed(world, state, cx, cz) {
       if (world !== bedWorld || bedSeen.size > 60000) bedSeen.clear();
       const cities = (state.landmarks || []).filter(m => m.kind === 'metropolis'), pits = (state.landmarks || []).filter(m => m.kind === 'graveyard');
       bedX = cx; bedZ = cz; bedWorld = world;
       bedIslands = state.islands.map(i => i.id).join() + cityKey(state);
-      chartWaters(world, cx, cz);
+      const target = nextBed?.world === world && nextBed.cx === cx && nextBed.cz === cz ? nextBed : null;
+      nextBed = null;
+      // Teleports and sudden course changes can outrun staging. Finish the chart synchronously.
+      if (target) {
+        while (!target.chart) target.work.next();
+        publishChart(target.chart);
+      } else if (!activeChart || activeChart.world !== world ||
+                 activeChart.zoneX !== (Math.round(cx / ZCELL) - ZN / 2) * ZCELL ||
+                 activeChart.zoneZ !== (Math.round(cz / ZCELL) - ZN / 2) * ZCELL) {
+        const work = prepareChart(world, cx, cz);
+        let result;
+        do { result = work.next(); } while (!result.done);
+        publishChart(result.value);
+      }
       const at = bedGeometry.attributes.position;
       for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
         const x = cx - HALF + i * STEP, z = cz - HALF + j * STEP;
-        const key = x + ',' + z; let depth = bedSeen.get(key); if (depth === undefined) bedSeen.set(key, depth = seabed(x, z));
+        const key = x + ',' + z;
+        let depth = bedSeen.get(key);
+        if (depth === undefined) {
+          const staged = target?.depths[j * GRID + i];
+          depth = Number.isFinite(staged) ? staged : seabed(x, z);
+          bedSeen.set(key, depth);
+        }
         // The old city stands in a basin: its streets are a long way down.
         for (const city of cities) depth = Math.max(depth, 310 * clamp((1050 - Math.hypot(x - city.x, z - city.y)) / 330, 0, 1));
         // The graveyard of ships lies over a pit with no floor to be seen: the bed falls away at its rim and is gone.
@@ -1932,11 +2039,13 @@
     };
     const lifeOf = id => speciesInfo()[id] || mounts[id] || {};
     const menagerie = globalThis.HushCreatures.create(T, { aquatic });
+    const savedPalettes = globalThis.HushPalette || {};
     const palettes = {};
     // A model for this animal, or null while its painting (the source of its colours) is still loading.
     function bodyOf(entity) {
       const data = lifeOf(entity.species);
-      if (menagerie.needsArt(data) && sourceArt[entity.species]) {
+      if (savedPalettes[entity.species]) palettes[entity.species] = savedPalettes[entity.species];
+      else if (menagerie.needsArt(data) && sourceArt[entity.species]) {
         requestArt(entity.species);
         if (!art[entity.species]) return null;
         palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
@@ -2118,20 +2227,29 @@
       }
       item.group.add(crest); item.crest = crest;
     }
+    const pools = globalThis.HushRenderPools.create();
     const swimmers = new Map();
+    function releaseSwimmer(id, item, keep) {
+      scene.remove(item.group);
+      if (keep && !item.crest) pools.swimmers.release(item.entity, item, time);
+      else item.model.dispose();
+      swimmers.delete(id);
+    }
+    function sameRig(item, entity) {
+      return item.entity === entity && item.species === entity.species &&
+        item.shiny === Boolean(entity.shiny) && item.strain === entity.strain;
+    }
     function swimmerFor(entity) {
       let item = swimmers.get(entity.id);
-      if (item && (item.species !== entity.species || item.shiny !== Boolean(entity.shiny))) {
-        scene.remove(item.group);
-        item.model.dispose();
-        swimmers.delete(entity.id);
-        item = null;
-      }
-      if (item) return item;
-      const model = bodyOf(entity);
+      if (item && sameRig(item, entity)) return item;
+      if (item) releaseSwimmer(entity.id, item, false);
+      const cached = pools.swimmers.take(entity);
+      const compatible = cached && sameRig(cached, entity) && !entity.chief;
+      if (cached && !compatible) cached.model.dispose();
+      const model = compatible ? cached.model : bodyOf(entity);
       if (!model) return null;
       scene.add(model.group);
-      item = { model, group: model.group, mesh: model.mesh, species: entity.species, habit: habitOf(entity.species), plan: model.plan, stir: 0, puff: 0, depth: 99,
+      item = { entity, strain: entity.strain, model, group: model.group, mesh: model.mesh, species: entity.species, habit: habitOf(entity.species), plan: model.plan, stir: 0, puff: 0, depth: 99,
         shiny: Boolean(entity.shiny), bank: 0, nose: 0, y: null };
       swimmers.set(entity.id, item);
       if (entity.chief) dressChief(item, entity);
@@ -2159,10 +2277,31 @@
     const koiColors = ['#f07a2a', '#f5933a', '#fff1e2', '#e5552a'].map(color => aquatic(new T.MeshLambertMaterial({ color })));
     const schools = new Map();
     const shoalTints = new Map();
+    function releaseSchool(id, group) {
+      scene.remove(group);
+      pools.schools.release(group.userData.owner, group, time);
+      schools.delete(id);
+    }
     function schoolFor(entity) {
       let group = schools.get(entity.id);
-      if (group) return group;
+      if (group && group.userData.owner === entity && group.userData.species === entity.species) return group;
+      if (group) releaseSchool(entity.id, group);
+      group = pools.schools.take(entity);
+      if (group && group.userData.species !== entity.species) { pools.schools.dispose(group); group = null; }
+      if (group) {
+        const data = group.userData;
+        data.x = data.y = data.tellAt = undefined;
+        for (const fish of data.fish) {
+          fish.group.rotation.set(0, 0, 0, 'XYZ');
+          fish.group.userData.hop = false;
+        }
+        scene.add(group);
+        schools.set(entity.id, group);
+        return group;
+      }
       group = new T.Group();
+      group.userData.owner = entity;
+      group.userData.species = entity.species;
       const palette = speciesInfo()[entity.species]?.shoal;
       if (palette && !shoalTints.has(entity.species)) shoalTints.set(entity.species, palette.map(color => aquatic(new T.MeshLambertMaterial({ color }))));
       const tints = shoalTints.get(entity.species) || koiColors;
@@ -2843,7 +2982,7 @@
     const hit = new T.Vector3();
 
     const immediate = ['reeffry', 'lilyray', 'mossback', 'lanternnewt', 'ribbonscale', 'cairnback', 'drowncoil', 'knotmother', 'palechoir'];
-    const ready = Promise.all(immediate.filter(key => sourceArt[key])
+    const ready = Promise.all(immediate.filter(key => !savedPalettes[key] && !globalThis.HushBosses?.has(key) && sourceArt[key])
       .map(key => loadImage(sourceArt[key]).then(image => { art[key] = image; }).catch(() => {})));
 
     function resize() {
@@ -3299,6 +3438,7 @@
 
     // Shop pictures are photographs of the real models: a hull is dressed, stood on a small lit stage and shot once.
     const shots = new Map(), shotQueue = [];
+    for (const [id, url] of Object.entries(globalThis.HushGallery || {})) shots.set('animal:' + id, url);
     const shotStage = new T.Scene();
     shotStage.add(new T.HemisphereLight('#fff6e4', '#41566e', 1.7));
     { const key = new T.DirectionalLight('#fff0d0', 2.6); key.position.set(-2, 5, 3); shotStage.add(key); const rim = new T.DirectionalLight('#8fd0ff', 1.1); rim.position.set(3, 2, -4); shotStage.add(rim); }
@@ -3428,13 +3568,22 @@
     }
     let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
     const LAND_PULL = 1.1, LAND_NET = .65;
-    const armFlying = new Map(), armBursts = [];
+    const armFlying = new Map(), armBursts = [], liveShots = new Set();
+    function releaseBurst(burst) {
+      scene.remove(burst.group);
+      pools.bursts.release(burst.poolKey, burst, time);
+    }
     // Comic words for what each weapon says, and what it hits says back.
-    const pops = [];
+    const pops = [], freePops = [];
     const SHOUTS = { blaster: ['PLOOP!', 'BLORP!', 'FWOMP!'], launcher: ['POONK!', 'THWUMP!', 'FOOMP!'], bow: ['TWANG!', 'FWIP!', 'THRUM!'], knuckle: ['BOING!', 'SPRONG!', 'HAH!'], rifle: ['PEW!', 'PTANG!', 'KRAK!'], laser: ['BZZZT!', 'PEWWW!', 'ZZAP!'] };
     const THUDS = { blaster: ['SPLOOSH', 'GLOMP', 'SPLAT'], launcher: ['KABLOOEY', 'BOOMPF', 'KER-SPLOSH'], bow: ['THOK', 'TUNK', 'PLINK'], knuckle: ['BONK', 'BIFF', 'THWACK'], rifle: ['PING', 'SPAK', 'TOK'], laser: ['FSSST', 'SIZZLE', 'ZIT'] };
     const pick = list => list[Math.floor(Math.random() * list.length)];
-    function pop(text, color, x, y, z, big = 1) { pops.push({ text, color, x, y, z, big, at: time, tilt: (Math.random() - .5) * .5 }); if (pops.length > 10) pops.shift(); }
+    function pop(text, color, x, y, z, big = 1) {
+      const p = pops.length === 10 ? pops.shift() : freePops.pop() || {};
+      p.text = text; p.color = color; p.x = x; p.y = y; p.z = z;
+      p.big = big; p.at = time; p.tilt = (Math.random() - .5) * .5;
+      pops.push(p);
+    }
     function drawPops() {
       const g = overlay;
       // A haul: chevrons show which way to row against the animal; they turn gold while you do.
@@ -3461,7 +3610,7 @@
       }
       for (let i = pops.length - 1; i >= 0; i--) {
         const p = pops[i], age = (time - p.at) / .75;
-        if (age >= 1) { pops.splice(i, 1); continue; }
+        if (age >= 1) { freePops.push(p); pops.splice(i, 1); continue; }
         projector.set(p.x, p.y, p.z).project(camera);
         const s = (age < .2 ? .6 + age * 3 : 1.2 - (age - .2) * .25) * p.big;
         g.save(); g.translate((projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height - 20 - age * 26); g.rotate(p.tilt); g.scale(s, s);
@@ -3486,16 +3635,19 @@
       return { group, parts, dispose() { for (const m of parts) { m.geometry.dispose(); m.material.dispose(); } } };
     }
     function armBurst(id, kind, x, y, z, dx, dz) {
-      const b = globalThis.HushArms?.burst(T, id, kind);
+      const key = id + ':' + kind;
+      const b = pools.bursts.take(key) || globalThis.HushArms?.burst(T, id, kind);
       if (!b) return;
+      b.poolKey = key;
       scene.add(b.group); b.start({ at: [x, y, z], dir: [dx, 0, dz] }); armBursts.push(b);
-      if (armBursts.length > 14) { const old = armBursts.shift(); scene.remove(old.group); old.dispose(); }
+      if (armBursts.length > 14) releaseBurst(armBursts.shift());
     }
     // Hunter's shots in the air, each its own thing; where one ends it bursts.
     function keepArmShots(state, dt) {
       const HA = globalThis.HushArms;
       if (!HA) return;
-      const live = new Set();
+      const live = liveShots;
+      live.clear();
       for (const shot of state.shots || []) {
         if (!shot.arm) continue;
         live.add(shot);
@@ -3503,7 +3655,8 @@
         if (!fly) {
           const row = globalThis.HushWorld.arms.find(w => w.id === shot.arm) || { cls: 'blaster', effect: 'pop', shot: '#ffffff' };
           const kind = isLaser(row) ? 'laser' : row.cls;
-          const model = kind === 'knuckle' ? gloveShot() : kind === 'laser' ? rayShot(row.shot) : HA.shot(T, shot.arm);
+          const model = pools.shots.take(shot.arm) ||
+            (kind === 'knuckle' ? gloveShot() : kind === 'laser' ? rayShot(row.shot) : HA.shot(T, shot.arm));
           fly = { model, id: shot.arm, kind, from: [shot.x, shot.y] }; scene.add(model.group); armFlying.set(shot, fly);
         }
         fly.x = shot.x; fly.z = shot.y; fly.dx = shot.dx; fly.dz = shot.dy;
@@ -3529,9 +3682,9 @@
         pop(pick(THUDS[fly.kind] || THUDS.blaster), '#f6f1dc', fly.x, 8, fly.z, fly.kind === 'launcher' ? 1.4 : .8);
         if (fly.kind === 'launcher') { spray(fly.x, fly.z, 46, 2.1, 34, 0); ripple(fly.x, fly.z, 120, 2.2, 1); shake = Math.max(shake, 3.4); }
         else spray(fly.x, fly.z, 9, 1, 12, 0);
-        scene.remove(fly.model.group); fly.model.dispose(); armFlying.delete(shot);
+        scene.remove(fly.model.group); pools.shots.release(fly.id, fly.model, time); armFlying.delete(shot);
       }
-      for (let i = armBursts.length - 1; i >= 0; i--) { const b = armBursts[i]; b.update(dt); if (b.done) { scene.remove(b.group); b.dispose(); armBursts.splice(i, 1); } }
+      for (let i = armBursts.length - 1; i >= 0; i--) { const b = armBursts[i]; b.update(dt); if (b.done) { releaseBurst(b); armBursts.splice(i, 1); } }
     }
     let heroAct = null, heroSwim = null, heroTurn = 0, heroAngle = null, heroSplash = 0, heroHarp = 'h1';
     // Tackle effects (HushTackle.fx): the ribbon behind a cast, the streak behind a thrown harpoon, the hit.
@@ -3861,7 +4014,18 @@
       if (next !== pace.scale) { pace.scale = next; resize(); }
     }
 
+    const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set(), all = [];
     function draw(world, dt) {
+      if (lastWorld && world !== lastWorld) {
+        for (const [id, item] of swimmers) releaseSwimmer(id, item, false);
+        for (const [id, group] of schools) releaseSchool(id, group);
+        for (const fly of armFlying.values()) { scene.remove(fly.model.group); fly.model.dispose(); }
+        armFlying.clear();
+        while (armBursts.length) releaseBurst(armBursts.pop());
+        pops.length = 0;
+        pools.expire(Infinity);
+      }
+      pools.expire(time);
       keepPace();
       time += dt;
       shared.uTime.value = time;
@@ -3948,7 +4112,7 @@
       const snapX = Math.round(anchorX / 160) * 160, snapZ = Math.round((anchorZ - 120) / 160) * 160;
       if (world !== bedWorld || islandKey !== bedIslands || Math.abs(snapX - bedX) > 200 || Math.abs(snapZ - bedZ) > 200) {
         rebuildBed(world, state, snapX, snapZ);
-      }
+      } else warmBed(world, snapX, snapZ);
       const live = new Set(state.islands.map(i => i.id));
       for (const [id, group] of islandGroups) if (!live.has(id)) { scene.remove(group); group.userData.own.forEach(geometry => geometry.dispose()); islandGroups.delete(id); }
       for (const island of state.islands) if (island.rose !== undefined && islandGroups.has(island.id)) {
@@ -4493,9 +4657,11 @@
         for (const [id, eye] of eyes) if (!watched.has(id)) { scene.remove(eye); eye.material.dispose(); eyes.delete(id); }
       }
       // Life in the water.
-      const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set();
+      seen.clear(); seenSchools.clear(); seenRaiders.clear();
       const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
-      const all = [...state.creatures, ...state.schools];
+      all.length = 0;
+      for (const e of state.creatures) all.push(e);
+      for (const e of state.schools) all.push(e);
       for (const mate of state.escort || []) all.push(mate);
       // Recruits (state.allies) are not entities: each gets a stand-in the usual drawing can take.
       for (const a of state.allies || []) {
@@ -4912,8 +5078,8 @@
         { const l = Math.hypot(w.x, w.y) || 1; w.x /= l; w.y /= l; }
         w.z += (clamp(.55 + (sky?.storm || 0) * .6 + shared.uStorm.value * .4, 0, 1.2) - w.z) * Math.min(1, dt * .5);
       }
-      for (const [id, item] of swimmers) if (!seen.has(id)) { scene.remove(item.group); item.model.dispose(); swimmers.delete(id); }
-      for (const [id, group] of schools) if (!seenSchools.has(id)) { scene.remove(group); group.userData.fish.forEach(model => model.dispose()); schools.delete(id); }
+      for (const [id, item] of swimmers) if (!seen.has(id)) releaseSwimmer(id, item, true);
+      for (const [id, group] of schools) if (!seenSchools.has(id)) releaseSchool(id, group);
       for (const [id, craft] of raiders) if (!seenRaiders.has(id)) { scene.remove(craft); craft.userData.ship?.dispose(); raiders.delete(id); }
       for (const [id, titan] of titans) if (titan.seen !== time) { scene.remove(titan.body.group); titan.body.dispose(); titans.delete(id); }
 
@@ -4923,6 +5089,7 @@
         hueNow.lerp(hueGoal, 1 - Math.exp(-.6 * dt));
         paint.uniforms.uHue.value.copy(hueNow);
       }
+      cullScenery();
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
       if (look !== 'old') {

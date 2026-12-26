@@ -234,15 +234,8 @@
   ];
 
   const catalog = {};
-  const assets = globalThis.HushAssets || (globalThis.HushAssets = {});
   const paint = (id, draw, seed) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 320;
-    const c = canvas.getContext('2d');
-    draw(c);
-    brush(c, seed);
-    assets[id] = canvas.toDataURL('image/png');
+    globalThis.HushLegends.poster(id, c => { draw(c); brush(c, seed); });
   };
   rows.forEach(([id, name, plan, biome, size, grade, material, rod, value, palette, o, description], index) => {
     const [rarity, chance, spawn] = grades[grade];

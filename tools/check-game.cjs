@@ -1,10 +1,7 @@
-// Run from the repository root. Skip portrait painting, retain all species and their rules.
+// Run from the repository root. Portraits are lazy, so the simulation needs no DOM.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-for(const module of ['creature-catalog','legends','bestiary','boats','world']){
-  let source=fs.readFileSync('src/'+module+'.js','utf8');
-  if(module==='legends')source=source.replace('Object.entries(painters)','[]');
-  if(module==='bestiary')source=source.replace('const paint = (id, draw, seed) => {','$&return;');
-  vm.runInThisContext(source,{filename:module+'.js'});
+for (const name of require('./simulation-files.cjs')) {
+  vm.runInThisContext(fs.readFileSync('src/' + name, 'utf8'), {filename:name});
 }
 const H=globalThis.HushWorld;
 const port={x:-157,y:105};
