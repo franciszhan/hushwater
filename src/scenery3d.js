@@ -464,10 +464,39 @@ globalThis.HushPuffMap ||= (() => {
       scene.add(head, tail);
       return { head, tail };
     });
-    const smokes = pool(12, () => card('#e9e3d6'));
+    const smokes = pool(110, () => card('#e9e3d6'));
+    // Missiles: some of the shot is finned and burning, and you watch it go.
+    const missiles = pool(6, () => {
+      const g = new T.Group(), body = new T.Mesh(new T.CylinderGeometry(2.1, 2.1, 11, 8).rotateZ(-Math.PI / 2), lambert('#d9d2c2')),
+        nose = new T.Mesh(new T.ConeGeometry(2.1, 5, 8).rotateZ(-Math.PI / 2), lambert('#c2402f')), fin = new T.Mesh(new T.BoxGeometry(3.5, 7, .6), lambert('#c2402f')),
+        fire = new T.Mesh(unit.ball, basic('#ffb040'));
+      nose.position.x = 8; fin.position.x = -4.5; fire.position.x = -8.5; fire.scale.set(4.5, 2, 2);
+      const fin2 = fin.clone(); fin2.rotation.x = Math.PI / 2;
+      g.add(body, nose, fin, fin2, fire); g.userData.fire = fire;
+      return g;
+    });
+    const trailed = new WeakMap();
+    function trail(shot, x, z, dx, dz, missile, time) {
+      if (time - (trailed.get(shot) || 0) < (missile ? .028 : .05)) return;
+      trailed.set(shot, time);
+      const mesh = take(smokes, puffs);
+      if (mesh) puffs.push({ mesh, x: x - dx * (missile ? 11 : 6), z: z - dz * (missile ? 11 : 6), vx: -dx * 12 + Math.sin(time * 91) * 5, vz: -dz * 12 + Math.cos(time * 77) * 5, age: 0, life: missile ? .95 : .5, size: missile ? 6 : 3.4 });
+    }
+    // A hit: a fireball, smoke thrown every way, and the water flattened round it.
+    function boom(x, z, size) {
+      const flash = take(flashes, bursts);
+      if (flash) { flash.material.color.set('#ffb347'); bursts.push({ mesh: flash, x, z, age: 0, small: true, size }); }
+      for (let k = 0; k < 8; k++) {
+        const mesh = take(smokes, puffs);
+        if (!mesh) break;
+        const a = k * .785 + x, speed = 40 + (k * 17) % 46;
+        puffs.push({ mesh, x, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, age: 0, life: .75 + (k % 3) * .2, size: size * (.3 + (k % 3) * .08) });
+      }
+      ripple(x, z, size * 3.4, 1.4, 1);
+    }
     const puffs = [];
     let skipAt = 0, ringAt = 0, clock = 0;
-    const flashes = pool(6, () => new T.Mesh(unit.ball, basic('#ffc070')));
+    const flashes = pool(16, () => new T.Mesh(unit.ball, basic('#ffc070')));
     const plank = new T.MeshLambertMaterial({ color: '#8a6540' });
     const planks = pool(16, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
 
@@ -547,7 +576,7 @@ globalThis.HushPuffMap ||= (() => {
             ripple(e.x, e.y, e.blast * 1.7, 1.1, .95);
             ripple(e.x, e.y, e.blast * .8, .8, .9);
           }
-          if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
+          if (e.struck) boom(e.x, e.y, 20 + Math.min(34, e.blast * .28) + gunTier * 1.5);
         } else {
           splash(e.x, e.y, e.struck ? 15 : 9, e.struck ? 44 : 30);
           if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
@@ -580,7 +609,8 @@ globalThis.HushPuffMap ||= (() => {
 
     function keepShots(state, time, dt) {
       gunTier = clamp(state.gear?.cannon || 1, 1, GUNS.length);
-      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
+      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0, nMissile = 0;
+      for (const m of missiles) m.visible = false;
       for (const shot of state.shots || []) {
         if (shot.arm && globalThis.HushArms) continue;
         if (shot.flat) {
@@ -594,6 +624,13 @@ globalThis.HushPuffMap ||= (() => {
           tracer.tail.material = G ? G.tail : shot.pierce ? bolt.coldTail : bolt.warmTail;
           tracer.head.position.set(shot.x, 7.5, shot.y);
           tracer.head.rotation.y = turn;
+          const missile = mine && shot.id % 3 === 0 && missiles[nMissile];
+          if (missile) {
+            nMissile++; tracer.head.visible = false;
+            missile.visible = true; missile.position.set(shot.x, 9 + Math.sin(time * 23 + shot.id) * .8, shot.y); missile.rotation.y = turn;
+            missile.userData.fire.scale.x = 4 + Math.abs(Math.sin(time * 47 + shot.id)) * 3;
+          }
+          trail(shot, shot.x, shot.y, shot.dx, shot.dy, Boolean(missile), time);
           const throb = G && gunTier >= 5 ? 1 + Math.sin(time * 40 + shot.id) * .18 : 1;
           tracer.head.scale.set(G ? G.long : shot.pierce ? 22 : 15, (G ? 2.6 + G.wide * .4 : 3.4) * throb, (G ? 2.6 + G.wide * .4 : 3.4) * throb);
           tracer.tail.position.set(shot.x - shot.dx * tail * .5, 6.2, shot.y - shot.dy * tail * .5);
@@ -620,6 +657,7 @@ globalThis.HushPuffMap ||= (() => {
           ball.visible = true;
           ball.scale.setScalar(shot.enemy ? 7 : 5.5);
           ball.position.set(shot.fromX + (shot.x - shot.fromX) * t, 11 + Math.sin(Math.PI * t) * (26 + reach * (shot.enemy ? .2 : .07)) - t * 11, shot.fromY + (shot.y - shot.fromY) * t);
+          trail(shot, ball.position.x, ball.position.z, (shot.x - shot.fromX) / (reach || 1), (shot.y - shot.fromY) / (reach || 1), false, time);
         }
         if (shot.enemy) {
           const mesh = warnings[nWarn++];

@@ -3566,8 +3566,35 @@
       drift.body.count = drift.cap.count = n; drift.halo.count = h;
       for (const m of [drift.body, drift.cap, drift.halo]) m.instanceMatrix.needsUpdate = true;
     }
-    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
-    const LAND_PULL = 1.1, LAND_NET = .65;
+    const recoil = { x: 0, z: 0, at: 0 };
+    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null, loadWas = 1;
+    // Loading is seen: a fat brass round tumbles down into the breech (or into his hands), and it shuts with a clack.
+    function drawReload(state, b) {
+      if (!loadShell) {
+        loadShell = new T.Group();
+        const brass = new T.Mesh(new T.CylinderGeometry(2.3, 2.3, 7, 8), new T.MeshLambertMaterial({ color: '#e0a83a', emissive: '#5a3a08' }));
+        const head = new T.Mesh(new T.ConeGeometry(2.3, 4, 8), new T.MeshLambertMaterial({ color: '#8d969a' }));
+        head.position.y = 5.5; loadShell.add(brass, head); scene.add(loadShell);
+      }
+      const hero = skiff.crew.hero, hand = state.tool === 'gun' && armModelNow && hero;
+      const cls = hand && globalThis.HushWorld.arms.find(a => a.id === (state.armId || 'reedpop'))?.cls;
+      const secs = hand ? globalThis.HushWorld.armClasses[cls]?.reload || 1 : 1;
+      const k = hand ? (armShot ? clamp((time - armShot.at) / secs, 0, 1) : 1) : clamp(state.reload ?? 1, 0, 1);
+      const q = Math.max(0, 1 - (performance.now() - recoil.at) / 220);
+      launcher.scale.set(1 - q * .28, 1 + q * .14, 1 + q * .14);
+      loadShell.visible = k > .25 && k < .98 && (hand || Boolean(state.gear.cannon));
+      if (loadShell.visible) {
+        const u = (k - .25) / .73, fall = 1 - u * u;
+        if (hand) hero.hold.getWorldPosition(loadShell.position); else launcher.getWorldPosition(loadShell.position);
+        loadShell.position.y += 4 + fall * 26;
+        loadShell.rotation.set(fall * 5, 0, fall * 3);
+      }
+      if (k >= .98 && loadWas < .98 && secs > .8 && hand) pop('CLACK', '#e8e2d0', b.x, 34, b.y, .7);
+      loadWas = k;
+    }
+    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
+    // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
+    const HOOK = .5, FLY = .6, CATCHES = { snatch: .16, fumble: .55, juggle: 1, bonk: .7, wide: .3, heave: .45 };
     const armFlying = new Map(), armBursts = [], liveShots = new Set();
     function releaseBurst(burst) {
       scene.remove(burst.group);
@@ -3716,13 +3743,16 @@
       const s = { time, speed, turn: heroTurn, rowPhase, rowPower, pose: 'idle', wind: [0, 0], strain: 0, bigness: 0 };
       if (heroAct && time - heroAct.at > heroAct.life) heroAct = null;
       if (cheer && time >= cheer.at) {
-        if (landNet) landNet.visible = false;
         const t = time - cheer.at;
         if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
         else { s.pose = cheer.big ? 'lift' : 'show'; s.poseT = t; s.faceYaw = face; s.bigness = clamp(cheer.long / 260, 0, 1); }
       }
-      if (state.sinking) { s.pose = 'swim'; if (landNet) landNet.visible = false; }
-      else if (cheer && time < cheer.at) { s.pose = 'fight'; s.pull = local(cheer.from.x, cheer.from.y); s.strain = .8; }
+      if (state.sinking) s.pose = 'swim';
+      else if (cheer && time < cheer.at) {
+        // He watches it: bent into the pull, then turning under it as it comes over.
+        const t = time - cheer.started, p = cheer.pos || { x: cheer.from.x, z: cheer.from.y };
+        s.pose = 'fight'; s.pull = local(p.x, p.z); s.strain = t < HOOK ? 1 : clamp(1 - (t - HOOK) / FLY, .1, 1); s.yank = t < HOOK + .2 ? 1 : 0;
+      }
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) {
@@ -3747,6 +3777,18 @@
       else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
       else if (rowPower > .06 || time - dashAt < .5) s.pose = 'row';
       if (time - dashAt < .5) { s.rowPower = 1; s.rowPhase = rowPhase + (time - dashAt) * 16; }
+      // His whole body goes into it: back against the pull, then over to wherever the thing is coming down.
+      if (!state.sinking && !heroSwim) {
+        let tiltX = 0, tiltZ = 0;
+        if (cheer && time < cheer.at) {
+          const t = time - cheer.started, p = cheer.pos || { x: cheer.from.x, z: cheer.from.y };
+          const [lx, lz] = local(p.x, p.z), far = Math.hypot(lx, lz) || 1, nx = lx / far, nz = lz / far;
+          const after = t - HOOK - FLY, wobble = after > 0 ? Math.sin(after * 17) * (cheer.kind === 'snatch' ? .08 : .22) : 0;
+          const lean = t < HOOK ? -.34 * (t / HOOK) : t < HOOK + FLY ? -.34 + (t - HOOK) / FLY * .74 : .4 * clamp(1 - after / cheer.extra, .2, 1);
+          tiltZ = -nx * lean + nz * wobble; tiltX = nz * lean + nx * wobble;
+        }
+        hero.group.rotation.set(tiltX, 0, tiltZ);
+      }
       // Abandon ship: he jumps clear and swims for it while she goes down; he is back aboard when the boat is.
       if (state.sinking && !heroSwim) {
         hero.group.getWorldPosition(handAt);
@@ -3777,31 +3819,43 @@
         heroHeld += dt;
         if (heroHeld >= 1 / 12 - .002) { hero.update(Math.min(heroHeld, .1), s); heroHeld = 0; }
       }
-      // First it is hauled in thrashing, then the net comes under it and lifts it clear.
+      // The yank: the rod bends, the line snaps tight, it flies out of the sea, and he gets it, one way or another.
       if (cheer?.model && time < cheer.at) {
         const t = time - cheer.started, g = cheer.model.group, b = state.boat;
-        const fx = cheer.from.x - b.x, fz = cheer.from.y - b.y, far = Math.hypot(fx, fz) || 1;
-        const side = 30 + Math.min(60, cheer.long * .3);
-        const ax = b.x + fx / far * side, az = b.y + fz / far * side;
-        const pull = clamp(t / LAND_PULL, 0, 1), ease = pull * pull * (3 - 2 * pull), scoop = clamp((t - LAND_PULL) / LAND_NET, 0, 1), up = scoop * scoop * (3 - 2 * scoop);
         hero.hold.getWorldPosition(handAt);
-        const x = cheer.from.x + (ax - cheer.from.x) * ease, z = cheer.from.y + (az - cheer.from.y) * ease;
-        g.scale.setScalar(cheer.long);
-        g.position.set(x + (handAt.x - x) * up, 1.5 + Math.abs(Math.sin(t * 11)) * 3 * (1 - up) + (handAt.y + 6 - 1.5) * up, z + (handAt.z - z) * up);
-        g.rotation.order = 'YXZ';
-        g.rotation.set(-.2 * up, Math.atan2(-fz, -fx) * -1 + Math.sin(t * 13) * .35 * (1 - up), Math.sin(t * 17) * .3);
-        cheer.model.update(dt, { pace: 120, turn: Math.sin(t * 15) * 3, size: 30, time, hooked: true });
-        if (time > landSplash) { landSplash = time + .13; ripple(x, z, 24 + side * .4, 1.3, .9); if (up < .5) spray(x, z, 6, 1.1, 14, 0); }
-        if (!landNet) {
-          landNet = new T.Group();
-          const hoop = new T.Mesh(new T.TorusGeometry(1, .035, 6, 24).rotateX(Math.PI / 2), new T.MeshLambertMaterial({ color: '#8a5a30' }));
-          const bag = new T.Mesh(new T.SphereGeometry(1, 12, 6, 0, TAU, Math.PI / 2, Math.PI / 2), new T.MeshBasicMaterial({ color: '#e8dcb8', wireframe: true, transparent: true, opacity: .8 }));
-          landNet.add(hoop, bag); scene.add(landNet);
+        const hx = handAt.x, hy = handAt.y + (cheer.big ? 9 + cheer.long * .3 : 3), hz = handAt.z;
+        const fx = cheer.from.x - b.x, fz = cheer.from.y - b.y, far = Math.hypot(fx, fz) || 1;
+        // (Across the way it flies, for the ones that come in wide.)
+        const ax = -fz / far * cheer.side, az = fx / far * cheer.side;
+        const say = (word, y, size = 1) => { if (cheer.said !== word) { cheer.said = word; pop(word, '#fff2b0', hx, y, hz, size); } };
+        let x = cheer.from.x, y = 1.5, z = cheer.from.y, roll = Math.sin(t * 19) * .5, tip = 0, taut = true;
+        if (t < HOOK) {   // still in the water, fighting it
+          const k = t / HOOK, tug = Math.sin(t * 34) * 5 * (1 - k * .5);
+          x += fx / far * k * 14 + ax * tug; z += fz / far * k * 14 + az * tug; y = -2 + Math.abs(Math.sin(t * 15)) * 6;
+          if (time > landSplash) { landSplash = time + .09; ripple(x, z, 26, 1.4, .9); spray(x, z, 5, 1.1, 14, 0); }
+        } else if (t < HOOK + FLY) {   // out it comes
+          if (!cheer.out) { cheer.out = true; spray(x, z, 34, 2.4, 30, 0); ripple(x, z, 70, 2, 1); ripple(x, z, 120, 2.6, .5); shake = Math.max(shake, cheer.big ? 6 : 3); }
+          const u = (t - HOOK) / FLY, high = 34 + far * .22 + cheer.long * .5, wide = Math.sin(Math.PI * u) * (cheer.kind === 'wide' ? 55 : 8);
+          x += (hx - x) * u + ax * wide; z += (hz - z) * u + az * wide;
+          y += (hy - y) * u + Math.sin(Math.PI * u) * high;
+          roll = u * TAU * (cheer.big ? 1 : 2) * cheer.side; tip = Math.sin(u * TAU) * .8;
+          taut = u < .55;
+        } else {   // the catching of it
+          const v = clamp((t - HOOK - FLY) / cheer.extra, 0, 1);
+          taut = false; x = hx; y = hy; z = hz;
+          const hop = (p, height, out) => { y = hy + Math.sin(Math.PI * p) * height; x = hx + ax * Math.sin(Math.PI * p) * out; z = hz + az * Math.sin(Math.PI * p) * out; roll = p * TAU * cheer.side; };
+          if (cheer.kind === 'fumble') { say('WHOA!', hy + 34); hop(v, 30, 16); }
+          else if (cheer.kind === 'juggle') { say(v < .5 ? 'OOP!' : 'OOP! GOT IT', hy + 34); hop((v * 2) % 1, v < .5 ? 28 : 18, v < .5 ? 14 : -14); }
+          else if (cheer.kind === 'bonk') { say('BONK!', hy + 40, 1.2); if (v < .3) { y = hy + 20 * (1 - v / .3 * .2); roll = .4; } else hop((v - .3) / .7, 24, 12); }
+          else { if (cheer.big) say('HEEAVE!', hy + 50, 1.4); roll = Math.sin(t * 24) * .35 * (1 - v); y = hy - Math.sin(Math.PI * v) * (cheer.big ? 10 : 4); }
+          if (cheer.kind !== 'snatch' && !cheer.touched) { cheer.touched = true; shake = Math.max(shake, 2); spray(hx, hz, 12, 1.2, 12, 0); }
         }
-        landNet.visible = scoop > 0;
-        landNet.scale.setScalar(Math.max(14, Math.min(70, cheer.long * .55)));
-        landNet.position.set(g.position.x, g.position.y - (1 - up) * 4, g.position.z);
-        if (scoop > 0 && !cheer.scooped) { cheer.scooped = true; spray(x, z, 26, 1.8, 26, 0); ripple(x, z, 60, 1.6, 1); shake = Math.max(shake, 2.2); }
+        cheer.pos = { x, y, z }; cheer.taut = taut;
+        g.scale.setScalar(cheer.long);
+        g.position.set(x, y, z);
+        g.rotation.order = 'YXZ';
+        g.rotation.set(tip, Math.atan2(-fz, -fx) * -1 + Math.sin(t * 13) * .3, roll);
+        cheer.model.update(dt, { pace: 140, turn: Math.sin(t * 17) * 3.4, size: 30, time, hooked: true });
       }
       // The catch sits in his hands: held out for a small one, overhead for a giant.
       if (cheer?.model && time >= cheer.at) {
@@ -3834,6 +3888,7 @@
         else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
       }
       if ((e.type === 'strike' && e.crit) || e.type === 'catch') { globalThis.__hitStop = performance.now() + (e.type === 'catch' ? 130 : 80); shake = Math.max(shake, 3); if (Number.isFinite(e.x)) spray(e.x, e.y, 22, 1.4, 22, 0); }
+      if (e.type === 'clash') { spray(e.x, e.y, 46, 2.4, 40, 0); ripple(e.x, e.y, 90, 2.2, 1); ripple(e.x, e.y, 170, 3, .6); shake = Math.max(shake, 3); pop('CRASH!', '#ffd27a', e.x, 40, e.y, 1.3); }
       if (e.type === 'armfire') {
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
@@ -3856,10 +3911,17 @@
         const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
         const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
         // It does not jump into his hands: it is drawn alongside, netted, and lifted out of the water.
-        cheer = { at: time + LAND_PULL + LAND_NET, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        const kind = big ? 'heave' : ['snatch', 'snatch', 'fumble', 'fumble', 'juggle', 'bonk', 'wide'][Math.floor(Math.random() * 7)], extra = CATCHES[kind];
+        cheer = { at: time + HOOK + FLY + extra, kind, extra, side: Math.random() < .5 ? 1 : -1, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
         if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.
+      if (e.type === 'fire' || e.type === 'armfire') {
+        const b = gunBoat, a = Number.isFinite(e.angle) ? e.angle : b.angle, big = e.type === 'fire' ? 1 + Math.min(4, e.guns || 1) * .15 : .8;
+        recoil.x -= Math.cos(a) * 7 * big; recoil.z -= Math.sin(a) * 7 * big; recoil.at = performance.now();
+        hullPitchV -= .9 * big * Math.cos(a - b.angle); hullRollV += 1.3 * big * Math.sin(a - b.angle);
+        ripple(b.x, b.y, 58, 1.5, .8);
+      }
       if (e.type === 'fire') { shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4); heroAct = { pose: 'gun', at: time, life: .45, x: e.toX ?? e.x, y: e.toY ?? e.y }; }
       if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
       // The hull strikes something solid: white water at the place, a jolt, and he staggers.
@@ -4181,7 +4243,10 @@
       squat += (clamp((speed - lastSpeed) / Math.max(dt, .001) * .0009, -.07, .09) + clamp(speed / 146, 0, 1) * .025 - squat) * settle;
       lastSpeed = speed;
       skiff.group.rotation.order = 'YXZ';
-      skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
+      gunBoat = b;
+      { const k = Math.exp(-7 * Math.max(dt, .001)); recoil.x *= k; recoil.z *= k; }
+      skiff.group.position.set(b.x + recoil.x, (rise - .55) * 3.2 - .4, b.y + recoil.z);
+      drawReload(state, b);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       if (shotQueue.length && (shotQueue[0].startsWith('animal:') ? time > shotAt : yardOn && yardView > .9)) { shotAt = time + .12; developShot(state); }
       dressBoat(state);
@@ -4487,6 +4552,11 @@
         fishingStrand.visible = true;
         hang(fishingStrand, tipX, tipY, tipZ, job.x, job.float ? 3 : job.egg ? (eggBodies.get(job.id)?.group.position.y ?? -4) : -4, job.y, 2 + Math.sin(time * 14) * .8);
         if (time > floatAt) { floatAt = time + .45; ripple(job.x, job.y, 24, 1, .8); }
+      }
+      if (!line && cheer?.model && cheer.taut && cheer.pos && time < cheer.at && skiff.crew.hero) {
+        skiff.crew.hero.rodTip.getWorldPosition(handAt);
+        fishingStrand.visible = true;
+        hang(fishingStrand, handAt.x, handAt.y, handAt.z, cheer.pos.x, cheer.pos.y, cheer.pos.z, .4);
       }
       towStrand.visible = false;
       if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);

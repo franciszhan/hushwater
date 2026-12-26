@@ -1143,3 +1143,11 @@ Each has its own name, moves and warning times. `state.boss` carries `species`, 
 - Allies have no collision with anything but islands. A scout's marks reach as far as a bought chart.
 - None of the eighteen new bosses has been killed at even level by a simulated player, and none was seen on screen.
 - Ships are only ever sunk by the boat, its companion or its allies: nothing else in the rules sinks a ship.
+
+## Spawns and levels
+
+- A place gives a level; nothing is met more than a few levels over the player: animals +4, alphas +3, pirates +4, bosses +5. The tier 3 bosses (level 50, rare) keep their level. Health follows the level.
+- Hunts: with no alpha (or boss) near the player's level within 1500, one is raised 520 to 720 away, past the home waters: an alpha from level 3 (first after 25 s, again 2 min later), a boss from level 6 (90 s, then 6 min).
+- Every lair holds its boss.
+- Pirates turn back 900 from their beat. Bosses and alphas shove each other apart; the stronger drives an alpha off.
+- A hunting shark is at most 3 levels over the player. No single blow takes more than half a hull.

@@ -6970,8 +6970,8 @@ three/build/three.module.js:
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
   const HAUL_MASH = 4;
-  // The only lairs with a keeper of their own; every other boss waits under a lamp.
-  const LAIR_HOLDS = new Set(["keptone", "custodian", "theveil"]);
+  // Every lair has its keeper (the worm keeps to its graveyard). A set piece with nothing in it read as broken.
+  const LAIR_HOLDS = { has: (id) => id !== "abyssworm" };
   // The gun's three ways of firing (owner's rule). With the gun in hand it aims and fires by itself; the arrow keys pick:
   //   blast   a wide burst, shorter range, less damage     single  one heavy aimed shot, the most damage a shot
   //   burst   quick light shots for steady middling damage
@@ -8291,7 +8291,12 @@ three/build/three.module.js:
     palewalker: 1, hydra: 1, spiralking: 1, mirrorkoi: 1, inkempress: 1, mooneel: 1, hermitcathedral: 1, stormroc: 1, taotiemaw: 1,
     frostwing: 2, rimefang: 2, kunwhale: 2, lanternwidow: 2, boneferry: 2, xuanwu: 2, teethchoir: 2, custodian: 2,
     keptone: 3, drownedking: 3, theveil: 2, abyssworm: 2, tidepaladin: 0, hulkclaw: 1, wreckbearer: 2, lanternwarden: 2 };
-  const TOP_BOSS_RATE = 0.12;   // how many far lairs hold one of the level 50s
+  const TOP_BOSS_RATE = 0.12;
+  // How far a pirate follows from its beat; how close two great beasts stand before they shove, and how often.
+  const PIRATE_ROAM = 900, RIVAL_ROOM = 70, RIVAL_CLASH = 3.5;
+  // The most levels over the player each kind is met at, and the hunts that keep something in reach.
+  const LEVEL_OVER = { animal: 4, alpha: 3, pirate: 4, boss: 5 };
+  const HUNT_FROM = { alpha: 3, boss: 6 }, HUNT_REST = { alpha: 120, boss: 360 }, HUNT_NEAR = 520, HUNT_HOME = 700, HUNT_LOSE = 2200;   // how many far lairs hold one of the level 50s
   const bossBand = (id) => BOSS_BANDS[BOSS_TIER[id] ?? 1];
   // Where each tier lives, by distance from home, and the level inside the band by how far along that stretch it is.
   const BOSS_REACH = [[2000, 8000], [6500, 11500], [10000, 16000], [14000, 30000]];
@@ -8922,6 +8927,7 @@ three/build/three.module.js:
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
       // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
       echoes: Math.max(0, Math.floor(save?.echoes) || 0),
+      challenges: Math.max(0, Math.floor(save?.challenges) || 0),
       hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: { ...save.spoils.tame } } : null, sea: null,
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
@@ -9725,6 +9731,10 @@ three/build/three.module.js:
       const over = item.level - state.level, aloof = over >= THREAT_RED && !item.provoked, timid = over <= -THREAT_UNDER && !item.provoked;
       if (!safe && range < sight && !aloof) item.alert = true;
       if (safe || range > sight * 1.7) item.alert = false;
+    // Too far from its own water: it turns back, and does not look for a while.
+    const from = item.beat || { x: item.baseX, y: item.baseY };
+    if (Math.hypot(item.x - from.x, item.y - from.y) > PIRATE_ROAM) item.homing = state.time + 14;
+    if (state.time < (item.homing ?? 0)) item.alert = false;
       // Its crew: met for the first time (a ship that has seen the boat, or the base come into view), and where home is.
       const crew = item.crewLook, home = crew && !crewBroken(crew) ? crew.base : null;
       if (crew && !item.routed) {
@@ -9840,7 +9850,7 @@ three/build/three.module.js:
     // Now and then, well away from home, a shark finds the boat: it circles, comes in, and rams. The gun answers it;
     // no hook or net will hold it. One at a time. Outrun it far enough and it gives up.
     //   STALK_FIRST / STALK_EVERY  seconds at sea before the first and between them;  STALK_FAR  from home;  STALK_LEVEL
-    const STALK_FIRST = 75, STALK_EVERY = [100, 200], STALK_FAR = 900, STALK_LEVEL = 4, STALK_LOSE = 850, STALK_STAY = 75;
+    const STALK_FIRST = 120, STALK_EVERY = [260, 440], STALK_FAR = 900, STALK_LEVEL = 4, STALK_LOSE = 700, STALK_STAY = 45;
     let stalkIn = STALK_FIRST, stalkOne = null;
     const sharks = Object.keys(species).filter((id) => species[id].plan === "shark" && !species[id].boss && !species[id].legend && !species[id].chief && !species[id].hostile);
     function dropStalker(text, extra) {
@@ -9856,7 +9866,7 @@ three/build/three.module.js:
       if (text) signal("notice", text, { x: item.x, y: item.y, species: item.species, ...extra });
     }
     function startStalker() {
-      const boat = state.boat, level = clamp(Math.round(ecologyOf(state.biome, boat.x, boat.y).level), STALK_LEVEL, MAX_LEVEL);
+      const boat = state.boat, level = clamp(Math.min(Math.round(ecologyOf(state.biome, boat.x, boat.y).level), state.level + LEVEL_OVER.alpha), STALK_LEVEL, MAX_LEVEL);
       // The sharks of these waters first; else any that is not far above them.
       const here = (residents[state.biome] || []).filter((id) => sharks.includes(id) && species[id].level <= level + 5);
       const any = sharks.filter((id) => (species[id].level || 1) <= level + 5);
@@ -11088,6 +11098,105 @@ three/build/three.module.js:
       return species[item.species].boss ? true : item.shown > (item.mark === "lanternlit" ? 0.6 : 0.3) && item.buried < 0.5;
     }
 
+    // ---- levels that answer the player (see docs/ecosystem.md, "Spawns and levels") ----------------------------
+    // The place says how strong a thing would be; nothing is met more than a few levels over the player. The top
+    // bosses (tier 3) are the exception: they are the level 50s, and rare. Whatever is already fighting is left alone.
+    function fitLevel(item, data) {
+      if (!item.level || item.worm || item.stalker || item.engaged || (data.boss && (BOSS_TIER[item.species] === 3 || !item.asleep)) || (item.hp != null && item.hp < item.maxHp)) return;
+      const over = data.boss ? LEVEL_OVER.boss : item.chief ? LEVEL_OVER.alpha : data.hostile ? LEVEL_OVER.pirate : LEVEL_OVER.animal;
+      item.placeLevel ??= item.level;
+      const level = Math.min(item.placeLevel, state.level + over);
+      if (level === item.level) return;
+      // (Health follows the level, keeping whatever made this one stouter or slighter than usual.)
+      const healthAt = data.boss ? (n) => bossHealth(item.species, n) : item.chief ? chiefHealth : PIRATES[item.species] ? (n) => pirateHealth(item.species, n) : null;
+      if (healthAt && item.maxHp) item.hp = item.maxHp = Math.max(1, Math.round(item.maxHp * healthAt(level) / healthAt(item.level)));
+      item.level = level;
+    }
+
+    // There is always something to take on: a named alpha near the player's level, and now and then a boss.
+    const hunts = { alpha: { one: null, at: 25 }, boss: { one: null, at: 90 } };
+    function huntSpot(boat) {
+      for (let tries = 0; tries < 12; tries++) {
+        const a = random() * TAU, r = HUNT_NEAR + random() * 200, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
+        if (Math.hypot(x, y) > HUNT_HOME && !state.islands.some((isle) => Math.hypot(isle.x - x, isle.y - y) < isle.radius + 120)) return { x, y, angle: a + Math.PI, biome: biomeAt(x, y) };
+      }
+      return null;
+    }
+    function spawnHunt(kind, spot) {
+      const id = "hunt/" + kind + (state.challenges += 1);
+      let item;
+      if (kind === "alpha") {
+        const level = clamp(state.level + Math.floor(random() * 3) - 1, 1, MAX_LEVEL);
+        item = makeChief({ id, x: spot.x, y: spot.y, angle: spot.angle, level, ...chiefPick(spot.biome, random(), random()) }, { challenger: true });
+      } else {
+        const tier = state.level < 25 ? 0 : state.level < 36 ? 1 : 2;
+        const pool = bossIds.filter((boss) => boss !== "abyssworm" && boss !== "custodian" && (BOSS_TIER[boss] ?? 1) === tier && !state.slain[boss] && (!BOSSES[boss].water || BOSSES[boss].water.includes(spot.biome)));
+        if (!pool.length) return null;
+        const boss = pool[Math.floor(random() * pool.length)], level = clamp(state.level + 1 + Math.floor(random() * 2), 6, MAX_LEVEL);
+        item = entity(id, boss, spot.x, spot.y, spot.angle, seed ^ state.challenges);
+        const hp = bossHealth(boss, level);
+        Object.assign(item, { level, hp, maxHp: hp, asleep: true, challenger: true });
+      }
+      item.placeLevel = item.level;
+      item.visible = true;
+      guests.creatures.push(item);
+      entities.set(item.id, item);
+      syncGuests();
+      signal("notice", (kind === "alpha" ? "An alpha is hunting nearby" : species[item.species].name + " stirs nearby") + " \u00b7 level " + item.level, { x: item.x, y: item.y });
+      return item;
+    }
+    // One already in reach of the player's level (a sea's own chief or lair) counts: no second one is added.
+    const huntable = (kind, boat) => state.creatures.some((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.lampGuard &&
+      (kind === "alpha" ? item.chief : species[item.species].boss) && Math.abs((item.level || 1) - state.level) <= 5 && distance(item, boat) < 1500);
+    function maintainHunts(dt) {
+      const boat = state.boat;
+      for (const kind of ["alpha", "boss"]) {
+        const hunt = hunts[kind], one = hunt.one;
+        if (one) {
+          const done = one.spent || state.slain[one.id] || one.downed, lost = !one.engaged && one.asleep !== false && distance(one, boat) > HUNT_LOSE;
+          if (done || lost || !guests.creatures.includes(one)) {
+            if (lost) { guests.creatures = guests.creatures.filter((other) => other !== one); syncGuests(); }
+            hunt.one = null;
+            hunt.at = HUNT_REST[kind];
+          }
+          continue;
+        }
+        // (The clock only runs out at sea, past the home waters, with nothing else going on.)
+        if (state.level < HUNT_FROM[kind] || Math.hypot(boat.x, boat.y) < HUNT_HOME || state.wrecked > 0 || dockSpot()) continue;
+        hunt.at -= dt;
+        if (hunt.at > 0 || state.boss || state.foe || state.haul || state.reel) continue;
+        const spot = !huntable(kind, boat) && huntSpot(boat);
+        hunt.one = (spot && spawnHunt(kind, spot)) || null;
+        if (!hunt.one) hunt.at = 30;
+      }
+    }
+
+    // Bosses and alphas do not share water: they shove each other apart, and the stronger one drives the other off,
+    // so a fight is never two of them at once.
+    function maintainRivals(dt) {
+      const big = state.creatures.filter((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.worm && (item.chief || species[item.species].boss));
+      for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+        let strong = big[i], weak = big[j];
+        const gap = distance(strong, weak), room = (strong.size + weak.size) * 0.45 + RIVAL_ROOM;
+        if (gap >= room) continue;
+        const rank = (item) => (species[item.species].boss ? 1000 : 0) + (item.asleep === false || item.engaged ? 100 : 0) + (item.level || 1);
+        if (rank(weak) > rank(strong)) [strong, weak] = [weak, strong];
+        const a = gap > 1 ? Math.atan2(weak.y - strong.y, weak.x - strong.x) : (weak.phase || 0), push = Math.min(room - gap, 150 * dt);
+        // (A sleeping boss is not shoved about; its neighbour takes its patch elsewhere.)
+        weak.x += Math.cos(a) * push; weak.y += Math.sin(a) * push; weak.baseX += Math.cos(a) * push; weak.baseY += Math.sin(a) * push;
+        const roused = strong.engaged || strong.asleep === false || weak.engaged || weak.asleep === false;
+        if (!roused || state.time < (weak.clashAt ?? 0)) continue;
+        weak.clashAt = state.time + RIVAL_CLASH;
+        weak.x += Math.cos(a) * 60; weak.y += Math.sin(a) * 60; weak.baseX += Math.cos(a) * 60; weak.baseY += Math.sin(a) * 60;
+        if (weak.chief && weak.engaged) {
+          weak.engaged = false;
+          settle(weak);
+          signal("notice", (strong.name || species[strong.species].name) + " drives " + (weak.name || species[weak.species].name) + " off", { x: weak.x, y: weak.y, species: weak.species });
+        }
+        signal("clash", "", { x: (strong.x + weak.x) / 2, y: (strong.y + weak.y) / 2, size: Math.min(strong.size, weak.size) });
+      }
+    }
+
     function maintainEncounters(dt) {
       for (const item of entities.values()) {
         if (item.trial) item.sealed = sealedNow(item);
@@ -11095,6 +11204,7 @@ three/build/three.module.js:
         item.spent = marks.has(item.id) || Boolean(state.slain[item.id]);
         if (!item.visible) continue;
         const data = species[item.species];
+        fitLevel(item, data);
         // How its name should be coloured beside the player's level, and whether a gauntlet still shuts it in.
         if (data.hostile || data.boss || item.chief || item.mark || item.stalker) item.threat = threatOf(item.level || data.level || 1, state.level);
         if (item.trial) item.sealed = sealedNow(item);
@@ -11135,6 +11245,8 @@ three/build/three.module.js:
       maintainBoss(dt);
       maintainStalker(dt);
       maintainLamp();
+      maintainHunts(dt);
+      maintainRivals(dt);
       maintainStory();
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
@@ -11254,6 +11366,7 @@ three/build/three.module.js:
       if (state.wrecked > 0 || state.spoils) return;
       const p = perks(), kept = (1 - Math.min(kind === "boss" || kind === "chief" ? BOSS_ARMOR_CAP : 0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
       if (kept < 1) amount = Math.max(1, Math.round(amount * kept));
+      amount = Math.min(amount, Math.ceil(state.boat.maxHull * 0.5));   // nothing sinks a whole boat in one blow
       // A ward charm takes half of one blow, and is spent.
       const warded = amount > 0 && Boolean(buffOf("ward"));
       if (warded) { amount = Math.max(1, Math.round(amount / 2)); endBuff("ward", "spent"); }
@@ -12116,12 +12229,12 @@ three/build/three.module.js:
       for (const sea of atlas.touching(x, y, radius)) {
         // (A crew: who they are, where their base is, and whether it still stands.)
         if (sea.crew) crews.push({ ...sea.crew, sea: sea.id, broken: marks.has("broken:" + sea.crew.id), met: marks.has("met:" + sea.crew.id), seen: marks.has("seen:" + sea.crew.id) });
-        if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: sea.lair.level, slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
+        if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: BOSS_TIER[sea.lair.boss] === 3 ? sea.lair.level : Math.min(sea.lair.level, state.level + LEVEL_OVER.boss), slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
           sealed: Boolean(sea.trial) && ![0, 1].every((n) => stageDone(sea.trial.id, n)) });
         ports.push({ x: sea.port.x, y: sea.port.y, kind: sea.port.kind, sea: sea.id });
-        if (sea.chief && !marks.has(sea.chief.id)) chiefs.push({ ...sea.chief, sea: sea.id, threat: threatOf(sea.chief.level, state.level) });
+        if (sea.chief && !marks.has(sea.chief.id)) chiefs.push({ ...sea.chief, level: Math.min(sea.chief.level, state.level + LEVEL_OVER.alpha), sea: sea.id, threat: threatOf(Math.min(sea.chief.level, state.level + LEVEL_OVER.alpha), state.level) });
         if (sea.trial) trials.push({ id: sea.trial.id, name: sea.trial.name, x: sea.trial.x, y: sea.trial.y, sea: sea.id,
-          stages: sea.trial.stages.map((stage, n) => ({ x: stage.x, y: stage.y, name: stage.name, level: stage.level, cleared: stageDone(sea.trial.id, n) })) });
+          stages: sea.trial.stages.map((stage, n) => ({ x: stage.x, y: stage.y, name: stage.name, level: Math.min(stage.level, state.level + LEVEL_OVER.alpha), cleared: stageDone(sea.trial.id, n) })) });
       }
       return { sea: atlas.seaAt(x, y), lairs, ports, chiefs, trials, crews, marks: state.marks };
     }
@@ -13081,7 +13194,7 @@ three/build/three.module.js:
     }
     function pruneGuests() {
       const boat = state.boat, before = guests.schools.length + guests.creatures.length + guests.digs.length;
-      const keep = (item) => !item.spent && (item.lampKeeper || item.lampGuard || distance(item, boat) < 1700) && !(item.leaving && item.shown < 0.05);
+      const keep = (item) => !item.spent && (item.lampKeeper || item.lampGuard || item.challenger || distance(item, boat) < 1700) && !(item.leaving && item.shown < 0.05);
       guests.schools = guests.schools.filter(keep);
       guests.creatures = guests.creatures.filter(keep);
       guests.digs = guests.digs.filter((dig) => !dig.done && distance(dig, boat) < 3200);
@@ -14184,7 +14297,7 @@ three/build/three.module.js:
 
     function serialize() {
       const data = {
-        version: 1, rev: 2, seed, rng, lampRest, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
+        version: 1, rev: 2, seed, rng, lampRest, challenges: state.challenges, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
         spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
@@ -15014,10 +15127,39 @@ globalThis.HushPuffMap ||= (() => {
       scene.add(head, tail);
       return { head, tail };
     });
-    const smokes = pool(12, () => card('#e9e3d6'));
+    const smokes = pool(110, () => card('#e9e3d6'));
+    // Missiles: some of the shot is finned and burning, and you watch it go.
+    const missiles = pool(6, () => {
+      const g = new T.Group(), body = new T.Mesh(new T.CylinderGeometry(2.1, 2.1, 11, 8).rotateZ(-Math.PI / 2), lambert('#d9d2c2')),
+        nose = new T.Mesh(new T.ConeGeometry(2.1, 5, 8).rotateZ(-Math.PI / 2), lambert('#c2402f')), fin = new T.Mesh(new T.BoxGeometry(3.5, 7, .6), lambert('#c2402f')),
+        fire = new T.Mesh(unit.ball, basic('#ffb040'));
+      nose.position.x = 8; fin.position.x = -4.5; fire.position.x = -8.5; fire.scale.set(4.5, 2, 2);
+      const fin2 = fin.clone(); fin2.rotation.x = Math.PI / 2;
+      g.add(body, nose, fin, fin2, fire); g.userData.fire = fire;
+      return g;
+    });
+    const trailed = new WeakMap();
+    function trail(shot, x, z, dx, dz, missile, time) {
+      if (time - (trailed.get(shot) || 0) < (missile ? .028 : .05)) return;
+      trailed.set(shot, time);
+      const mesh = take(smokes, puffs);
+      if (mesh) puffs.push({ mesh, x: x - dx * (missile ? 11 : 6), z: z - dz * (missile ? 11 : 6), vx: -dx * 12 + Math.sin(time * 91) * 5, vz: -dz * 12 + Math.cos(time * 77) * 5, age: 0, life: missile ? .95 : .5, size: missile ? 6 : 3.4 });
+    }
+    // A hit: a fireball, smoke thrown every way, and the water flattened round it.
+    function boom(x, z, size) {
+      const flash = take(flashes, bursts);
+      if (flash) { flash.material.color.set('#ffb347'); bursts.push({ mesh: flash, x, z, age: 0, small: true, size }); }
+      for (let k = 0; k < 8; k++) {
+        const mesh = take(smokes, puffs);
+        if (!mesh) break;
+        const a = k * .785 + x, speed = 40 + (k * 17) % 46;
+        puffs.push({ mesh, x, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, age: 0, life: .75 + (k % 3) * .2, size: size * (.3 + (k % 3) * .08) });
+      }
+      ripple(x, z, size * 3.4, 1.4, 1);
+    }
     const puffs = [];
     let skipAt = 0, ringAt = 0, clock = 0;
-    const flashes = pool(6, () => new T.Mesh(unit.ball, basic('#ffc070')));
+    const flashes = pool(16, () => new T.Mesh(unit.ball, basic('#ffc070')));
     const plank = new T.MeshLambertMaterial({ color: '#8a6540' });
     const planks = pool(16, () => { const m = new T.Mesh(unit.box, plank); m.castShadow = true; return m; });
 
@@ -15097,7 +15239,7 @@ globalThis.HushPuffMap ||= (() => {
             ripple(e.x, e.y, e.blast * 1.7, 1.1, .95);
             ripple(e.x, e.y, e.blast * .8, .8, .9);
           }
-          if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
+          if (e.struck) boom(e.x, e.y, 20 + Math.min(34, e.blast * .28) + gunTier * 1.5);
         } else {
           splash(e.x, e.y, e.struck ? 15 : 9, e.struck ? 44 : 30);
           if (e.struck) { const mesh = take(flashes, bursts); if (mesh) bursts.push({ mesh, x: e.x, z: e.y, age: 0 }); }
@@ -15130,7 +15272,8 @@ globalThis.HushPuffMap ||= (() => {
 
     function keepShots(state, time, dt) {
       gunTier = clamp(state.gear?.cannon || 1, 1, GUNS.length);
-      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0;
+      let nBall = 0, nWarn = 0, nShadow = 0, nTracer = 0, nMissile = 0;
+      for (const m of missiles) m.visible = false;
       for (const shot of state.shots || []) {
         if (shot.arm && globalThis.HushArms) continue;
         if (shot.flat) {
@@ -15144,6 +15287,13 @@ globalThis.HushPuffMap ||= (() => {
           tracer.tail.material = G ? G.tail : shot.pierce ? bolt.coldTail : bolt.warmTail;
           tracer.head.position.set(shot.x, 7.5, shot.y);
           tracer.head.rotation.y = turn;
+          const missile = mine && shot.id % 3 === 0 && missiles[nMissile];
+          if (missile) {
+            nMissile++; tracer.head.visible = false;
+            missile.visible = true; missile.position.set(shot.x, 9 + Math.sin(time * 23 + shot.id) * .8, shot.y); missile.rotation.y = turn;
+            missile.userData.fire.scale.x = 4 + Math.abs(Math.sin(time * 47 + shot.id)) * 3;
+          }
+          trail(shot, shot.x, shot.y, shot.dx, shot.dy, Boolean(missile), time);
           const throb = G && gunTier >= 5 ? 1 + Math.sin(time * 40 + shot.id) * .18 : 1;
           tracer.head.scale.set(G ? G.long : shot.pierce ? 22 : 15, (G ? 2.6 + G.wide * .4 : 3.4) * throb, (G ? 2.6 + G.wide * .4 : 3.4) * throb);
           tracer.tail.position.set(shot.x - shot.dx * tail * .5, 6.2, shot.y - shot.dy * tail * .5);
@@ -15170,6 +15320,7 @@ globalThis.HushPuffMap ||= (() => {
           ball.visible = true;
           ball.scale.setScalar(shot.enemy ? 7 : 5.5);
           ball.position.set(shot.fromX + (shot.x - shot.fromX) * t, 11 + Math.sin(Math.PI * t) * (26 + reach * (shot.enemy ? .2 : .07)) - t * 11, shot.fromY + (shot.y - shot.fromY) * t);
+          trail(shot, ball.position.x, ball.position.z, (shot.x - shot.fromX) / (reach || 1), (shot.y - shot.fromY) / (reach || 1), false, time);
         }
         if (shot.enemy) {
           const mesh = warnings[nWarn++];
@@ -37724,8 +37875,35 @@ globalThis.HushFrogs = (() => {
       drift.body.count = drift.cap.count = n; drift.halo.count = h;
       for (const m of [drift.body, drift.cap, drift.halo]) m.instanceMatrix.needsUpdate = true;
     }
-    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landNet = null, landSplash = 0;
-    const LAND_PULL = 1.1, LAND_NET = .65;
+    const recoil = { x: 0, z: 0, at: 0 };
+    let gunBoat = { x: 0, y: 0, angle: 0 }, loadShell = null, loadWas = 1;
+    // Loading is seen: a fat brass round tumbles down into the breech (or into his hands), and it shuts with a clack.
+    function drawReload(state, b) {
+      if (!loadShell) {
+        loadShell = new T.Group();
+        const brass = new T.Mesh(new T.CylinderGeometry(2.3, 2.3, 7, 8), new T.MeshLambertMaterial({ color: '#e0a83a', emissive: '#5a3a08' }));
+        const head = new T.Mesh(new T.ConeGeometry(2.3, 4, 8), new T.MeshLambertMaterial({ color: '#8d969a' }));
+        head.position.y = 5.5; loadShell.add(brass, head); scene.add(loadShell);
+      }
+      const hero = skiff.crew.hero, hand = state.tool === 'gun' && armModelNow && hero;
+      const cls = hand && globalThis.HushWorld.arms.find(a => a.id === (state.armId || 'reedpop'))?.cls;
+      const secs = hand ? globalThis.HushWorld.armClasses[cls]?.reload || 1 : 1;
+      const k = hand ? (armShot ? clamp((time - armShot.at) / secs, 0, 1) : 1) : clamp(state.reload ?? 1, 0, 1);
+      const q = Math.max(0, 1 - (performance.now() - recoil.at) / 220);
+      launcher.scale.set(1 - q * .28, 1 + q * .14, 1 + q * .14);
+      loadShell.visible = k > .25 && k < .98 && (hand || Boolean(state.gear.cannon));
+      if (loadShell.visible) {
+        const u = (k - .25) / .73, fall = 1 - u * u;
+        if (hand) hero.hold.getWorldPosition(loadShell.position); else launcher.getWorldPosition(loadShell.position);
+        loadShell.position.y += 4 + fall * 26;
+        loadShell.rotation.set(fall * 5, 0, fall * 3);
+      }
+      if (k >= .98 && loadWas < .98 && secs > .8 && hand) pop('CLACK', '#e8e2d0', b.x, 34, b.y, .7);
+      loadWas = k;
+    }
+    let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
+    // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
+    const HOOK = .5, FLY = .6, CATCHES = { snatch: .16, fumble: .55, juggle: 1, bonk: .7, wide: .3, heave: .45 };
     const armFlying = new Map(), armBursts = [], liveShots = new Set();
     function releaseBurst(burst) {
       scene.remove(burst.group);
@@ -37874,13 +38052,16 @@ globalThis.HushFrogs = (() => {
       const s = { time, speed, turn: heroTurn, rowPhase, rowPower, pose: 'idle', wind: [0, 0], strain: 0, bigness: 0 };
       if (heroAct && time - heroAct.at > heroAct.life) heroAct = null;
       if (cheer && time >= cheer.at) {
-        if (landNet) landNet.visible = false;
         const t = time - cheer.at;
         if (t > cheer.life) { if (cheer.model) { scene.remove(cheer.model.group); cheer.model.dispose(); } cheer = null; }
         else { s.pose = cheer.big ? 'lift' : 'show'; s.poseT = t; s.faceYaw = face; s.bigness = clamp(cheer.long / 260, 0, 1); }
       }
-      if (state.sinking) { s.pose = 'swim'; if (landNet) landNet.visible = false; }
-      else if (cheer && time < cheer.at) { s.pose = 'fight'; s.pull = local(cheer.from.x, cheer.from.y); s.strain = .8; }
+      if (state.sinking) s.pose = 'swim';
+      else if (cheer && time < cheer.at) {
+        // He watches it: bent into the pull, then turning under it as it comes over.
+        const t = time - cheer.started, p = cheer.pos || { x: cheer.from.x, z: cheer.from.y };
+        s.pose = 'fight'; s.pull = local(p.x, p.z); s.strain = t < HOOK ? 1 : clamp(1 - (t - HOOK) / FLY, .1, 1); s.yank = t < HOOK + .2 ? 1 : 0;
+      }
       else if (cheer) { /* set above */ }
       else if (state.haul && !heroAct) { s.pose = 'fight'; s.pull = local(state.haul.x, state.haul.y); s.strain = clamp(state.haul.rope ?? .5, 0, 1); }
       else if (state.reel && state.line) {
@@ -37905,6 +38086,18 @@ globalThis.HushFrogs = (() => {
       else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
       else if (rowPower > .06 || time - dashAt < .5) s.pose = 'row';
       if (time - dashAt < .5) { s.rowPower = 1; s.rowPhase = rowPhase + (time - dashAt) * 16; }
+      // His whole body goes into it: back against the pull, then over to wherever the thing is coming down.
+      if (!state.sinking && !heroSwim) {
+        let tiltX = 0, tiltZ = 0;
+        if (cheer && time < cheer.at) {
+          const t = time - cheer.started, p = cheer.pos || { x: cheer.from.x, z: cheer.from.y };
+          const [lx, lz] = local(p.x, p.z), far = Math.hypot(lx, lz) || 1, nx = lx / far, nz = lz / far;
+          const after = t - HOOK - FLY, wobble = after > 0 ? Math.sin(after * 17) * (cheer.kind === 'snatch' ? .08 : .22) : 0;
+          const lean = t < HOOK ? -.34 * (t / HOOK) : t < HOOK + FLY ? -.34 + (t - HOOK) / FLY * .74 : .4 * clamp(1 - after / cheer.extra, .2, 1);
+          tiltZ = -nx * lean + nz * wobble; tiltX = nz * lean + nx * wobble;
+        }
+        hero.group.rotation.set(tiltX, 0, tiltZ);
+      }
       // Abandon ship: he jumps clear and swims for it while she goes down; he is back aboard when the boat is.
       if (state.sinking && !heroSwim) {
         hero.group.getWorldPosition(handAt);
@@ -37935,31 +38128,43 @@ globalThis.HushFrogs = (() => {
         heroHeld += dt;
         if (heroHeld >= 1 / 12 - .002) { hero.update(Math.min(heroHeld, .1), s); heroHeld = 0; }
       }
-      // First it is hauled in thrashing, then the net comes under it and lifts it clear.
+      // The yank: the rod bends, the line snaps tight, it flies out of the sea, and he gets it, one way or another.
       if (cheer?.model && time < cheer.at) {
         const t = time - cheer.started, g = cheer.model.group, b = state.boat;
-        const fx = cheer.from.x - b.x, fz = cheer.from.y - b.y, far = Math.hypot(fx, fz) || 1;
-        const side = 30 + Math.min(60, cheer.long * .3);
-        const ax = b.x + fx / far * side, az = b.y + fz / far * side;
-        const pull = clamp(t / LAND_PULL, 0, 1), ease = pull * pull * (3 - 2 * pull), scoop = clamp((t - LAND_PULL) / LAND_NET, 0, 1), up = scoop * scoop * (3 - 2 * scoop);
         hero.hold.getWorldPosition(handAt);
-        const x = cheer.from.x + (ax - cheer.from.x) * ease, z = cheer.from.y + (az - cheer.from.y) * ease;
-        g.scale.setScalar(cheer.long);
-        g.position.set(x + (handAt.x - x) * up, 1.5 + Math.abs(Math.sin(t * 11)) * 3 * (1 - up) + (handAt.y + 6 - 1.5) * up, z + (handAt.z - z) * up);
-        g.rotation.order = 'YXZ';
-        g.rotation.set(-.2 * up, Math.atan2(-fz, -fx) * -1 + Math.sin(t * 13) * .35 * (1 - up), Math.sin(t * 17) * .3);
-        cheer.model.update(dt, { pace: 120, turn: Math.sin(t * 15) * 3, size: 30, time, hooked: true });
-        if (time > landSplash) { landSplash = time + .13; ripple(x, z, 24 + side * .4, 1.3, .9); if (up < .5) spray(x, z, 6, 1.1, 14, 0); }
-        if (!landNet) {
-          landNet = new T.Group();
-          const hoop = new T.Mesh(new T.TorusGeometry(1, .035, 6, 24).rotateX(Math.PI / 2), new T.MeshLambertMaterial({ color: '#8a5a30' }));
-          const bag = new T.Mesh(new T.SphereGeometry(1, 12, 6, 0, TAU, Math.PI / 2, Math.PI / 2), new T.MeshBasicMaterial({ color: '#e8dcb8', wireframe: true, transparent: true, opacity: .8 }));
-          landNet.add(hoop, bag); scene.add(landNet);
+        const hx = handAt.x, hy = handAt.y + (cheer.big ? 9 + cheer.long * .3 : 3), hz = handAt.z;
+        const fx = cheer.from.x - b.x, fz = cheer.from.y - b.y, far = Math.hypot(fx, fz) || 1;
+        // (Across the way it flies, for the ones that come in wide.)
+        const ax = -fz / far * cheer.side, az = fx / far * cheer.side;
+        const say = (word, y, size = 1) => { if (cheer.said !== word) { cheer.said = word; pop(word, '#fff2b0', hx, y, hz, size); } };
+        let x = cheer.from.x, y = 1.5, z = cheer.from.y, roll = Math.sin(t * 19) * .5, tip = 0, taut = true;
+        if (t < HOOK) {   // still in the water, fighting it
+          const k = t / HOOK, tug = Math.sin(t * 34) * 5 * (1 - k * .5);
+          x += fx / far * k * 14 + ax * tug; z += fz / far * k * 14 + az * tug; y = -2 + Math.abs(Math.sin(t * 15)) * 6;
+          if (time > landSplash) { landSplash = time + .09; ripple(x, z, 26, 1.4, .9); spray(x, z, 5, 1.1, 14, 0); }
+        } else if (t < HOOK + FLY) {   // out it comes
+          if (!cheer.out) { cheer.out = true; spray(x, z, 34, 2.4, 30, 0); ripple(x, z, 70, 2, 1); ripple(x, z, 120, 2.6, .5); shake = Math.max(shake, cheer.big ? 6 : 3); }
+          const u = (t - HOOK) / FLY, high = 34 + far * .22 + cheer.long * .5, wide = Math.sin(Math.PI * u) * (cheer.kind === 'wide' ? 55 : 8);
+          x += (hx - x) * u + ax * wide; z += (hz - z) * u + az * wide;
+          y += (hy - y) * u + Math.sin(Math.PI * u) * high;
+          roll = u * TAU * (cheer.big ? 1 : 2) * cheer.side; tip = Math.sin(u * TAU) * .8;
+          taut = u < .55;
+        } else {   // the catching of it
+          const v = clamp((t - HOOK - FLY) / cheer.extra, 0, 1);
+          taut = false; x = hx; y = hy; z = hz;
+          const hop = (p, height, out) => { y = hy + Math.sin(Math.PI * p) * height; x = hx + ax * Math.sin(Math.PI * p) * out; z = hz + az * Math.sin(Math.PI * p) * out; roll = p * TAU * cheer.side; };
+          if (cheer.kind === 'fumble') { say('WHOA!', hy + 34); hop(v, 30, 16); }
+          else if (cheer.kind === 'juggle') { say(v < .5 ? 'OOP!' : 'OOP! GOT IT', hy + 34); hop((v * 2) % 1, v < .5 ? 28 : 18, v < .5 ? 14 : -14); }
+          else if (cheer.kind === 'bonk') { say('BONK!', hy + 40, 1.2); if (v < .3) { y = hy + 20 * (1 - v / .3 * .2); roll = .4; } else hop((v - .3) / .7, 24, 12); }
+          else { if (cheer.big) say('HEEAVE!', hy + 50, 1.4); roll = Math.sin(t * 24) * .35 * (1 - v); y = hy - Math.sin(Math.PI * v) * (cheer.big ? 10 : 4); }
+          if (cheer.kind !== 'snatch' && !cheer.touched) { cheer.touched = true; shake = Math.max(shake, 2); spray(hx, hz, 12, 1.2, 12, 0); }
         }
-        landNet.visible = scoop > 0;
-        landNet.scale.setScalar(Math.max(14, Math.min(70, cheer.long * .55)));
-        landNet.position.set(g.position.x, g.position.y - (1 - up) * 4, g.position.z);
-        if (scoop > 0 && !cheer.scooped) { cheer.scooped = true; spray(x, z, 26, 1.8, 26, 0); ripple(x, z, 60, 1.6, 1); shake = Math.max(shake, 2.2); }
+        cheer.pos = { x, y, z }; cheer.taut = taut;
+        g.scale.setScalar(cheer.long);
+        g.position.set(x, y, z);
+        g.rotation.order = 'YXZ';
+        g.rotation.set(tip, Math.atan2(-fz, -fx) * -1 + Math.sin(t * 13) * .3, roll);
+        cheer.model.update(dt, { pace: 140, turn: Math.sin(t * 17) * 3.4, size: 30, time, hooked: true });
       }
       // The catch sits in his hands: held out for a small one, overhead for a giant.
       if (cheer?.model && time >= cheer.at) {
@@ -37992,6 +38197,7 @@ globalThis.HushFrogs = (() => {
         else if (e.stage === 'leap') { spray(e.x, e.y, Math.round(14 * big), 1, 18 * big, 0); ripple(e.x, e.y, 60 * big, 1.6, .8); }
       }
       if ((e.type === 'strike' && e.crit) || e.type === 'catch') { globalThis.__hitStop = performance.now() + (e.type === 'catch' ? 130 : 80); shake = Math.max(shake, 3); if (Number.isFinite(e.x)) spray(e.x, e.y, 22, 1.4, 22, 0); }
+      if (e.type === 'clash') { spray(e.x, e.y, 46, 2.4, 40, 0); ripple(e.x, e.y, 90, 2.2, 1); ripple(e.x, e.y, 170, 3, .6); shake = Math.max(shake, 3); pop('CRASH!', '#ffd27a', e.x, 40, e.y, 1.3); }
       if (e.type === 'armfire') {
         armShot = { at: time, x: e.toX, y: e.toY, n: (armShot?.n || 0) + 1 };
         const a = globalThis.HushWorld.arms.find(w => w.id === e.arm), HA = globalThis.HushArms;
@@ -38014,10 +38220,17 @@ globalThis.HushFrogs = (() => {
         const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
         const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
         // It does not jump into his hands: it is drawn alongside, netted, and lifted out of the water.
-        cheer = { at: time + LAND_PULL + LAND_NET, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
+        const kind = big ? 'heave' : ['snatch', 'snatch', 'fumble', 'fumble', 'juggle', 'bonk', 'wide'][Math.floor(Math.random() * 7)], extra = CATCHES[kind];
+        cheer = { at: time + HOOK + FLY + extra, kind, extra, side: Math.random() < .5 ? 1 : -1, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
         if (model) scene.add(model.group);
       }
       // The gun kicks, and a hit is felt.
+      if (e.type === 'fire' || e.type === 'armfire') {
+        const b = gunBoat, a = Number.isFinite(e.angle) ? e.angle : b.angle, big = e.type === 'fire' ? 1 + Math.min(4, e.guns || 1) * .15 : .8;
+        recoil.x -= Math.cos(a) * 7 * big; recoil.z -= Math.sin(a) * 7 * big; recoil.at = performance.now();
+        hullPitchV -= .9 * big * Math.cos(a - b.angle); hullRollV += 1.3 * big * Math.sin(a - b.angle);
+        ripple(b.x, b.y, 58, 1.5, .8);
+      }
       if (e.type === 'fire') { shake = Math.max(shake, 1.2 + Math.min(4, e.guns || 1) * .4); heroAct = { pose: 'gun', at: time, life: .45, x: e.toX ?? e.x, y: e.toY ?? e.y }; }
       if (e.type === 'damage') heroAct = { pose: 'hurt', at: time, life: .55 };
       // The hull strikes something solid: white water at the place, a jolt, and he staggers.
@@ -38339,7 +38552,10 @@ globalThis.HushFrogs = (() => {
       squat += (clamp((speed - lastSpeed) / Math.max(dt, .001) * .0009, -.07, .09) + clamp(speed / 146, 0, 1) * .025 - squat) * settle;
       lastSpeed = speed;
       skiff.group.rotation.order = 'YXZ';
-      skiff.group.position.set(b.x, (rise - .55) * 3.2 - .4, b.y);
+      gunBoat = b;
+      { const k = Math.exp(-7 * Math.max(dt, .001)); recoil.x *= k; recoil.z *= k; }
+      skiff.group.position.set(b.x + recoil.x, (rise - .55) * 3.2 - .4, b.y + recoil.z);
+      drawReload(state, b);
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       if (shotQueue.length && (shotQueue[0].startsWith('animal:') ? time > shotAt : yardOn && yardView > .9)) { shotAt = time + .12; developShot(state); }
       dressBoat(state);
@@ -38645,6 +38861,11 @@ globalThis.HushFrogs = (() => {
         fishingStrand.visible = true;
         hang(fishingStrand, tipX, tipY, tipZ, job.x, job.float ? 3 : job.egg ? (eggBodies.get(job.id)?.group.position.y ?? -4) : -4, job.y, 2 + Math.sin(time * 14) * .8);
         if (time > floatAt) { floatAt = time + .45; ripple(job.x, job.y, 24, 1, .8); }
+      }
+      if (!line && cheer?.model && cheer.taut && cheer.pos && time < cheer.at && skiff.crew.hero) {
+        skiff.crew.hero.rodTip.getWorldPosition(handAt);
+        fishingStrand.visible = true;
+        hang(fishingStrand, handAt.x, handAt.y, handAt.z, cheer.pos.x, cheer.pos.y, cheer.pos.z, .4);
       }
       towStrand.visible = false;
       if (state.tow) hang(towStrand, b.x - cos * 34, 7, b.y - sin * 34, state.tow.x, -3, state.tow.y, 4);

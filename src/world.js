@@ -584,8 +584,8 @@
   //                  it, and how fast pulling against it wears its wind
   const HAUL_COOL = 0.45, HAUL_ROPE = 230, HAUL_OPEN = 0.55, HAUL_YANK = 1, HAUL_CRIT = 2, HAUL_AGAINST = 2, HAUL_SLOW = 0.6, HAUL_SAIL = 0.75;
   const HAUL_MASH = 4;
-  // The only lairs with a keeper of their own; every other boss waits under a lamp.
-  const LAIR_HOLDS = new Set(["keptone", "custodian", "theveil"]);
+  // Every lair has its keeper (the worm keeps to its graveyard). A set piece with nothing in it read as broken.
+  const LAIR_HOLDS = { has: (id) => id !== "abyssworm" };
   // The gun's three ways of firing (owner's rule). With the gun in hand it aims and fires by itself; the arrow keys pick:
   //   blast   a wide burst, shorter range, less damage     single  one heavy aimed shot, the most damage a shot
   //   burst   quick light shots for steady middling damage
@@ -1905,7 +1905,12 @@
     palewalker: 1, hydra: 1, spiralking: 1, mirrorkoi: 1, inkempress: 1, mooneel: 1, hermitcathedral: 1, stormroc: 1, taotiemaw: 1,
     frostwing: 2, rimefang: 2, kunwhale: 2, lanternwidow: 2, boneferry: 2, xuanwu: 2, teethchoir: 2, custodian: 2,
     keptone: 3, drownedking: 3, theveil: 2, abyssworm: 2, tidepaladin: 0, hulkclaw: 1, wreckbearer: 2, lanternwarden: 2 };
-  const TOP_BOSS_RATE = 0.12;   // how many far lairs hold one of the level 50s
+  const TOP_BOSS_RATE = 0.12;
+  // How far a pirate follows from its beat; how close two great beasts stand before they shove, and how often.
+  const PIRATE_ROAM = 900, RIVAL_ROOM = 70, RIVAL_CLASH = 3.5;
+  // The most levels over the player each kind is met at, and the hunts that keep something in reach.
+  const LEVEL_OVER = { animal: 4, alpha: 3, pirate: 4, boss: 5 };
+  const HUNT_FROM = { alpha: 3, boss: 6 }, HUNT_REST = { alpha: 120, boss: 360 }, HUNT_NEAR = 520, HUNT_HOME = 700, HUNT_LOSE = 2200;   // how many far lairs hold one of the level 50s
   const bossBand = (id) => BOSS_BANDS[BOSS_TIER[id] ?? 1];
   // Where each tier lives, by distance from home, and the level inside the band by how far along that stretch it is.
   const BOSS_REACH = [[2000, 8000], [6500, 11500], [10000, 16000], [14000, 30000]];
@@ -2536,6 +2541,7 @@
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
       // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
       echoes: Math.max(0, Math.floor(save?.echoes) || 0),
+      challenges: Math.max(0, Math.floor(save?.challenges) || 0),
       hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: { ...save.spoils.tame } } : null, sea: null,
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
@@ -3339,6 +3345,10 @@
       const over = item.level - state.level, aloof = over >= THREAT_RED && !item.provoked, timid = over <= -THREAT_UNDER && !item.provoked;
       if (!safe && range < sight && !aloof) item.alert = true;
       if (safe || range > sight * 1.7) item.alert = false;
+    // Too far from its own water: it turns back, and does not look for a while.
+    const from = item.beat || { x: item.baseX, y: item.baseY };
+    if (Math.hypot(item.x - from.x, item.y - from.y) > PIRATE_ROAM) item.homing = state.time + 14;
+    if (state.time < (item.homing ?? 0)) item.alert = false;
       // Its crew: met for the first time (a ship that has seen the boat, or the base come into view), and where home is.
       const crew = item.crewLook, home = crew && !crewBroken(crew) ? crew.base : null;
       if (crew && !item.routed) {
@@ -3454,7 +3464,7 @@
     // Now and then, well away from home, a shark finds the boat: it circles, comes in, and rams. The gun answers it;
     // no hook or net will hold it. One at a time. Outrun it far enough and it gives up.
     //   STALK_FIRST / STALK_EVERY  seconds at sea before the first and between them;  STALK_FAR  from home;  STALK_LEVEL
-    const STALK_FIRST = 75, STALK_EVERY = [100, 200], STALK_FAR = 900, STALK_LEVEL = 4, STALK_LOSE = 850, STALK_STAY = 75;
+    const STALK_FIRST = 120, STALK_EVERY = [260, 440], STALK_FAR = 900, STALK_LEVEL = 4, STALK_LOSE = 700, STALK_STAY = 45;
     let stalkIn = STALK_FIRST, stalkOne = null;
     const sharks = Object.keys(species).filter((id) => species[id].plan === "shark" && !species[id].boss && !species[id].legend && !species[id].chief && !species[id].hostile);
     function dropStalker(text, extra) {
@@ -3470,7 +3480,7 @@
       if (text) signal("notice", text, { x: item.x, y: item.y, species: item.species, ...extra });
     }
     function startStalker() {
-      const boat = state.boat, level = clamp(Math.round(ecologyOf(state.biome, boat.x, boat.y).level), STALK_LEVEL, MAX_LEVEL);
+      const boat = state.boat, level = clamp(Math.min(Math.round(ecologyOf(state.biome, boat.x, boat.y).level), state.level + LEVEL_OVER.alpha), STALK_LEVEL, MAX_LEVEL);
       // The sharks of these waters first; else any that is not far above them.
       const here = (residents[state.biome] || []).filter((id) => sharks.includes(id) && species[id].level <= level + 5);
       const any = sharks.filter((id) => (species[id].level || 1) <= level + 5);
@@ -4702,6 +4712,105 @@
       return species[item.species].boss ? true : item.shown > (item.mark === "lanternlit" ? 0.6 : 0.3) && item.buried < 0.5;
     }
 
+    // ---- levels that answer the player (see docs/ecosystem.md, "Spawns and levels") ----------------------------
+    // The place says how strong a thing would be; nothing is met more than a few levels over the player. The top
+    // bosses (tier 3) are the exception: they are the level 50s, and rare. Whatever is already fighting is left alone.
+    function fitLevel(item, data) {
+      if (!item.level || item.worm || item.stalker || item.engaged || (data.boss && (BOSS_TIER[item.species] === 3 || !item.asleep)) || (item.hp != null && item.hp < item.maxHp)) return;
+      const over = data.boss ? LEVEL_OVER.boss : item.chief ? LEVEL_OVER.alpha : data.hostile ? LEVEL_OVER.pirate : LEVEL_OVER.animal;
+      item.placeLevel ??= item.level;
+      const level = Math.min(item.placeLevel, state.level + over);
+      if (level === item.level) return;
+      // (Health follows the level, keeping whatever made this one stouter or slighter than usual.)
+      const healthAt = data.boss ? (n) => bossHealth(item.species, n) : item.chief ? chiefHealth : PIRATES[item.species] ? (n) => pirateHealth(item.species, n) : null;
+      if (healthAt && item.maxHp) item.hp = item.maxHp = Math.max(1, Math.round(item.maxHp * healthAt(level) / healthAt(item.level)));
+      item.level = level;
+    }
+
+    // There is always something to take on: a named alpha near the player's level, and now and then a boss.
+    const hunts = { alpha: { one: null, at: 25 }, boss: { one: null, at: 90 } };
+    function huntSpot(boat) {
+      for (let tries = 0; tries < 12; tries++) {
+        const a = random() * TAU, r = HUNT_NEAR + random() * 200, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
+        if (Math.hypot(x, y) > HUNT_HOME && !state.islands.some((isle) => Math.hypot(isle.x - x, isle.y - y) < isle.radius + 120)) return { x, y, angle: a + Math.PI, biome: biomeAt(x, y) };
+      }
+      return null;
+    }
+    function spawnHunt(kind, spot) {
+      const id = "hunt/" + kind + (state.challenges += 1);
+      let item;
+      if (kind === "alpha") {
+        const level = clamp(state.level + Math.floor(random() * 3) - 1, 1, MAX_LEVEL);
+        item = makeChief({ id, x: spot.x, y: spot.y, angle: spot.angle, level, ...chiefPick(spot.biome, random(), random()) }, { challenger: true });
+      } else {
+        const tier = state.level < 25 ? 0 : state.level < 36 ? 1 : 2;
+        const pool = bossIds.filter((boss) => boss !== "abyssworm" && boss !== "custodian" && (BOSS_TIER[boss] ?? 1) === tier && !state.slain[boss] && (!BOSSES[boss].water || BOSSES[boss].water.includes(spot.biome)));
+        if (!pool.length) return null;
+        const boss = pool[Math.floor(random() * pool.length)], level = clamp(state.level + 1 + Math.floor(random() * 2), 6, MAX_LEVEL);
+        item = entity(id, boss, spot.x, spot.y, spot.angle, seed ^ state.challenges);
+        const hp = bossHealth(boss, level);
+        Object.assign(item, { level, hp, maxHp: hp, asleep: true, challenger: true });
+      }
+      item.placeLevel = item.level;
+      item.visible = true;
+      guests.creatures.push(item);
+      entities.set(item.id, item);
+      syncGuests();
+      signal("notice", (kind === "alpha" ? "An alpha is hunting nearby" : species[item.species].name + " stirs nearby") + " \u00b7 level " + item.level, { x: item.x, y: item.y });
+      return item;
+    }
+    // One already in reach of the player's level (a sea's own chief or lair) counts: no second one is added.
+    const huntable = (kind, boat) => state.creatures.some((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.lampGuard &&
+      (kind === "alpha" ? item.chief : species[item.species].boss) && Math.abs((item.level || 1) - state.level) <= 5 && distance(item, boat) < 1500);
+    function maintainHunts(dt) {
+      const boat = state.boat;
+      for (const kind of ["alpha", "boss"]) {
+        const hunt = hunts[kind], one = hunt.one;
+        if (one) {
+          const done = one.spent || state.slain[one.id] || one.downed, lost = !one.engaged && one.asleep !== false && distance(one, boat) > HUNT_LOSE;
+          if (done || lost || !guests.creatures.includes(one)) {
+            if (lost) { guests.creatures = guests.creatures.filter((other) => other !== one); syncGuests(); }
+            hunt.one = null;
+            hunt.at = HUNT_REST[kind];
+          }
+          continue;
+        }
+        // (The clock only runs out at sea, past the home waters, with nothing else going on.)
+        if (state.level < HUNT_FROM[kind] || Math.hypot(boat.x, boat.y) < HUNT_HOME || state.wrecked > 0 || dockSpot()) continue;
+        hunt.at -= dt;
+        if (hunt.at > 0 || state.boss || state.foe || state.haul || state.reel) continue;
+        const spot = !huntable(kind, boat) && huntSpot(boat);
+        hunt.one = (spot && spawnHunt(kind, spot)) || null;
+        if (!hunt.one) hunt.at = 30;
+      }
+    }
+
+    // Bosses and alphas do not share water: they shove each other apart, and the stronger one drives the other off,
+    // so a fight is never two of them at once.
+    function maintainRivals(dt) {
+      const big = state.creatures.filter((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.worm && (item.chief || species[item.species].boss));
+      for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+        let strong = big[i], weak = big[j];
+        const gap = distance(strong, weak), room = (strong.size + weak.size) * 0.45 + RIVAL_ROOM;
+        if (gap >= room) continue;
+        const rank = (item) => (species[item.species].boss ? 1000 : 0) + (item.asleep === false || item.engaged ? 100 : 0) + (item.level || 1);
+        if (rank(weak) > rank(strong)) [strong, weak] = [weak, strong];
+        const a = gap > 1 ? Math.atan2(weak.y - strong.y, weak.x - strong.x) : (weak.phase || 0), push = Math.min(room - gap, 150 * dt);
+        // (A sleeping boss is not shoved about; its neighbour takes its patch elsewhere.)
+        weak.x += Math.cos(a) * push; weak.y += Math.sin(a) * push; weak.baseX += Math.cos(a) * push; weak.baseY += Math.sin(a) * push;
+        const roused = strong.engaged || strong.asleep === false || weak.engaged || weak.asleep === false;
+        if (!roused || state.time < (weak.clashAt ?? 0)) continue;
+        weak.clashAt = state.time + RIVAL_CLASH;
+        weak.x += Math.cos(a) * 60; weak.y += Math.sin(a) * 60; weak.baseX += Math.cos(a) * 60; weak.baseY += Math.sin(a) * 60;
+        if (weak.chief && weak.engaged) {
+          weak.engaged = false;
+          settle(weak);
+          signal("notice", (strong.name || species[strong.species].name) + " drives " + (weak.name || species[weak.species].name) + " off", { x: weak.x, y: weak.y, species: weak.species });
+        }
+        signal("clash", "", { x: (strong.x + weak.x) / 2, y: (strong.y + weak.y) / 2, size: Math.min(strong.size, weak.size) });
+      }
+    }
+
     function maintainEncounters(dt) {
       for (const item of entities.values()) {
         if (item.trial) item.sealed = sealedNow(item);
@@ -4709,6 +4818,7 @@
         item.spent = marks.has(item.id) || Boolean(state.slain[item.id]);
         if (!item.visible) continue;
         const data = species[item.species];
+        fitLevel(item, data);
         // How its name should be coloured beside the player's level, and whether a gauntlet still shuts it in.
         if (data.hostile || data.boss || item.chief || item.mark || item.stalker) item.threat = threatOf(item.level || data.level || 1, state.level);
         if (item.trial) item.sealed = sealedNow(item);
@@ -4749,6 +4859,8 @@
       maintainBoss(dt);
       maintainStalker(dt);
       maintainLamp();
+      maintainHunts(dt);
+      maintainRivals(dt);
       maintainStory();
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
@@ -4868,6 +4980,7 @@
       if (state.wrecked > 0 || state.spoils) return;
       const p = perks(), kept = (1 - Math.min(kind === "boss" || kind === "chief" ? BOSS_ARMOR_CAP : 0.6, p.armor)) * (kind === "ram" || kind === "storm" ? 1 - Math.min(0.6, p.guard) : 1);
       if (kept < 1) amount = Math.max(1, Math.round(amount * kept));
+      amount = Math.min(amount, Math.ceil(state.boat.maxHull * 0.5));   // nothing sinks a whole boat in one blow
       // A ward charm takes half of one blow, and is spent.
       const warded = amount > 0 && Boolean(buffOf("ward"));
       if (warded) { amount = Math.max(1, Math.round(amount / 2)); endBuff("ward", "spent"); }
@@ -5730,12 +5843,12 @@
       for (const sea of atlas.touching(x, y, radius)) {
         // (A crew: who they are, where their base is, and whether it still stands.)
         if (sea.crew) crews.push({ ...sea.crew, sea: sea.id, broken: marks.has("broken:" + sea.crew.id), met: marks.has("met:" + sea.crew.id), seen: marks.has("seen:" + sea.crew.id) });
-        if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: sea.lair.level, slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
+        if (sea.lair) lairs.push({ x: sea.lair.x, y: sea.lair.y, boss: sea.lair.boss, kind: sea.lair.kind, level: BOSS_TIER[sea.lair.boss] === 3 ? sea.lair.level : Math.min(sea.lair.level, state.level + LEVEL_OVER.boss), slain: Boolean(state.slain[sea.lair.id]), sea: sea.id,
           sealed: Boolean(sea.trial) && ![0, 1].every((n) => stageDone(sea.trial.id, n)) });
         ports.push({ x: sea.port.x, y: sea.port.y, kind: sea.port.kind, sea: sea.id });
-        if (sea.chief && !marks.has(sea.chief.id)) chiefs.push({ ...sea.chief, sea: sea.id, threat: threatOf(sea.chief.level, state.level) });
+        if (sea.chief && !marks.has(sea.chief.id)) chiefs.push({ ...sea.chief, level: Math.min(sea.chief.level, state.level + LEVEL_OVER.alpha), sea: sea.id, threat: threatOf(Math.min(sea.chief.level, state.level + LEVEL_OVER.alpha), state.level) });
         if (sea.trial) trials.push({ id: sea.trial.id, name: sea.trial.name, x: sea.trial.x, y: sea.trial.y, sea: sea.id,
-          stages: sea.trial.stages.map((stage, n) => ({ x: stage.x, y: stage.y, name: stage.name, level: stage.level, cleared: stageDone(sea.trial.id, n) })) });
+          stages: sea.trial.stages.map((stage, n) => ({ x: stage.x, y: stage.y, name: stage.name, level: Math.min(stage.level, state.level + LEVEL_OVER.alpha), cleared: stageDone(sea.trial.id, n) })) });
       }
       return { sea: atlas.seaAt(x, y), lairs, ports, chiefs, trials, crews, marks: state.marks };
     }
@@ -6695,7 +6808,7 @@
     }
     function pruneGuests() {
       const boat = state.boat, before = guests.schools.length + guests.creatures.length + guests.digs.length;
-      const keep = (item) => !item.spent && (item.lampKeeper || item.lampGuard || distance(item, boat) < 1700) && !(item.leaving && item.shown < 0.05);
+      const keep = (item) => !item.spent && (item.lampKeeper || item.lampGuard || item.challenger || distance(item, boat) < 1700) && !(item.leaving && item.shown < 0.05);
       guests.schools = guests.schools.filter(keep);
       guests.creatures = guests.creatures.filter(keep);
       guests.digs = guests.digs.filter((dig) => !dig.done && distance(dig, boat) < 3200);
@@ -7798,7 +7911,7 @@
 
     function serialize() {
       const data = {
-        version: 1, rev: 2, seed, rng, lampRest, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
+        version: 1, rev: 2, seed, rng, lampRest, challenges: state.challenges, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
         spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
