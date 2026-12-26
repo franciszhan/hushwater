@@ -1,5 +1,4 @@
-// The opening: seven painterly gouache/oil scenes with slow multi-layer parallax drift, live water and lantern
-// light, and something colossal gliding beneath the skiff. Pre-painted to offscreen canvases once for 60 fps.
+// Play the seven-shot opening. The original paintings cover unsupported or stalled video playback.
 // Shown once (and again on a new voyage). Space, Enter or a click turns the page; Escape skips.
 'use strict';
 (function () {
@@ -15,7 +14,6 @@
   const KEY = 'hushwater-intro';
   const W = 1280, H = 720, TAU = Math.PI * 2;
   let open = null;
-  let sessionId = 0;
 
   // Deterministic PRNG for repeatable paintings.
   let seed = 1;
@@ -1350,97 +1348,124 @@
     }
   }
 
-  // ---- public interface & lifecycle (exact HushIntro contract preserved) -----------------------------------------
+  // Both the movie and the canvas fallback share the same caption and skip cues.
+  const cuts = [];
+  let duration = 0;
+  for (const page of PAGES) {
+    cuts.push(duration);
+    duration += page.hold;
+  }
+
   function show() {
     if (open) return;
-    const mySession = ++sessionId;
     const root = document.createElement('div');
     root.id = 'hud-intro';
-    root.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;cursor:pointer;opacity:1;transition:opacity 1.2s';
-    root.innerHTML =
-      '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>' +
-      '<div style="position:absolute;left:50%;bottom:5.2%;transform:translateX(-50%);width:max-content;max-width:82vw;display:flex;gap:18px;align-items:center;padding:8px 40px;background:radial-gradient(ellipse,#000c 0%,#0007 55%,#0000 78%)">' +
-      '<i style="flex:0 0 3px;align-self:stretch;background:#c93822;border-radius:2px"></i>' +
-      '<p style="margin:0;max-width:640px;color:#f3ead4;font:300 15px/2 \'Century Gothic\',Avenir,Helvetica,sans-serif;letter-spacing:.22em;text-transform:uppercase;transition:opacity .7s;text-shadow:0 1px 10px #000"></p></div>' +
-      '<span style="position:absolute;right:28px;bottom:18px;color:#f3ead477;font:10px \'Century Gothic\',sans-serif;letter-spacing:.3em;text-transform:uppercase">Space · next&nbsp;&nbsp;&nbsp;Esc · skip</span>';
+    root.innerHTML = `
+      <div class="intro-frame">
+        <video muted playsinline disablepictureinpicture></video>
+        <p role="status"></p>
+      </div>
+      <span>Space · next　 Esc · skip</span>`;
+    const video = root.querySelector('video');
+    const caption = root.querySelector('p');
+    const active = { root, page: 0, turn, stop };
+    open = active;
     document.body.appendChild(root);
 
-    const canvas = root.querySelector('canvas');
-    const g = canvas ? canvas.getContext('2d') : null;
-    const line = root.querySelector('p');
-    if (!g) { root.remove(); return; }
-
-    open = { root, page: -1, since: 0, last: null, ready: -1 };
-    const turn = (now) => {
-      if (!open) return;
-      open.page++;
-      if (open.page >= PAGES.length) return close();
-      open.since = now;
-      if (line) line.style.opacity = 0;
-      const page = open.page;
-      setTimeout(() => {
-        if (open && open.root === root && open.page === page && line) {
-          line.textContent = PAGES[page].text;
-          line.style.opacity = 1;
-        }
-      }, page ? 400 : 40);
-    };
-    open.turn = turn;
-
-    const frame = (stamp) => {
-      if (!open || open.root !== root) return;
-      const now = Number.isFinite(stamp) ? stamp / 1000 : performance.now() / 1000;
-      if (open.page < 0) turn(now);
-      if (!open) return;
-      open.last = now;
-
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
-      const w = Math.max(1, root.clientWidth || window.innerWidth || W);
-      const h = Math.max(1, root.clientHeight || window.innerHeight || H);
-      const cw = Math.max(1, Math.round(w * dpr));
-      const ch = Math.max(1, Math.round(h * dpr));
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
+    let frame, timeout, canvas, since, movieURL;
+    function stop() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      video.onended = video.onerror = video.onwaiting = video.onplaying = video.onloadedmetadata = null;
+      video.pause();
+      if (movieURL) URL.revokeObjectURL(movieURL);
+    }
+    function fallback() {
+      if (open !== active || canvas) return;
+      stop();
+      canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      video.replaceWith(canvas);
+      video.removeAttribute('src');
+      video.load();
+      const g = canvas.getContext('2d');
+      if (!g) return close();
+      since = performance.now();
+      function paint(now) {
+        if (open !== active) return;
+        const age = Math.max(0, (now - since) / 1000);
+        if (age >= PAGES[active.page].hold) turn();
+        if (open !== active) return;
+        const t = Math.max(0, (now - since) / 1000);
+        renderScene(g, active.page, t, now / 1000);
+        showLine(t);
+        frame = requestAnimationFrame(paint);
       }
+      frame = requestAnimationFrame(paint);
+    }
+    function turn() {
+      if (++active.page >= PAGES.length) return close();
+      if (canvas) since = performance.now();
+      else if (video.readyState >= 1) video.currentTime = cuts[active.page];
+    }
+    function showLine(age) {
+      const page = PAGES[active.page];
+      if (caption.textContent !== page.text) caption.textContent = page.text;
+      // Clear the text just before the pupil contracts.
+      const remaining = page.hold - age - (active.page === 4 ? .46 : .08);
+      caption.style.opacity = Math.max(0, Math.min(1, (age - (active.page ? .2 : 0)) / .32, remaining / .35));
+    }
+    function sync() {
+      if (open !== active || canvas) return;
+      const time = video.currentTime;
+      while (active.page + 1 < cuts.length && time >= cuts[active.page + 1]) active.page++;
+      showLine(time - cuts[active.page]);
+      frame = requestAnimationFrame(sync);
+    }
+    function watchLoad() {
+      clearTimeout(timeout);
+      timeout = setTimeout(fallback, 10000);
+    }
 
-      // Cover-crop 16:9 cleanly without distortion.
-      const s = Math.max(cw / W, ch / H);
-      g.setTransform(s, 0, 0, s, (cw - W * s) * 0.5, (ch - H * s) * 0.5);
-
-      const t = Math.max(0, now - open.since);
-      renderScene(g, open.page, t, now);
-
-      if (t > PAGES[open.page].hold) {
-        turn(now);
-      } else if (open.page < PAGES.length - 1 && t > 0.8 && open.ready < open.page) {
-        // Pre-paint the next shot's static layers while this shot is holding so no cut ever stalls.
-        open.ready = open.page;
-        getShot(open.page + 1);
-      }
-
-      if (open && sessionId === mySession) requestAnimationFrame(frame);
+    video.muted = true;
+    video.onerror = fallback;
+    video.onwaiting = watchLoad;
+    video.onplaying = () => clearTimeout(timeout);
+    video.onended = close;
+    video.onloadedmetadata = () => {
+      if (!Number.isFinite(video.duration) || Math.abs(video.duration - duration) > .25) return fallback();
+      // The standalone film also has a subtitle track. The game draws its own.
+      for (const track of video.textTracks) track.mode = 'disabled';
+      if (active.page) video.currentTime = cuts[active.page];
     };
-    requestAnimationFrame(frame);
+    watchLoad();
+    const source = globalThis.HushOpening;
+    if (source.startsWith('data:')) {
+      // A blob keeps the embedded film seekable without handing a huge URL to the decoder.
+      const base64 = source.slice(source.indexOf(',') + 1);
+      let bytes;
+      if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(base64);
+      else {
+        const binary = atob(base64);
+        bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      }
+      movieURL = URL.createObjectURL(new Blob([bytes], {type: 'video/mp4'}));
+    }
+    video.src = movieURL || source;
+    video.play().catch(fallback);
+    sync();
   }
 
   function close() {
     if (!open) return;
-    const mySession = sessionId;
-    const root = open.root;
+    const { root, stop } = open;
+    stop();
     open = null;
-    root.style.opacity = 0;
-    root.style.pointerEvents = 'none';
-    setTimeout(() => {
-      root.remove();
-      if (sessionId === mySession) {
-        cache = null;
-        sharedBody = null;
-        sharedUpper = null;
-        sharedLower = null;
-        sharedIrisPlate = null;
-      }
-    }, 1300);
+    root.classList.add('closing');
+    setTimeout(() => root.remove(), 750);
+    cache = sharedBody = sharedUpper = sharedLower = sharedIrisPlate = null;
     try { localStorage.setItem(KEY, '1'); } catch { /* shown again next time */ }
   }
 
@@ -1454,7 +1479,7 @@
       if (type === 'keydown' && event.code === 'Escape') {
         close();
       } else if ((type === 'keydown' && ['Space', 'Enter'].includes(event.code) && !event.repeat) || type === 'pointerdown') {
-        open.turn(open.last ?? performance.now() / 1000);
+        open.turn();
       }
     }, { capture: true, passive: false });
   }
@@ -1462,8 +1487,9 @@
   globalThis.HushIntro = { show, close, get open() { return Boolean(open); } };
   let seen = false;
   try { seen = Boolean(localStorage.getItem(KEY)); } catch { seen = true; }
-  if (!seen) {
-    if (document.body) show();
-    else window.addEventListener('DOMContentLoaded', show);
+  if (!seen || new URLSearchParams(location.search).has('intro')) {
+    // Synchronous world setup can take longer than the video stall timeout.
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', show, {once: true});
+    else show();
   }
 }());

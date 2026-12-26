@@ -1,7 +1,12 @@
-# Hushwater opening: script and production plan
+# Hushwater opening
 
-The opening in the game now is a **placeholder** (painted in code, `src/intro.js`, and labelled so on screen).
-This is the script for the final, AI-rendered version. About 75 seconds, 16:9, no dialogue.
+The game plays [the seven-shot film](../assets/opening.mp4) at 1080p and 24 fps. The 46.5-second cut includes the constellation and reflections. [The player](../src/intro.js) times the captions and next-shot controls to the video clock. The original painted scenes take over if video playback fails.
+
+Use `?intro` to replay, Space, Enter or click for the next shot, and Escape to skip. Rebuild with `node build.cjs` after replacing the MP4. Keep the cue lengths in `PAGES` aligned with the edit.
+
+## Earlier nine-shot proposal
+
+The following production notes predate the final cut.
 
 ## Look (paste at the top of every image prompt)
 > Hand-painted animation frame, dense brush and ink detail, gouache texture, no vector flatness, no 3D-render gloss.

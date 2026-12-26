@@ -732,3 +732,21 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
 /* the voyage chart and its button speak in the same sans */
 .sea-chart, .sea-chart *, #chart-button, #chart-note { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
 .sea-chart h2, .sea-chart h3 { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; }
+
+/* Preserve the whole opening frame, including both coasts on narrow screens. */
+#hud-intro {
+  position:fixed; inset:0; z-index:3000; display:grid; place-items:center;
+  background:#020508; cursor:pointer; color:#fff6dc; transition:opacity .7s;
+}
+#hud-intro.closing { opacity:0; pointer-events:none }
+#hud-intro .intro-frame { position:relative; width:min(100vw,177.7778vh); aspect-ratio:16/9 }
+#hud-intro video, #hud-intro canvas { display:block; width:100%; height:100%; object-fit:contain }
+#hud-intro p {
+  position:absolute; inset:auto 0 0; margin:0; padding:11% 5% 6.2%; text-align:center;
+  font-size:clamp(14px,min(2.12vw,3.77vh),38px); line-height:1.3; font-family:Georgia,serif !important; text-wrap:balance;
+  background:linear-gradient(transparent,#020613b0); text-shadow:0 2px 5px black;
+}
+#hud-intro span {
+  position:absolute; right:2.5%; bottom:2%; color:#fff6dcad; text-shadow:0 1px 4px #000;
+  font:500 clamp(10px,.8vw,13px) 'Century Gothic',sans-serif; letter-spacing:.15em; text-transform:uppercase;
+}

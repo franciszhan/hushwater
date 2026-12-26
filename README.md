@@ -6,7 +6,7 @@ land fish as they surface, hunt heavy animals with a harpoon and build a collect
 ## Play
 
 Download [Hushwater.html](Hushwater.html) and open it in Chrome or Edge. The game runs offline and stores your voyage in
-the browser.
+the browser. The opening plays on first launch and when you start a new voyage. Click or press Space or Enter to advance one shot. Escape skips the film. To replay without starting over, add `?intro` to the URL or [replay locally](http://127.0.0.1:8765/?intro).
 
 | Input | Action |
 | --- | --- |
@@ -41,8 +41,7 @@ Run `node build.cjs` from the repository root to regenerate `Hushwater.html` fro
 Node.js is the only build dependency. Never edit `Hushwater.html` by hand.
 
 For local play, `node tools/serve.cjs` serves the build at [127.0.0.1:8765](http://127.0.0.1:8765/).
-It compresses the page and serves portraits as the HUD asks for them. The downloaded HTML includes the same
-portraits for offline use. Both open in the original Fine look.
+It compresses the page, streams [the opening](assets/opening.mp4) on demand and serves portraits as the HUD asks for them. The downloaded HTML includes the film and portraits for offline use. Both open in the original Fine look.
 
 After changing creature art, models or the portrait camera, rebuild the HTML, run `node tools/bake-portraits.cjs`,
 then rebuild again to include the new portraits. Only this optional art step uses Playwright with Chromium and

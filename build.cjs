@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const text = name => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8');
 const artDir = path.join(__dirname, 'assets');
+const opening = fs.readFileSync(path.join(artDir, 'opening.mp4')).toString('base64');
 const types = {jpg:'jpeg', png:'png', webp:'webp'};
 function imageFiles(dir, prefix = '') {
   return fs.readdirSync(dir, {withFileTypes:true})
@@ -65,7 +66,7 @@ ${text('hud.css')}
 <canvas id="sea-scene" tabindex="0" aria-label="Hushwater. Sail with WASD or arrows. Click ripples to fish, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
 <div id="voyage-loading" role="status">Launching Hushwater…</div>
 ${text('hud.html')}
-<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
+<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushOpening = "data:video/mp4;base64,${opening}";\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>
 </html>`;
 const target = path.join(__dirname, 'Hushwater.html');

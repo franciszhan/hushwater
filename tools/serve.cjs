@@ -1,25 +1,58 @@
-// Local playtest server. Keep the offline build intact, but send HUD portraits only on demand.
+// Local playtest server. Keep the offline build intact, but load the opening and HUD portraits on demand.
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {gzipSync} = require('node:zlib');
 const file = path.resolve(__dirname, '../Hushwater.html');
 
+const film = path.resolve(__dirname, '../assets/opening.mp4');
+
+// Browsers use byte ranges for seeking, including Space to advance one shot.
+function serveFilm(req, res) {
+  fs.stat(film, (err, stat) => {
+    if (err) return res.writeHead(404).end();
+    const size = stat.size;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    let start = 0, end = size - 1;
+    if (range) {
+      if (range[1]) {
+        start = Number(range[1]);
+        if (range[2]) end = Math.min(end, Number(range[2]));
+      } else {
+        start = Math.max(0, size - Number(range[2]));
+      }
+      if (start > end) return res.writeHead(416, {'Content-Range': 'bytes */' + size}).end();
+      res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+    }
+    res.writeHead(range ? 206 : 200, {
+      'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+      'Content-Length': end - start + 1, 'Cache-Control': 'no-cache'
+    });
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(film, {start, end});
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  });
+}
+
 let cache;
 function currentBuild() {
   const stamp = fs.statSync(file).mtimeMs;
   if (cache?.stamp === stamp) return cache;
   const images = new Map();
-  const html = fs.readFileSync(file, 'utf8').replace(/^globalThis\.HushGallery = (.+);$/m, (_, raw) => {
-    const gallery = JSON.parse(raw);
-    for (const [id, image] of Object.entries(gallery)) {
-      if (!image.startsWith('data:image/webp;base64,')) continue;
-      const url = '/assets/portraits/' + encodeURIComponent(id) + '.webp';
-      images.set(url, Buffer.from(image.split(',')[1], 'base64'));
-      gallery[id] = url + '?v=' + stamp;
-    }
-    return 'globalThis.HushGallery = ' + JSON.stringify(gallery) + ';';
-  });
+  const html = fs.readFileSync(file, 'utf8')
+    .replace(/^globalThis\.HushOpening = .*;$/m, 'globalThis.HushOpening = "assets/opening.mp4";')
+    .replace(/^globalThis\.HushGallery = (.+);$/m, (_, raw) => {
+      const gallery = JSON.parse(raw);
+      for (const [id, image] of Object.entries(gallery)) {
+        if (!image.startsWith('data:image/webp;base64,')) continue;
+        const url = '/assets/portraits/' + encodeURIComponent(id) + '.webp';
+        images.set(url, Buffer.from(image.split(',')[1], 'base64'));
+        gallery[id] = url + '?v=' + stamp;
+      }
+      return 'globalThis.HushGallery = ' + JSON.stringify(gallery) + ';';
+    });
   const page = Buffer.from(html);
   cache = {stamp, images, page, gzip: gzipSync(page, {level: 3})};
   return cache;
@@ -27,6 +60,7 @@ function currentBuild() {
 
 function serve(req, res) {
   const route = req.url.split('?')[0];
+  if (route === '/assets/opening.mp4') return serveFilm(req, res);
   const build = currentBuild();
   let data;
   if (build.images.has(route)) {
