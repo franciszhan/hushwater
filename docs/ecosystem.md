@@ -174,8 +174,10 @@ a landmark. Bosses, pirates, the trading junk and the Rust Wardens are not part 
 
 `level = distance part + water part`, between 1 and 50.
 
-- Distance: 1 at the mooring rising to 5 at 1000 units, then one more for every 250 units. The cap of 50 is reached
-  about 12,000 units out.
+- Distance: 1 at the mooring, 3 at 1500 units, 17 at 4000, then levelling off (about 36 at 12,000, never above 44).
+  Only rough water adds enough to reach 50. Past 4000 an animal may be up to 10 levels under its water's level.
+- About one far lair in twenty holds a level 50 boss.
+- A landed animal (or the shoal it came from) leaves the water for four minutes.
 - Water: Coral Garden -1; Sunwash Shelf, Kelpwater, Chalk Shoals, Reedmere 0; Rootwater +1; Ravel Current and the
   Sunken Stair +2; Frostmere +3; Blackglass Trench +4; Cinderwater +6.
 - The first 600 units are held at level 3 or less whatever the water, and the hold is let go gradually (level 7 is
