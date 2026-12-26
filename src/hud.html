@@ -124,7 +124,8 @@
         <output id="hud-xp-count" aria-label="Experience"></output>
       </div>
     </div>
-    <div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b>Lv <output id="hud-area-level"></output></b></div>
+    <div id="hud-area" class="hud-area" role="status" title="Level of these waters" hidden><svg aria-hidden="true"><use id="hud-area-icon" href="#h-icon-wave"/></svg><b><span id="hud-ground"></span> · Lv <output id="hud-area-level"></output></b></div>
+    <div class="hud-area" title="Sell catches at Trade. Spend crowns on bait, repairs and equipment."><svg aria-hidden="true"><use href="#h-icon-coin"/></svg><b id="hud-funds"></b></div>
   </div>
   <div id="hud-boss" class="hud-boss" role="status" aria-hidden="true">
     <div class="hud-boss-head">
@@ -146,9 +147,10 @@
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-sail"/></svg>Sail</span>
         <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-hook"/></svg>Cast, then hook</span>
         <span><kbd>WASD</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Harpoon · steer against the pull, tap on the beat</span>
-        <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Rod · tap as it surfaces</span>
-        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart and passage</span>
-        <span><kbd>Scroll / 1-4</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">Rod / gun</em></span>
+        <span><kbd>Click / Space</kbd><svg aria-hidden="true"><use href="#h-icon-fish"/></svg>Rod · pull on gold, wait through feints</span>
+        <span><kbd>M</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Chart · dotted fishing grounds and passage</span>
+        <span><kbd>Scroll</kbd><svg aria-hidden="true"><use href="#h-icon-wheel"/></svg>Zoom in / out</span>
+        <span><kbd>Numbers</kbd><svg aria-hidden="true"><use href="#h-icon-cannon"/></svg><em id="hud-guide-tools">1 Rod / 3 Gun</em></span>
         <span><kbd>Hold Q</kbd><svg aria-hidden="true"><use href="#h-bait-worm"/></svg>Items and bait · right mouse: companions</span>
         <span><kbd>Hold E</kbd><svg aria-hidden="true"><use href="#h-icon-winch"/></svg>Raise a find</span>
         <span><kbd>E</kbd><svg aria-hidden="true"><use href="#h-icon-anchor"/></svg>Dock at a port</span>
@@ -175,7 +177,7 @@
     </div>
     <div id="hud-kit-item" class="hud-kit-item"></div>
     <div id="hud-kit-pal" class="hud-kit-pal" hidden></div>
-    <div class="hud-kit-keys" aria-hidden="true"><kbd>Q</kbd><kbd id="hud-kit-digits">1-2</kbd><svg><use href="#h-icon-wheel"/></svg></div>
+    <div class="hud-kit-keys" aria-hidden="true"><kbd>Q</kbd><kbd id="hud-kit-digits">1 3</kbd></div>
     <div id="hud-hint" class="hud-hint" aria-hidden="true" hidden></div>
   </div>
   <div id="hud-radial" class="hud-radial" hidden aria-label="Pals and items">

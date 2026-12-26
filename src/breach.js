@@ -20,13 +20,18 @@
       let beats = gap > 5 ? 6 : gap >= 3 ? 5 : gap >= 1 ? 4 : below >= 3 ? 1 : below >= 1 ? 2 : 3;
       if (gap < 1 && (alpha || legend || giant || data.rare || under)) beats = Math.min(6, beats + 1 + (legend ? 1 : 0));
       if (target.radiant) beats = Math.max(beats, RADIANT_BEATS);
+      const surface = target.species === "lilyray" || target.size >= 82 || data.size >= 92 || giant ||
+        ["crab","star","slug","clam","urchin","jelly","nautilus","ray"].includes(data.plan) || ["crab","shell","ray"].includes(data.motion);
+      const simple = !surface && !legend && !target.radiant && ((state.catches < 3 && level <= 6) || (level <= 4 && !alpha && !data.rare));
+      const challenge = simple ? 0 : clamp(Math.floor(level / 5) + (alpha || data.rare ? 1 : 0), 0, 6);
+      if (below < 3 && challenge >= 2) beats = Math.max(beats, challenge >= 5 ? 5 : 4);
       const hard = gap > 10;
-      const interval=clamp(2.14-score*.052,1.62,2.14)*(hard?.82:1);
-      const window=clamp(.68-score*.027,.41,.68)*(hard?.82:1);
+      const interval=clamp(2.14-score*.052-challenge*.055,1.55,2.14)*(hard?.82:1);
+      const window=simple ? .8 : clamp(.68-score*.027-challenge*.04,.38,.68)*(hard?.86:1);
       let need = gap > 5 ? beats : Math.max(1, beats - 1);
       // The first three fish of a voyage are for learning the leaps: never more than three, and two will land it.
-      if (state.catches < 3 && !legend && !giant && !target.radiant) { beats = Math.min(beats, 3); need = Math.min(need, 2); }
-      return {gap,under,score,beats,interval,window,need,hard,blocked:gap>15};
+      if (simple) { beats = Math.min(beats, 3); need = Math.min(need, 2); }
+      return {gap,under,score,beats,interval,window,need,hard,simple,surface,challenge,blocked:gap>15};
     }
     const reelNote=(r,stage,more={})=>signal("reel","",{stage,id:r.id,species:r.species,beat:r.beat,beats:r.beats,x:r.x,y:r.y,...more});
     function startReel(target,quality,rod) {
@@ -38,24 +43,24 @@
         ["rod-sailspear","relic-stormroc-rod"].includes(id)&&distance(b,target)>300;
       const help=timing+lucky+quality*.03+(line.bait===data.bait?.05:0)+(inFrenzy(target)?.05:0);
       let window=Math.min(1.06,plan.window*(1+help)*(related?1.25:1));
-      // When each beat peaks, and what the animal does on it: the first is always a leap; after that it may leap, pull
-      // under (dive) or run along the surface. Far above the player the gaps between beats are uneven.
-      const rhythm = state.catches < 3 ? "" :
-        data.motion === "coil" || ["mooneel","ribbonscale"].includes(target.species) ? "pair" :
-        data.motion === "ray" || target.species === "lilyray" ? "heavy" :
-        ["hunter","apex","ambusher"].includes(data.role) ? "hunt" :
-        data.habit === "school" || data.shoal ? "shoal" : "";
-      const first=1.65, times=[first], moves=["leap"];
+      // Body and habitat define a repeatable rhythm. Feints delay a real pull without adding a scoring beat.
+      const coil = data.motion === "coil" || ["mooneel","ribbonscale"].includes(target.species);
+      const hunter = ["hunter","apex","ambusher"].includes(data.role);
+      const pattern = plan.simple ? ["leap"] :
+        plan.surface ? (hunter ? ["run","dive","run"] : ["run","dive","dive","run"]) :
+        coil ? ["leap","run","leap","dive"] : hunter ? ["leap","run","dive"] :
+        plan.challenge >= 2 ? ["leap","run","dive","leap"] : ["leap","run","leap"];
+      const first=1.65, times=[first], moves=[pattern[0]], feints=[];
+      const trick = plan.challenge >= 2 && plan.beats >= 3 && (coil || data.legend || random() < .25 + .09*plan.challenge)
+        ? 1 + Math.floor(random()*(plan.beats-1)) : -1;
       for(let i=1;i<plan.beats;i++){
-        const swing=plan.hard?(random()<.5?.62:1.3):plan.gap>5?.88+random()*.28:1;
-        const gap = rhythm === "pair" ? (i%2 ? .84 : plan.interval*1.15) :
-          rhythm === "heavy" ? plan.interval*1.18 :
-          rhythm === "hunt" ? plan.interval*(i===plan.beats-1 ? 1.45 : .78) :
-          rhythm === "shoal" ? plan.interval*.68 : plan.interval*swing;
-        times.push(times[i-1]+Math.max(.46,gap));
-        const roll=random();
-        moves.push(rhythm==="heavy" && roll<.8 ? "dive" : rhythm==="hunt" && (i===plan.beats-1 || roll<.75) ? "run" :
-          roll<(plan.hard?.3:.42)?"leap":roll<.72?"dive":"run");
+        const pace = plan.simple ? 1 : coil ? (i%2 ? .6 : 1.16) :
+          hunter ? (i===plan.beats-1 ? 1.28 : .84) : plan.surface ? 1.1 : plan.hard ? .76+random()*.52 : 1;
+        const peak=times[i-1]+Math.max(.94,plan.interval*pace);
+        if(i===trick) feints[i]=peak;
+        times.push(peak+(i===trick?1.18:0));
+        const rush = hunter && plan.challenge >= 2 && plan.beats >= 3 && i===plan.beats-1;
+        moves.push(rush ? "rush" : pattern[i%pattern.length]);
       }
       for(let i=1;i<times.length;i++)window=Math.min(window,(times[i]-times[i-1])*.78);
       rouse(target);
@@ -64,7 +69,7 @@
       line.phase="towing"; line.quality=quality;
       const duration=times[times.length-1]+window/2+1.5;
       state.reel={...plan,id:target.id,species:target.species,name:data.name,size:target.size,level:target.level||1,
-        x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,window,quality,duration,beat:0,hits:[],
+        x:target.x,y:target.y,angle:target.angle||0,time:0,first,times,moves,feints,window,quality,duration,beat:0,hits:[],
         clean:0,gold:0,armed:false,tension:0,feedbackAt:-2,guard:false};
       reelNote(state.reel,"start",{name:data.name,seconds:duration,window});
       return true;
@@ -87,6 +92,8 @@
       const r=state.reel;
       if(!r || r.hits.length!==r.beat)return false;
       const off=r.time-r.times[r.beat];
+      const fake=r.feints[r.beat];
+      if(fake && Math.abs(r.time-fake)<.34) return gradeReel(r,"miss");
       if(off < -r.window/2-.32)return false;
       return gradeReel(r,Math.abs(off)>r.window/2?"miss":Math.abs(off)<=r.window*.18?"perfect":"good");
     }

@@ -6,7 +6,7 @@ for (const name of require('./simulation-files.cjs')) {
 const H=globalThis.HushWorld;
 const port={x:-157,y:105};
 function game(save={}) {
-  return H.create({seed:4,save:{version:1,rev:2,...save}});
+  return H.create({seed:4,save:{version:1,rev:2,curve:H.XP_CURVE,...save}});
 }
 function first(w){
   const e=w.state.schools.find(f=>f.id==='first-reef');
@@ -28,7 +28,7 @@ function finish(w,answers){
   }
   for(const [i,grade] of answers.entries()){
     if(grade==='miss')continue;
-    advance(r.first+i*r.interval+(grade==='good'?.32*r.window:0));
+    advance(r.times[i]+(grade==='good'?.32*r.window:0));
     assert.equal(w.reel(),grade);assert.equal(w.reel(),false);
   }
   advance(r.duration+.1);
@@ -64,7 +64,7 @@ const start={xp:H.xpForLevel(14),boat:port,credits:3000,materials:{fiber:50,scal
   assert.ok(w.harpoon(e.x,e.y));assert.equal(s.haul.wind,.15);
 }
 {
-  const w=game({seed:5,rodCase:['fine'],worn:{rod:'fine'}});
+  const w=game({seed:5,xp:H.xpForLevel(2)-1,rodCase:['fine'],worn:{rod:'fine'}});
   finish(w,['perfect','perfect','good']);assert.equal(w.state.level,2);
   assert.equal(w.tackle().rod.id,'fine');
 }

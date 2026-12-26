@@ -29,13 +29,20 @@ function route(w){
 }
 function bearing(b,p){return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(p.y-b.y,p.x-b.x)*4/Math.PI)+8)%8]}
 function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s.errand?.stage==='on'||s.passenger||s.wager||s.trial&&!s.trial.done||s.digging||s.hazards.length||s.shots.some(p=>p.enemy)||s.creatures.some(e=>e.visible&&e.alert&&dist(e,s.boat)<850)||s.event&&dist(s.event,s.boat)<s.event.radius||s.worm&&['stir','rise','fight'].includes(s.worm.stage)}
+// Use the same water level and fishing grounds as the simulation. Keep unknown biomes off the chart.
+function describeWater(w,q){
+ const biome=w.biomeAt(q.x,q.y),far=Math.hypot(q.x,q.y);
+ const level=Math.round(HushWorld.dangerAt(biome,far)),gap=level-w.state.level;
+ const label=HushWorld.isGround(biome,far)?'Fishing grounds':'Open water';
+ return HushWorld.biomes[biome].name+' · '+label+' Lv '+level+(gap>=6?' · High danger':gap>=3?' · Tough':gap<=-5?' · Reduced XP':'');
+}
 function chart(){
  const w=game.world(),s=w.state,b=s.boat,off=dist(home,b),blocked=unsafe(s),far=off>550;
  const atBase=trail.base&&dist(trail.base,b)<260,atHome=off<275;
  const canSet=far&&w.atPort()&&(s.dockAt?.kind==='island'||w.atlasNear(b.x,b.y,600).ports.some(p=>dist(p,b)<265))&&!blocked&&!atBase,canReturn=far&&!blocked&&(atBase||trail.charge),canVisit=trail.base&&atHome&&!blocked;
- pane('<h2>Voyage chart</h2><p>'+s.sea.name+' · '+HushWorld.biomes[s.biome].name+' · Level '+s.level+'  ／  Home '+bearing(b,home)+' '+Math.round(off)+' units  ／  Recall '+trail.charge+' of 1</p>'+
+ pane('<h2>Voyage chart</h2><p>'+s.sea.name+' · '+describeWater(w,b)+' · Angler Lv '+s.level+'  ／  Home '+bearing(b,home)+' '+Math.round(off)+' units  ／  Recall '+trail.charge+' of 1</p>'+
  '<div class="row"><button id="wide">Whole route</button><button id="local">Nearby</button><button id="clear">Clear pin</button><span id="distance"></span></div><canvas class="chart" width="1080" height="460" aria-label="Click the chart to set a waypoint"></canvas>'+
- '<div id="readout">Move over the chart to identify explored water.</div><small>Gold line · sailed route　 ◆ port　 ✦ pin　 ▲ you　 /　North is up. Click to mark a bearing. Unseen waters stay dark.</small>'+
+ '<div id="readout">Hover over explored water for levels. Dotted areas have more small fish.</div><small>Gold line · sailed route　 ◆ port　 ✦ pin　 ▲ you　 /　North is up. Click to mark a bearing. Unseen waters stay dark.</small>'+
  '<h3>Passage</h3><div class="row"><button id="return" '+(canReturn?'':'disabled')+'>'+(atBase?'Sail home free':'Recall to home')+'</button><button id="base" '+(canSet?'':'disabled')+'>'+(trail.base?'Move second home here':'Set second home here')+'</button><button id="visit" '+(canVisit?'':'disabled')+'>Return to second home</button><button id="resume">Resume sailing</button></div>'+
  '<p>'+(blocked?'Travel is unavailable during encounters, active jobs and danger.':(trail.base?'Second home in '+trail.base.name+'. ':'')+'Dock with E to refill your recall. Set a base beside a distant port before docking. Travel between the two homes is free.')+'</p>');
  const cv=$('.chart'),c=cv.getContext('2d'),pts=zoom===1?[home,b,...trail.path,...(trail.base?[trail.base]:[])]:[b];
@@ -46,7 +53,13 @@ function chart(){
  c.fillStyle='#072c36';c.fillRect(0,0,1080,460);c.save();c.beginPath();
  for(const p of [...trail.path,home,b]){const [x,y]=loc(p),r=Math.max(5,820*u);c.moveTo(x+r,y);c.arc(x,y,r,0,Math.PI*2)}c.clip();
  for(let x=0;x<1080;x+=8)for(let y=0;y<460;y+=8){const q=worldAt(x,y);c.fillStyle=HushWorld.biomes[w.biomeAt(q.x,q.y)].color;c.fillRect(x,y,8,8)}
- c.fillStyle='#07393e40';c.fillRect(0,0,1080,460);c.restore();
+ c.fillStyle='#07393e40';c.fillRect(0,0,1080,460);
+ c.fillStyle='#baffe78f';
+ for(let x=10;x<1080;x+=18)for(let y=10;y<460;y+=18){
+   const q=worldAt(x,y);
+   if(HushWorld.isGround(w.biomeAt(q.x,q.y),Math.hypot(q.x,q.y)))c.fillRect(x,y,2,2);
+ }
+ c.restore();
  c.strokeStyle='#c5dbd31c';c.lineWidth=1;for(let x=0;x<1080;x+=68)for(let y=0;y<460;y+=68)c.strokeRect(x,y,68,68);
  c.beginPath();for(const p of trail.path){if(p.skip)c.moveTo(...loc(p));else c.lineTo(...loc(p))}c.strokeStyle='#ffdf84';c.lineWidth=3;c.stroke();
  function pin(p,t,clr,align='left'){c.fillStyle=clr;c.font='600 17px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.textAlign=align;c.shadowBlur=4;c.shadowColor='#052731';c.fillText(t,...loc(p));c.shadowBlur=0}
@@ -57,10 +70,10 @@ function chart(){
  if(trail.pin){pin(trail.pin,'✦','#ffbb75','center');c.setLineDash([6,6]);c.beginPath();c.moveTo(...loc(b));c.lineTo(...loc(trail.pin));c.strokeStyle='#fff4d5';c.stroke();c.setLineDash([])}
  const length=10**Math.floor(Math.log10(span/5));c.fillStyle='#fff5d4';c.fillRect(26,430,length*u,3);c.font='15px "Century Gothic",Avenir,Helvetica,Arial,sans-serif';c.fillText(length+' units',26,420);c.fillText('N ↑',1018,38);
  text('#distance',trail.pin?'Waypoint '+bearing(b,trail.pin)+' '+Math.round(dist(b,trail.pin))+' units':'');
- const area=q=>[b,home,...trail.path].some(p=>dist(p,q)<=820)?HushWorld.biomes[w.biomeAt(q.x,q.y)].name:'Uncharted water';
+ const area=q=>[b,home,...trail.path].some(p=>dist(p,q)<=820)?describeWater(w,q):'Uncharted water';
  const point=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/460);return worldAt((e.clientX-r.left-r.width/2)/k+540,(e.clientY-r.top-r.height/2)/k+230)};
  cv.onpointermove=e=>{const q=point(e);text('#readout',area(q)+' · '+bearing(b,q)+' '+Math.round(dist(b,q))+' units')};
- cv.onpointerleave=()=>text('#readout','Move over the chart to identify explored water.');
+ cv.onpointerleave=()=>text('#readout','Hover over explored water for levels. Dotted areas have more small fish.');
  }
  paint();cv.onclick=e=>{let r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/460);trail.pin=worldAt((e.clientX-r.left-r.width/2)/k+540,(e.clientY-r.top-r.height/2)/k+230);record();paint()};
  $('#clear').onclick=()=>{trail.pin=null;record();paint()};$('#wide').onclick=()=>{zoom=1;chart()};$('#local').onclick=()=>{zoom=2;chart()};

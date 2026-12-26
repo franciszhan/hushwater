@@ -12,7 +12,8 @@ the browser. The opening plays on first launch and when you start a new voyage. 
 | --- | --- |
 | WASD or arrow keys | Sail |
 | Left click | Use the tool in hand: cast and hook, throw the net, throw the harpoon, fire the gun |
-| Mouse wheel, or 1 to 4 | Switch tool: rod, net, harpoon, gun |
+| Mouse wheel | Scroll up to zoom in or down to zoom out, from the normal sailing view to the widest boss view |
+| Number keys | 1 rod (automatically nets small shoals from level 3), 2 harpoon from level 5, 3 or 4 gun |
 | Q, or hold right mouse | Bait wheel |
 | F | Fire the gun |
 | E | Dock at a port (home mooring, trader's island, the tea house); hold E over a dig site to winch it up |
@@ -21,11 +22,13 @@ the browser. The opening plays on first launch and when you start a new voyage. 
 
 ## Breach and equipment
 
-Once the float dives, click to hook the fish. The camera follows the animal. Click anywhere or press Space during
-each leap. Aim for the apex for gold. White and gold count equally toward securing the catch. You can miss one leap
-on ordinary gear. Harpoon hunts retain the moving rope fight.
+When the float dives, click to hook the fish. Watch the ring on a small fish and click or press Space as it leaps.
+Aim for the peak for gold. Larger creatures run and dive, and some hunters rush the hull. Wait through a false rise
+and pull on the real cue. Heavy harpoon targets still fight on a moving rope.
 
-Press **M** to see the chart. Click a waypoint, recall to the mooring or set a second home beside a distant port.
+Open **Tab → Tasks** for the current goal, automatic rewards and the last four payouts. **Bag** explains where to
+spend crowns and how to use the materials you collect. On the **M** chart, dots mark fishing grounds in explored water.
+Set a waypoint, recall to the mooring or set a second home beside a distant port.
 Dock to refill your recall.
 
 At the yard, open **Rod & tackle → Rod case** for individual rods, shared slot crafts and automatic equipment sets.
@@ -67,7 +70,7 @@ Use `equipment.wear` for slot changes and invalidate the cache when the buff lis
 Temporary pools and spatial grids belong to the running game and stay out of saves.
 Run `node tools/check-systems.cjs` for cache, steering, projectile and pooling checks.
 
-Run `node tools/check-game.cjs` for the gameplay regression checks. `CLAUDE.md` contains historical handoff notes. `docs/ecosystem.md` holds the numbers: what lives where,
+Run `node tools/check-game.cjs` for gear and gameplay regression checks and `node tools/check-voyage.cjs` for catches, tasks, saves, boss impacts and encounter distribution. `CLAUDE.md` contains historical handoff notes. `docs/ecosystem.md` holds the numbers: what lives where,
 levels, the fight, companions, the forge. `CreatureStudio.html` (built by `node tools/build-studio.cjs`) is an offline
 editor for creature bodies.
 

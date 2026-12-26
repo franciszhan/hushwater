@@ -1,7 +1,7 @@
 # The ecosystem of Hushwater
 
-This explains, in plain words, how `src/world.js` decides what lives where, how many, at what level, in what company,
-and what else happens out there. The tables are generated from the game's own data, so they are what the game does.
+The December 26 balance pass changed encounter density, fishing, lairs and XP. Older census figures below
+describe earlier builds. Run `node tools/check-voyage.cjs` for the current 20-seed lair sample.
 
 Everything here can be asked of the running game: `world.ecology(x, y)` (or `HushWorld.ecology(x, y)`, which uses the
 world made last) returns `{ biome, level, roles, species: [{ id, role, level, weight }], mutantRate, density, lively, pirates }`
@@ -174,16 +174,13 @@ a landmark. Bosses, pirates, the trading junk and the Rust Wardens are not part 
 
 `level = distance part + water part`, between 1 and 50.
 
-- Distance: 1 at the mooring, 3 at 1500 units, 17 at 4000, then levelling off (about 36 at 12,000, never above 44).
-  Only rough water adds enough to reach 50. Past 4000 an animal may be up to 10 levels under its water's level.
-- About one far lair in twenty holds a level 50 boss.
-- A landed animal (or the shoal it came from) leaves the water for four minutes.
-- Water: Coral Garden -1; Sunwash Shelf, Kelpwater, Chalk Shoals, Reedmere 0; Rootwater +1; Ravel Current and the
-  Sunken Stair +2; Frostmere +3; Blackglass Trench +4; Cinderwater +6.
-- The first 600 units are held at level 3 or less whatever the water, and the hold is let go gradually (level 7 is
-  possible only from 800).
+Base danger rises from 1 at home to 4 at 1,800 units, 12 at 4,600, 25 at 8,700 then gradually approaches 44 offshore.
+Biome modifiers fade in between 1,800 and 6,000. Shelf, kelp, shoal and reef waters support repeat trips for
+common catches. Stalkers cannot start a hunt there. A landed common target disappears from these grounds for
+45 seconds of voyage time, or 95 seconds for a heavy catch. Elsewhere the patch rests for four minutes. This timer survives leaving the area and reloading a save.
 
-An animal dealt at a place gets the place's level, one or two either way, never less than its species' own level.
+Offshore animals can start up to ten levels below the local danger. Species limits apply first.
+The player level limits in [Spawns and levels](#spawns-and-levels) apply when the animal appears.
 
 | Water | id | Danger shift | First found at level | Groups per chunk | Lives here (weakest first) |
 |---|---|---|---|---|---|
@@ -276,19 +273,13 @@ alpha and the alpha rams the hull once** (8 to 24 damage by its level; a `charge
 
 ## 6. Breach
 
-After the bite, the rod encounter uses its own clock. The rest of the simulation waits, including enemy attacks.
-The camera follows the hooked model. A single fish leaves a shoal. Low-bodied creatures rise more gently.
-A faint ellipse marks the water below the creature. The visible arc, click grade and splash crossings share the same clock.
+The rod fight pauses voyage time. On easy catches the ring follows a small fish through one to three leaps.
+Click or press Space on the leap. The base window is 800 ms. White and gold both count toward the target.
 
-Difficulty adds up to twelve level-gap points, two for alpha, three for legend or two for colossal or one for rare,
-one for a mark and two for each missing angler rank. A special rod can reduce this score. Three beats become four
-at score 3 and five at score 6. Radiant prey retain a minimum beat count. The first peak falls at 1.65 seconds.
-Intervals range from 2.14 to 1.62 seconds. Base timing runs from 680 to 410 ms total before modifiers.
-
-White or gold counts as one clean leap. The central 36% of the window gives gold. Early guesses within 320 ms
-before emergence spend that opportunity. One miss is allowed. An echo item can protect against one further miss.
-After the final landing, the game compares clean leaps to the displayed target. No percentage or second roll is involved.
-Harpoons still use pursuit, counter-pull, fatigue and rope management.
+As level, rarity and the gap above the player grow, windows narrow and encounters can run to six beats.
+Coiling fish alternate short and long intervals. Larger animals run or dive in the water. Hunters can rush
+the hull on the final beat. A false rise delays the real move by 1.18 s. Striking on the fake loses that beat.
+The animation and scoring use the same timeline in `src/breach.js`. Harpoons keep the moving rope fight.
 
 See [equipment](equipment.md) for the angler, collection bonuses, boat behavior, rod traits and cannon assembly.
 
@@ -648,15 +639,17 @@ grid, so it is the same every voyage of a seed and nothing can land on top of an
 - **Ring**: 0 is home water (Mosslight Water), then 1 (to 5000 from home), 2 (to 8300), 3 (to 11,600), 4 beyond.
 - **One port to a sea**: the home mooring, a trader's landing on an island, or The Kettle & Shell. Never within 800 of a
   lair; ports are 1450 apart at the least and about 2400 typically.
-- **Lairs**: none at home; 12% of ring-1 seas roll one (the first four are placed by hand so there is always a Hundredth
-  Watcher and a Knotmother within reach, a Kept One and a Custodian further out), 47% of ring 2, about three quarters
-  beyond. Lairs are at least 2600 apart, 2200 from home, 900 inside their own sea's border. The boss is chosen by the
-  water the lair lies in. Its **level is the danger of the place plus 5** (never under 14): 14 to 27 in ring 1, 26 to 38
-  in ring 2, 39 to 50 in ring 3, 50 beyond.
+- **Lairs** begin at least 3,000 units from home. Beyond the four planned discoveries, seas in rings 1–4
+  roll a site at 12%, 26%, 36% and 48%. Terrain, spacing and resident species determine whether it holds a boss.
+  Base levels before player scaling fall in bands of 10–25, 25–35, 35–45 and 50 beginning at 3,000, 8,100, 11,300 and 15,700.
+  Some random lairs beyond 4,600 can roll a higher tier early. Lamp keepers progress separately.
+- Boss attacks disturb the water along their path. Damage launches the boat away from the impact and rocks
+  the hull. Dodges leave the water effect intact.
+
 - `atlasNear` gives `{ sea, lairs, ports, chiefs, trials, crews, marks }`; a sea is `{ id, name, cx, cy, ring, level,
   theme, lair, port, pirate, crew, chief, trial, npc, notes }`. Crossing into a sea sends `{type:'sea', ...}`.
 
-Census over four seeds (121 seas each, a square 11 by 11 round home):
+Historical census over four seeds (121 seas each, a square 11 by 11 round home):
 
 | What | How many |
 |---|---|
@@ -816,23 +809,10 @@ One patrol in three has a marked ship; every eight to twelve minutes one ordinar
 
 ## 21. Levels: the curve, the level rule, and tiers of difficulty
 
-**The curve.** Fifty levels, five ranks (`HushWorld.rankOf(level)`), experience `14 n^2 + 0.6 n^3` for level n + 1.
-"Hull" and "gun" are what the world reckons a boat of that level has (`HushWorld.kitAt`), and everything hostile is
-sized against them.
-
-| Level | Rank | Experience to reach it | Hull | Gun, a second | Speed | Gun tier |
-|---|---|---|---|---|---|---|
-| 1 | Reed Hand | 0 | 100 | 1.4 | 146 | 1 |
-| 5 | Reed Hand | 262 | 151 | 3.1 | 224 | 2 |
-| 10 | Reed Hand | 1571 | 231 | 10.6 | 264 | 3 |
-| 15 | Lamplighter | 4390 | 336 | 22.6 | 295 | 4 |
-| 20 | Lamplighter | 9169 | 424 | 26.2 | 301 | 5 |
-| 25 | Tide Reader | 16,358 | 411 | 35.9 | 337 | 5 |
-| 30 | Tide Reader | 26,407 | 506 | 65.4 | 379 | 6 |
-| 35 | Deep Warden | 39,766 | 691 | 115.3 | 352 | 7 |
-| 40 | Deep Warden | 56,885 | 681 | 96.0 | 392 | 7 |
-| 45 | Keeper of the Hush | 78,214 | 701 | 150.2 | 389 | 8 |
-| 50 | Keeper of the Hush | 104,203 | 731 | 179.2 | 452 | 8 |
+**The curve.** For level n + 1 the total XP requirement is the rounded value of
+`46n + 3.5n(n+1) + 0.68n(n+1)(2n+1)/6`. Level 2 needs 54 XP, level 3 needs 116 and level 10 needs 923.
+Loading a previous curve preserves the level and the fraction of progress to the next one.
+Use `HushWorld.xpForLevel(level)` and `HushWorld.kitAt(level)` for equipment comparisons.
 
 **The level rule** (`HushWorld.levelEdge(foe, me)`): for each level a foe is above the player its blows are 6% heavier
 and the player's shots (and irons) 4% lighter; the other way for one below. Blows between x0.5 and x2.5, shots between
@@ -846,23 +826,18 @@ more under the player (it runs, starts nothing, and pays a fifth of the experien
 again down to 35% at the tenth (twelve reef fry in a row at level 1 pay 28, 8, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3), a fifth
 for anything five levels under. The first of each kind of foe pays double.
 
-| Level of the thing | Raider | Cutter | Flagship | Chief (beaten + landed) | Boss | Next level needs |
-|---|---|---|---|---|---|---|
-| 10 | 27 | 90 | 270 | 130 + 60 | 360 | 429 |
-| 20 | 39 | 130 | 390 | 200 + 90 | 520 | 1231 |
-| 30 | 51 | 170 | 510 | 270 + 120 | 680 | 2393 |
-| 40 | 63 | 210 | 630 | 340 + 150 | 840 | 3915 |
+See `HushWorld.xpForLevel(level + 1) - HushWorld.xpForLevel(level)` for the cost of each level below 50.
 
 **Tiers of difficulty**, by where the boat is:
 
 | Tier | Where | Level against the water | What it takes | What it gives |
 |---|---|---|---|---|
 | Home water | inside 1500 of the mooring (ring 0) | 1 to 3; nothing hostile at all | nothing: nets, the rod, the first hulls | scales, the first levels |
-| Open water | rings 1 and beyond, outside pirate seas | the danger of the place: 17 at 4000, one more every 250 | fish above the boat's level fight on the line; heavy ones on the harpoon | materials, trophies from the big ones |
+| Open water | rings 1 and beyond, outside pirate seas | local danger from section 2 | fish above the boat's level fight on the line; heavy ones on the harpoon | materials, trophies from the big ones |
 | Chiefs | one to most seas past home | water + 3 | 30 s of fire and two or three kinds of mark to read; blows of 17 to 34% of the hull | a trophy, 40 + 12 a level crowns, three times its parts |
 | Pirates | pirate seas only (ring 2 and beyond) | raider -2, cutter +1, base +4, fleet flagship +5 | a patrol of two or three; the base is 36 s of fire under two guns; the fleet is five ships at once | salvage, crowns, the corsair, fort and gallows trophies, the crew's flag |
 | Gauntlet | before three lairs in ten, ring 2 and beyond | three chiefs at boss -4, -3, -2 | three chief fights in a row, in order | the sealed boss, with twice the odds of its best drop |
-| Lair bosses | 12% of ring-1 seas, half to three quarters beyond | water + 5 (14 to 27, 26 to 38, 39 to 50) | three to four minutes; blows of 35 to 56% of the hull; shorter warnings each part; enrage at 25% | three chests (2% mythic), a trophy, one try at taming it |
+| Lair bosses | occupied lairs offshore | four bands from section 14 | three to four minutes; blows of 35 to 56% of the hull; shorter warnings each part; enrage at 25% | three chests (2% mythic), a trophy, one try at taming it |
 
 ## 22. The sprint (it replaces the dash)
 
@@ -1002,16 +977,13 @@ Shots still ignore islands, ships and scenery. Animals do not steer round any of
 
 ## 26. The gaze, the graveyard of ships, and the worm
 
-**The gaze.** Before a great boss shows itself (`state.boss.stage === 'stalk'`), and while the worm stirs, an eye
-opens under the boat: `state.gaze = { id, x, y, size, open, look: [dx, dy], closing }`. It starts under the keel,
-opens in 3 s, follows the boat at 0.8 a second (it trails a boat under way by about 200), and its pupil (`look`,
-length at most 1) turns toward the boat. Size is 1.4 times the boss's, kept between 300 and 600; the worm's is 600.
-When the boss wakes or lets go it shuts in 0.7 s and is null again. Events `gaze { open: true | false }`. Not saved.
+**The gaze.** Only the sea worm opens the eye under the boat, while `state.worm.stage === 'stir'`.
+It opens over three seconds, follows the skiff and shuts in 0.7 seconds when the worm wakes or the boat
+leaves. The eye lasts only for that encounter. Ordinary ruin warnings leave `state.gaze` empty.
 
-**The graveyard.** A landmark of kind `graveyard`, radius 900, with sixteen wrecks. The first lies exactly 2600 from
-the mooring (the direction depends on the seed); the rest are dealt one to 22% of 4200-squares and never nearer than
-4000: about two a seed within 16,000 of home (measured over six seeds: 19 in all). None stands on a lair, a port
-or a pirate base, and no chance island or landmark is dealt inside one. `world.graveyards(x, y, radius)` lists them.
+**The graveyard.** The first field lies 7,500 units from the mooring. Beyond 8,900 units each 4,200-unit
+square has a 13% chance to offer another field, subject to clearance. Each field has a radius of 900.
+Use `world.graveyards(x, y, radius)` to find nearby fields.
 
 **The worm** (`state.worm`, present while a graveyard is within 1600; never saved except that it is dead):
 
@@ -1147,7 +1119,7 @@ Each has its own name, moves and warning times. `state.boss` carries `species`, 
 ## Spawns and levels
 
 - A place gives a level; nothing is met more than a few levels over the player: animals +4, alphas +3, pirates +4, bosses +5. The tier 3 bosses (level 50, rare) keep their level. Health follows the level.
-- Hunts: with no alpha (or boss) near the player's level within 1500, one is raised 520 to 720 away, past the home waters: an alpha from level 3 (first after 25 s, again 2 min later), a boss from level 6 (90 s, then 6 min).
+- Hunts: with no alpha (or boss) near the player's level within 1500, one is raised 520 to 720 away, outside the fishing grounds, with an alpha from level 3 (first after 25 s, again 2 min later), a boss from level 6 (90 s, then 6 min).
 - Every lair holds its boss.
 - Pirates turn back 900 from their beat. Bosses and alphas shove each other apart; the stronger drives an alpha off.
 - A hunting shark is at most 3 levels over the player. No single blow takes more than half a hull.

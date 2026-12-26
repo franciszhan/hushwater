@@ -225,8 +225,6 @@
   }
 
   function makeWorld(saved) {
-    // (A voyage saved on the old, steeper experience curve keeps the level it had reached.)
-    if (saved && saved.curve !== 2 && globalThis.HushWorld.carryXp) saved = { ...saved, xp: globalThis.HushWorld.carryXp(saved), curve: 2 };
     return globalThis.HushWorld.create({seed: saved?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0],
       save: saved, emit: onEvent, touchesIsland:renderer.touchesIsland});
   }
@@ -286,13 +284,11 @@
     } else world.cast(at.x, at.y);
   }
 
-  // Scroll down goes rod, net, harpoon, gun and round again; scroll up goes the other way. The net joins the cycle at
-  // level 3 and the harpoon at level 5.
   function toolLevels() {
     const {NET_LEVEL = 3, HARPOON_LEVEL = 5} = globalThis.HushWorld;
     return {rod:1, net:NET_LEVEL, harpoon:HARPOON_LEVEL, gun:1};
   }
-  // Takes a tool in hand: by scroll, by its number key, or from the wheel. A tool not yet earned answers with its level.
+  // Equip a tool by number key or from the HUD. A tool not yet earned answers with its level.
   function takeTool(next) {
     if (world.state.reel) return false;
     const need = toolLevels()[next];
@@ -305,15 +301,9 @@
     playSound({type: next === 'gun' ? 'gun' : 'tool'});
     return true;
   }
-  function switchTool(step = 1) {
-    const need = toolLevels();
-    const tools = ['rod', 'harpoon', 'gun'].filter(tool => world.state.level >= need[tool]);
-    takeTool(tools[(Math.max(0, tools.indexOf(world.state.tool)) + (step < 0 ? tools.length - 1 : 1)) % tools.length]);
-  }
-
   // A separate save at ?trial starts beside the yard for equipment comparisons.
   world = makeWorld(readStorage(saveKey) || (trial?{
-    version:1,rev:2,curve:2,boat:{x:-157,y:105},xp:HushWorld.xpForLevel(14),credits:2400,
+    version:1,rev:2,curve:HushWorld.XP_CURVE,boat:{x:-157,y:105},xp:HushWorld.xpForLevel(14),credits:2400,
     gear:{cannon:3},boats:['lugger','dory','koi','gunboat','cutter','whaler'],boatId:'koi',
     tamed:{reeffry:true},friends:['reeffry'],companion:'reeffry',rodCase:['fine','glass'],worn:{rod:'glass'},
     trophies:{flintjaw:1,stormtassel:1,sailspear:2},gunMods:['gun-rammer','gun-chimney'],
@@ -344,7 +334,7 @@
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   // The wheel opens under the cursor, so the right button is often let go over one of its wedges.
   document.getElementById('hush-hud')?.addEventListener('contextmenu', event => event.preventDefault());
-  // Two wheels, and the sea carries on behind them: pals on the right button, items and bait on Q. (Tools are on scroll and 1 to 4.) A left click while it is open closes it
+  // Two wheels, and the sea carries on behind them: pals on the right button, items and bait on Q. A left click while it is open closes it
   // and acts. (A second button going down while one is held does not raise pointerdown, so this listens for the mouse event.)
   canvas.addEventListener('mousedown', event => {
     if (!ready || event.button !== 0 || !(event.buttons & 2)) return;
@@ -382,29 +372,14 @@
     hud.commitRadial(event.clientX, event.clientY);
   });
   window.addEventListener('pointercancel', resetInput);
-  // One notch of the wheel is one tool, never two. A mouse wheel sends one large step a notch; a trackpad or a smooth
-  // wheel sends a stream of small ones (and keeps sending them as it coasts), and the whole stream counts as one notch.
-  const wheel = {last:-1e9, sum:0, stepped:false};
-  function wheelStep(delta, mode, now) {
-    const amount = delta * (mode === 1 ? 40 : mode === 2 ? 400 : 1);
-    if (!amount) return 0;
-    const gap = now - wheel.last;
-    wheel.last = now;
-    // A new gesture: a pause, a change of direction, or another distinct click of a notched wheel.
-    if (gap > 150 || Math.sign(amount) !== Math.sign(wheel.sum || amount) || (gap >= 45 && Math.abs(amount) >= 80)) {
-      wheel.sum = 0;
-      wheel.stepped = false;
-    }
-    wheel.sum += amount;
-    if (wheel.stepped || Math.abs(wheel.sum) < 30) return 0;
-    wheel.stepped = true;
-    return Math.sign(wheel.sum);
-  }
+  // Keep small trackpad deltas continuous. A typical mouse notch moves about an eighth of the range.
   canvas.addEventListener('wheel', event => {
-    if (!ready || hud.isPaused()) return;
+    if (!ready || hud.isBlocking() || chart.open() || globalThis.HushIntro?.open || world.state.spoils) return;
+    if (event.ctrlKey || event.metaKey || !event.deltaY) return;
     event.preventDefault();
-    const step = wheelStep(event.deltaY, event.deltaMode, performance.now());
-    if (step) switchTool(step);
+    if (world.state.reel || world.state.haul) return;
+    const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 400 : 1;
+    renderer.adjustZoom(event.deltaY * unit / 800);
   }, {passive:false});
 
   window.addEventListener('keydown', event => {

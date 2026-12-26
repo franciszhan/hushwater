@@ -158,7 +158,8 @@
     const matName = (id) => id === "credits" || id === "crowns" ? "Crowns" : id === "xp" ? "Experience" : fieldName(catalog().materials[id], id);
     const have = (s, id) => id === "credits" || id === "crowns" ? s.credits : s.materials[id] || 0;
     const chip = (id, n, o = {}) => '<span class="hud-chip' + (o.short ? ' hud-chip-short' : '') + '" title="' + attr(matName(id) + (o.have !== undefined ? ' · you have ' + o.have : '')) + '">' +
-      ico(id === "credits" ? "crowns" : id) + '<b>' + (o.sign || '') + attr(n) + '</b></span>';
+      ico(id === "credits" ? "crowns" : id) + '<b>' + (o.sign || '') + attr(n) + '</b>' +
+      (o.label || o.sign === "+" || o.have !== undefined ? '<small>' + attr(id==="xp" ? "XP" : matName(id)) + '</small>' : '') + '</span>' ;
     // What a thing costs: the level it needs, then an icon and a number for each part, red while the player is short.
     function costs(cost, s, level = 0) {
       const parts = Object.entries(cost || {}).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count, { short: have(s, id) < count, have: have(s, id) }));
@@ -488,8 +489,8 @@
       const level = Number(e.level) || Number((text.match(/level (\d+)/i) || [])[1]) || 0;
       if (is("range", /closer|beyond/i)) return ["out", "too far"];
       if (is("deep", /too deep/i)) return ["deep", "too deep"];
-      if (is("heavy", /too heavy/i)) return level > s.level ? ["harpoon", "Lv " + level, "danger"] : ["harpoon", "", "", "Scroll"];
-      if (is("boss", /will not hold/i)) return ["cannon", "", "danger", "Scroll"];
+      if (is("heavy", /too heavy/i)) return level > s.level ? ["harpoon", "Lv " + level, "danger"] : ["harpoon", "", "", "2"];
+      if (is("boss", /will not hold/i)) return ["cannon", "", "danger", "3"];
       if (is("empty", /ripple|shadow/i)) return ["nohook"];
       if (is("fire", /under fire/i)) return ["cannon", "", "danger"];
       if (is("still", /hold the boat still/i)) return ["winch", "hold still"];
@@ -578,18 +579,19 @@
     function present(card) {
       result.innerHTML = card.html;
       result.dataset.tone = card.tone;
+      result.dataset.payout = card.payout ? "yes" : "no";
       result.hidden = false;
       result.style.animation = "none";
       void result.offsetWidth;
       result.style.animation = "";
       resultEnds = uiTime + card.seconds;
     }
-    function showResult(html, tone, seconds) {
-      const card = { html, tone, seconds };
+    function showResult(html, tone, seconds, payout = false) {
+      const card = { html, tone, seconds, payout };
       if (resultEnds < 0) return present(card);
       if (results.length >= 4) results.shift();
       results.push(card);
-      resultEnds = Math.min(resultEnds, uiTime + 1.1);
+      if (result.dataset.payout !== "yes") resultEnds = Math.min(resultEnds, uiTime + 1.1);
     }
     const resultInfo = (eyebrow, title, rest = "") => '<div class="hud-result-info">' + (eyebrow ? '<div class="hud-eyebrow">' + eyebrow + '</div>' : '') + '<strong>' + attr(title) + '</strong>' + rest + '</div>';
 
@@ -606,7 +608,7 @@
       const trophy = trophyGain(e);
       const special = e.first || e.shiny || strain !== null || Boolean(trophy);
       showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
-        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0 }).replace(/<\/div>$/, trophy + '</div>')),
+        resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0, crowns:e.crowns || 0 }).replace(/<\/div>$/, trophy + '</div>')),
         special ? "first" : "catch", special ? 4.6 : 2.8);
     }
 
@@ -753,14 +755,14 @@
 
     function questCard(quest, done = Boolean(quest.done)) {
       const fish = quest.species && catalog().species[quest.species];
-      const kind = { catch: "hook", sink: "cannon", raise: "winch", net: "net" }[quest.kind] || "star";
-      const verb = { catch: "Catch", sink: "Sink raiders", raise: "Raise finds", net: "Net small fish" }[quest.kind] || "Task";
-      const title = fish ? verb + " " + fish.name : verb;
+      const kind = { catch: "hook", variety: "fish", sell: "coin", haul: "harpoon", sink: "cannon", raise: "winch", net: "net" }[quest.kind] || "star";
+      const title = catalog().taskName(quest);
+      const hint = quest.kinds?.length ? "Counted · " + quest.kinds.map(id => catalog().species[id]?.name).join(", ") : catalog().tasks[quest.kind].hint;
       const need = Math.max(1, quest.need | 0), got = done ? need : clamp(quest.have | 0, 0, need);
       const reward = quest.reward || {};
       return '<article class="hud-quest' + (done ? ' hud-quest-done' : '') + '" title="' + attr(title) + '"><div class="hud-quest-art">' + (fish ? picture(quest.species, true) : icons(kind)) +
         (fish ? '<i class="hud-quest-kind">' + icons(kind) + '</i>' : '') + (done ? '<b class="hud-stamp">Done</b>' : '') + '</div>' +
-        '<div class="hud-quest-name">' + attr(title) + '</div><div class="hud-quest-progress">' + (need <= 10 ? pips(need, got) : meter(got / need)) + '<span>' + got + ' / ' + need + '</span></div>' +
+        '<div class="hud-quest-name">' + attr(title) + '</div><div class="hud-task-hint">' + attr(hint) + '</div><div class="hud-quest-progress">'  + (need <= 10 ? pips(need, got) : meter(got / need)) + '<span>' + got + ' / ' + need + '</span></div>' +
         gains(reward.material ? [[reward.material, reward.amount || 0]] : [], { xp: reward.xp || 0, crowns: reward.crowns || 0 }) + '</article>';
     }
 
@@ -809,8 +811,12 @@
       if (e.type === "excavate") return unearth(e);
       if (e.type === "levelup") return levelCard(e);
       if (e.type === "catch") return void setTimeout(() => celebrate(e), 1900);
-      if (e.type === "quest") {
-        if (e.quest) showResult('<div class="hud-result-quest">' + questCard(e.quest, true) + '</div>', "first", 4.4);
+      if (e.type === "quest" || e.type === "story" && e.stage === "done") {
+        const title = e.quest ? catalog().taskName(e.quest) : e.title;
+        const paid = payment(e.quest?.reward || e.reward);
+        if (docked || dialog.open) toast(title + " complete · " + paid, { tone:"good" });
+        showResult(resultInfo(e.quest ? "Task complete" : "Goal complete", title,
+          '<div class="hud-paid">' + attr(paid) + '</div>'), "first", 3.2, true);
         return;
       }
       if (e.type === "rod") {
@@ -852,7 +858,7 @@
       hint.innerHTML = kind === "cast" ? icons("click") + '<i></i>' + icons("ripple") : kind ? icons("early") + '<i></i>' + icons("splash") + icons("click") : "";
     }
 
-    // The tool in hand, bottom left: a large disc, the tools scroll would bring on either side, and under it what the
+    // The tool in hand, bottom left: a large disc, the other tools on either side, and under it what the
     // tool is loaded with (the bait and how many are left; the gun's tier and what it does).
     const toolNeeds = () => ({ rod: 1, net: catalog().NET_LEVEL ?? 3, harpoon: catalog().HARPOON_LEVEL ?? 5, gun: 1 });
     function toolsOpen(s) {
@@ -928,20 +934,21 @@
       const secured=r.clean>=r.need;
       box.innerHTML='<strong>'+attr(r.name)+'</strong><span class="breach-marks">'+
         Array.from({length:r.beats},(_,i)=>'<i class="'+(r.hits[i]||"")+'"></i>').join("")+'</span><span>'+
-        (secured?"Secured · aim for gold":"Click or Space as it surfaces · "+r.clean+" / "+r.need)+(r.guard?" · guarded":"")+'</span>';
+        (secured?"Secured · aim for gold":(r.simple ? "Click or Space on the leap" : "Click or Space on gold · wait through feints") + " · "+r.clean+" / "+r.need)+(r.guard?" · guarded":"")+'</span>';
     }
     function reelEvent(){ updateReel(getWorld().state); }
 
-    // How dangerous these waters are, beside the player's own level: amber three levels over, red eight over.
+    // How dangerous these waters are, beside the player's own level: amber three levels over, red six over.
     function updateArea(w) {
-      const s = w.state, ask = typeof catalog().ecology === "function" ? catalog().ecology : typeof w.ecology === "function" ? w.ecology.bind(w) : null;
-      let level = 0;
-      if (ask) { try { level = Math.round(Number(ask(s.boat.x, s.boat.y)?.level) || 0); } catch { level = 0; } }
+      const s = w.state, far = Math.hypot(s.boat.x, s.boat.y);
+      const level = Math.round(catalog().dangerAt(s.biome, far));
       const chip = el("hud-area");
       chip.hidden = !(level > 0);
       if (!(level > 0)) return;
       if (el("hud-area-level").textContent !== String(level)) el("hud-area-level").textContent = String(level);
-      const gap = level - s.level, tone = gap >= 8 ? "danger" : gap >= 3 ? "warn" : "calm";
+      const water = catalog().isGround(s.biome, far) ? "Fishing grounds" : "Open water";
+      if (el("hud-ground").textContent !== water) el("hud-ground").textContent = water;
+      const gap = level - s.level, tone = gap >= 6 ? "danger" : gap >= 3 ? "warn" : "calm";
       if (chip.dataset.tone !== tone) {
         chip.dataset.tone = tone;
         el("hud-area-icon").setAttribute("href", "#h-icon-" + (tone === "danger" ? "skull" : tone === "warn" ? "alert" : "wave"));
@@ -991,11 +998,13 @@
       const top = s.level >= MAX_LEVEL, floor = xpForLevel(s.level), next = xpForLevel(s.level + 1);
       if (el("hud-level").textContent !== String(s.level)) el("hud-level").textContent = s.level;
       el("hud-xp-meter").style.transform = "scaleX(" + (top ? 1 : clamp((s.xp - floor) / Math.max(1, next - floor), 0, 1)) + ")";
-      const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor);
+      const xpLabel = top ? "max" : Math.floor(s.xp - floor) + " / " + (next - floor) + " XP";
+      const funds = s.credits + " crowns";
+      if (el("hud-funds").textContent !== funds) el("hud-funds").textContent = funds;
       if (el("hud-xp-count").textContent !== xpLabel) el("hud-xp-count").textContent = xpLabel;
       updateKit(s);
       if (uiTime >= areaAt) { areaAt = uiTime + 0.3; updateArea(w); }
-      const tools = "Rod" + (s.level >= HARPOON_LEVEL ? " / harpoon" : "") + " / gun";
+      const tools = "1 Rod" + (s.level >= HARPOON_LEVEL ? " / 2 Harpoon" : "") + " / 3 Gun";
       if (lastTools !== tools) { lastTools = tools; el("hud-guide-tools").textContent = tools; }
       // The winch: a bar while something is under the hull, filling while E is held.
       const site = s.digging || s.digSite;
@@ -1016,7 +1025,7 @@
       else if (s.sinking) showPrompt("dive", { cls: "hud-danger" });
       else if (s.boss?.stage === "stalk") showPrompt("eye", { cls: "hud-danger", more: "out" });
       else if (threat && s.tool === "gun") showPrompt("cannon", s.reload < 1 ? { cls: "hud-danger", more: "early" } : { cls: "hud-danger", key: "Click" });
-      else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "Scroll" });
+      else if (threat) showPrompt("cannon", { cls: "hud-danger", key: "3" });
       else if (s.digging || (s.digSite && !s.line)) showPrompt("winch", { key: "Hold E" });
       else if (s.line) showPrompt("");
       else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
@@ -1033,7 +1042,7 @@
     // ---- the field book
 
     function wallet(s) {
-      return chip("crowns", s.credits) + Object.entries(s.materials).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count)).join("");
+      return chip("crowns", s.credits, {label:true}) + Object.entries(s.materials).filter(([, count]) => count > 0).map(([id, count]) => chip(id, count)).join("");
     }
 
     // The chosen rod and the separate angler rank.
@@ -1060,7 +1069,8 @@
       const keys = [];
       const add = (key, picture, o) => { keys.push(key); return tile(key, picture, { ...o, fresh: fresh.has(key) }); };
       const held = Object.entries(s.inventory).filter(([id, amount]) => amount > 0 && species[id]);
-      let html = section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
+      let html = '<div class="hud-task-summary"><b>Sell catches for crowns at Trade</b><div>Spend crowns on bait, repairs and upgrades. You keep the parts from every sale. Select a material below to see where to use it.</div></div>' +
+        section("fish", "Catch", held.length ? held.map(([id, count]) => add("fish:" + id, picture(id, true), { badge: count, title: species[id].name })).join("") : '<i class="hud-none"></i>');
       html += section("bag", "Materials", add("mat:crowns", ico("crowns"), { badge: s.credits, title: "Crowns" }) +
         Object.keys(materials).map((id) => add("mat:" + id, ico(id), { badge: s.materials[id] || "", title: matName(id), state: s.materials[id] ? "" : "none" })).join(""));
       html += section("hook", "Bait", baitTiles(s, add)) + rodBlock(s);
@@ -1125,9 +1135,20 @@
       return { html, keys };
     }
 
+    function payment(r) {
+      return "+" + r.crowns + " crowns · +" + r.xp + " XP" + (r.material ? " · +" + r.amount + " " + matName(r.material).toLowerCase() : "");
+    }
     function questsView(w) {
-      const quests = Array.isArray(w.state.quests) ? w.state.quests : [];
-      return { html: quests.length ? '<div class="hud-quests">' + quests.map((quest) => questCard(quest)).join("") + '</div>' : empty("scroll"), keys: [], plain: true };
+      const s=w.state, goal=s.story.now, next=catalog().nextRung(s.level);
+      let html='<div class="hud-task-summary">';
+      if (goal) html += '<b>' + attr(goal.title) + ' · ' + attr(goal.text) + '　' + goal.have + ' / ' + goal.need + '</b><div>' + attr(goal.hint) +
+        '　+' + goal.pay.credits + ' crowns · +' + goal.pay.xp + ' XP · +' + goal.pay.scale + ' scales</div>';
+      html += '<div>Each level adds casting reach. Higher angler ranks make difficult fish easier to hold.</div>';
+      if (next) html += '<div>Next at level ' + next.level + ' · ' + attr(next.text) + '</div>';
+      html += '</div><div class="hud-quests">' + s.quests.map(q => questCard(q)).join("") + '</div>';
+      if (s.receipts.length) html += '<div class="hud-task-summary"><b>Collected automatically</b>' +
+        s.receipts.map(r => '<div>✓ ' + attr(r.title) + '　' + attr(payment(r.reward)) + '</div>').join("") + '</div>';
+      return { html, keys: [], plain: true };
     }
 
     function curiosView(w) {
@@ -1154,9 +1175,9 @@
     function optionsView() {
       let html = '<div class="hud-options">';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
-      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail (left and right arrows change how the gun fires while it is in hand). Steer against a harpooned animal. For a rod catch, click or press Space as it surfaces") +
+      html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail (left and right arrows change how the gun fires while it is in hand). Steer against a harpooned animal. For a rod catch, click or press Space on the leap. On harder fish, wait for the gold ring through feints, dives and rushes") +
         definition("Click / Space", "Rod: cast, then click when the float goes under (it nets small shoals from level 3). Harpoon: throw, then tap on the beat. Gun: fire at the cursor") +
-        definition("Scroll", "Rod, harpoon (level 5), gun") + definition("Hold Q", "Items and bait wheel") + definition("Hold RMB", "Companion wheel") +
+        definition("Scroll", "Zoom in or out") + definition("1 / 2 / 3", "Rod, harpoon (level 5), gun") + definition("Hold Q", "Items and bait wheel") + definition("Hold RMB", "Companion wheel") +
         definition("Hold E", "Raise what lies under the boat") + definition("E", "Dock at a mooring, a trader's landing or a trading ship") +
         definition("M", "Chart, waypoints and passage home") + definition("F", "Fire the gun whatever is in hand") + definition("Tab / I", "Field book") + definition("J", "Journal") +
         definition("Q / E", "Previous / next page in the book or the yard") + definition("H", "Show the controls") +
@@ -1231,7 +1252,7 @@
       }
       if (kind === "mat") {
         const crowns = id === "crowns";
-        return card(ico(id), "", "×" + have(s, id), matName(id), "", "", crowns ? "Coin of the moorings. Sell a catch, raise a find or finish a task." : materials[id]?.description || "", "hud-art-icon");
+        return card(ico(id), "", "×" + have(s, id), matName(id), "", "", crowns ? "Earn crowns from sales, finds and tasks. At a port, buy bait at Trade, repair your hull or build gear with crowns and materials." : materials[id]?.description || "", "hud-art-icon");
       }
       if (kind === "bait") {
         const item = baits[id];
@@ -1266,7 +1287,7 @@
         return card(armArt(a), "", "", a.name, needs,
           owned ? button(current ? "In hand" : "Take in hand", "arm", id, { primary: !current, disabled: current }) :
             docked ? button("Build", "forgeArm", id, { primary: true, disabled: locked || short || !caught || Boolean(parent) }) : "",
-          (how || text) + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Fires with the gun tool (scroll or 3).", "hud-art-icon");
+          (how || text) + (a.element ? " " + a.element[0].toUpperCase() + a.element.slice(1) + " element: great beasts weak to it take much more." : "") + " Press 3 to equip the gun.", "hud-art-icon");
       }
       if (kind === "pal" && id) {
         const item = species[id];
@@ -1366,7 +1387,7 @@
       if (book.tab === "bag") return JSON.stringify([s.inventory, s.materials, s.credits, s.tamed, s.friends, s.trophies, s.bait, s.equippedBait, s.gear?.rod, s.level, docked]);
       if (book.tab === "pals") return JSON.stringify([s.friends, s.tamed, s.companion, s.fleet]);
       if (book.tab === "journal") return JSON.stringify([s.known, s.seen, s.caught, journalWater, s.gear?.rod]);
-      if (book.tab === "quests") return JSON.stringify(s.quests || null);
+      if (book.tab === "quests") return JSON.stringify([s.quests,s.story.now,s.receipts,s.level]);
       if (book.tab === "curios") return JSON.stringify(s.curios || null);
       return "";
     }

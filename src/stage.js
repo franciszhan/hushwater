@@ -45,11 +45,9 @@
       #hud-track.off{opacity:0}
       #hud-track .row{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:3px 8px 3px 10px;border-radius:20px;background:rgba(10,20,26,.34);backdrop-filter:blur(2px);color:#f4ecd4;font-size:12px;letter-spacing:.04em}
       #hud-track .row.bump{animation:trackbump .7s}
-      #hud-track .row.done{background:rgba(200,160,50,.5)}
       #hud-track .pic{width:30px;height:30px;border-radius:50%;background:rgba(244,236,212,.14);display:grid;place-items:center;overflow:hidden;flex:none}
       #hud-track .pic img{width:130%;height:130%;object-fit:contain}
       #hud-track .pic svg{width:18px;height:18px}
-      #hud-track .pips{display:flex;gap:3px}#hud-track .pips i{width:7px;height:7px;border-radius:50%;border:1.5px solid rgba(244,236,212,.75)}#hud-track .pips i.on{background:#f4d470;border-color:#f4d470}
       @keyframes trackbump{0%{transform:scale(1)}30%{transform:scale(1.14);background:rgba(240,200,80,.6)}100%{transform:scale(1)}}
       #hud-boss-face{position:absolute;left:-34px;top:50%;width:76px;height:76px;transform:translateY(-50%);pointer-events:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}
       #spoils{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(8,12,18,.35),rgba(8,12,18,.86));font-family:'Century Gothic',CenturyGothic,'Avenir Next',Avenir,'Helvetica Neue',Helvetica,Arial,sans-serif;pointer-events:auto}
@@ -207,17 +205,21 @@
   function drawTrack(world, hud) {
     if (!track) { track = document.createElement('div'); track.id = 'hud-track'; document.body.appendChild(track); }
     const state = world.state, quests = Array.isArray(state.quests) ? state.quests.slice(0, 3) : [];
-    track.classList.toggle('off', Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || root?.classList.contains('on') || !quests.length));
+    track.classList.toggle('off', Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.spoils || state.boss || state.foe || state.reel || state.haul || root?.classList.contains('on') || !quests.length));
     const key = quests.map(q => q.id + ':' + q.have + ':' + (q.done ? 1 : 0)).join('|');
     if (key === trackKey) return;
     trackKey = key;
+    for(const id of haves.keys()) if(!quests.some(q => q.id === id)) haves.delete(id);
     track.innerHTML = quests.map(q => {
       const need = Math.max(1, q.need | 0), got = Math.min(need, q.have | 0), poster = q.species && globalThis.HushAssets?.[q.species];
       const art = poster && poster.startsWith('data:image/png') ? (globalThis.HushShot?.('animal:' + q.species) || poster) : poster;
       const bump = haves.has(q.id) && haves.get(q.id) !== got;
       haves.set(q.id, got);
-      const pips = need <= 8 ? '<span class="pips">' + Array.from({ length: need }, (_, i) => '<i class="' + (i < got ? 'on' : '') + '"></i>').join('') + '</span>' : '<span>' + got + ' / ' + need + '</span>';
-      return '<div class="row' + (bump ? ' bump' : '') + (got >= need ? ' done' : '') + '">' + pips + '<span class="pic">' + (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : GLYPH[q.kind] || GLYPH.net) + '</span></div>';
+      const title = globalThis.HushWorld.taskName(q);
+      const icon = {sell:'coin',haul:'harpoon',catch:'hook',variety:'fish'}[q.kind];
+      const glyph = GLYPH[q.kind] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#h-icon-' + icon + '"/></svg>';
+      return '<div class="row' + (bump ? ' bump' : '') + '">' + title + ' <b>' + got + ' / ' + need + '</b><span class="pic">' +
+        (art ? '<img src="' + art + '" data-shot="animal:' + q.species + '" alt="">' : glyph) + '</span></div>';
     }).join('');
   }
 
@@ -496,7 +498,7 @@
   function drawStory(world, hud) {
     if (!goal) {
       const style = document.createElement('style');
-      style.textContent = '#hud-goal{position:fixed;left:50%;top:54px;transform:translateX(-50%);padding:6px 34px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
+      style.textContent = '#hud-goal{position:fixed;left:50%;top:54px;transform:translateX(-50%);max-width:44vw;padding:6px 16px 8px;background:radial-gradient(ellipse at 50% 50%,#04161fb0 0%,#04161f8a 45%,#04161f00 75%);display:grid;justify-items:center;gap:3px;text-align:center;pointer-events:none;color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);text-shadow:0 1px 4px #00242acc;z-index:3;transition:opacity .4s}' +
         '#hud-goal.off{opacity:0}#hud-goal small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;opacity:.9}#hud-goal b{font-weight:600;font-size:14px}#hud-goal em{font-style:normal;font-size:12px;opacity:.95}' +
         '#hud-goal .bar{width:150px;height:3px;border-radius:2px;background:#ffffff2e;overflow:hidden}#hud-goal .bar i{display:block;height:100%;background:#ffd66b;transition:width .6s}#hud-goal.flash b{color:#ffe292}' +
         '#hud-chapter{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;pointer-events:none;background:radial-gradient(ellipse at center,#04141ab8,#04141a22 70%);color:#f6f1dc;font-family:var(--h-sans,"Century Gothic",sans-serif);z-index:6;opacity:0;transition:opacity 1s}' +
@@ -520,11 +522,11 @@
     if (goalDone >= 0 && story.step > goalDone) goalFlash = t + 1800;
     goalDone = story.step;
     goal.classList.toggle('flash', t < goalFlash);
-    const key = story.step + ':' + now.have;
+    const key = story.step + ':' + now.text + ':' + now.have;
     if (key === goalKey) return;
     goalKey = key;
     goal.innerHTML = '<small>Chapter ' + ['I', 'II', 'III', 'IV', 'V'][now.chapter] + ' · ' + now.title + '</small><b>' + now.text + (now.need > 1 ? '  ' + now.have + ' / ' + now.need : '') + '</b>' +
-      '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '  ·  +' + now.pay.credits + ' crowns</em>';
+      '<div class="bar"><i style="width:' + Math.round(now.have / now.need * 100) + '%"></i></div><em>' + now.hint + '</em>';
   }
   // The constellation: stars drawn straight on the sea above the chart, no panel. The boat is the middle and the scale
   // never changes; a star further off than the edge waits on the rim in its direction.

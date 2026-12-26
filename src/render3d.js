@@ -3259,16 +3259,30 @@
       const shift=Math.max(0,100-distance), side=r.y>=b.y?1:-1;
       const cx=r.x, cz=r.y+side*shift*blend;
       const arc=1-u*u, burst=Math.max(0,arc);
-      const flee=move==='run'?burst*(40+size*.35)*blend:0, away=Math.atan2(cz-b.y,cx-b.x);
-      const x=cx+left*span*blend+Math.cos(away)*flee, z=cz+side*left*left*18*blend+Math.sin(away)*flee;
-      // Ballistic arc. The nose follows the velocity and softens as the tail submerges.
-      // A leap is an arc into the air. A dive is the same beat turned over: it rolls at the surface and pulls under.
-      // A run stays at the surface, back out, and streaks away from the boat.
-      const high=move==='dive'?(arc>0?2.5-burst*(depth*1.5+height*.35):height*arc*.2):move==='run'?(arc>0?2+burst*2.5:height*arc*.2):height*arc;
+      const fake = r.feints?.[r.beat], fakeTime = fake ? r.time - fake : -Infinity;
+      const tease = fake ? Math.max(0, 1 - (fakeTime/.42)**2) : 0;
+      const away=Math.atan2(cz-b.y,cx-b.x);
+      const skim=move==='run'||move==='rush';
+      // A rush cuts back toward the bow, then turns short of the hull. Runs break away along the surface.
+      const reach=Math.hypot(cx-b.x,cz-b.y);
+      const lunge=smooth(1-Math.abs(delta)/Math.min(.86,gapT*.5));
+      const cut=move==='rush' ? lunge : 0;
+      const flee=(move==='run'?lunge*(40+size*.35): -cut*Math.max(0,reach-40-size*.28))*blend;
+      const x=cx+left*span*blend*(1-cut)+Math.cos(away)*flee;
+      const z=cz+side*left*left*18*blend*(1-cut)+Math.sin(away)*flee;
+      if (fake && fakeTime >= -.32 && breach?.r===r && breach.fake !== fake && fakeTime < 0) {
+        ripple(x,z,30+size*.18,.85,.74);
+        spray(x,z,7,21,14);
+      }
+      // False starts crest just below the surface. Only a true leap ever leaves the water.
+      const high=move==='dive' ? (arc>0?1-burst*depth*1.4:height*arc*.2) :
+        skim ? (arc>0?burst*2:height*arc*.2) : height*arc;
       const dunk=high<0?-depth*Math.tanh(-high/depth):high;
-      const y=-depth+(dunk+depth)*blend;
-      const yaw=Math.atan2(side*36*left*forward+side*left*16,span*forward);
-      const tilt=(move==='dive'?-1:move==='run'?.12:1)*Math.atan2(-4*u*height/r.window,span*Math.PI/r.interval)*(shell?.1:ray?.43:.82)*smooth((1.48-Math.abs(u))/.55);
+      const y=-depth+(dunk+depth)*blend*(1-tease)+tease*(depth-3)*blend;
+      const normal=Math.atan2(side*36*left*forward+side*left*16,span*forward);
+      const heading=away+(move==='rush'?Math.PI:0);
+      const yaw=normal+Math.atan2(Math.sin(heading-normal),Math.cos(heading-normal))*(skim?lunge:0);
+      const tilt=(move==='dive'?-.38:skim?.08:1)*Math.atan2(-4*u*height/r.window,span*Math.PI/r.interval)*(shell?.1:ray?.43:.82)*smooth((1.48-Math.abs(u))/.55);
       const angle=r.angle+Math.atan2(Math.sin(yaw-r.angle),Math.cos(yaw-r.angle))*blend;
       const airborne=Math.abs(u)<=1;
       if(breach?.r===r && airborne!==breach.airborne){
@@ -3277,8 +3291,8 @@
         ripple(x,z,18+size*.26,1.05,.83);
       }
       if(breach?.r===r && delta>-.64 && breach.delta<=-.64)ripple(x,z,15+size*.18,.7,.5);
-      if(move==='run'&&airborne&&Math.random()<.5)spray(x,z,3,22,Math.max(5,size*.12),[-Math.cos(away)*26,-Math.sin(away)*26]);
-      return breach={r,x,y,z,cx,cz,delta,angle,tilt,bank:bank*blend,airborne,blend,shell,move,beat,away};
+      if(skim&&airborne&&Math.random()<.5)spray(x,z,4,32,Math.max(5,size*.16),[-Math.cos(heading)*26,-Math.sin(heading)*26]);
+      return breach={r,x,y,z,cx,cz,delta,angle,tilt,fake:fakeTime>=-.32?fake:null,bank:(bank+burst*(move==="dive"?.66:0))*blend,airborne,blend,shell,move,beat,away};
     }
     function poseBody(group,pose,ox=0,oy=0,oz=0,crab=false) {
       group.position.set(pose.x-ox,pose.y-oy,pose.z-oz);
@@ -3404,7 +3418,7 @@
       const r=state.reel;
       if(!r||!breach)return;
       const p=breach, f=reelFeel(r);
-      if(reelKey!==r.id){reelKey=r.id;reelShown=0;reelHits=0;}
+      if(reelKey!==r){reelKey=r;reelShown=0;reelHits=0;}
       if(r.hits.length>reelHits){
         reelHits=r.hits.length;
         if(f.grade!=='miss'){ shake=Math.max(shake,1.4+.5*r.clean+(f.grade==='perfect'?1:0)); spray(p.x,p.z,14+r.clean*4,1.1+.15*r.clean,20,0); ripple(p.x,p.z,40+r.clean*8,1.4,.95); }
@@ -3412,7 +3426,7 @@
       }
       const goal=clamp(r.clean/Math.max(1,r.need),0,1);
       reelShown+=(goal-reelShown)*.16;
-      projector.set(p.x,Math.max(0,p.y)*.8+4,p.z).project(camera);
+      projector.set(p.x,Math.max(0,p.y),p.z).project(camera);
       const mx=(projector.x*.5+.5)*view.width, my=(-projector.y*.5+.5)*view.height;
       const last=(r.times||[]).at(-1)??r.duration, waiting=r.time>last+r.window/2, landed=r.clean>=r.need;
       const ts=r.times||[r.first], at=ts[Math.min(r.beat,ts.length-1)], answered=r.hits.length>r.beat, to=at-r.time;
@@ -3421,17 +3435,19 @@
       const held=waiting?r.time-(last+r.window/2):0, verdict=waiting&&held>1.05?(landed?'won':'lost'):null;
       const jolt=waiting&&!verdict?Math.max(0,Math.sin(held*TAU/.36))**6*7:0;
       const move=r.moves?.[r.beat]||'leap';
-      drawFocus({ x:mx, y:my, radius:clamp(Math.min(view.width,view.height)*.13,62,120), fill:reelShown, pop:f.yank,
-        shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(.75+.25*goal), color:landed?'#ffe27a':'#ffc46b',
-        approach:!answered&&!waiting&&to<.9?clamp(1-to/.9,0,1):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
-        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'SPACE!':move==='dive'?'IT DIVES · SPACE':move==='run'?'IT RUNS · SPACE':'IT LEAPS · SPACE',
+      const radius=clamp(Math.min(view.width,view.height)*(r.simple ? .052 : .072),30,62);
+      const feint=r.feints?.[r.beat], bluff=feint && Math.abs(r.time-feint)<.46;
+      drawFocus({ x:mx, y:my, radius, fill:reelShown, pop:f.yank,
+        shudder:jolt+(f.slip*5), dark:clamp(r.time/.5,0,1)*(r.simple ? .36 : .7), color:landed?'#ffe27a':'#ffc46b',
+        approach:!answered&&!waiting&&!bluff&&(r.simple?hot:to<.9)?(r.simple?1:clamp(1-to/.9,0,1)):null, hot, pulse:hot?1:.5+.5*Math.sin(time*6),
+        prompt:verdict?(verdict==='won'?'CAUGHT':'IT SLIPS AWAY'):waiting?'. . .':answered?'HOLD':hot?'PULL!':bluff?'WAIT':move==='dive'?'DIVING':move==='rush'?'AT THE HULL':move==='run'?'RUNNING':r.simple?'WAIT FOR THE LEAP':'RISING',
         done:verdict, burst:verdict?clamp((held-1.05)/.4,0,1):0 });
       if(f.since>=0&&f.since<.72&&f.grade){
         overlay.save(); overlay.globalAlpha=clamp((.72-f.since)*4,0,1);
         overlay.font='700 '+Math.round(22+8*f.yank)+'px "Century Gothic","Avenir Next",sans-serif'; overlay.textAlign='center';
         overlay.fillStyle=f.grade==='perfect'?'#ffe292':f.grade==='good'?'#f7fff9':'#ffab92';
         overlay.shadowBlur=6; overlay.shadowColor='#082630';
-        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-clamp(Math.min(view.width,view.height)*.13,62,120)-20-f.since*30);
+        overlay.fillText(f.grade==='perfect'?'PERFECT':f.grade==='good'?(r.clean>2?'KEEP IT UP':'GOOD'):'SLIPPED',mx,my-radius-20-f.since*30);
         overlay.restore();
       }
     }
@@ -3835,10 +3851,11 @@
           if (time > landSplash) { landSplash = time + .09; ripple(x, z, 26, 1.4, .9); spray(x, z, 5, 1.1, 14, 0); }
         } else if (t < HOOK + FLY) {   // out it comes
           if (!cheer.out) { cheer.out = true; spray(x, z, 34, 2.4, 30, 0); ripple(x, z, 70, 2, 1); ripple(x, z, 120, 2.6, .5); shake = Math.max(shake, cheer.big ? 6 : 3); }
-          const u = (t - HOOK) / FLY, high = 34 + far * .22 + cheer.long * .5, wide = Math.sin(Math.PI * u) * (cheer.kind === 'wide' ? 55 : 8);
+          const u = (t - HOOK) / FLY, high = cheer.big ? 0 : 34 + far * .22 + cheer.long * .5, wide = Math.sin(Math.PI * u) * (cheer.kind === 'wide' ? 55 : 8);
           x += (hx - x) * u + ax * wide; z += (hz - z) * u + az * wide;
           y += (hy - y) * u + Math.sin(Math.PI * u) * high;
-          roll = u * TAU * (cheer.big ? 1 : 2) * cheer.side; tip = Math.sin(u * TAU) * .8;
+          roll = cheer.big ? 0 : u * TAU * 2 * cheer.side;
+          tip = Math.sin(u * TAU) * (cheer.big ? .1 : .8);
           taut = u < .55;
         } else {   // the catching of it
           const v = clamp((t - HOOK - FLY) / cheer.extra, 0, 1);
@@ -3870,7 +3887,38 @@
       }
     }
 
+    // Place the spray along the actual attack, including near misses. Moving fronts keep churning the water.
+    function strikeWater(h, trail=false) {
+      const line=h.shape==='line', arc=h.shape==='cone', ring=h.shape==='ring';
+      if (!(line || arc || ring || h.shape==='circle')) return;
+      if (!line && !arc && !ring) {
+        const r=clamp(h.radius,22,165);
+        ripple(h.x,h.y,r*1.4,1.25,1);
+        ripple(h.x,h.y,r*1.95,2,.75,.14);
+        spray(h.x,h.y,Math.round(12+r*.22),clamp(35+r*.27,40,74),r*1.45);
+        return;
+      }
+      const count=trail?7:line?12:arc?10:18;
+      for(let i=0;i<count;i++) {
+        const t=(i+.5)/count;
+        const a=ring?TAU*t+time:h.angle+(arc?(t-.5)*h.spread:0);
+        const d=line?t*h.length:h.radius*(arc?.84:1);
+        const x=h.x+Math.cos(a)*d,z=h.y+Math.sin(a)*d;
+        spray(x,z,trail?2:5,trail?30:48,h.width||32,[Math.cos(a)*16,Math.sin(a)*16]);
+        if (!trail || i%3===0) ripple(x,z,clamp(h.width||52,26,74),1.1,trail?.48:.91);
+      }
+    }
+
     function event(e) {
+      if (e.type === 'strike') strikeWater(e);
+      if (e.type === 'damage' && e.impact) {
+        const {angle,heading,force}=e.impact, dx=Math.cos(angle), dz=Math.sin(angle);
+        hullPitchV -= Math.cos(angle-heading)*force*2.5;
+        hullRollV += Math.sin(angle-heading)*force*3;
+        hullHeaveV += force*48;
+        spray(e.x-dx*20,e.y-dz*20,44,48+force*24,42,[dx*38,dz*38]);
+        ripple(e.x,e.y,72+force*58,1.6,1);
+      }
       if (e.type === 'escape' && e.reason === 'outmatched') react('damage', 2);
       else react(e.type, e.type === 'spot' || e.type === 'boss' ? 3 : e.type === 'catch' ? 2 : 1);
       if (Number.isFinite(e.x) && Number.isFinite(e.y)) pendingEvents.push(e);
@@ -3901,7 +3949,7 @@
           if (armModelNow) { armModelNow.muzzle.updateWorldMatrix(true, false); armModelNow.muzzle.getWorldPosition(handAt); armBurst(a.id, 'muzzle', handAt.x, handAt.y, handAt.z, Math.cos(e.angle), Math.sin(e.angle)); }
         }
       }
-      if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 4.5;
+      if (e.type === 'damage' || e.type === 'wreck') shake = e.type === 'wreck' ? 9 : 3.5 + 3 * (e.impact?.force || .33);
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') { shake = 7; if (Number.isFinite(e.x) && Number.isFinite(e.y)) reveal = { at: time - .2, x: e.x, y: e.y, life: 4.6 }; }
@@ -3910,7 +3958,7 @@
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
         const model = bodyOf({ species: e.species, phase: 2, shiny: e.shiny, strain: e.strain });
         const size = e.size || speciesInfo()[e.species]?.size || 40, big = e.big ?? size >= 140;
-        // It does not jump into his hands: it is drawn alongside, netted, and lifted out of the water.
+        // Giants are heaved straight in. Small catches can tumble and flip.
         const kind = big ? 'heave' : ['snatch', 'snatch', 'fumble', 'fumble', 'juggle', 'bonk', 'wide'][Math.floor(Math.random() * 7)], extra = CATCHES[kind];
         cheer = { at: time + HOOK + FLY + extra, kind, extra, side: Math.random() < .5 ? 1 : -1, from: { x: e.x, y: e.y }, started: time, model, size, big, life: big ? 4.4 : 3.2, long: big ? clamp(size * .62, 70, 300) : skiff.crew.hero ? clamp(size * .5, 20, 38) : clamp(size * .55, 30, 54), flat: /crab|turtle|ray|star|frog|newt|slug|clam|urchin|robot|croc/.test(model?.plan || '') };
         if (model) scene.add(model.group);
@@ -3938,11 +3986,21 @@
     const TINTS = { shelf: [1, 1, 1], reef: [1.16, 1.0, 1.06], kelp: [.84, 1.08, .86], shoal: [1.14, 1.1, .96], mangrove: [1.2, 1.02, .74],
       current: [.86, .98, 1.16], trench: [.74, .84, 1.2], ice: [1.02, 1.12, 1.22],
       volcano: [1.06, .88, .84], marsh: [1.08, 1.08, .78], canyon: [.88, 1.0, 1.24] };
-    const adrift = new Map(), eyes = new Map();
+    const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
     if (weather) scene.add(weather.group);
+    const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
+    let sailZoom = 1, framing = false, encounterZoom = null, zoomUntil = 0;
+    function adjustZoom(fraction) {
+      if (yardOn || cheer) return;
+      const from = framing ? encounterZoom ?? zoom : sailZoom;
+      const next = clamp(from + fraction * (maxZoom - 1), 1, maxZoom);
+      if (framing) encounterZoom = next;
+      else sailZoom = next;
+      zoomUntil = time + .55;
+    }
     const seenLairs = new Set(), handAt = new T.Vector3(), lairMood = { near: 0, mood: null }, titans = new Map();
     let nightNow = 0;
     // Where a boss is about to strike is painted on the water: an outline at once, a fill that grows until it lands.
@@ -3962,34 +4020,22 @@
         group.rotation.order = 'XYZ';
         scene.add(group); dangers.set(h.id, d);
       }
+      if (h.landed && (h.turn || h.grow || h.kind==='charge') && time >= (d.foamAt ?? 0)) {
+        strikeWater(h,true);
+        d.foamAt=time+.14;
+      }
       const k = clamp((h.t || 0) / Math.max(.05, h.warn || 1), 0, 1), live = (h.t || 0) >= (h.warn || 1), beat = .5 + .5 * Math.sin(time * (8 + k * 14));
+      // Leave the red warning readable. Once it lands, let the boat and the spray break the surface.
+      d.edge.material.depthTest = d.fill.material.depthTest = live;
       d.group.position.set(h.x, 2.2, h.y);
       d.group.rotation.set(-Math.PI / 2, 0, -(h.angle || 0));
-      if (d.kind === 'line') { d.edge.scale.set(h.length || 200, h.width || 40, 1); d.fill.scale.set((h.length || 200) * (live ? 1 : k), h.width || 40, 1); d.edge.material.opacity = .22 + beat * .12; }
-      else if (d.kind === 'ring') { const r = (h.radius || 100) + (h.width || 30) / 2; d.edge.scale.setScalar(r); d.fill.scale.setScalar(r); d.fill.material.opacity = live ? .8 : .12 + k * .4; }
+      if (d.kind === 'line') { d.edge.scale.set(h.length || 200, h.width || 40, 1); d.fill.scale.set((h.length || 200) * (live ? 1 : k), h.width || 40, 1); d.edge.material.opacity = live ? .06 : .22 + beat * .12; }
+      else if (d.kind === 'ring') { const r = (h.radius || 100) + (h.width || 30) / 2; d.edge.scale.setScalar(r); d.fill.scale.setScalar(r); d.fill.material.opacity = live ? .38 : .12 + k * .4; }
       else { d.edge.scale.setScalar(h.radius || 60); d.fill.scale.setScalar((h.radius || 60) * (live ? 1 : Math.max(.04, k))); }
-      if (d.kind !== 'ring') d.fill.material.opacity = live ? .85 : .26 + k * .22 + beat * .08;
-      d.fill.material.color.set(live ? '#fff1c8' : '#ff4a22'); d.edge.material.color.set(live ? '#fff1c8' : '#ff6a3a');
+      if (d.kind !== 'ring') d.fill.material.opacity = live ? .17 : .26 + k * .22 + beat * .08;
+      d.fill.material.color.set(live ? '#c0faff' : '#ff4a22'); d.edge.material.color.set(live ? '#fff1c8' : '#ff6a3a');
       if (d.kind !== 'line') d.edge.material.opacity = .6 + beat * .3;
       return d;
-    }
-    const eyeShape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const eyeMaps = new Map();
-    function eyeMap(colour) {
-      if (eyeMaps.has(colour)) return eyeMaps.get(colour);
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 128;
-      const g = c.getContext('2d');
-      g.save(); g.translate(128, 64); g.scale(2, 1);
-      const glow = g.createRadialGradient(0, 0, 4, 0, 0, 62);
-      glow.addColorStop(0, '#ffffff'); glow.addColorStop(.25, colour); glow.addColorStop(.7, colour + '55'); glow.addColorStop(1, '#00000000');
-      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 62, 0, TAU); g.fill();
-      g.restore();
-      g.fillStyle = '#050608'; g.beginPath(); g.ellipse(128, 64, 9, 40, 0, 0, TAU); g.fill();
-      const map = new T.CanvasTexture(c);
-      map.colorSpace = T.SRGBColorSpace;
-      eyeMaps.set(colour, map);
-      return map;
     }
     function buildFlotsam(kind) {
       const group = new T.Group(), wood = new T.MeshLambertMaterial({ color: '#a8743e' }), band = new T.MeshLambertMaterial({ color: '#3f3a36' });
@@ -4115,7 +4161,7 @@
       const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
-        let want = 1, tx2 = 0, tz2 = 0;
+        let want = sailZoom, tx2 = 0, tz2 = 0;
         if (cheer) want = cheer.big ? clamp(.75 + cheer.long / 330, 1, 1.75) : .55;
         if (reveal) {
           const t = time - reveal.at;
@@ -4127,7 +4173,7 @@
         const foe = state.boss && (state.creatures || []).find(c => c.id === state.boss.id);
         if (foe && !foe.asleep && !cheer) {
           const d = Math.hypot(foe.x - b.x, foe.y - b.y), k = clamp(1 - (d - 520) / 420, 0, 1);
-          want = Math.max(want, 1 + k * clamp(.12 + (foe.size || 300) / 330, .4, 1.2));
+          want = Math.max(want, 1 + k * clamp(.12 + (foe.size || 300) / 330, .4, maxZoom - 1));
           tx2 += (foe.x - b.x) * .34 * k; tz2 += (foe.y - b.y) * .34 * k;
         }
         // Near the wading elephant the camera stands well back, or only its legs would be seen.
@@ -4136,6 +4182,15 @@
           const d = Math.hypot(giant.x - b.x, giant.y - b.y), k = clamp(1 - (d - 380) / 480, 0, 1);
           want = Math.max(want, 1 + k * .95);
           tx2 += (giant.x - b.x) * .42 * k; tz2 += (giant.y - b.y) * .42 * k - 60 * k;
+        }
+        // Let a wheel gesture take over a wide shot until the encounter ends. Ease the pan
+        // back toward the boat as the player zooms in so the helm stays on screen.
+        framing = Boolean(reveal || (foe && !foe.asleep) || giant);
+        if (!framing) encounterZoom = null;
+        if (encounterZoom !== null && !cheer) {
+          const pan = clamp((encounterZoom - 1) / Math.max(.01, want - 1), 0, 1);
+          tx2 *= pan; tz2 *= pan;
+          want = encounterZoom;
         }
         if(leap){
           const dx=leap.cx-b.x,dz=leap.cz-b.y;
@@ -4148,7 +4203,9 @@
           tx2 = dx * .58; tz2 = dz * .8 + 14;
         }
         if (yardOn) want = giant ? 1.5 : 1;
-        const e2 = 1 - Math.exp(-(want < zoom ? 3.2 : 2.2) * Math.max(dt, .001));
+        const manual = time < zoomUntil && !yardOn && !leap && !state.haul && !cheer && (!framing || encounterZoom !== null);
+        const rate = manual ? 12 : want < zoom ? 3.2 : 2.2;
+        const e2 = 1 - Math.exp(-rate * Math.max(dt, .001));
         zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
       }
       const reach = (520 - yv * 290) * zoom, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
@@ -4704,27 +4761,6 @@
           }
         }
         for (const [id, thing] of adrift) if (!live.has(id)) { scene.remove(thing); adrift.delete(id); }
-        // What sleeps in the trench is not seen. Its eye is.
-        const watched = new Set();
-        for (const e of state.creatures) {
-          if (!speciesInfo()[e.species]?.boss || !e.asleep || e.visible === false || globalThis.HushBosses?.has(e.species) || Math.hypot(e.x - b.x, e.y - b.y) > 760) continue;
-          watched.add(e.id);
-          let eye = eyes.get(e.id);
-          if (!eye) {
-            eye = new T.Mesh(eyeShape, new T.MeshBasicMaterial({ map: eyeMap(e.species === 'custodian' || e.species === 'keptone' ? '#ff4a2a' : e.species === 'palechoir' ? '#ff2a3a' : '#ffc23a'), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-            eye.renderOrder = 4;
-            scene.add(eye);
-            eyes.set(e.id, eye);
-          }
-          // It opens when it lifts toward the light or when it has noticed the boat, and it follows the boat.
-          const open = clamp(Math.max((e.shown || 0) * 2.6 - .1, (e.watch || 0) * 1.2), 0, 1), blink = Math.sin(time * .9 + (e.phase || 0)) > .97 ? .08 : 1;
-          eye.visible = open > .02;
-          eye.material.opacity = open * .95;
-          const look = Math.atan2(b.y - e.y, b.x - e.x), drift = Math.min(18, Math.hypot(b.x - e.x, b.y - e.y) * .06);
-          eye.position.set(e.x + Math.cos(look) * drift, -26 + open * 16, e.y + Math.sin(look) * drift);
-          eye.scale.set(62 + open * 26, 1, (34 + open * 14) * open * blink);
-        }
-        for (const [id, eye] of eyes) if (!watched.has(id)) { scene.remove(eye); eye.material.dispose(); eyes.delete(id); }
       }
       // Life in the water.
       seen.clear(); seenSchools.clear(); seenRaiders.clear();
@@ -5058,7 +5094,7 @@
         item.group.scale.set(long, long * squash, long);
         // Now and then something that is up throws itself clear of the water: a fish hops, a ray flaps out, a whale heaves
         // itself up and falls on its side.
-        if (!item.leap && fade > .85 && !isBoss && !e.engaged && !e.buried && (item.plan === 'fish' || item.plan === 'shark' || item.plan === 'whale' || item.plan === 'ray') && item.y > -22
+        if (!item.leap && state.haul?.id !== e.id && state.line?.targetId !== e.id && fade > .85 && !isBoss && !e.engaged && !e.buried && (item.plan === 'fish' || item.plan === 'shark' || item.plan === 'whale' || item.plan === 'ray') && item.y > -22
           && state.line?.targetId !== e.id && Math.hypot(e.x - b.x, e.y - b.y) < 640) {
           if (item.leapAt === undefined) item.leapAt = time + 3 + randomAt(e.phase || 1, 13) * (long > 110 ? 40 : 18);
           else if (time > item.leapAt || globalThis.__leapNow) {
@@ -5069,7 +5105,7 @@
             ripple(e.x, e.y, Math.min(90, 14 + long * .4), 1.6, 1);
           }
         }
-        if(leap?.r.id===e.id)item.leap=null;
+        if(state.line?.targetId===e.id||state.haul?.id===e.id)item.leap=null;
         if (item.leap) {
           const L = item.leap;
           L.t += dt;
@@ -5240,7 +5276,7 @@
       }
     }
 
-    return { ready, resize, draw, point, event, view, touchesIsland,
+    return { ready, resize, draw, point, event, view, adjustZoom, touchesIsland,
       yard: on => { yardOn = Boolean(on); },
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };
