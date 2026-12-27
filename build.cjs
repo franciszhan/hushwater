@@ -40,7 +40,7 @@ const game = three + '\n' + [
   'bosses3d.js', 'bosses3d-b.js', 'bosses3d-c.js', 'bosses3d-d.js', 'ships3d.js',
   'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogs3d.js', 'folk3d.js', 'trader3d.js', 'dread3d.js', 'ambush3d.js',
   'bossicons.js', 'bossicons-d.js', 'render-pools.js', 'render3d.js',
-  'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'music.js', 'intro.js', 'title.js', 'main.js'
+  'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'play.js', 'music.js', 'intro.js', 'title.js', 'main.js'
 ].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION

@@ -1053,7 +1053,7 @@
       else if (s.line) showPrompt("");
       else if (s.tool === "net" && (s.net || s.netReady < 1)) showPrompt("net", { more: "early" });
       else if (s.tool === "harpoon" && (s.harpoonReady ?? 1) < 1) showPrompt("harpoon", { more: "early" });
-      else if (!docked && w.atPort()) showPrompt("anchor", { cls: "hud-dockable", key: "E" });
+      else if (!docked && w.atPort()) showPrompt("anchor", { cls: "hud-dockable", key: "E", copy: "Dock" });
       else if (s.tool === "harpoon" && s.level < HARPOON_LEVEL + 2) showPrompt("harpoon", { more: "fish", key: "Click" });
       else if (s.tool === "net" && s.level < NET_LEVEL + 2) showPrompt("net", { more: "ripple", key: "Click" });
       else showPrompt("");
