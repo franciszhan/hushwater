@@ -60,6 +60,7 @@ html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#
 #voyage-loading[hidden]{display:none}
 ${text('hud.css')}
 ${text('chart.css')}
+${text('wick.css')}
 </style>
 </head>
 <body>

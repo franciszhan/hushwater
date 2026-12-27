@@ -3552,6 +3552,53 @@
       body.dispose?.();
       return shot.toDataURL('image/png');
     }
+    // What has just come up is shown as itself: the same body as in the sea, turning and swimming in the card.
+    const liveStage = new T.Scene();
+    liveStage.add(new T.HemisphereLight('#fff6e4', '#41566e', 1.9));
+    { const key = new T.DirectionalLight('#fff0d0', 2.4); key.position.set(-2, 5, 3); liveStage.add(key); const rim = new T.DirectionalLight('#8fd0ff', 1.2); rim.position.set(3, 2, -4); liveStage.add(rim); }
+    let live = null;
+    function dropLive() { if (!live?.body) return; liveStage.remove(live.body.group); live.body.dispose?.(); live.body = null; live.id = null; }
+    function drawLive(dt) {
+      if (typeof document === 'undefined' || !document.querySelector) return;
+      const node = document.querySelector('#hud-result:not([hidden]) [data-live]');
+      if (!node) { dropLive(); return; }
+      const id = node.dataset.live;
+      if (globalThis.HushBosses?.has(id)) return;
+      if (!live) {
+        const gl = new T.WebGLRenderer({ alpha: true, antialias: true });
+        gl.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1)); gl.setSize(380, 280, false);
+        live = { gl, eye: new T.PerspectiveCamera(22, 380 / 280, 1, 4000), t: 0, id: null, body: null };
+      }
+      if (live.id !== id) {
+        dropLive();
+        const body = bodyOf({ species: id, phase: 1.3, id: 'live-' + id });
+        if (!body) return;
+        body.group.position.set(0, 0, 0); body.group.scale.setScalar(60); body.fade?.(1);
+        body.update(.016, { pace: 40, turn: 0, size: 60, time });
+        liveStage.add(body.group);
+        frameOn(body.group, live.eye, new T.Vector3(.35, .95, 1), .94);
+        live.id = id; live.body = body; live.t = 0;
+      }
+      live.t += dt;
+      live.body.update(dt, { pace: 46, turn: Math.sin(live.t * 1.7) * .6, size: 60, time });
+      live.body.group.rotation.y = -.5 + Math.sin(live.t * .7) * .55;
+      live.gl.render(liveStage, live.eye);
+      if (live.gl.domElement.parentNode !== node) { node.appendChild(live.gl.domElement); node.classList.add('on'); }
+    }
+    // The thing picked in the yard is put on him, or on the boat, for as long as it is looked at.
+    let tryOn = null;
+    globalThis.HushTry = (key) => { tryOn = key || null; };
+    function triedState(state) {
+      if (!tryOn || !yardOn) return state;
+      const [kind, id, n] = tryOn.split(':');
+      if (kind === 'arm') return { ...state, armId: id, tool: 'gun' };
+      if (kind === 'gear' && id === 'cannon') return { ...state, gear: { ...state.gear, cannon: Number(n) || 1 } };
+      if (kind === 'forge') {
+        const item = (globalThis.HushWorld?.forge || []).find(x => x.id === id);
+        if (item) return { ...state, worn: { ...state.worn, [item.slot]: id }, tool: item.slot === 'rod' ? 'rod' : state.tool };
+      }
+      return state;
+    }
     let shotAt = 0;
     function developShot(state) {
       const key = shotQueue.shift();
@@ -3559,9 +3606,12 @@
       let url = null;
       try { const [kind, id] = key.split(':'); if (kind === 'boat' && globalThis.HushBoats?.byId[id]) url = shootBoat(id, state); else if (kind === 'animal') url = shootAnimal(id); }
       catch (error) { console.warn('shot', key, error); }
+      // (An animal whose colours are still loading is tried again, not given up on.)
+      if (!url && key.startsWith('animal:') && (developShot.tries[key] = (developShot.tries[key] || 0) + 1) < 60) { shotQueue.push(key); return; }
       shots.set(key, url);
       if (url && typeof document !== 'undefined') document.querySelectorAll('[data-shot="' + key + '"]').forEach(node => { if (node.tagName === 'IMG') node.src = url; else { node.style.background = 'url(' + url + ') center / contain no-repeat'; node.dataset.on = '1'; } });
     }
+    developShot.tries = {};
     globalThis.HushShot = (key) => { if (shots.has(key)) return shots.get(key); if (!shotQueue.includes(key)) shotQueue.push(key); return null; };
     globalThis.HushTryBoat = (id) => { tryBoat = id || null; };
 
@@ -3822,7 +3872,13 @@
       else if (state.salvage) { s.pose = 'fight'; s.pull = local(state.salvage.x, state.salvage.y); s.strain = .35; }
       else if (state.line) { s.pose = castFlight ? 'cast' : state.line.phase === 'bite' ? 'bite' : 'wait'; s.pull = local(state.line.x, state.line.y); if (castFlight) s.poseT = time - castFlight.at; }
       else if (heroAct) { s.pose = heroAct.pose; s.poseT = time - heroAct.at; if (Number.isFinite(heroAct.x)) s.aim = local(heroAct.x, heroAct.y); s.kick = clamp(1 - (time - heroAct.at) / .3, 0, 1); }
-      else if (yardOn) { s.pose = 'dock'; s.faceYaw = face; }
+      else if (yardOn) {
+        const what = (tryOn || '').split(':')[0], forged = what === 'forge' ? (globalThis.HushWorld?.forge || []).find(x => x.id === tryOn.slice(6))?.slot : '';
+        // Trying a weapon he raises it; trying a rod he holds it out over the water.
+        if (what === 'arm' && armModelNow) { s.pose = 'arm'; s.aim = [8, 60]; s.arm = { hold: armModelNow.hold }; }
+        else if (forged === 'rod') { s.pose = 'wait'; s.pull = [70, 10]; }
+        else { s.pose = 'dock'; s.faceYaw = face; }
+      }
       else if (rowPower > .06 || time - dashAt < .5) s.pose = 'row';
       if (time - dashAt < .5) { s.rowPower = 1; s.rowPhase = rowPhase + (time - dashAt) * 16; }
       // His whole body goes into it: back against the pull, then over to wherever the thing is coming down.
@@ -4269,7 +4325,8 @@
           want = clamp(.52 + Math.hypot(dx, dz) * .0012, .6, 1.05);
           tx2 = dx * .58; tz2 = dz * .8 + 14;
         }
-        if (yardOn) want = giant ? 1.5 : 1;
+        // (A long hull is stood further off, so all of it is in the picture.)
+        if (yardOn) want = giant ? 1.45 : clamp(.6 + .38 * (globalThis.HushBoats?.byId[shownBoat(state)]?.look?.long || 1), .96, 1.6);
         const manual = time < zoomUntil && !yardOn && !leap && !state.haul && !cheer && (!framing || encounterZoom !== null);
         const rate = manual ? 12 : want < zoom ? 3.2 : 2.2;
         const e2 = 1 - Math.exp(-rate * Math.max(dt, .001));
@@ -4382,9 +4439,10 @@
       skiff.group.rotation.set(rollNow + lean, -b.angle, pitchNow + squat);
       if (shotQueue.length && (shotQueue[0].startsWith('animal:') ? time > shotAt : yardOn && yardView > .9)) { shotAt = time + .12; developShot(state); }
       dressBoat(state);
+      drawLive(dt);
       {
         const crew = skiff.crew, wear = state.look || {};
-        if (crew.hero) heroFrame(state, crew, wear, b, cos, sin, speed, dt);
+        if (crew.hero) heroFrame(triedState(state), crew, wear, b, cos, sin, speed, dt);
         else {
         crew.dress?.(state);
         if (wornGold) crew.hat.material.color.set('#f0c040');
@@ -4428,7 +4486,7 @@
       }
       mast.visible = Boolean(state.gear.sail) && plainRig;
       launcher.visible = Boolean(state.gear.cannon);
-      dressGun(state.gear.cannon | 0 || 1);
+      dressGun(triedState(state).gear.cannon | 0 || 1);
       if (mountSwim) { const riding = globalThis.HushBoats?.byId[shownBoat(state)]?.look || {}; mountSwim.update(dt, { pace: riding.still ? 0 : speed, turn: swing / Math.max(dt, .001), size: riding.mountSize || 150, time }); }
       if (stacks.length && time > smokeAt) {
         smokeAt = time + .26;

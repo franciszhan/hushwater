@@ -149,12 +149,14 @@
     function picture(id, lazy = false) {
       const source = artOf(id);
       // Animals that only have a drawn poster are photographed from their real bodies instead; the poster stands in until the picture is taken.
-      if (source && source.startsWith("data:image/png") && globalThis.HushShot && catalog().species?.[id]) {
+      if (source && globalThis.HushShot && catalog().species?.[id]) {
         const shot = globalThis.HushShot("animal:" + id);
         return '<img src="' + attr(shot || source) + '" data-shot="animal:' + attr(id) + '" alt="" draggable="false"' + (lazy ? ' loading="lazy" decoding="async"' : '') + '>';
       }
       return source ? '<img src="' + attr(source) + '" alt="" draggable="false"' + (lazy ? ' loading="lazy" decoding="async"' : '') + '>' : icons("fish");
     }
+    // The same picture, but the renderer will lay the living, moving body over it.
+    const living = (id) => '<div class="hud-live" data-live="' + attr(id) + '">' + picture(id) + '</div>';
     const matName = (id) => id === "credits" || id === "crowns" ? "Crowns" : id === "xp" ? "Experience" : fieldName(catalog().materials[id], id);
     const have = (s, id) => id === "credits" || id === "crowns" ? s.credits : s.materials[id] || 0;
     const chip = (id, n, o = {}) => '<span class="hud-chip' + (o.short ? ' hud-chip-short' : '') + '" title="' + attr(matName(id) + (o.have !== undefined ? ' · you have ' + o.have : '')) + '">' +
@@ -607,7 +609,7 @@
       // A trophy kept for the forge rides on the same card, as a chip beside what it gave.
       const trophy = trophyGain(e);
       const special = e.first || e.shiny || strain !== null || Boolean(trophy);
-      showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + picture(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
+      showResult('<div class="hud-result-art' + (e.shiny ? ' hud-result-glow' : '') + (strain !== null ? ' hud-result-warp' : '') + '">' + living(e.species) + (tags ? '<div class="hud-result-tags">' + tags + '</div>' : '') + '</div>' +
         resultInfo(attr(fish.rarity) + ' · ×' + (e.total || 1), e.name || fish.name, gains(e.gained, { xp: e.xp || 0, crowns:e.crowns || 0 }).replace(/<\/div>$/, trophy + '</div>')),
         special ? "first" : "catch", special ? 4.6 : 2.8);
     }
@@ -619,7 +621,7 @@
       fresh.add("pal:" + e.species);
       el("hud-book-dot").hidden = false;
       const skill = skillOf(e.species);
-      showResult('<div class="hud-result-art">' + picture(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
+      showResult('<div class="hud-result-art">' + living(e.species) + '<div class="hud-result-tags"><span class="hud-result-tag hud-result-heart">' + icons("heart") + '</span></div></div>' +
         resultInfo(icons("heart"), fish.name, skill ? '<div class="hud-chips">' + skillChip(skill) + '</div>' : ''), "first", 3.4);
     }
 
@@ -629,7 +631,7 @@
       if (e.stage !== "found" && e.stage !== "hatch") return;
       const color = (globalThis.HushWorld?.eggTiers || [])[e.tier]?.color || "#d9e2d2";
       const shell = '<i style="display:block;width:46px;height:60px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:' + color + ';box-shadow:0 0 22px ' + color + ',inset -8px -10px 14px rgba(0,0,0,.28)"></i>';
-      const art = e.stage === "hatch" && e.species && catalog().species[e.species] ? picture(e.species) : shell;
+      const art = e.stage === "hatch" && e.species && catalog().species[e.species] ? living(e.species) : shell;
       const hours = e.minutes >= 60 ? e.minutes / 60 + " h" : e.minutes + " min";
       showResult('<div class="hud-result-art">' + art + '</div>' +
         resultInfo((e.tierName || "") + " egg", e.stage === "found" ? "Hatches in " + hours : e.name + " hatched", ""), "first", 4);
@@ -737,7 +739,7 @@
       const others = e.caught.slice(1, 6).map((got) => '<span class="hud-thumb" title="' + attr(species[got.species]?.name || "") + '">' + picture(got.species) + '<b class="hud-badge">' + got.count + '</b></span>').join("");
       const isNew = e.caught.some((got) => got.first || got.shiny);
       const warped = e.caught.some((got) => got.strain);
-      showResult('<div class="hud-result-art">' + picture(lead.species) + (isNew || warped ? '<div class="hud-result-tags">' + (isNew ? '<span class="hud-result-tag">New</span>' : '') +
+      showResult('<div class="hud-result-art">' + living(lead.species) + (isNew || warped ? '<div class="hud-result-tags">' + (isNew ? '<span class="hud-result-tag">New</span>' : '') +
         (warped ? '<span class="hud-result-tag hud-result-mutant" title="Mutant">' + icons("mutant") + '</span>' : '') + '</div>' : '') + '</div>' +
         resultInfo(icons("net") + ' ×' + e.count, (species[lead.species]?.name || "") + (lead.count > 1 ? " ×" + lead.count : ""),
           (others ? '<div class="hud-thumbs">' + others + '</div>' : '') + gains(Object.entries(total), { xp: e.xp || 0 })), isNew ? "first" : "catch", isNew ? 4.4 : 3.2);
