@@ -38544,65 +38544,135 @@ globalThis.HushFrogs = (() => {
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
   }
   let glintMap = null;
-  // Something far larger than the boat passes underneath, now and then, and is never explained. It is a real animal's body,
-  // swimming as that animal swims, seen only as a dark shape: the flanks dissolve into the water, the back barely catches light.
-  let below = null, belowNext = 25, belowKinds = null;
-  const veilSkin = (ring) => new T.ShaderMaterial({
-    transparent: true, depthWrite: false,
-    uniforms: { uA: { value: 0 }, uTime: shared.uTime, uRing: { value: ring } },
-    vertexShader: `uniform float uRing, uTime; varying float vUp; varying vec3 vAt;
-      void main() { vUp = normal.y; vec4 w = modelMatrix * vec4(position, 1.);
-        if (uRing >= 0.) { float a = uRing * 1.0472 + uTime * .35; w.xz += vec2(cos(a), sin(a)) * (7. + 4. * sin(uTime * .9 + uRing * 2.)); }
-        vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uA, uTime, uRing; varying float vUp; varying vec3 vAt;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-      void main() {
-        float murk = noise(vAt.xz / 46. + vec2(uTime * .22, -uTime * .16)) * .65 + noise(vAt.xz / 17. - uTime * .3) * .35;
-        float body = smoothstep(0., .85, abs(vUp));
-        vec3 ink = mix(vec3(.004, .017, .030), vec3(.030, .130, .155), pow(max(vUp, 0.), 4.) * murk);
-        float a = (uRing >= 0. ? uA * .095 : uA * (.13 + .36 * body)) * (.4 + 1.05 * murk);
-        gl_FragColor = vec4(ink, clamp(a, 0., .62));
-      }`,
-  });
-  function summonBelow() {
-    belowKinds ??= Object.entries(speciesInfo()).filter(([id, d]) => !d.boss && /whale|shark|ray|manta|leviathan/i.test(id + ' ' + (d.name || ''))).map(([id]) => id);
-    if (!belowKinds.length) return null;
-    const species = belowKinds[Math.floor(Math.random() * belowKinds.length)];
-    const body = bodyOf({ species, phase: 2.2, id: 'below-' + species });
-    if (!body) return null;
-    const core = veilSkin(-1), ghosts = [0, 1, 2, 3, 4, 5].map(veilSkin), meshes = [];
-    body.group.traverse(o => { if (o.isMesh) meshes.push(o); });
-    for (const mesh of meshes) {
-      mesh.material = core; mesh.castShadow = mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 12;
-      for (const skin of ghosts) { const soft = new T.Mesh(mesh.geometry, skin); soft.renderOrder = 11; soft.frustumCulled = false; mesh.add(soft); }
+    // Project a live swimming rig through the water. Red is coverage and green is
+    // height: a rising wing comes into focus before its trailing edge does.
+    const deepSwimmers = ['skycloak', 'hammerhead', 'snowwhale', 'chasmglider', 'reefprowler', 'soundingwhale'];
+    const query = new URLSearchParams(globalThis.location?.search || '');
+    // ?verify&below=all cycles the six rigs. A species ID previews just that pass.
+    const preview = query.has('verify') ? query.get('below') : null;
+    const cycle = preview === 'all';
+    const firstKind = deepSwimmers.indexOf(preview);
+    let below = null, belowNext = cycle || firstKind >= 0 ? 0 : 25, lastKind = -1, veil;
+    function makeVeil() {
+      const tank = new T.Scene(), eye = new T.OrthographicCamera(-.9, .9, .9, -.9, .1, 6);
+      tank.background = new T.Color(0);
+      tank.overrideMaterial = new T.ShaderMaterial({
+        side: T.DoubleSide,
+        vertexShader: `varying float height;
+          void main() {
+            vec4 p = modelMatrix * vec4(position, 1.);
+            height = clamp(.5 + 1.55 * p.y, 0., 1.);
+            gl_Position = projectionMatrix * viewMatrix * p;
+          }`,
+        fragmentShader: `varying float height;
+          void main() { gl_FragColor = vec4(1., height, 0., 1.); }`,
+      });
+      // A slightly oblique projection keeps vertical fluke strokes visible from above.
+      eye.position.set(0, 3, 1.75);
+      eye.lookAt(0, 0, 0);
+      const mask = new T.WebGLRenderTarget(256, 256, {
+        generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter
+      });
+      const material = new T.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uMask: { value: mask.texture }, uRise: { value: 0 }, uTime: shared.uTime },
+        vertexShader: `varying vec2 vUv, vSea;
+          void main() {
+            vUv = uv;
+            vec4 p = modelMatrix * vec4(position, 1.);
+            vSea = p.xz;
+            gl_Position = projectionMatrix * viewMatrix * p;
+          }`,
+        fragmentShader: `uniform sampler2D uMask;
+          uniform float uTime, uRise;
+          varying vec2 vUv, vSea;
+          ${noiseGLSL}
+          void main() {
+            // Refraction travels with the water, independently of the animal.
+            vec2 drift = vec2(uTime * .28, -uTime * .16);
+            vec2 water = vec2(vnoise(vSea * .042 + drift), vnoise(vSea * .021 - drift));
+            vec2 uv = vUv + (water - .5) * .012;
+            float blur = mix(3.9, 1.65, uRise);
+            vec2 body = mix(textureLod(uMask, uv, blur).rg, textureLod(uMask, uv, blur + 1.3).rg, .35);
+            float shade = .54 * body.r + .38 * body.g;
+            gl_FragColor = vec4(.003, .014, .027, shade * uRise * (.78 + .32 * water.y));
+          }`,
+      });
+      const mesh = new T.Mesh(new T.PlaneGeometry(1.8, 1.8).rotateX(-Math.PI / 2), material);
+      mesh.name = 'below';
+      mesh.renderOrder = sea.renderOrder - 1; // glints, foam and wakes cross its back
+      mesh.visible = false;
+      scene.add(mesh);
+      return { tank, eye, mask, mesh };
     }
-    body.group.name = 'below'; scene.add(body.group);
-    return { body, core, ghosts, species };
-  }
-  function drawBelow(state, dt) {
-    const b = state.boat;
-    if (!below) {
-      belowNext -= dt;
-      if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn || titleOn) return;
-      const made = summonBelow();
-      if (!made) { belowNext = 2; return; }
-      const a = Math.random() * TAU, side = (Math.random() - .5) * 190;
-      below = { ...made, at: time, life: 19 + Math.random() * 7, a, size: 170 + Math.random() * 80,
-        from: [b.x - Math.cos(a) * 620 - Math.sin(a) * side, b.y - Math.sin(a) * 620 + Math.cos(a) * side] };
+    function releaseBelow() {
+      if (!below) return;
+      veil.mesh.visible = false;
+      veil.tank.remove(below.body.group);
+      below.body.dispose();
+      below = null;
     }
-    const k = (time - below.at) / below.life, g = below.body.group;
-    if (k >= 1) {
-      scene.remove(g); below.core.dispose(); below.ghosts.forEach(m => m.dispose()); below.body.dispose?.(); below = null; belowNext = 70 + Math.random() * 90; return;
+    function startBelow(boat) {
+      const demo = cycle || (lastKind < 0 && firstKind >= 0);
+      const count = deepSwimmers.length;
+      // Avoid two consecutive visits from the same species.
+      const offset = cycle ? 0 : Math.floor(Math.random() * (lastKind < 0 ? count : count - 1));
+      const index = demo && !cycle ? firstKind : (lastKind + 1 + offset) % count;
+      const kind = deepSwimmers[index];
+      const body = bodyOf({ species: kind, phase: time, id: 'below-' + kind });
+      if (!body) { belowNext = 2; return; }
+      lastKind = index;
+      veil ??= makeVeil();
+      veil.tank.add(body.group);
+      // Leave room for the glider's long trailing whip.
+      body.group.position.x = kind === 'chasmglider' ? .25 : 0;
+      const angle = demo ? -.22 : Math.random() * TAU;
+      const scale = body.plan === 'ray' ? 225 : body.plan === 'whale' ? 320 : 265;
+      below = {
+        body, at: time, life: 17 + Math.random() * 7, lastPose: -1,
+        x: boat.x, z: boat.y, angle, side: demo ? -48 : (Math.random() - .5) * 190,
+        bend: (Math.random() < .5 ? -1 : 1) * (45 + Math.random() * 55),
+        size: scale * (.9 + Math.random() * .2),
+      };
+      if (demo) below.at -= below.life * .32;
     }
-    const x = below.from[0] + Math.cos(below.a) * 1240 * k, z = below.from[1] + Math.sin(below.a) * 1240 * k, sway = Math.sin(time * .7) * .09;
-    below.body.update(dt, { pace: 42, turn: Math.cos(time * .7) * .35, size: below.size, time });
-    // Flattened and laid just at the skin of the water, so it reads as something deep without cutting through the hull.
-    g.position.set(x, 4, z); g.rotation.set(0, -below.a - sway, 0); g.scale.set(below.size, below.size * .1, below.size);
-    const a = Math.min(1, Math.sin(Math.PI * k) * 1.8);
-    below.core.uniforms.uA.value = a; for (const m of below.ghosts) m.uniforms.uA.value = a;
-  }
+    function drawBelow(state, dt) {
+      if (!below) {
+        belowNext -= dt;
+        if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn || titleOn) return;
+        startBelow(state.boat);
+        if (!below) return;
+      }
+      const { body, at, life, x, z, angle, side, bend, size } = below;
+      const k = (time - at) / life;
+      if (k >= 1) { releaseBelow(); belowNext = cycle ? .8 : 70 + Math.random() * 90; return; }
+      const { mesh, tank, eye, mask } = veil;
+      // Follow the tangent of a shallow arc. The animal commits to its course even if the boat turns.
+      const phase = k * 2 - 1;
+      const u = phase + .045 * Math.sin(Math.PI * phase);
+      const along = 620 * u, across = side + bend * u * u;
+      const c = Math.cos(angle), s = Math.sin(angle), slope = 2 * bend * u / 620;
+      const rise = Math.sin(Math.PI * k);
+      mesh.position.set(x + c * along - s * across, -6 - 24 * (1 - rise), z + s * along + c * across);
+      mesh.rotation.y = -angle - Math.atan(slope);
+      mesh.scale.setScalar(size);
+      mesh.material.uniforms.uRise.value = rise;
+      mesh.updateMatrixWorld();
+      mesh.visible = viewVolume.intersectsObject(mesh);
+      if (!mesh.visible || (below.lastPose >= 0 && time - below.lastPose < 1 / 30 - .0001)) return;
+      const step = below.lastPose < 0 ? 0 : Math.min(.15, time - below.lastPose);
+      below.lastPose = time;
+      // Stroke rate follows the distance travelled as the animal rises and gathers speed.
+      const pace = 1240 / life * (1 + .045 * Math.PI * Math.cos(Math.PI * phase)) * Math.hypot(1, slope);
+      body.update(step, { time, pace, size, turn: bend / 110 });
+      body.group.rotation.x = .16 * rise * bend / 100;
+      body.group.rotation.z = -.13 * phase;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(mask);
+      renderer.render(tank, eye);
+      renderer.setRenderTarget(prev);
+    }
+
   // For looking at it on demand (the ?verify page).
   globalThis.__belowNow = () => { belowNext = 0; };
   // The great frogs, their pads, and a red ring on the water where one means to come down.
@@ -39632,6 +39702,8 @@ globalThis.HushFrogs = (() => {
     }
     function draw(world, dt) {
       if (lastWorld && world !== lastWorld) {
+        releaseBelow();
+        belowNext = cycle ? 0 : 25;
         for (const [id, item] of swimmers) releaseSwimmer(id, item, false);
         for (const [id, group] of schools) releaseSchool(id, group);
         for (const fly of armFlying.values()) { scene.remove(fly.model.group); fly.model.dispose(); }
@@ -40696,7 +40768,6 @@ globalThis.HushFrogs = (() => {
       drawRadiant(state, dt);
       drawEggs(state, dt, bedAt, aquatic);
       drawFrogs(state, dt);
-      drawBelow(state, dt);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {
@@ -40718,6 +40789,7 @@ globalThis.HushFrogs = (() => {
         paint.uniforms.uHue.value.copy(hueNow);
       }
       cullScenery();
+      drawBelow(state, dt);
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
       if (look !== 'old') {
