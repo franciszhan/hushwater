@@ -13,9 +13,9 @@
   --h-glass: linear-gradient(150deg,#1b3a36ee,#0f2828f2 70%);
   --h-gutter: clamp(14px, 2vw, 32px);
   --h-bottom: clamp(14px, 2.4vh, 30px);
-  --h-serif: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
-  --h-mono: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
-  --h-sans: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --h-serif: var(--h-type);
+  --h-mono: var(--h-type);
+  --h-sans: var(--h-type);
   color: var(--h-fog);
   font: 14px/1.45 var(--h-sans);
 }
@@ -653,8 +653,9 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 /* What is still to be earned should be seen clearly enough to be wanted. */
 .hud-tile-forge[data-state="locked"] > svg.hud-forge-art, .hud-tile-forge[data-state="later"] > svg.hud-forge-art, .hud-tile-gear[data-state="locked"] > svg.hud-gear-art, .hud-tile-gear[data-state="later"] > svg.hud-gear-art { opacity: .78; filter: grayscale(.35) brightness(.85); }
 
-/* hush-type-reset: one clean sans for every Latin word; headings are light, upper case and widely spaced (poster type). */
-#hush-hud, #hush-hud *, #hush-stage, #hush-stage *, [id^="hud-"], [id^="hud-"] *, [id^="stage-"], [id^="stage-"] * { font-family: "Century Gothic",CenturyGothic,"Avenir Next",Avenir,"Helvetica Neue",Helvetica,Arial,sans-serif !important; font-style: normal !important; }
+:root{--h-type:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;--h-sans:var(--h-type)}
+/* hush-type-reset: one old-style serif for every word; headings are light, upper case and widely spaced (poster type). */
+#hush-hud, #hush-hud *, #hush-stage, #hush-stage *, [id^="hud-"], [id^="hud-"] *, [id^="stage-"], [id^="stage-"] * { font-family: var(--h-type) !important; font-style: normal !important; }
 #hush-hud h1, #hush-hud h2, #hush-hud h3, #hud-yard-title, #hud-yard-heading, #hud-dialog-title { font-weight: 400 !important; letter-spacing: .14em; text-transform: uppercase; filter: none !important; }
 
 /* hush-title-clean */
@@ -663,7 +664,7 @@ svg.hud-shot[data-on] > * { visibility: hidden; }
 #hud-rise .n{filter:none!important;font-weight:300!important}
 
 /* Dock inspection stage */
-.hw-bench{width:min(1160px,95vw);height:min(740px,92vh);border:1px solid #95cfc349;background:#0d282d;color:#f8f1d8;padding:0;border-radius:18px;box-shadow:0 25px 95px #001417b8;font:15px/1.45 'Avenir Next',sans-serif}
+.hw-bench{width:min(1160px,95vw);height:min(740px,92vh);border:1px solid #95cfc349;background:#0d282d;color:#f8f1d8;padding:0;border-radius:18px;box-shadow:0 25px 95px #001417b8;font:15px/1.45 var(--h-type)}
 .hw-bench::backdrop{background:#04181edb;backdrop-filter:blur(10px)}
 .hw-bench *{box-sizing:border-box}
 .hw-bench button{font:inherit;color:inherit;border:none;background:none;cursor:pointer}
@@ -729,12 +730,12 @@ body.cruising #hud-vitals, body.cruising #hud-kit { opacity: .38; }
 #hud-intro video, #hud-intro canvas { display:block; width:100%; height:100%; object-fit:contain }
 #hud-intro p {
   position:absolute; inset:auto 0 0; margin:0; padding:11% 5% 6.2%; text-align:center;
-  font-size:clamp(14px,min(2.12vw,3.77vh),38px); line-height:1.3; font-family:Georgia,serif !important; text-wrap:balance;
+  font-size:clamp(14px,min(2.12vw,3.77vh),38px); line-height:1.3; font-family:var(--h-type) !important; text-wrap:balance;
   background:linear-gradient(transparent,#020613b0); text-shadow:0 2px 5px black;
 }
 #hud-intro span {
   position:absolute; right:2.5%; bottom:2%; color:#fff6dcad; text-shadow:0 1px 4px #000;
-  font:500 clamp(10px,.8vw,13px) 'Century Gothic',sans-serif; letter-spacing:.15em; text-transform:uppercase;
+  font:500 clamp(10px,.8vw,13px) var(--h-type); letter-spacing:.15em; text-transform:uppercase;
 }
 
 /* Eyes on the water. Exact counts live behind hover or keyboard focus. */

@@ -3033,7 +3033,7 @@
       g.beginPath(); g.arc(64, 56, 46, 0, TAU); g.fill(); g.stroke();
       g.beginPath(); g.moveTo(50, 96); g.lineTo(64, 124); g.lineTo(78, 96); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = fill; g.fillRect(48, 86, 32, 12);
-      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px "Century Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = ink; g.font = 'bold ' + (glyph.length > 1 ? 58 : 76) + 'px "Palatino Linotype","Book Antiqua",Palatino,Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(glyph, 64, glyph === '\u2026' ? 44 : 60);
       const map = new T.CanvasTexture(c);
       map.colorSpace = T.SRGBColorSpace;
@@ -3418,7 +3418,7 @@
         g.fillStyle = 'rgba(6,26,32,.72)'; g.beginPath(); g.arc(0, 0, 19, 0, TAU); g.fill();
         g.strokeStyle = color; g.lineWidth = 2; g.stroke();
         g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 10; g.beginPath(); g.ellipse(0, 1, 7.5, 10, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
-        g.font = '600 11px "Century Gothic","Avenir Next",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
+        g.font = '600 11px "Palatino Linotype","Book Antiqua",Palatino,Georgia,serif'; g.textAlign = 'center'; g.fillStyle = '#f6f1dc'; g.shadowColor = '#04161f'; g.shadowBlur = 4;
         if(far<300){
           g.strokeStyle='#fff1c9';g.lineWidth=2;g.beginPath();g.moveTo(0,22);g.lineTo(0,32);g.arc(-4,32,4,0,Math.PI);g.lineTo(-8,29);g.stroke();
         }
@@ -3656,7 +3656,7 @@
         projector.set(p.x, p.y, p.z).project(camera);
         const s = (age < .2 ? .6 + age * 3 : 1.2 - (age - .2) * .25) * p.big;
         g.save(); g.translate((projector.x * .5 + .5) * view.width, (-projector.y * .5 + .5) * view.height - 20 - age * 26); g.rotate(p.tilt); g.scale(s, s);
-        g.globalAlpha = age > .65 ? (1 - age) / .35 : 1; g.textAlign = 'center'; g.font = '700 22px "Century Gothic","Avenir Next",sans-serif';
+        g.globalAlpha = age > .65 ? (1 - age) / .35 : 1; g.textAlign = 'center'; g.font = '700 22px "Palatino Linotype","Book Antiqua",Palatino,Georgia,serif';
         g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,24,30,.9)'; g.strokeText(p.text, 0, 0); g.fillStyle = p.color; g.fillText(p.text, 0, 0); g.restore();
       }
     }
@@ -4103,7 +4103,7 @@
       return hidden + (shallow - hidden) * up + Math.sin(time * .79 + (entity.phase || 0)) * 1.5;
     }
 
-    let yardAt = 0, yardWas = false;
+    let yardAt = 0, yardWas = false, titleOn = false;
     // A slower computer gets a smaller canvas: the resolution steps down while frames stay long, and back up when there is room.
     const pace = { scale: 1, last: 0, sum: 0, n: 0, good: 0 };
     function keepPace() {
@@ -4119,6 +4119,43 @@
     }
 
     const seen = new Set(), seenSchools = new Set(), seenRaiders = new Set(), all = [];
+    // What hides in the terrain (ambush3d.js): one set piece at a time, where `state.ambush` says.
+    let hidden = null;
+    function keepAmbush(world, state, dt) {
+      const want = globalThis.HushAmbush ? state.ambush : null;
+      if (hidden && (!want || hidden.id !== want.id || hidden.world !== world)) {
+        scene.remove(hidden.piece.group);
+        hidden.piece.dispose?.();
+        hidden.world.setSolids?.('ambush', null);
+        hidden = null;
+      }
+      if (!want) return;
+      if (!hidden) {
+        const kind = want.kind === 'pack' ? 'ruins' : want.kind;
+        const piece = globalThis.HushAmbush.build(T, kind, Math.abs(Math.round(want.x * 3 + want.y * 7)) % 997, { material: (k, m) => k === 'glow' || k === 'fx' ? m : aquatic(m) });
+        if (!piece) return;
+        scene.add(piece.group);
+        hidden = { id: want.id, kind, piece, world, awake: 0, sunk: 0, x: want.x, y: want.y, angle: want.angle || 0, hp: 1, shown: false };
+        if (kind === 'tower') world.setSolids?.('ambush', [{ x: want.x, y: want.y, r: 46 }]);
+      }
+      // First sight of it: the camera draws back and looks its way for a few seconds.
+      if (!hidden.shown && !state.boss && Math.hypot(want.x - state.boat.x, want.y - state.boat.y) < 560) { hidden.shown = true; reveal = { at: time, x: want.x, y: want.y, life: 4.5 }; }
+      const e = (state.creatures || []).find(c => c.ambush && c.id === want.id);
+      const alive = e && !e.spent;
+      if (alive) { hidden.x = e.x; hidden.y = e.y; hidden.angle = e.angle || 0; hidden.hp = e.maxHp ? clamp(e.hp / e.maxHp, 0, 1) : 1; }
+      const rise = want.kind === 'elder' || want.kind === 'pack' ? Boolean(want.awake) : Boolean(alive && e.engaged);
+      hidden.awake += ((rise ? 1 : 0) - hidden.awake) * (1 - Math.exp(-dt * (rise ? 1.4 : .6)));
+      // Seen off, the living part of it goes down under; a tower and drowned stones stay where they are.
+      if (!alive && want.kind !== 'pack' && want.kind !== 'tower') hidden.sunk = Math.min(1, hidden.sunk + dt / 14);
+      const group = hidden.piece.group;
+      group.position.set(hidden.x, -hidden.sunk * 150, hidden.y);
+      group.rotation.y = -hidden.angle;
+      // (Sized to be read from the sailing camera; the drowned stones lifted to where the water lets them be seen.)
+      group.scale.setScalar({ isle: 1.5, coil: 1.4, elder: 1.6, tower: 1.1, ruins: 1 }[hidden.kind] || 1);
+      if (hidden.kind === 'ruins') group.position.y = 26;
+      hidden.piece.update(dt, { time, awake: hidden.awake, attack: alive && e.attack ? e.attack.kind : null, hp: hidden.hp, downed: Boolean(e?.downed), speed: e?.v || 0 });
+      if (rise && want.kind !== 'pack' && want.kind !== 'elder' && Math.random() < dt * 3) ripple(hidden.x + (Math.random() - .5) * 200, hidden.y + (Math.random() - .5) * 200, 34, 2.2, .6);
+    }
     function draw(world, dt) {
       if (lastWorld && world !== lastWorld) {
         for (const [id, item] of swimmers) releaseSwimmer(id, item, false);
@@ -4166,7 +4203,7 @@
           else { const k = clamp(t / .6, 0, 1) * clamp((life - t) / 1.2, 0, 1); want = Math.max(want, 1 + k * 1.05); tx2 = (reveal.x - b.x) * .5 * k; tz2 = (reveal.y - b.y) * .5 * k; }
         }
         // A fight with one of the great ones is framed for both: the camera stands back and leans toward it.
-        const foe = state.boss && (state.creatures || []).find(c => c.id === state.boss.id);
+        const foe = (state.boss && (state.creatures || []).find(c => c.id === state.boss.id)) || (state.ambush && (state.creatures || []).find(c => c.ambush && c.engaged));
         if (foe && !foe.asleep && !cheer) {
           const d = Math.hypot(foe.x - b.x, foe.y - b.y), k = clamp(1 - (d - 520) / 420, 0, 1);
           want = Math.max(want, 1 + k * clamp(.12 + (foe.size || 300) / 330, .4, maxZoom - 1));
@@ -4209,6 +4246,14 @@
       const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
       camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
+      // Behind the opening screen: low and close off the beam, the boat to the right of the words, drifting a little.
+      if (titleOn) {
+        const turn = b.angle + Math.PI / 2 + Math.sin(time * .06) * .16, side = Math.cos(.4) * 205;
+        const ax = Math.sin(turn), az = -Math.cos(turn);
+        const cx = b.x - ax * 52, cz = b.y - az * 52;
+        camera.position.set(cx + Math.cos(turn) * side, Math.sin(.4) * 205, cz + Math.sin(turn) * side);
+        camera.lookAt(cx, 16, cz);
+      }
       view.x = anchorX; view.y = anchorZ;
       sun.target.position.set(anchorX, 0, anchorZ - 60);
       // Shadows must not crawl: the shadow camera moves only by whole shadow pixels, and the sun turns in small steps.
@@ -4759,6 +4804,7 @@
         }
         for (const [id, thing] of adrift) if (!live.has(id)) { scene.remove(thing); adrift.delete(id); }
       }
+      keepAmbush(world, state, dt);
       // Life in the water.
       seen.clear(); seenSchools.clear(); seenRaiders.clear();
       const near = e => Math.hypot(e.x - anchorX, e.y - anchorZ) < 900 + e.size;
@@ -4778,6 +4824,7 @@
       for (const e of all) {
         if (e.visible === false || e.spent || !near(e)) continue;
         if (e.species === 'fort') continue;
+        if (e.ambush) continue;   // (drawn as its own set piece: see `keepAmbush`)
         if (speciesInfo()[e.species]?.hostile || speciesInfo()[e.species]?.vessel) {
           seenRaiders.add(e.id);
           let craft = raiders.get(e.id);
@@ -5260,7 +5307,7 @@
         overlay.stroke();
         overlay.globalAlpha = 1;
       }
-      overlay.font = '600 11px "Century Gothic", Helvetica, Arial, sans-serif';
+      overlay.font = '600 11px "Palatino Linotype","Book Antiqua",Palatino,Georgia,serif';
       overlay.textAlign = 'center';
       overlay.textBaseline = 'middle';
       for (const [x, y, z, copy, color] of labels) {
@@ -5283,6 +5330,7 @@
     }
 
     return { ready, resize, draw, point, event, view, touchesIsland, adjustZoom,
+      title: on => { titleOn = Boolean(on); },
       yard: on => { yardOn = Boolean(on); },
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };

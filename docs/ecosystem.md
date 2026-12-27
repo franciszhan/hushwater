@@ -1123,3 +1123,20 @@ Each has its own name, moves and warning times. `state.boss` carries `species`, 
 - Every lair holds its boss.
 - Pirates turn back 900 from their beat. Bosses and alphas shove each other apart; the stronger drives an alpha off.
 - A hunting shark is at most 3 levels over the player. No single blow takes more than half a hull.
+
+## Hiding in the terrain
+
+One set piece at a time is placed ahead of the boat, past 1100 from home, from level 3: a ruin pack, then the
+Lantern Strangler (tower), the Wandering Isle, the Red Coil and Old Antler, in turn. Levels sit within two of the
+player's. The first comes after 40 s at sea, the next 130 to 230 s after the last is gone.
+
+- The tower, island and serpent are alphas that lie still until the boat comes close, stay near their spot, and are
+  beaten and hooked like any alpha (1.4 times the health).
+- The pack is four hunters lying dim among drowned stones; coming within 270 (or shooting one) rouses all of them.
+- Old Antler is friendly: come alongside for crowns, pearls and three minutes in which nothing new hunts the boat.
+
+## Pals against predators
+
+A pal set to anything but Stay goes for a hunting animal within 340: it puts itself between, bites (a fifth of the
+hunter's health), turns it from its charge, and after three bites drives it off. With a pal aboard, lone stalking
+sharks also come half as often.

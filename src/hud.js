@@ -99,7 +99,7 @@
   }
   const press = (html, key) => key ? html.replace('data-hud-id="' + attr(key) + '" aria-pressed="false"', 'data-hud-id="' + attr(key) + '" aria-pressed="true"') : html;
 
-  function create({ world, onNewVoyage, onAudio, onDock, onTool, audio = true, art = {} }) {
+  function create({ world, onNewVoyage, onTitle, onAudio, onDock, onTool, audio = true, art = {} }) {
     const el = (id) => document.getElementById(id);
     const root = el("hush-hud");
     const dialog = el("hud-dialog");
@@ -1195,6 +1195,7 @@
 
     function optionsView() {
       let html = '<div class="hud-options">';
+      if (typeof onTitle === "function") html += '<h2>Menu</h2><button type="button" class="hud-tab" data-hud-action="title">Title screen</button>';
       if (typeof onAudio === "function") html += '<h2>Sound</h2>' + segmented([["on", "On"], ["off", "Off"]], audioEnabled ? "on" : "off", "audio", "Sound");
       html += '<h2>Controls</h2><dl class="hud-guide">' + definition("WASD / arrows", "Sail (left and right arrows change how the gun fires while it is in hand). Steer against a harpooned animal. For a rod catch, click or press Space on the leap. On harder fish, wait for the gold ring through feints, dives and rushes") +
         definition("Click / Space", "Rod: cast, then click when the float goes under (it nets small shoals from level 3). Harpoon: throw, then tap on the beat. Gun: fire at the cursor") +
@@ -1725,6 +1726,10 @@
           audioEnabled = id === "on";
           onAudio?.(audioEnabled);
           renderBook();
+          return;
+        case "title":
+          close();
+          onTitle?.();
           return;
         case "newVoyage":
           if (id === "confirmed") {

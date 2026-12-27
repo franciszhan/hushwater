@@ -4,11 +4,11 @@
   color:#ffe9b6;box-shadow:0 2px 12px #00151a48;transition:box-shadow .2s;
 }
 #chart-button:hover,#chart-button:focus-visible{box-shadow:0 0 0 3px #ffdb8766,0 0 24px #ffe4a348}
-#chart-button kbd{position:absolute;bottom:0;left:4px;border:1px solid #ffe1a599;border-radius:5px;padding:2px 6px;background:#0c2930;font:600 12px 'Avenir Next',sans-serif}
+#chart-button kbd{position:absolute;bottom:0;left:4px;border:1px solid #ffe1a599;border-radius:5px;padding:2px 6px;background:#0c2930;font:600 12px var(--h-type)}
 .sea-chart {
   position:fixed;inset:0;margin:auto;padding:0;border:0;background:#0d2230;color:#f6e9c8;
   width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;user-select:none;
-  font:500 14px/1.2 "Avenir Next",Avenir,sans-serif;isolation:isolate;
+  font:500 14px/1.2 var(--h-type);isolation:isolate;
 }
 .sea-chart::backdrop{background:#0a1e29}
 .sea-chart .chart{width:100%;height:100%;outline:none;display:block;touch-action:none;cursor:crosshair}

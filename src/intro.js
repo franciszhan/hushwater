@@ -1485,9 +1485,8 @@
   }
 
   globalThis.HushIntro = { show, close, get open() { return Boolean(open); } };
-  let seen = false;
-  try { seen = Boolean(localStorage.getItem(KEY)); } catch { seen = true; }
-  if (!seen || new URLSearchParams(location.search).has('intro')) {
+  // (A new voyage plays it from the opening screen; ?intro replays it on demand.)
+  if (new URLSearchParams(location.search).has('intro')) {
     // Synchronous world setup can take longer than the video stall timeout.
     if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', show, {once: true});
     else show();

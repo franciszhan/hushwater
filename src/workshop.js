@@ -103,7 +103,7 @@
     const active=()=>gun?s.installed[tab]||'stock':s.worn.rod||'reed';
     let tab=gun?'barrel':'rods',selected=active();
     panel.className='hw-bench';
-    panel.innerHTML='<header><span>Hushwater　/　'+(gun?'Gunsmith':'Rod & tackle')+'</span><b></b><button data-back>Back to yard　×</button></header>'+
+    panel.innerHTML='<header><span>Wick　/　'+(gun?'Gunsmith':'Rod & tackle')+'</span><b></b><button data-back>Back to yard　×</button></header>'+
       '<div class="bench-layout"><section><div class="bench-intro"></div><canvas aria-label="Drag to rotate the equipment"></canvas><div class="bench-inspect">Drag to rotate</div><div class="bench-detail"></div></section><aside><nav></nav><div class="bench-list"></div></aside></div>';
     document.body.append(panel);panel.showModal();
     const $=sel=>panel.querySelector(sel);

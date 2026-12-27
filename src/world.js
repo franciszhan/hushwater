@@ -3240,12 +3240,26 @@
         swim(item, roundRock(item, Math.atan2(gy, gx), data.speed, Math.hypot(gx, gy)), near ? 0 : data.speed, dt, 0.5, 1.2);
         return;
       }
+      if (item.ambush && !item.engaged) {
+        item.buried = 0;
+        item.act = "rest";
+        if (!item.downed && Math.hypot(item.home.x - item.x, item.home.y - item.y) > 20) swim(item, Math.atan2(item.home.y - item.y, item.home.x - item.x), 60, dt, 1, 1.5);
+        else item.v = 0;
+        return;
+      }
       if (data.hostile) return prowl(item, data, dt);
       if (item.stalker) return stalk(item, data, dt);
       if (data.boss) return lurk(item, data, dt);
       if (item.chief) {
         // Roused, it fights the way a boss does, with the moves its body has; beaten down, it lies on the water.
-        if (item.engaged) return bossFight(item, data, dt);
+        if (item.engaged) {
+          bossFight(item, data, dt);
+          if (item.ambush) {
+            const roam = AMBUSH[item.ambush].roam, off = Math.hypot(item.x - item.home.x, item.y - item.home.y);
+            if (off > roam) { item.x = item.home.x + (item.x - item.home.x) * roam / off; item.y = item.home.y + (item.y - item.home.y) * roam / off; }
+          }
+          return;
+        }
         if (item.downed) { item.v = 0; item.act = "rest"; item.buried = 0; return; }
         item.hide = item.nap = item.alarm = 0;
       }
@@ -3537,6 +3551,12 @@
       const bearing = Math.atan2(dy, dx), sail = Math.hypot(boat.vx, boat.vy);
       hunt.t += dt;
       item.buried = 0;
+      // Lying in wait among the stones: a slow turn in the dark.
+      if (hunt.phase === "lurk") {
+        item.act = "rest";
+        swim(item, Math.atan2(item.home.y - item.y, item.home.x - item.x) + hunt.side * 1.45, 16, dt, 1.2, 1.2);
+        return;
+      }
       item.act = hunt.phase === "charge" ? "charge" : "prowl";
       if (hunt.phase === "circle") {
         // Round the boat, closing to two hundred units, a little faster than it is sailing.
@@ -3688,7 +3708,18 @@
         return;
       }
       if (state.level < STALK_LEVEL || state.wrecked > 0 || state.dockAt || state.haul || state.reel || state.spoils || state.foe || state.boss || isGround(state.biome, Math.hypot(boat.x, boat.y)) || distance(boat, state.port) < STALK_FAR) return;
-      if ((stalkIn -= dt) <= 0 && !startStalker()) stalkIn = 30;
+      if (state.warded > state.time) return;
+      if ((stalkIn -= dt * (state.companion ? 0.5 : 1)) <= 0 && !startStalker()) stalkIn = 30;
+    }
+    // Gone: killed, or driven off.
+    function removeStalker(item, text, extra) {
+      if (!item.stalker.pack) return dropStalker(text, extra);
+      mark(item);
+      guests.creatures = guests.creatures.filter((other) => other !== item);
+      if (state.foe?.id === item.id) state.foe = null;
+      if (state.gunTarget === item.id) state.gunTarget = null;
+      syncGuests();
+      if (text) signal("notice", text, { x: item.x, y: item.y, species: item.species, ...extra });
     }
     function fellStalker(item) {
       const level = item.level, crowns = 20 + level * 6, scale = 3 + Math.floor(level / 6), fiber = 2 + Math.floor(level / 8);
@@ -3698,7 +3729,134 @@
       state.sunk++;
       gainXp(xpFor(30 + level * 6, level) * firstOf("stalker"));
       const data = species[item.species];
-      dropStalker(the(data) + " is finished \u00b7 +" + crowns + " crowns \u00b7 +" + scale + " scales \u00b7 +" + fiber + " fiber", { loot: true });
+      removeStalker(item, the(data) + " is finished \u00b7 +" + crowns + " crowns \u00b7 +" + scale + " scales \u00b7 +" + fiber + " fiber", { loot: true });
+    }
+
+    // ---- things hiding in the terrain (see docs/ecosystem.md, "Hiding in the terrain") -------------------------
+    // A tower with something wound round it, an island that is a whale, a serpent among the rocks: each is an alpha
+    // with its own set piece (`item.ambush`), still until the boat comes close. An old antlered one gives a gift.
+    // A pack lies in drowned ruins. One at a time, set ahead of the boat so it is sailed up to.
+    const AMBUSH = {
+      tower: { plans: ["squid"], name: "The Lantern Strangler", roam: 26, size: 300, line: "A light burns in a tower that nobody keeps" },
+      isle: { plans: ["whale", "leviathan"], name: "The Wandering Isle", roam: 420, size: 320, line: "That island was not on the chart" },
+      coil: { plans: ["eel", "coil"], name: "The Red Coil", roam: 110, size: 280, line: "The rocks ahead are very round" },
+      elder: { plans: ["turtle"], name: "Old Antler", size: 150, line: "Something pale is resting ahead, and it is not afraid" },
+      pack: { plans: ["shark", "croc"], line: "Old stones ahead, under the water" },
+    };
+    const AMBUSH_ORDER = ["pack", "tower", "isle", "coil", "elder"];
+    const AMBUSH_FIRST = 40, AMBUSH_REST = [130, 230], AMBUSH_LOSE = 2200, AMBUSH_FROM = 3, PACK_SIZE = 4, PACK_WAKE = 270, ELDER_REACH = 130, AMBUSH_HOME = 1100;
+    let ambushIn = AMBUSH_FIRST, ambushAt = seed % AMBUSH_ORDER.length, lurking = null;
+    const ofPlan = (plans, biome) => {
+      const all = Object.keys(species).filter((id) => plans.includes(species[id].plan) && !species[id].boss && !species[id].legend && !species[id].hostile && !species[id].vessel).sort();
+      const here = all.filter((id) => (residents[biome] || []).includes(id));
+      const pool = here.length ? here : all;
+      return pool.length ? pool[Math.floor(random() * pool.length)] : null;
+    };
+    function ambushSpot() {
+      const boat = state.boat;
+      for (let tries = 0; tries < 16; tries++) {
+        const a = boat.angle + (random() - 0.5) * (1 + tries * 0.35), r = 620 + random() * 160, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
+        if (Math.hypot(x, y) > AMBUSH_HOME && !state.islands.some((isle) => Math.hypot(isle.x - x, isle.y - y) < isle.radius + 260)) return { x, y, angle: a + Math.PI, biome: biomeAt(x, y) };
+      }
+      return null;
+    }
+    function setAmbush(kind, spot = ambushSpot()) {
+      const spec = AMBUSH[kind];
+      if (!spec || !spot) return false;
+      const id = "hunt/" + kind + (state.challenges += 1), made = [];
+      const level = clamp(state.level + Math.floor(random() * 3) - 1, 4, MAX_LEVEL);
+      const type = ofPlan(spec.plans, spot.biome);
+      if (!type) return false;
+      if (kind === "pack") {
+        const hp = Math.max(4, Math.round(kitAt(level).dps * 3));
+        for (let k = 0; k < PACK_SIZE; k++) {
+          const a = k * TAU / PACK_SIZE + random(), x = spot.x + Math.cos(a) * (60 + random() * 90), y = spot.y + Math.sin(a) * (60 + random() * 90);
+          const item = entity(id + "/" + k, type, x, y, a + Math.PI / 2, seed ^ (state.challenges + k));
+          Object.assign(item, { challenger: true, visible: true, level: Math.max(4, level - 1), hp, maxHp: hp, name: "Ruin " + species[type].name, size: clamp(species[type].size, 95, 150), shown: 0.16, buried: 0,
+            stalker: { phase: "lurk", t: random() * 3, side: k % 2 ? 1 : -1, age: 0, struck: false, bites: 0, pack: id } });
+          made.push(item);
+        }
+      } else if (kind === "elder") {
+        const item = entity(id, type, spot.x, spot.y, spot.angle, seed ^ state.challenges);
+        Object.assign(item, { challenger: true, visible: true, ambush: kind, name: spec.name, level, size: spec.size, shown: 1 });
+        made.push(item);
+      } else {
+        const item = makeChief({ id, x: spot.x, y: spot.y, angle: spot.angle, level, species: type, style: chiefStyleOf(species[type]), name: spec.name }, { challenger: true, ambush: kind, visible: true, shown: 1 });
+        item.size = spec.size;
+        item.hp = item.maxHp = Math.round(chiefHealth(level) * 1.4);
+        made.push(item);
+      }
+      for (const item of made) {
+        item.placeLevel = item.level;
+        item.home = { x: item.x, y: item.y };
+        guests.creatures.push(item);
+        entities.set(item.id, item);
+      }
+      lurking = { id, kind, x: spot.x, y: spot.y, angle: spot.angle, members: made.map((item) => item.id), met: false, left: 0 };
+      state.ambush = { id, kind, x: spot.x, y: spot.y, angle: spot.angle, awake: false };
+      syncGuests();
+      signal("notice", spec.line, { x: spot.x, y: spot.y, species: type, ambush: kind });
+      return true;
+    }
+    function clearAmbush() {
+      if (!lurking) return;
+      const ids = new Set(lurking.members);
+      guests.creatures = guests.creatures.filter((item) => !ids.has(item.id));
+      lurking = null;
+      state.ambush = null;
+      ambushIn = AMBUSH_REST[0] + random() * (AMBUSH_REST[1] - AMBUSH_REST[0]);
+      syncGuests();
+    }
+    function rousePack(id) {
+      let woke = 0;
+      for (const item of state.creatures) if (item.stalker?.pack === id && item.stalker.phase === "lurk") Object.assign(item.stalker, { phase: "circle", t: woke++ * 1.3 });
+      if (!woke) return;
+      if (state.ambush) state.ambush.awake = true;
+      signal("notice", "They were waiting among the stones \u00b7 use the gun, or let your pal at them", { x: state.boat.x, y: state.boat.y, danger: true });
+    }
+    function maintainAmbush(dt) {
+      const boat = state.boat;
+      if (!lurking) {
+        if (state.level < AMBUSH_FROM || state.wrecked > 0 || state.dockAt || Math.hypot(boat.x, boat.y) < AMBUSH_HOME || state.boss || state.foe || state.haul || state.reel) return;
+        if ((ambushIn -= dt) > 0) return;
+        if (setAmbush(AMBUSH_ORDER[ambushAt % AMBUSH_ORDER.length])) ambushAt++;
+        else ambushIn = 20;
+        return;
+      }
+      const alive = lurking.members.map((id) => entities.get(id)).filter((item) => item && !item.spent && guests.creatures.includes(item));
+      const far = Math.hypot(boat.x - lurking.x, boat.y - lurking.y);
+      if (!alive.length) {
+        // Seen off: the set piece stays a little, then the water closes over it.
+        lurking.left += dt;
+        if (lurking.left > 25 || far > 900) clearAmbush();
+        return;
+      }
+      if (far > AMBUSH_LOSE && !alive.some((item) => item.engaged)) return clearAmbush();
+      if (lurking.kind === "pack") {
+        const near = alive.filter((item) => item.stalker.phase !== "lurk").sort((a, b) => distance(a, boat) - distance(b, boat))[0];
+        if (!near && far < PACK_WAKE && state.wrecked <= 0 && !(state.warded > state.time)) rousePack(lurking.id);
+        if (near) {
+          if (far > 900 || state.wrecked > 0) {
+            for (const item of alive) Object.assign(item.stalker, { phase: "lurk", t: 0 });
+            state.ambush.awake = false;
+          } else if (!state.foe) state.foe = { id: near.id, name: near.name, species: near.species, level: near.level, hp: near.hp, maxHp: near.maxHp, kind: "stalker", threat: near.threat,
+            part: 1, stagger: 0, attack: near.stalker.phase === "charge" ? "charge" : null, trial: null, x: near.x, y: near.y };
+        }
+      } else if (lurking.kind === "elder") {
+        const item = alive[0];
+        if (!lurking.met && distance(item, boat) < ELDER_REACH && state.wrecked <= 0) {
+          lurking.met = true;
+          state.warded = state.time + 180;
+          const crowns = 60 + state.level * 12, amount = 2 + Math.floor(state.level / 10);
+          state.credits += crowns;
+          state.materials.pearl += amount;
+          gainXp(40 + state.level * 8);
+          state.ambush.awake = true;
+          for (const other of state.creatures) if (other.stalker && other.stalker.pack === undefined) other.stalker.age = 999;
+          signal("notice", "Old Antler lowers its head to you \u00b7 +" + crowns + " crowns \u00b7 +" + amount + " pearls \u00b7 nothing will hunt you for a while", { x: item.x, y: item.y, species: item.species, loot: true });
+        }
+        if (lurking.met && (lurking.left += dt) > 20) clearAmbush();
+      } else if (state.ambush) state.ambush.awake = Boolean(alive[0].engaged);
     }
 
     const fighting = (item) => (item.chief ? Boolean(item.engaged) : Boolean(species[item.species].boss) && !item.asleep);
@@ -3980,6 +4138,7 @@
     function wound(item, data, amount, how, shot) {
       const big = Boolean(data.boss || item.chief), named = item.chief ? item.name : the(data);
       if (data.boss && item.asleep) return;
+      if (item.stalker?.phase === "lurk") rousePack(item.stalker.pack);
       if (item.chief) {
         if (item.sealed || item.downed) return;
         // A shot is as good as a hook for rousing one.
@@ -4695,7 +4854,7 @@
       let best = null, nearest = arm ? Math.max(ARM_CLASS[arm.cls].range, boatArmed() ? stats.range : 0) : stats.range;
       for (const item of state.creatures) {
         const data = species[item.species];
-        if (!item.visible || !(data.hostile ? item.alert : item.stalker || fighting(item))) continue;
+        if (!item.visible || !(data.hostile ? item.alert : (item.stalker && item.stalker.phase !== "lurk") || fighting(item))) continue;
         // (It holds its fire on a grey ship that is only running away, and on one whose base has been broken:
         // the player can still shoot those by hand, and a grey one shot at turns and fights.)
         if (data.hostile && (item.routed || (item.level - state.level <= -THREAT_UNDER && !item.provoked))) continue;
@@ -4721,7 +4880,8 @@
     function surface(item, data, dt) {
       let goal;
       if (data.hostile || data.vessel) goal = 1;
-      else if (item.stalker) goal = item.stalker.phase === "charge" ? 1 : 0.82;
+      else if (item.ambush) goal = 1;
+      else if (item.stalker) goal = item.stalker.phase === "charge" ? 1 : item.stalker.phase === "lurk" ? 0.16 : 0.82;
       // Asleep it is a shadow. Now and then it lifts toward the light for a moment; watched, it comes up to look back.
       else if (data.boss) goal = !item.asleep ? 1 : item.stalking ? 0.6 : Math.max(0.05 + (item.watch || 0) * 0.3, (state.time / 34 + item.phase) % 1 > 0.88 ? 0.34 : 0);
       else if (item.chief && (item.engaged || item.downed)) goal = 1;
@@ -4744,7 +4904,7 @@
 
     // Up where a hook can reach it, and not dug into the bottom.
     function catchable(item) {
-      if (species[item.species].vessel || item.stalker) return false;
+      if (species[item.species].vessel || item.stalker || item.ambush === "elder") return false;
       if (species[item.species].machine) return false;
       // (A lanternlit one only while it glows: well up, not merely rising.)
       return species[item.species].boss ? true : item.shown > (item.mark === "lanternlit" ? 0.6 : 0.3) && item.buried < 0.5;
@@ -4826,7 +4986,7 @@
     // Bosses and alphas do not share water: they shove each other apart, and the stronger one drives the other off,
     // so a fight is never two of them at once.
     function maintainRivals(dt) {
-      const big = state.creatures.filter((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.worm && (item.chief || species[item.species].boss));
+      const big = state.creatures.filter((item) => item.visible && !item.spent && !item.sealed && !item.downed && !item.worm && !item.ambush && (item.chief || species[item.species].boss));
       for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
         let strong = big[i], weak = big[j];
         const gap = distance(strong, weak), room = (strong.size + weak.size) * 0.45 + RIVAL_ROOM;
@@ -4899,6 +5059,7 @@
       maintainLamp();
       maintainHunts(dt);
       maintainRivals(dt);
+      maintainAmbush(dt);
       maintainStory();
       state.dockAt = state.haul ? null : dockSpot();
       maintainFlotsam();
@@ -6421,6 +6582,8 @@
     }
     // The companion keeps station off the boat's quarter, and does what its kind does (see `skills`).
     let wardAt = 0;
+    // How far the pal sees trouble coming; what a bite takes off a hunter; and how many bites send it away.
+    const PAL_SEES = 340, PAL_BITE = 0.2, PAL_DRIVES = 3;
     // What one dart at a boss takes off it: under one part in a hundred of its health, more for a big companion
     // and for a rare one. Over a fight that comes to a tenth or a fifth of the work. A tamed boss's dart is worth
     // `PET_ASSIST` of the health, times what it is like (`petSkill`); a moody one's swings from dart to dart.
@@ -6497,6 +6660,40 @@
           state.hunt = { id: prey.id, species: prey.species, x: prey.x, y: prey.y, on: distance(mate, prey) < ring + 45 };
         }
       }
+      // A predator near the boat comes first: the pal puts itself between, bites, and drives it off.
+      let threat = null;
+      if (!fight && !shy && state.order !== "stay" && state.wrecked <= 0) {
+        let nearest = PAL_SEES;
+        for (const item of state.creatures) {
+          if (!item.visible || item.spent || !((item.stalker && item.stalker.phase !== "lurk") || item.ram)) continue;
+          const off = distance(item, boat);
+          if (off < nearest) { threat = item; nearest = off; }
+        }
+      }
+      mate.biting = false;
+      if (threat) {
+        const off = distance(threat, boat) || 1;
+        ranging = true;
+        state.hunt = null;
+        if (state.time >= (mate.biteAt || 0)) {
+          x = threat.x; y = threat.y;
+          mate.biting = true;
+          if (distance(mate, threat) < threat.size * 0.3 + 34) {
+            mate.biteAt = state.time + (tight ? 1.4 : 2.1);
+            if (threat.stalker) {
+              const hunter = threat.stalker, harm = Math.max(1, Math.round(threat.maxHp * PAL_BITE));
+              Object.assign(hunter, { phase: "veer", t: 0, side: -hunter.side, bites: (hunter.bites || 0) + 1 });
+              signal("assist", "", { species: id, pet: pet?.id, x: threat.x, y: threat.y, damage: harm, target: threat.species });
+              wound(threat, species[threat.species], harm, "assist");
+              if (threat.hp > 0 && hunter.bites >= PAL_DRIVES) removeStalker(threat, (pet ? pet.name : data.name) + " drives the " + species[threat.species].name + " off");
+            } else {
+              threat.ram = false;
+              threat.alarm = 2.5;
+              signal("assist", "", { species: id, pet: pet?.id, x: threat.x, y: threat.y, damage: 0, target: threat.species });
+            }
+          }
+        } else { x = boat.x + (threat.x - boat.x) / off * 55; y = boat.y + (threat.y - boat.y) / off * 55; }
+      }
       if (!fight || state.wrecked > 0 || !rule.assist) mate.errand = null;
       else if (!mate.errand && !shy && state.time >= fight.assistAt) mate.errand = { out: true, until: state.time + 2.2 };
       if (mate.errand?.out) {
@@ -6513,11 +6710,11 @@
           wound(foe, species[foe.species], harm, "assist");
         }
       } else if (mate.errand && Math.hypot(x - mate.x, y - mate.y) < 60) mate.errand = null;
-      mate.act = mate.errand ? "charge" : ranging ? "hunt" : state.order === "stay" && mate.hold ? "rest" : "cruise";
+      mate.act = mate.errand || mate.biting ? "charge" : ranging ? "hunt" : state.order === "stay" && mate.hold ? "rest" : "cruise";
       mate.target = mate.errand?.out || ranging ? { x, y } : null;
-      const follow = 1 - Math.exp(-dt * (mate.errand ? 9 : tight && !shy ? 6 : ranging ? 3.2 : 2.2));
+      const follow = 1 - Math.exp(-dt * (mate.errand || mate.biting ? 9 : tight && !shy ? 6 : ranging ? 3.2 : 2.2));
       let stepX = (x - mate.x) * follow, stepY = (y - mate.y) * follow;
-      const stride = Math.hypot(stepX, stepY), most = (mate.errand ? 520 : (ranging ? 260 : 200) + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
+      const stride = Math.hypot(stepX, stepY), most = (mate.errand || mate.biting ? 520 : (ranging ? 260 : 200) + Math.hypot(boat.vx, boat.vy) * 1.1) * dt;
       if (stride > most) { stepX *= most / stride; stepY *= most / stride; }
       mate.x += stepX;
       mate.y += stepY;

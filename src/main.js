@@ -8,7 +8,16 @@
   const water = document.getElementById('sea-surface');
   const loading = document.getElementById('voyage-loading');
   const trial=new URLSearchParams(location.search).has('trial');
-  const saveKey = trial?'hushwater-breach-trial':'hushwater-v1-progress';
+  // Three voyages. The first keeps the old name, so a game already under way stays where it was.
+  const slotKey = n => n === 1 ? 'hushwater-v1-progress' : 'hushwater-v1-progress-' + n;
+  const query = new URLSearchParams(location.search);
+  let slot = 1, entering = '';
+  try {
+    slot = Math.min(3, Math.max(1, Number(localStorage.getItem('hushwater-slot')) || 1));
+    entering = sessionStorage.getItem('hushwater-enter') || '';
+    sessionStorage.removeItem('hushwater-enter');
+  } catch { /* the first voyage */ }
+  const saveKey = trial?'hushwater-breach-trial':slotKey(slot);
   const optionKey = 'hushwater-v1-options';
   const direction = {
     KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
@@ -19,6 +28,10 @@
   const assets = globalThis.HushAssets;
   const settings = readStorage(optionKey) || {};
   let audio = settings.audio !== false;
+  const options = {volume:1, music:.8, brightness:1, fps:0, look:'fine', ...settings};
+  delete options.mode;
+  let musicGain, demo = null, title = null, demoTime = 0;
+  const loudness = () => audio ? .42 * options.volume : 0;
   let ready = false;
   let saveRequested = false;
   let rightDown = false;
@@ -43,15 +56,16 @@
   }
 
   function save() {
-    if (world) writeStorage(saveKey, world.serialize());
+    if (world && slot) writeStorage(saveKey, world.serialize());
     saveRequested = false;
   }
 
   function changeAudio(enabled) {
     audio = enabled;
-    writeStorage(optionKey, {audio});
+    options.audio = audio;
+    writeStorage(optionKey, options);
     if (audio) unlockAudio();
-    if (audioGain) audioGain.gain.setTargetAtTime(audio ? .42 : 0, audioContext.currentTime, .18);
+    if (audioGain) audioGain.gain.setTargetAtTime(loudness(), audioContext.currentTime, .18);
   }
 
   function unlockAudio() {
@@ -59,8 +73,11 @@
     if (!audioContext) {
       audioContext = new AudioContext();
       audioGain = audioContext.createGain();
-      audioGain.gain.value = .42;
+      audioGain.gain.value = loudness();
       audioGain.connect(audioContext.destination);
+      musicGain = audioContext.createGain();
+      musicGain.gain.value = options.music;
+      musicGain.connect(audioGain);
       const drift = audioContext.createBuffer(1, audioContext.sampleRate * 6, audioContext.sampleRate);
       const samples = drift.getChannelData(0);
       let low = 0;
@@ -77,7 +94,7 @@
       filter.Q.value = .7;
       wash.connect(filter).connect(audioGain);
       wash.start();
-      music = globalThis.HushMusic?.create(audioContext, audioGain);
+      music = globalThis.HushMusic?.create(audioContext, musicGain);
       music?.start();
     }
     if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
@@ -314,7 +331,7 @@
     materials:{plate:50,fiber:50,scale:45,pearl:12,salvage:30}
   }:undefined));
   // The low-resolution style is gone: a preference saved for it is dropped here.
-  if ('mode' in settings) writeStorage(optionKey, {audio});
+  if ('mode' in settings) writeStorage(optionKey, options);
   // Docking swings the camera in on the boat and stops the sea (the yard counts as an open panel).
   function onDock(docked) {
     resetInput();
@@ -323,7 +340,7 @@
     else save();
   }
 
-  hud = globalThis.HushHUD.create({world: () => world, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
+  hud = globalThis.HushHUD.create({world: () => world, onTitle: () => { save(); openTitle(); }, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   const chart=HushChart({
     world:()=>world,reset:resetInput,arrived:()=>{playSound({type:"purchase"});hud.pill("flag","",{tone:"good",key:"arrival"})},
@@ -504,6 +521,71 @@
     hud.anchor(boatAt?.x, boatAt?.y);
   }
 
+  // ---- the opening screen -----------------------------------------------------------------------------------
+  function applyOptions() {
+    water.style.filter = Number(options.brightness) === 1 ? '' : 'brightness(' + Number(options.brightness) + ')';
+    if (options.look !== 'fine') globalThis.HushLook?.(options.look);
+    if (musicGain) musicGain.gain.value = Number(options.music);
+    if (audioGain) audioGain.gain.value = loudness();
+  }
+  function setOption(name, value) {
+    options[name] = name === 'look' ? value : Number(value);
+    if (name === 'volume') { audio = options.volume > 0; options.audio = audio; if (audio) unlockAudio(); }
+    writeStorage(optionKey, options);
+    if (name === 'look') globalThis.HushLook?.(options.look);
+    applyOptions();
+  }
+  const summary = n => {
+    const data = readStorage(slotKey(n));
+    if (!data) return null;
+    return {level: HushWorld.levelFor?.(data.xp || 0) ?? 1, crowns: Math.round(data.credits || 0), lamps: data.lamps || 0};
+  };
+  function enter(how) {
+    title.close();
+    renderer.title?.(false);
+    demo = null;
+    resetInput();
+    if (how === 'new') { save(); globalThis.HushIntro?.show(); }
+  }
+  function play(n) {
+    const fresh = !readStorage(slotKey(n));
+    if (n === slot) return enter(fresh ? 'new' : '');
+    // Another voyage: note which, and load the page again on it.
+    try { localStorage.setItem('hushwater-slot', String(n)); sessionStorage.setItem('hushwater-enter', fresh ? 'new' : 'go'); } catch { return; }
+    slot = 0;
+    location.reload();
+  }
+  function erase(n) {
+    try { localStorage.removeItem(slotKey(n)); } catch { return; }
+    if (n === slot) world = makeWorld();
+  }
+  function openTitle() {
+    title ??= HushTitle.create({
+      slots: () => [1, 2, 3].map(summary), current: () => slot, options: () => options,
+      onOption: setOption, onPlay: play, onErase: erase, onExit: () => { save(); window.close(); },
+    });
+    // The boat behind the menu is its own, so nothing done while it drifts is kept.
+    const mine = readStorage(saveKey);
+    demo = globalThis.HushWorld.create({seed: 20261226, save: {version:1, rev:2, curve: HushWorld.XP_CURVE, boat:{x:-760, y:330}, look: mine?.look, worn: mine?.worn}, emit: () => {}, touchesIsland: renderer.touchesIsland});
+    renderer.title?.(true);
+    title.open();
+  }
+  function drift(dt) {
+    const s = demo.state, boat = s.boat, steps = Math.max(1, Math.ceil(dt / .054));
+    demoTime += dt;
+    for (let step = 0; step < steps; step++) {
+      const heading = Math.sin(demoTime * .045) * .35;
+      boat.angle = heading;
+      boat.vx = Math.cos(heading) * 34;
+      boat.vy = Math.sin(heading) * 34;
+      boat.hull = boat.maxHull;
+      demo.update(dt / steps);
+    }
+    music?.set?.({danger:0, fight:false, boss:'', speed:.12, sinking:false});
+    renderer.hover(null);
+    renderer.draw(demo, dt);
+  }
+
   let previousTime, cruised = 0, stressIn = 0;
   // A muffled double knock low in the hull. It fades into the water when the boat is safe.
   function hullSound(s,dt) {
@@ -526,12 +608,14 @@
   }
   let autosave = 0, chestsUp = false;
   function frame(at) {
+    if (options.fps && previousTime !== undefined && at - previousTime < 1000 / options.fps - 1.5) { requestAnimationFrame(frame); return; }
     if (loadingCast) {
       if (canLoad()) globalThis.__charge = castPower();
       else cancelCast();
     }
     const dt = previousTime === undefined ? 0 : Math.max(0, Math.min(.15, (at - previousTime) / 1000));
     previousTime = at;
+    if (title?.up && demo) { drift(dt); requestAnimationFrame(frame); return; }
     // The opening has its own opaque surface and clock. Resume the sea at the start of its fade.
     if (chart.open() || globalThis.HushIntro?.open) { requestAnimationFrame(frame); return; }
     if (Boolean(world.state.spoils) !== chestsUp) { chestsUp = !chestsUp; if (chestsUp) { resetInput(); rightDown = false; wheelKey = false; hud.setRadial(false); } }
@@ -579,6 +663,9 @@
     hud.update(0);
     ready = true;
     document.documentElement.dataset.ready = 'true';
+    applyOptions();
+    if (entering === 'new') globalThis.HushIntro?.show();
+    else if (!entering && !trial && (!query.has('verify') || query.has('title'))) openTitle();
     requestAnimationFrame(frame);
   }).catch(error => {
     loading.textContent = 'The voyage could not start. Reload this file in a desktop browser.';
