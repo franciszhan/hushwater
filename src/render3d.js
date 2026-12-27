@@ -2438,7 +2438,7 @@
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
           { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); vec3 far0 = worldAt(vUv,0.), far1 = worldAt(vUv,1.); vec2 bw = (mix(far0, far1, far0.y/max(1e-3, far0.y-far1.y)).xz/780. + uDrift*2.2)*vec2(1.5,3.2); float bank = smoothstep(.55,1.05, vnoise(bw)+vnoise(bw*2.3+3.)*.45); color = mix(color, uFog*(.42+fl*1.05), min(.8, uFogAmt*(.34+bank*1.15))*(1.-lit)); color += color*lit*uFogAmt*.25; }
-          if (uTitleHaze > 0.) { float far = length(worldAt(vUv, texture2D(tDepth, vUv).r) - uCamWorld[3].xyz); float bank = vnoise(vUv*vec2(3.,9.) + vec2(uTime*.02, 0.)); float m = uTitleHaze * smoothstep(440., 940., far + bank*90.); color = mix(color, vec3(.55,.69,.68), min(.82, m)); }
+          if (uTitleHaze > 0.) { float far = length(worldAt(vUv, texture2D(tDepth, vUv).r) - uCamWorld[3].xyz); float bank = vnoise(vUv*vec2(3.,9.) + vec2(uTime*.02, 0.)); float m = uTitleHaze * smoothstep(620., 1350., far + bank*130.); color = mix(color, vec3(.44,.62,.60), min(.62, m)); }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
           if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
@@ -4339,11 +4339,13 @@
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       // Behind the opening screen: low and close off the beam, the boat to the right of the words, drifting a little.
       if (titleOn) {
-        const turn = b.angle + Math.PI / 2 + Math.sin(time * .06) * .16, side = Math.cos(.27) * 370;
+        // The opening: the same sea from twenty-five degrees up, him a third in from the right, islands going back behind.
+        const [up, far, lift, shift] = globalThis.__titleCam || [25, 470, 10, 108];
+        const turn = b.angle + Math.PI / 2 + Math.sin(time * .06) * .16, rise = up * Math.PI / 180, side = Math.cos(rise) * far;
         const ax = Math.sin(turn), az = -Math.cos(turn);
-        const cx = b.x - ax * 92, cz = b.y - az * 92;
-        camera.position.set(cx + Math.cos(turn) * side, Math.sin(.27) * 370, cz + Math.sin(turn) * side);
-        camera.lookAt(cx, 30, cz);
+        const cx = b.x - ax * shift, cz = b.y - az * shift;
+        camera.position.set(cx + Math.cos(turn) * side, Math.sin(rise) * far, cz + Math.sin(turn) * side);
+        camera.lookAt(cx, lift, cz);
       }
       view.x = anchorX; view.y = anchorZ;
       sun.target.position.set(anchorX, 0, anchorZ - 60);
@@ -4551,7 +4553,7 @@
         }
         paintUniforms.uBloom.value = .55 + dread * .5;   // a fight glows: what burns on a boss carries further
         // One day lasts nine minutes; a quarter of it is night.
-        const hour = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;
+        const hour = Number.isFinite(HOUR) ? HOUR : titleOn ? .24 : (time / 540 + .14) % 1, sky = paint.uniforms.uSky.value;
         const keys = [[0, 1, 1, 1, 0], [.50, 1, 1, 1, 0], [.60, 1.10, .97, .82, 0], [.67, 1.08, .84, .84, .25], [.72, .96, .92, 1.04, 1], [.90, .96, .92, 1.04, 1], [.95, 1.08, .90, .90, .3], [1, 1, 1, 1, 0]];
         let k0 = keys[0], k1 = keys[1];
         for (let i = 1; i < keys.length; i++) if (hour <= keys[i][0]) { k0 = keys[i - 1]; k1 = keys[i]; break; }
@@ -4591,7 +4593,7 @@
           sun.intensity = 4.1 * (day <= 1 ? .62 + .38 * through : .8);
           if (sun.shadow && 'intensity' in sun.shadow) sun.shadow.intensity = clamp(day <= 1 ? through * 1.6 : through * 3, 0, 1);
           {
-            const h = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1;
+            const h = Number.isFinite(HOUR) ? HOUR : titleOn ? .24 : (time / 540 + .14) % 1;
             let i = 1; while (i < AIR.length - 1 && h > AIR[i][0]) i++;
             const u = AIR[i - 1], v = AIR[i], s = clamp((h - u[0]) / (v[0] - u[0]), 0, 1);
             hemi.color.copy(u[1]).lerp(v[1], s); hemi.groundColor.copy(u[2]).lerp(v[2], s);
@@ -4856,7 +4858,7 @@
           }
           {
             // Haze belongs to the hour: a rose dawn lies thickest, dusk goes magenta, the small hours blue; noon is clear.
-            const h = Number.isFinite(HOUR) ? HOUR : (time / 540 + .14) % 1;
+            const h = Number.isFinite(HOUR) ? HOUR : titleOn ? .24 : (time / 540 + .14) % 1;
             const haze = [[0, .92, .76, .78, .24], [.10, .90, .90, .92, 0], [.56, 1, .80, .60, 0], [.66, .86, .48, .62, .2], [.76, .30, .40, .68, .14], [.88, .28, .42, .62, .24], [.95, .86, .62, .74, .34], [1, .92, .76, .78, .24]];
             let i = 1; while (i < haze.length - 1 && h > haze[i][0]) i++;
             const u = haze[i - 1], v = haze[i], s = clamp((h - u[0]) / Math.max(1e-4, v[0] - u[0]), 0, 1), thick = (u[4] + (v[4] - u[4]) * s) * .7;

@@ -3,7 +3,7 @@
 (function () {
   const CSS = `
   #title{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;padding-left:8vw;color:#f4ecd6;
-    font-family:var(--h-type);background:linear-gradient(90deg,#06140fe6 0%,#06140fa6 30%,#06140f00 62%),linear-gradient(0deg,#06140f8c 0%,#06140f00 34%);
+    font-family:var(--h-type);background:linear-gradient(90deg,#06140fb8 0%,#06140f66 28%,#06140f00 52%),linear-gradient(0deg,#06140f59 0%,#06140f00 26%);
     transition:opacity .9s;user-select:none}
   #title.gone{opacity:0;pointer-events:none}
   #title h1{margin:0;font-weight:400;font-size:clamp(46px,7.6vw,118px);line-height:1;letter-spacing:.06em;font-variant:small-caps;text-shadow:0 3px 22px #000a}
@@ -46,7 +46,7 @@
       let html = '';
       if (page === 'main') {
         if (now) html += button('Continue', 'go', 'Voyage ' + current() + ' · ' + words(now));
-        html += button('Start game', 'voyages', 'Three voyages') + button('Options', 'options') + button('Exit game', 'exit');
+        html += button('Save files', 'voyages', 'Three voyages') + button('Options', 'options') + button('Exit game', 'exit');
       } else if (page === 'voyages') {
         all.forEach((save, i) => {
           html += button('Voyage ' + (i + 1), 'slot' + (i + 1), words(save));
