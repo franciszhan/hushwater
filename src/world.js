@@ -422,7 +422,7 @@
   const newcomers = (() => {
     const grades = { C: ["Common", 0.44, 1], U: ["Uncommon", 0.30, 0.55], R: ["Rare", 0.16, 1], X: ["Colossal", 0.10, 0.3] };
     const motions = { fish: "fish", shark: "fish", eel: "coil", ray: "ray", crab: "crab", jelly: "jelly", newt: "newt", nautilus: "shell", urchin: "shell", clam: "shell" };
-    const likes = { fish: "worm", shark: "shrimp", eel: "shrimp", ray: "worm", crab: "worm", jelly: "glow", newt: "glow", nautilus: "glow", urchin: "none", clam: "glow" };
+    const likes = { fish: "worm", shark: "shrimp", eel: "shrimp", ray: "worm", crab: "worm", jelly: "glow", newt: "glow", nautilus: "glow", urchin: "none", clam: "glow", turtle: "shrimp" };
     const out = {};
     const add = (id, name, plan, biome, size, grade, material, rod, value, palette, o, description) => {
       const [rarity, chance, spawn] = grades[grade];
@@ -445,6 +445,9 @@
     add("mistnewt", "Mist Newt", "newt", "marsh", 40, "C", "fiber", 1, 9, ["#9ab08a", "#4a6048", "#e0ecc8", "#f0d86a"], {}, "It hangs just under the surface with its nostrils out, and is gone the moment a shadow crosses it.");
     add("bogwhelk", "Bog Whelk", "nautilus", "marsh", 34, "C", "plate", 1, 8, ["#8a6a48", "#4a3420", "#d8c098", "#6a8a4a"], {}, "It climbs a reed stem every morning and comes down it every night, and that is its whole world.");
     add("sedgepike", "Sedge Pike", "fish", "marsh", 104, "U", "scale", 2, 32, ["#7a8a4a", "#34401e", "#d8dca0", "#c89a3a"], { fierce: 1, half: 40, mark: "saddle" }, "A green stick among green sticks, pointed at whatever is about to swim past.");
+    // The old snappers of the swamps and the root water: broad, ridged, green with their own moss.
+    add("miresnapper", "Mire Snapper", "turtle", "marsh", 172, "U", "plate", 3, 58, ["#4e5a34", "#232a18", "#9a9460", "#5c8a3a"], { spiky: true, moss: true, fierce: 1 }, "A mossed stone on the bottom of the mere, until the stone opens its mouth.");
+    add("mossjaw", "Old Mossjaw", "turtle", "mangrove", 238, "R", "plate", 3, 96, ["#46502e", "#1a2014", "#a89a68", "#6f9a42"], { spiky: true, moss: true, fierce: 2 }, "So long among the roots that the roots have taken it for one of their own. It has not.");
     // The Sunken Stair: a clear deep chasm with life on every ledge.
     add("ledgeurchin", "Ledge Urchin", "urchin", "canyon", 36, "C", "plate", 1, 10, ["#5a3a8a", "#241440", "#b89ae0", "#f0e8ff"], {}, "Every ledge of the Stair has a row of them, spines out, like something left to dry.");
     add("stairnautilus", "Stair Nautilus", "nautilus", "canyon", 70, "U", "plate", 2, 30, ["#f0e0c8", "#a85a2a", "#ffffff", "#d8402a"], {}, "It goes down the Stair at dawn and up it at dusk, one chamber of air at a time.");
@@ -1427,7 +1430,7 @@
   const PREY = new Set(["shoaler", "grazer", "forager", "bottom", "drifter"]);
   // Animals of the old waters that also live in the new ones.
   const settlers = {
-    marsh: ["lanternfrog", "mudskip", "spitfish", "reedcaiman", "mudbaron", "pancake"],
+    marsh: ["lanternfrog", "mudskip", "spitfish", "reedcaiman", "mudbaron", "pancake", "mossjaw", "snapjaw"],
     canyon: ["glider", "seamrunner", "cobaltdarter", "arrowsquid", "copperkite", "ribbonscale"],
     volcano: ["emberwisp", "duskbulb"],
   };

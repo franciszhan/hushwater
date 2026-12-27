@@ -111,6 +111,8 @@
     greendrifter: { form: 'green', pattern: 'rays', growthKind: 'none', growth: 0, rimPale: .6, ridge: .2, rimSpikes: 0 },
     hawkbill: { form: 'hawksbill', pattern: 'mottle', growthKind: 'moss', growth: .5, rimSpikes: 1.2, beak: 1.3, ridge: .7, density: 1.3 },
     snapjaw: { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: .6, ridge: 1.1, rimSpikes: 1.2, tailLen: 1.5, headSize: 1.3, beak: 1.4, rimPale: .15 },
+    miresnapper: { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: 1.2, ridge: 1.3, rimSpikes: 1.3, tailLen: 1.7, headSize: 1.45, beak: 1.5, rimPale: .1 },
+    mossjaw: { form: 'snapper', pattern: 'moss', growthKind: 'moss', growth: 1.6, ridge: 1.5, rimSpikes: 1.5, tailLen: 1.8, headSize: 1.55, beak: 1.6, rimPale: .08, dome: 1.1 },
     pancake: { form: 'softshell', pattern: 'rings', growthKind: 'none', growth: 0, rimPale: .6, neck: 1.4, outline: .3 },
     leatherback: { form: 'leatherback', pattern: 'ridges', growthKind: 'none', growth: 0, flipper: 1.25, ridge: 1, rimPale: .1, rimSpikes: 0, outline: .4 },
     xuangui: { form: 'loggerhead', pattern: 'rings', growthKind: 'none', growth: 0, dome: 1.2, ridge: .9, tailLen: 1.6, rimSpikes: .5, glow: .3 },

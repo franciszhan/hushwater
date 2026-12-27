@@ -2335,9 +2335,9 @@
     const rushA = new T.Vector3(), rushB = new T.Vector3();
     const paintUniforms = { uSmear: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearB: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearR: { value: new T.Vector3() }, uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uTitleHaze: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uTitleHaze; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -2438,6 +2438,7 @@
           color = mix(color,mix(mix(vec3(.50,.55,.60),vec3(.97,.97,.96),smoothstep(.02,.5,lum)),vec3(.88,.17,.09)*(.5+lum*1.5),redness),uPale*.9);
           color = mix(color,vec3(.96,.97,1.),uFlash*.55);
           { float fl = dot(color,vec3(.25,.60,.15)); float lit = max(smoothstep(.0,.16,color.r-color.b), smoothstep(.62,1.,max(color.r,max(color.g,color.b)))); vec3 far0 = worldAt(vUv,0.), far1 = worldAt(vUv,1.); vec2 bw = (mix(far0, far1, far0.y/max(1e-3, far0.y-far1.y)).xz/780. + uDrift*2.2)*vec2(1.5,3.2); float bank = smoothstep(.55,1.05, vnoise(bw)+vnoise(bw*2.3+3.)*.45); color = mix(color, uFog*(.42+fl*1.05), min(.8, uFogAmt*(.34+bank*1.15))*(1.-lit)); color += color*lit*uFogAmt*.25; }
+          if (uTitleHaze > 0.) { float far = length(worldAt(vUv, texture2D(tDepth, vUv).r) - uCamWorld[3].xyz); float bank = vnoise(vUv*vec2(3.,9.) + vec2(uTime*.02, 0.)); float m = uTitleHaze * smoothstep(440., 940., far + bank*90.); color = mix(color, vec3(.55,.69,.68), min(.82, m)); }
           color = mix(color,uHue*.05,min(1.,rim*(.46+uDread*.75)));
           // Highlights roll off toward white instead of clipping, each channel keeping its hue a little longer.
           if(roll > .5) { vec3 over = max(color - .78, 0.); color = min(color, vec3(.78)) + over/(1.+over*1.9); }
@@ -3159,34 +3160,67 @@
     for (const [id, b] of eggBodies) if (!live.has(id)) { scene.remove(b.group); b.egg.geometry.dispose(); b.egg.material.map?.dispose(); b.egg.material.dispose(); eggBodies.delete(id); }
   }
   let glintMap = null;
-  // Something far larger than the boat passes underneath, now and then, and is never explained.
-  let below = null, belowNext = 25;
-  function drawBelow(state, dt) {
-    if (!below) {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-      g.filter = 'blur(4px)'; g.fillStyle = '#000';
-      g.beginPath(); g.ellipse(290, 128, 130, 46, 0, 0, TAU); g.fill();
-      g.beginPath(); g.moveTo(200, 100); g.quadraticCurveTo(110, 112, 46, 66); g.quadraticCurveTo(84, 128, 40, 196); g.quadraticCurveTo(110, 146, 200, 158); g.fill();
-      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(320, 128 + s * 38); g.quadraticCurveTo(268, 128 + s * 126, 206, 128 + s * 108); g.quadraticCurveTo(262, 128 + s * 76, 262, 128 + s * 34); g.fill(); }
-      const map = new T.CanvasTexture(c);
-      const mesh = new T.Mesh(new T.PlaneGeometry(2, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, color: '#041420', transparent: true, opacity: 0, depthWrite: false, fog: false }));
-      mesh.renderOrder = 12; mesh.name = 'below'; mesh.visible = false; scene.add(mesh); below = { mesh, at: -1, life: 20 };
+  // Something far larger than the boat passes underneath, now and then, and is never explained. It is a real animal's body,
+  // swimming as that animal swims, seen only as a dark shape: the flanks dissolve into the water, the back barely catches light.
+  let below = null, belowNext = 25, belowKinds = null;
+  const veilSkin = (ring) => new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uA: { value: 0 }, uTime: shared.uTime, uRing: { value: ring } },
+    vertexShader: `uniform float uRing, uTime; varying float vUp; varying vec3 vAt;
+      void main() { vUp = normal.y; vec4 w = modelMatrix * vec4(position, 1.);
+        if (uRing >= 0.) { float a = uRing * 1.0472 + uTime * .35; w.xz += vec2(cos(a), sin(a)) * (7. + 4. * sin(uTime * .9 + uRing * 2.)); }
+        vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uA, uTime, uRing; varying float vUp; varying vec3 vAt;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float murk = noise(vAt.xz / 46. + vec2(uTime * .22, -uTime * .16)) * .65 + noise(vAt.xz / 17. - uTime * .3) * .35;
+        float body = smoothstep(0., .85, abs(vUp));
+        vec3 ink = mix(vec3(.004, .017, .030), vec3(.030, .130, .155), pow(max(vUp, 0.), 4.) * murk);
+        float a = (uRing >= 0. ? uA * .095 : uA * (.13 + .36 * body)) * (.4 + 1.05 * murk);
+        gl_FragColor = vec4(ink, clamp(a, 0., .62));
+      }`,
+  });
+  function summonBelow() {
+    belowKinds ??= Object.entries(speciesInfo()).filter(([id, d]) => !d.boss && /whale|shark|ray|manta|leviathan/i.test(id + ' ' + (d.name || ''))).map(([id]) => id);
+    if (!belowKinds.length) return null;
+    const species = belowKinds[Math.floor(Math.random() * belowKinds.length)];
+    const body = bodyOf({ species, phase: 2.2, id: 'below-' + species });
+    if (!body) return null;
+    const core = veilSkin(-1), ghosts = [0, 1, 2, 3, 4, 5].map(veilSkin), meshes = [];
+    body.group.traverse(o => { if (o.isMesh) meshes.push(o); });
+    for (const mesh of meshes) {
+      mesh.material = core; mesh.castShadow = mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 12;
+      for (const skin of ghosts) { const soft = new T.Mesh(mesh.geometry, skin); soft.renderOrder = 11; soft.frustumCulled = false; mesh.add(soft); }
     }
-    const b = state.boat;
-    if (below.at < 0) {
-      belowNext -= dt;
-      if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn) return;
-      const a = Math.random() * TAU, side = (Math.random() - .5) * 190;
-      below.at = time; below.life = 17 + Math.random() * 7; below.a = a; below.size = 160 + Math.random() * 90;
-      below.from = [b.x - Math.cos(a) * 620 - Math.sin(a) * side, b.y - Math.sin(a) * 620 + Math.cos(a) * side];
-    }
-    const k = (time - below.at) / below.life;
-    if (k >= 1) { below.at = -1; belowNext = 70 + Math.random() * 90; below.mesh.visible = false; return; }
-    const x = below.from[0] + Math.cos(below.a) * 1240 * k, z = below.from[1] + Math.sin(below.a) * 1240 * k, sway = Math.sin(time * 1.1) * .07;
-    below.mesh.visible = true; below.mesh.position.set(x, 4, z); below.mesh.rotation.y = -below.a + sway;
-    below.mesh.scale.set(below.size, 1, below.size * (1 + sway * .5));
-    below.mesh.material.opacity = .68 * Math.min(1, Math.sin(Math.PI * k) * 1.8);
+    body.group.name = 'below'; scene.add(body.group);
+    return { body, core, ghosts, species };
   }
+  function drawBelow(state, dt) {
+    const b = state.boat;
+    if (!below) {
+      belowNext -= dt;
+      if (belowNext > 0 || state.boss || state.haul || state.reel || yardOn || titleOn) return;
+      const made = summonBelow();
+      if (!made) { belowNext = 2; return; }
+      const a = Math.random() * TAU, side = (Math.random() - .5) * 190;
+      below = { ...made, at: time, life: 19 + Math.random() * 7, a, size: 170 + Math.random() * 80,
+        from: [b.x - Math.cos(a) * 620 - Math.sin(a) * side, b.y - Math.sin(a) * 620 + Math.cos(a) * side] };
+    }
+    const k = (time - below.at) / below.life, g = below.body.group;
+    if (k >= 1) {
+      scene.remove(g); below.core.dispose(); below.ghosts.forEach(m => m.dispose()); below.body.dispose?.(); below = null; belowNext = 70 + Math.random() * 90; return;
+    }
+    const x = below.from[0] + Math.cos(below.a) * 1240 * k, z = below.from[1] + Math.sin(below.a) * 1240 * k, sway = Math.sin(time * .7) * .09;
+    below.body.update(dt, { pace: 42, turn: Math.cos(time * .7) * .35, size: below.size, time });
+    // Flattened and laid just at the skin of the water, so it reads as something deep without cutting through the hull.
+    g.position.set(x, 4, z); g.rotation.set(0, -below.a - sway, 0); g.scale.set(below.size, below.size * .1, below.size);
+    const a = Math.min(1, Math.sin(Math.PI * k) * 1.8);
+    below.core.uniforms.uA.value = a; for (const m of below.ghosts) m.uniforms.uA.value = a;
+  }
+  // For looking at it on demand (the ?verify page).
+  globalThis.__belowNow = () => { belowNext = 0; };
   // The great frogs, their pads, and a red ring on the water where one means to come down.
   const frogBodies = new Map();
   function drawFrogs(state, dt) {
@@ -4248,11 +4282,11 @@
       camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
       // Behind the opening screen: low and close off the beam, the boat to the right of the words, drifting a little.
       if (titleOn) {
-        const turn = b.angle + Math.PI / 2 + Math.sin(time * .06) * .16, side = Math.cos(.4) * 205;
+        const turn = b.angle + Math.PI / 2 + Math.sin(time * .06) * .16, side = Math.cos(.27) * 370;
         const ax = Math.sin(turn), az = -Math.cos(turn);
-        const cx = b.x - ax * 52, cz = b.y - az * 52;
-        camera.position.set(cx + Math.cos(turn) * side, Math.sin(.4) * 205, cz + Math.sin(turn) * side);
-        camera.lookAt(cx, 16, cz);
+        const cx = b.x - ax * 92, cz = b.y - az * 92;
+        camera.position.set(cx + Math.cos(turn) * side, Math.sin(.27) * 370, cz + Math.sin(turn) * side);
+        camera.lookAt(cx, 30, cz);
       }
       view.x = anchorX; view.y = anchorZ;
       sun.target.position.set(anchorX, 0, anchorZ - 60);
@@ -4508,7 +4542,7 @@
         }
       }
       extras?.update(state, speciesInfo(), time, dt, anchorX, anchorZ, world);
-      const effort = moving ? clamp((speed - 14) / 66, 0, 1) : 0;
+      const effort = titleOn ? 1 : moving ? clamp((speed - 14) / 66, 0, 1) : 0;
       const sailing = state.gear.sail ? clamp((speed - 110) / 55, 0, 1) : 0;
       rowPower += ((state.line ? 0 : effort * (1 - sailing)) - rowPower) * (1 - Math.exp(-7 * dt));
       const before = rowPhase;
@@ -5243,6 +5277,7 @@
       renderer.setRenderTarget(easel);
       renderer.render(scene, camera);
       if (look !== 'old') {
+        paintUniforms.uTitleHaze.value = titleOn ? 1 : 0;
         paintUniforms.uInvProj.value.copy(camera.projectionMatrixInverse); paintUniforms.uCamWorld.value.copy(camera.matrixWorld);
         paintUniforms.uNearFar.value.set(camera.near, camera.far);
       }
