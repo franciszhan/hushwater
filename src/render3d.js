@@ -3359,6 +3359,34 @@
       scene.remove(b.body, b.ring); b.body.userData.dispose(); b.ring.geometry.dispose(); b.ring.material.dispose(); frogFlights.delete(id);
     }
   }
+  const deckSpot = new T.Vector3();
+  // Name tags: which is you, and which is your finja.
+  const tags = {};
+  let finjaRing = null;
+  function tag(id, text, colour, at) {
+    let el = tags[id];
+    if (!el) {
+      el = tags[id] = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:none;transform:translate(-50%,-100%);font:700 11px/1.1 system-ui,sans-serif;letter-spacing:.14em;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 7px #000';
+      document.body.append(el);
+    }
+    const covered = !at || titleOn || yardOn || document.querySelector('dialog[open],#stage.on,#title:not(.gone)');
+    el.hidden = Boolean(covered);
+    if (covered) return;
+    el.style.color = colour;
+    if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = text + '<br>▼'; }
+    projector.set(at[0], at[1], at[2]).project(camera);
+    el.style.left = ((projector.x * .5 + .5) * view.width) + 'px';
+    el.style.top = ((-projector.y * .5 + .5) * view.height) + 'px';
+  }
+  function drawTags(state) {
+    const b = state.boat, mate = state.frogPal;
+    tag('you', 'YOU', '#ffffff', state.sinking ? null : [b.x - Math.cos(b.angle) * 16, 56, b.y - Math.sin(b.angle) * 16]);   // over the Lamplighter, clear of a finja on the bow
+    tag('finja', 'FINJA', '#7dff96', mate && !state.sinking ? [mate.x, 30 + (mate.z || 0), mate.y] : null);
+    if (!finjaRing) { finjaRing = new T.Mesh(new T.RingGeometry(.8, 1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5cff7a', transparent: true, opacity: .75, depthWrite: false, fog: false })); finjaRing.renderOrder = 11; scene.add(finjaRing); }
+    finjaRing.visible = Boolean(mate) && !mate.aboard && mate.mood === 'swim';
+    if (finjaRing.visible) { finjaRing.position.set(mate.x, 2.5, mate.y); finjaRing.scale.setScalar(mate.size * .5 + 8); }
+  }
   function drawFrogs(state, dt) {
     const live = new Set();
     drawShots(state);
@@ -3372,6 +3400,13 @@
         scene.add(model.group, model.pad, ring); b = { model, ring }; frogBodies.set(frog.id, b);
       }
       b.model.update(dt, frog, time);
+      // aboard: stood on the deck itself, so it rolls and lifts with the boat instead of hanging in the air
+      const onDeck = !state.sinking && (frog.pal ? frog.aboard && frog.mood !== 'leap' && frog.mood !== 'swim' : frog.mood === 'ride' || frog.mood === 'board' || frog.mood === 'strike');
+      if (onDeck) {
+        const boat = state.boat, along = (frog.x - boat.x) * Math.cos(boat.angle) + (frog.y - boat.y) * Math.sin(boat.angle);
+        skiff.group.updateMatrixWorld();
+        b.model.group.position.copy(skiff.group.localToWorld(deckSpot.set(clamp(along, -31, 27) * boatLong, 3.4, 0)));
+      }
       // swimming: it rides the swell, and every kick leaves a ring behind it
       if (frog.mood === 'swim') {
         b.model.group.position.y += (swellAt(frog.x, frog.y) - .55) * 3.2;
@@ -5477,6 +5512,7 @@
       drawRadiant(state, dt);
       drawEggs(state, dt, bedAt, aquatic);
       drawFrogs(state, dt);
+      drawTags(state);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {

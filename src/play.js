@@ -10,7 +10,7 @@
 #hud-play button{appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;pointer-events:auto}
 #hud-play svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6}
 
-#hud-play .tasks{top:252px;right:28px;width:330px;display:flex;flex-direction:column;align-items:flex-end;gap:9px;text-align:right;text-shadow:${SHADOW}}
+#hud-play .tasks{top:calc(348px / var(--play-zoom, 1));right:28px;width:330px;display:flex;flex-direction:column;align-items:flex-end;gap:9px;text-align:right;text-shadow:${SHADOW}}
 #hud-play .tasks button{display:block;text-align:right;font-size:15px;line-height:1.35}
 #hud-play .tasks button i{font-style:normal;color:#ffd877;margin-right:7px}
 #hud-play .tasks button b{font-weight:400;color:#cfe0d8;margin-left:7px;white-space:nowrap}
@@ -61,8 +61,11 @@
 
 /* The pieces this replaces, and the neighbours moved out of its way. */
 #hud-kit,#hud-vitals,#hud-goal,#hud-track{display:none!important}
-#hud-radar{top:20px!important;right:24px!important;bottom:auto!important;transform:scale(1.42);transform-origin:top right}
-#chart-button{top:196px!important;right:28px!important}
+#hud-radar{top:24px!important;right:30px!important;bottom:auto!important}
+#chart-button{top:264px!important;right:30px!important;left:auto!important;bottom:auto!important;width:208px!important;height:30px!important;border-radius:15px!important;background:#0b1a1fe0!important;border:1px solid #e8d59a80!important;color:#f4ecd6!important;font:600 12px/1 system-ui,sans-serif!important;letter-spacing:.12em;display:flex!important;align-items:center;justify-content:center;gap:8px;text-transform:uppercase}
+#chart-button[hidden]{display:none!important}
+#chart-button::after{content:'Open chart'}
+#chart-button kbd{position:static!important}
 #hush-hud .hud-corner{top:24px!important;right:262px!important}
 #hush-hud .hud-purse{zoom:1.35;left:18px;top:16px}
 #hud-order{left:30px!important;bottom:290px!important}
@@ -135,7 +138,7 @@
       party.innerHTML = pals.map((p) => {
         const on = p.id === state.companion, skill = W.companionSkill?.(p.id);
         return '<button type="button" class="row pal' + (on ? ' on' : '') + '" data-pal="' + safe(p.id) + '" title="' + safe(skill?.text || p.name) + '"><span class="words"><span class="top"><span>' + safe(p.name) +
-          '</span><small>' + safe(on ? skill?.name || 'With you' : 'Call') + '</small></span><span class="line" style="display:block"></span></span><span class="face">' +
+          '</span><small>' + safe((p.id.startsWith('pet:') ? 'Finja · ' : '') + (on ? skill?.name || 'With you' : 'Call')) + '</small></span><span class="line" style="display:block"></span></span><span class="face">' +
           (p.art ? '<img alt="" src="' + p.art + '">' : icon('hook')) + '</span></button>';
       }).join('') + '<button type="button" class="row you" data-you title="Field book (Tab)"><span class="words"><span class="top"><span class="boat"></span><small class="hull"></small></span>' +
         '<span class="line hp" style="display:block"><i></i></span><span class="line xp" style="display:block"><i></i></span></span><span class="face"><small>LV</small><b></b></span></button>';

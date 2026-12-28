@@ -2,24 +2,30 @@
 // the waters as soft colour, land as sand, bosses as slow red pulses, and things worth a look as glints.
 (() => {
   'use strict';
-  const TAU = Math.PI * 2, SIZE = 150, REACH = HushCartography.reach, CELLS = 26;
+  const TAU = Math.PI * 2, SIZE = 150, SHOWN = 208, SHARP = 2, REACH = HushCartography.reach, CELLS = 26;
   const WATERS = HushCartography.waters;
-  let root = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
+  let root = null, key = null, chart = null, g = null, small = null, sg = null, clock = 0, sampled = 0, spots = [], pulse = 0;
 
   function mount() {
     if (root || typeof document === 'undefined') return;
     const style = document.createElement('style');
-    style.textContent = `#hud-radar{position:fixed;right:22px;bottom:22px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;z-index:6;pointer-events:none;
-      box-shadow:0 0 0 1.5px rgba(240,228,190,.42);overflow:hidden;opacity:.9;transition:opacity .4s}
-      #hud-radar.off{opacity:0}#hud-radar canvas{width:100%;height:100%;display:block}`;
+    style.textContent = `#hud-radar{position:fixed;right:22px;bottom:22px;width:${SHOWN}px;height:${SHOWN}px;background:#0e2b31;border-radius:50%;z-index:6;pointer-events:none;
+      box-shadow:0 0 0 2px #e8d59a,0 0 0 6px #0b1a1f,0 0 0 7px #e8d59a80,0 8px 24px #0009;overflow:hidden;transition:opacity .4s}
+      #hud-radar.off{opacity:0}#hud-radar canvas{width:100%;height:100%;display:block}
+      #radar-key{position:fixed;z-index:6;pointer-events:none;display:flex;gap:11px;justify-content:center;width:${SHOWN}px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em;color:#f4ecd6;text-shadow:0 1px 4px #000,0 0 8px #000}
+      #radar-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;border:1px solid #0008}#radar-key.off{display:none}`;
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = 'hud-radar';
     chart = document.createElement('canvas');
-    chart.width = chart.height = SIZE * 2;
+    chart.width = chart.height = SIZE * 2 * SHARP;
     root.appendChild(chart);
     document.body.appendChild(root);
     g = chart.getContext('2d');
+    key = document.createElement('div');
+    key.id = 'radar-key';
+    key.innerHTML = '<span><i style="background:#fff"></i>You</span><span><i style="background:#5cff7a"></i>Finja</span><span><i style="background:#ff5a3a"></i>Danger</span><span><i style="background:#ffd24a"></i>Port</span>';
+    document.body.appendChild(key);
     small = document.createElement('canvas');
     small.width = small.height = CELLS;
     sg = small.getContext('2d');
@@ -62,12 +68,13 @@
 
   function draw(state, pin) {
     const W = SIZE * 2, mid = W / 2, scale = mid / REACH, b = state.boat;
+    g.setTransform(SHARP, 0, 0, SHARP, 0, 0);
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(mid, mid, mid, 0, TAU); g.clip();
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     const ox = (sampled.x - b.x) * scale, oy = (sampled.y - b.y) * scale;
-    g.filter = 'blur(9px)'; g.globalAlpha = .46;
+    g.filter = 'blur(6px)'; g.globalAlpha = .62;
     g.drawImage(small, ox - 8, oy - 8, W + 16, W + 16);
     g.filter = 'none'; g.globalAlpha = 1;
     // Range rings: one screen, two screens.
@@ -135,8 +142,16 @@
     }
     if(pin)bearing(pin,true);
     else if(state.lamp&&!state.boss)bearing(state.lamp,false);
-    // The boat: a pale arrow that turns with the bow.
-    g.translate(mid, mid); g.rotate(b.angle || 0);
+    // Your finja: a green dot, never lost under anything else.
+    const mate = state.frogPal;
+    if (mate) { const [x, y] = at(mate), dx = x - mid, dy = y - mid, far = Math.hypot(dx, dy) || 1, k = Math.max(1, 22 / far); g.fillStyle = '#5cff7a'; g.strokeStyle = '#06210e'; g.lineWidth = 3; g.beginPath(); g.arc(mid + dx * k, mid + dy * k, 7, 0, TAU); g.fill(); g.stroke(); }
+    for (const f of state.frogs || []) if (f.threat) { const [x, y] = at(f); g.fillStyle = '#ff5a3a'; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); }
+    // North, so the chart can be read.
+    g.fillStyle = '#e8d59a'; g.font = '700 17px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('N', mid, 22);
+    // The boat: a white arrow that turns with the bow, inside a ring of its own.
+    g.translate(mid, mid);
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 16 + Math.sin(pulse * 3) * 1.5, 0, TAU); g.stroke();
+    g.rotate(b.angle || 0); g.scale(1.25, 1.25);
     g.fillStyle = '#fffaf0'; g.strokeStyle = '#1c2226'; g.lineWidth = 2.5;
     g.beginPath(); g.moveTo(13, 0); g.lineTo(-9, 8); g.lineTo(-4, 0); g.lineTo(-9, -8); g.closePath(); g.fill(); g.stroke();
     g.restore();
@@ -159,6 +174,8 @@
     if (!root || !world?.state) return;
     const state = world.state, hidden = Boolean(hud?.isPaused?.() || hud?.isDocked?.() || state.sinking || state.reel || state.haul);
     root.classList.toggle('off', hidden);
+    key.classList.toggle('off', hidden || Boolean(document.querySelector('#title:not(.gone)')));
+    const box = root.getBoundingClientRect(); key.style.left = box.left + 'px'; key.style.top = (box.bottom + 14) + 'px';
     if (hidden) return;
     pulse += dt; clock -= dt;
     if (!sampled || Math.hypot(sampled.x - state.boat.x, sampled.y - state.boat.y) > REACH * .12) sample(world, state.boat.x, state.boat.y);

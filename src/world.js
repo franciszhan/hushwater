@@ -6524,64 +6524,84 @@
         if (k >= 1) { state.frogShots.splice(state.frogShots.indexOf(shot), 1); frogShotLands(shot); }
       }
     }
-    // ---- the frog pal: rides the gunwale, and answers anything that comes ----------------------------------------
+    // ---- your finja (the frog pal): swims beside the boat, climbs aboard only to rest when she lies still ----------------
     function frogPalStep(pet, dt) {
       const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
-      const seat = [boat.x + cos * 4 - sin * 22, boat.y + sin * 4 + cos * 22];
+      const speed = Math.hypot(boat.vx || 0, boat.vy || 0);
+      const beside = [boat.x - cos * 6 - sin * 52, boat.y - sin * 6 + cos * 52];   // its place in the water, off the starboard side
+      const seat = [boat.x + cos * 25, boat.y + sin * 25];                          // the foredeck, where it rests
       let me = state.frogPal;
-      if (!me || me.petId !== pet.id) me = state.frogPal = { id: "frogpal-" + pet.id, petId: pet.id, breed: pet.frog.breed, seed: pet.frog.seed, size: pet.frog.size, fancy: pet.frog.fancy, pal: 1, hp: 2, maxHp: 2, x: seat[0], y: seat[1], z: 17, heading: boat.angle, mood: "ride", t: 0.6, dur: 1, from: seat, job: null, ready: 0 };
+      if (!me || me.petId !== pet.id) me = state.frogPal = { id: "frogpal-" + pet.id, petId: pet.id, breed: pet.frog.breed, seed: pet.frog.seed, size: pet.frog.size, fancy: pet.frog.fancy, pal: 1, hp: 2, maxHp: 2, x: beside[0], y: beside[1], z: 0, heading: boat.angle, mood: "swim", stroke: 0, haste: 0, still: 0, t: 0.6, dur: 1, from: beside, to: beside, job: null, ready: 0, idle: 0 };
       const gun = FROG_BREEDS[me.breed].shot;
       me.t -= dt;
-      if (state.wrecked > 0 || state.sinking) { me.mood = "ride"; me.job = null; }
+      me.idle = speed < 14 ? me.idle + dt : 0;
+      const sunk = state.wrecked > 0 || state.sinking;
       const look = (to) => { me.heading = Math.atan2(to.y - me.y, to.x - me.x); };
       const act = (mood, time) => { me.mood = mood; me.t = me.dur = time; };
-      const hop = (to, time, arc) => { act("leap", time); me.from = [me.x, me.y]; me.z0 = me.z; me.to = to; me.arc = arc; me.heading = Math.atan2(to[1] - me.y, to[0] - me.x); };
-      const sit = () => { me.x = seat[0]; me.y = seat[1]; me.z = 17; };
-      const job = me.job;
-      if (me.mood === "ride") {
-        sit(); me.heading = boat.angle;
-        if (me.t > 0 || state.wrecked > 0 || state.sinking || state.time < me.ready) return;
+      const hop = (to, time, arc, board) => { act("leap", time); me.from = [me.x, me.y]; me.z0 = me.z; me.to = to; me.arc = arc; me.boarding = !!board; me.aboard = false; me.heading = Math.atan2(to[1] - me.y, to[0] - me.x); };
+      const sit = () => { me.x = seat[0]; me.y = seat[1]; me.z = 11; };
+      // A threat it can answer from where it is.
+      const answer = () => {
+        if (state.time < me.ready || sunk) return false;
         const boarder = state.frogs.find((one) => (one.mood === "board" && one.t < one.dur - 0.25) || (one.mood === "ride" && one.t < one.dur - 0.7));
         const bomb = state.frogShots.find((s) => (s.kind === "grenade" || s.kind === "shuriken") && !s.pal && !s.back && s.t > s.dur * 0.45 && Math.hypot(s.x - boat.x, s.y - boat.y) < 110);
         const rival = state.frogs.find((one) => (one.mood === "aim" || one.mood === "fire" || (one.mood === "leap" && one.threat)) && distance(one, boat) < 420);
         let foe = state.boss?.stage === "fight" ? entities.get(state.boss.id) : state.foe ? entities.get(state.foe.id) : null;
         if (!foe) foe = state.creatures.find((item) => item.visible && !item.spent && item.hp > 0 && ((item.stalker && item.stalker.phase !== "lurk") || (species[item.species].hostile && item.alert && !item.sealed && item.size < 200)) && distance(item, boat) < 280);
-        if (boarder) { look(boarder); frogShoo(boarder, "pal"); act("strike", 0.45); me.ready = state.time + 1.2; signal("notice", pet.name + " knocks it off!", { x: me.x, y: me.y }); }
-        else if (bomb) { look(bomb); swatBack(bomb); act("strike", 0.45); me.ready = state.time + 1.6; signal("notice", pet.name + " bats it back!", { x: me.x, y: me.y }); }
-        else if (rival || foe) {
-          me.job = rival ? { frog: rival.id } : { foe: foe.id };
-          const at = rival || foe;
-          if (gun) { look(at); act("aim", 0.55); }
-          else if (distance(at, boat) < 300) hop([at.x, at.y], 0.45, 70);
-          else me.job = null;
-          me.ready = state.time + 2.6;
-        }
+        if (boarder) { look(boarder); frogShoo(boarder, "pal"); act("strike", 0.45); me.ready = state.time + 1.2; signal("notice", pet.name + " knocks it off!", { x: me.x, y: me.y }); return true; }
+        if (bomb) { look(bomb); swatBack(bomb); act("strike", 0.45); me.ready = state.time + 1.6; signal("notice", pet.name + " bats it back!", { x: me.x, y: me.y }); return true; }
+        const at = rival || foe;
+        if (!at || (!gun && distance(at, boat) >= 300)) return false;
+        me.job = rival ? { frog: rival.id } : { foe: foe.id };
+        me.ready = state.time + 2.6;
+        if (gun) { look(at); act("aim", 0.55); } else hop([at.x, at.y], 0.45, 70);
+        return true;
+      };
+      const paddle = () => {
+        me.mood = "swim"; me.aboard = false; me.z = 0;
+        const dx = beside[0] - me.x, dy = beside[1] - me.y, far = Math.hypot(dx, dy);
+        if (far > 900) { me.x = beside[0]; me.y = beside[1]; return; }
+        const pace = Math.min(speed * 1.1 + far * 2.4, 620), step = Math.min(far, pace * dt);
+        if (far > 0.5) { me.x += dx / far * step; me.y += dy / far * step; }
+        me.still = far < 9 && speed < 14 ? 1 : 0;
+        me.haste = speed > 90 || far > 110 ? 1 : 0;
+        me.stroke = (me.stroke + dt / (me.haste ? 0.72 : 1.25)) % 1;
+        me.heading = far > 24 ? Math.atan2(dy, dx) : boat.angle;
+      };
+      if (sunk) { me.job = null; paddle(); return; }
+      if (me.mood === "ride") {
+        sit(); me.heading = boat.angle;
+        if (speed > 26) { hop(beside, 0.45, 34); return; }   // she's under way again: over the side
+        if (me.t <= 0) answer();
         return;
       }
+      if (me.mood === "swim") {
+        paddle();
+        if (answer()) return;
+        if (me.idle > 1.6 && Math.hypot(me.x - beside[0], me.y - beside[1]) < 40) hop(seat, 0.55, 46, true);
+        return;
+      }
+      const job = me.job;
       const at = job && (job.frog ? state.frogs.find((one) => one.id === job.frog) : entities.get(job.foe));
       const harm = () => (job && job.foe && at ? Math.max(1, Math.round(at.maxHp * (state.boss?.id === at.id ? 0.012 : 0.07))) : 0);
+      // Back to whatever it was doing: resting if the boat lies still, in the water if not.
+      const home = () => { me.job = null; if (me.idle > 1.6 && me.aboard) { act("ride", 0.3); sit(); } else { me.mood = "swim"; me.z = 0; me.t = 0; } };
       if (me.mood === "aim") {
-        sit(); if (at) look(at);
-        if (me.t <= 0) {
-          if (at) frogShoot(me, gun, { x: at.x, y: at.y }, { pal: true, foe: job.foe, harm: harm() });
-          act("fire", 0.4);
-        }
+        if (me.aboard) sit(); if (at) look(at);
+        if (me.t <= 0) { if (at) frogShoot(me, gun, { x: at.x, y: at.y }, { pal: true, foe: job.foe, harm: harm() }); act("fire", 0.4); }
       } else if (me.mood === "leap") {
-        const k = clamp(1 - me.t / me.dur, 0, 1), to = job && at ? [at.x, at.y] : me.to;
-        const end = job ? to : seat, z1 = job ? 0 : 17;
+        const k = clamp(1 - me.t / me.dur, 0, 1), boarding = me.boarding;
+        const end = job ? (at ? [at.x, at.y] : me.to) : boarding ? seat : beside, z1 = boarding ? 11 : 0;
         me.x = me.from[0] + (end[0] - me.from[0]) * k; me.y = me.from[1] + (end[1] - me.from[1]) * k;
         me.z = me.z0 * (1 - k) + z1 * k + Math.sin(Math.PI * k) * me.arc;
         if (k >= 1) {
-          if (!job) { act("ride", 0.3); return; }
+          if (!job) { if (boarding) { me.aboard = true; act("ride", 0.3); sit(); } else home(); return; }
           if (at && job.frog && at.mood !== "board") frogShoo(at, "pal");
           else if (at && job.foe && at.hp > 0) { const dent = harm(); signal("assist", "", { species: pet.boss, pet: pet.id, x: at.x, y: at.y, damage: dent, target: at.species }); wound(at, species[at.species], dent, "assist"); }
-          act("strike", 0.45);
+          me.z = 0; act("strike", 0.45);
         }
-      } else if (me.t <= 0) {
-        // A blow or a shot is over: home, or settle.
-        if (Math.hypot(me.x - seat[0], me.y - seat[1]) > 30) { me.job = null; hop(seat, 0.5, 80); }
-        else { me.job = null; act("ride", 0.3); sit(); }
-      }
+      } else if (me.t <= 0) home();
+      else if (me.aboard) sit();
     }
 
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
@@ -8712,5 +8732,5 @@
     // What lives at a point: the water there, its danger level, the pyramid of roles, the species with their share of
     // spawn groups, and how many are mutants. It reads the water from the world made last (`world.ecology` is the
     // same thing on a world of your own); `ecologyOf(biome, x, y)` needs no world at all.
-    isGround, ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, companionSkill, skills: skillTable, orders: ORDERS, petStyles: PET_STYLES, petNatures: PET_NATURES, petTraits: PET_TRAITS, petOf, petSkill, tameChance, dangerAt, forge, forgeState, forgeSlots: FORGE_SLOTS, trophyNames, canBefriend: (id) => { const d = species[id]; return Boolean(d && !d.boss && !d.hostile && !d.vessel && !d.machine && d.size <= 160); }, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
+    isGround, ecology: (x, y) => (latestWorld ? latestWorld.ecology(x, y) : ecologyOf("shelf", x, y)), ecologyOf, looks, FLEET_MAX, companionSkill, skills: skillTable, orders: ORDERS, petStyles: PET_STYLES, petNatures: PET_NATURES, petTraits: PET_TRAITS, petOf, petSkill, tameChance, dangerAt, forge, forgeState, forgeSlots: FORGE_SLOTS, trophyNames, canBefriend: () => false /* pals are frogs only */, HARPOON_LEVEL, heavy, biomes, materials, baits, gear, species, weapon, boats, levelFor, xpForLevel, MAX_LEVEL, NET_LEVEL, curios, digKinds };
 }());

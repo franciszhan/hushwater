@@ -5,10 +5,11 @@ globalThis.HushHelm = (() => {
   function create(getWorld, getHud) {
     const style = document.createElement('style');
     style.textContent = `
-      #helm { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; font: 13px/1.35 "Palatino Linotype", serif; color: #eef2ea; }
+      #helm { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; font: 13px/1.35 "Palatino Linotype", serif; color: #eef2ea; }
       #helm [hidden] { display: none !important; }
       #helm button { pointer-events: auto; font: inherit; letter-spacing: .08em; color: #eef2ea; background: #0d1f26e6; border: 1px solid #ffffff55; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
       #helm button:hover { border-color: #fff; }
+      #helm button.reel { font-size: 17px; padding: 12px 26px; border: 2px solid #ffcf6a; background: #2a1c08f2; box-shadow: 0 4px 18px #000a; }
       #helm kbd { font: inherit; border: 1px solid #ffffff66; border-radius: 4px; padding: 0 6px; margin-left: 8px; }
       #helm .low { display: flex; gap: 16px; align-items: center; background: #2a0f10ee; border: 1px solid #e8604c; border-radius: 12px; padding: 10px 16px; }
       #helm .low b { display: block; letter-spacing: .14em; text-transform: uppercase; color: #ffb0a0; }
@@ -16,7 +17,7 @@ globalThis.HushHelm = (() => {
     document.head.append(style);
     const box = document.createElement('div');
     box.id = 'helm';
-    box.innerHTML = '<div class="low" hidden><div><b>Hull failing</b><span class="where"></span></div><button type="button" class="mend"></button></div><button type="button" class="reel" hidden>Pull the line back<kbd>R</kbd></button>';
+    box.innerHTML = '<div class="low" hidden><div><b>Hull failing</b><span class="where"></span></div><button type="button" class="mend"></button></div><button type="button" class="reel" hidden>✕ Cancel cast<kbd>right-click</kbd><kbd>R</kbd></button>';
     document.body.append(box);
     const low = box.querySelector('.low'), where = box.querySelector('.where'), mend = box.querySelector('.mend'), reel = box.querySelector('.reel');
     // Clicks here must not fall through to the sea.

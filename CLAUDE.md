@@ -613,3 +613,5 @@ the game's face, "like the creepers in Minecraft".
 - Frog Village (`frogVillage` in `realms3d.js`): canal of stilt houses, shrine ringed by stone frogs, band pavilion, jar shop. Standing parts are merged by material at build.
 - Five more breeds (elder, nightjar, scald, plum, oldshell), original designs inspired by the owner's gang picture. The alpha sits upright (`SUMO`).
 - Flocks fly at about 200 (above every roof); lily pads are spaced in height so they do not flicker.
+
+- "Finja" is the owner's working name for the frog pal: it swims beside the boat and climbs on the foredeck only when she lies still. Name tags and a map legend mark you and it. A waiting line is cancelled with right-click, Esc, R or the button. Befriending other animals is off.

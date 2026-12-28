@@ -372,6 +372,8 @@
     if (!ready || (event.button !== 0 && event.button !== 2) || hud.isPaused() || world.state.spoils) return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
+    // With a line out and nothing hooked, the right button (or Esc) takes it back in.
+    if (event.button === 2 && world.state.line && !world.state.reel && world.interact('reelIn')) return;
     if (event.button === 2) {
       rightDown = true;
       hud.setRadial(true, event.clientX, event.clientY, 'pals');
@@ -452,7 +454,7 @@
       world.interact('hail', event.code === 'KeyN' ? 'no' : undefined);
       return;
     }
-    if (event.code === 'KeyR' && !event.repeat && world.state.line && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('reelIn'); return; }
+    if ((event.code === 'KeyR' || (event.code === 'Escape' && !world.state.reel && /^(waiting|bite)$/.test(world.state.line?.phase || ''))) && !event.repeat && world.state.line && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('reelIn'); return; }
     if (event.code === 'KeyT' && !event.repeat && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('use', 'kit'); return; }
     if (event.code === 'KeyE') {
       event.preventDefault();
