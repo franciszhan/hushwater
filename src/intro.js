@@ -1451,7 +1451,7 @@
         bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       }
-      movieURL = URL.createObjectURL(new Blob([bytes], {type: 'video/mp4'}));
+      movieURL = URL.createObjectURL(new Blob([bytes], {type: source.slice(5, source.indexOf(';'))}));
     }
     video.src = movieURL || source;
     video.play().catch(fallback);

@@ -543,20 +543,20 @@ globalThis.HushFrogs = (() => {
         for (let n = 0; n < 2; n++) {
           if (frog.still) {
             // treading water: the legs take turns kicking and the hands scull, so it is never just parked there
-            const tread = Math.sin(time * 4.4 + phase + n * Math.PI);
-            limbTo(want.hind[n], HANG.hind, TUCK.hind, .5 + tread * .45);
-            limbTo(want.fore[n], DANGLE, SWEPT, .3 - tread * .3);
+            const tread = Math.sin(time * 3 + phase);   // resting at the surface: both legs scull together, gently
+            limbTo(want.hind[n], HANG.hind, TUCK.hind, .35 + tread * .3);
+            limbTo(want.fore[n], DANGLE, SWEPT, .3 - tread * .2);
             webs[n] = HANG.web;
             continue;
           }
-          const at_ = frog.haste ? c : (c + n * .5) % 1;
+          const at_ = c;   // both legs together: draw up, kick out and round, close, glide
           let i = 1; while (i < STROKE.length - 1 && STROKE[i][0] < at_) i++;
           const [t0, p0] = STROKE[i - 1], [t1, p1] = STROKE[i], t = ease(clamp((at_ - t0) / (t1 - t0), 0, 1));
           limbTo(want.hind[n], p0.hind, p1.hind, t);
-          if (frog.haste) limbTo(want.fore[n], p0.fore, p1.fore, t); else limbTo(want.fore[n], DANGLE, SWEPT, .25);
+          limbTo(want.fore[n], p0.fore, p1.fore, t);   // hands lie back along the flanks on the kick and the glide, and come forward only to recover
           webs[n] = mix(p0.web, p1.web, t);
         }
-        want.pitch = frog.still ? .42 : frog.haste ? .04 : .2;
+        want.pitch = frog.still ? .42 : .03;   // flat in the water when going somewhere
       }
       else if (mood === 'crouch') { set(want, SIT, COIL, ease(Math.min(1, k * 1.6))); }
       else if (mood === 'leap') {
@@ -733,10 +733,12 @@ globalThis.HushFrogs = (() => {
       turned += Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned)) * Math.min(1, dt * 8);
       // in the water only the eyes and the top of the head show; a hard kick takes it right under
       wet += ((swimming ? 1 : 0) - wet) * Math.min(1, dt * 7);
-      const under = frog.still ? .48 + Math.sin(time * 4.4 + phase) * .07 + Math.sin(time * 1.3) * .03 : frog.haste ? .55 + surge(frog.stroke || 0) * .45 : .62;
+      const under = frog.still ? .48 + Math.sin(time * 3 + phase) * .06 + Math.sin(time * 1.3) * .03 : frog.haste ? .55 + surge(frog.stroke || 0) * .45 : .62;
       group.position.set(frog.x, (2 + frog.z) * (1 - wet) - under * scale * wet, frog.y);
       group.rotation.y = turned;
       group.rotation.z = swimming && frog.still ? Math.sin(time * 2.2 + phase) * .09 : 0;
+      // the kick throws it forward and the glide carries it: it lurches, it does not slide
+      if (swimming && !frog.still) { const lurch = (surge(frog.stroke || 0) - .6) * scale * .55; group.position.x += Math.cos(frog.heading) * lurch; group.position.z += Math.sin(frog.heading) * lurch; }
       if (swimming && frog.still) { group.position.x += Math.sin(time * .9 + phase) * 3.5; group.position.z += Math.cos(time * .7 + phase) * 3; }
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
       const from = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];

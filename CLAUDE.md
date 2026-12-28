@@ -622,3 +622,5 @@ the game's face, "like the creepers in Minecraft".
 - Finja: treads water, climbs aboard amidships after 7 s, fights from a lily pad. Lower right: frog portrait, `HushHero.portrait` head with XP ring.
 - Knotmother has no separate sucker meshes (they read as chains).
 - Not checked: winning the shrine fight through to the spoils; island tree roots up close. Village roofs can hide the boat.
+
+- The game embeds `assets/opening.webm` (VP9 re-encode, 10 MB); `assets/opening.mp4` is the master. After changing the film, re-encode it. The finja swims with both hind legs together and holds its lily pad until its target is gone.

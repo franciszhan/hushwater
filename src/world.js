@@ -6652,8 +6652,24 @@
       const at = job && (job.frog ? state.frogs.find((one) => one.id === job.frog) : entities.get(job.foe));
       const harm = () => (job && job.foe && at ? Math.max(1, Math.round(at.maxHp * (state.boss?.id === at.id ? 0.012 : 0.07))) : 0);
       // Back to whatever it was doing: resting if the boat lies still, in the water if not.
-      const home = () => { me.job = null; me.pad = null; if (me.idle > 1.6 && me.aboard) { act("ride", 0.3); sit(); } else { me.mood = "swim"; me.z = 0; me.t = 0; } };
-      if (me.mood === "aim") {
+      // Is what it went out after still there to be fought?
+      const still = () => Boolean(job && at && !sunk && distance(at, boat) < 560 &&
+        (job.frog ? state.frogs.includes(at) && at.mood !== "swim" : at.visible && !at.spent && !at.downed && !at.asleep && at.hp > 0));
+      const home = () => {
+        if (me.pad && still()) { act("sit", gun ? 1.4 : 1.6); return; }   // it holds its pad until the fight is done
+        me.job = null; me.pad = null; if (me.idle > 1.6 && me.aboard) { act("ride", 0.3); sit(); } else { me.mood = "swim"; me.z = 0; me.t = 0; } };
+      if (me.mood === "sit" && job) {
+        me.z = 0;
+        if (!still() || state.frogs.some((one) => one.mood === "board" || one.mood === "ride")) { me.job = null; me.pad = null; me.mood = "swim"; me.t = 0; return; }
+        look(at);
+        if (me.t > 0) return;
+        if (gun) { act("aim", 0.55); return; }
+        const dx = at.x - me.x, dy = at.y - me.y, far = Math.hypot(dx, dy) || 1, gap = far - ((at.size || 30) * 0.42 + me.size * 0.55);
+        if (gap > 24) { hop([me.x + dx / far * gap, me.y + dy / far * gap], 0.45, 46); me.pad = me.to; return; }   // it moved: follow it
+        if (job.frog) frogShoo(at, "pal");
+        else { const dent = harm(); signal("assist", "", { species: pet.boss, pet: pet.id, x: at.x, y: at.y, damage: dent, target: at.species }); wound(at, species[at.species], dent, "assist"); }
+        act("strike", 0.8);
+      } else if (me.mood === "aim") {
         if (me.aboard) sit(); if (at) look(at);
         if (me.t <= 0) { if (at) frogShoot(me, gun, { x: at.x, y: at.y }, { pal: true, foe: job.foe, harm: harm() }); act("fire", 0.4); }
       } else if (me.mood === "leap") {

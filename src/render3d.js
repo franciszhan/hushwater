@@ -3369,7 +3369,6 @@
   const deckSpot = new T.Vector3();
   // Name tags: which is you, and which is your finja.
   const tags = {};
-  let finjaRing = null;
   function tag(id, text, colour, at) {   // a small marker: a name and a point, over whoever it is
     let el = tags[id];
     if (!el) {
@@ -3390,9 +3389,6 @@
     const b = state.boat, mate = state.frogPal;
     const pet = mate && (state.pets || []).find((one) => one.id === mate.petId);
     tag('finja', String(pet?.name || 'Finja').replace(/[<>&]/g, ''), '#7dff96', mate && !state.sinking ? [mate.x, 24 + (mate.z || 0), mate.y] : null);
-    if (!finjaRing) { finjaRing = new T.Mesh(new T.RingGeometry(.8, 1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5cff7a', transparent: true, opacity: .75, depthWrite: false, fog: false })); finjaRing.renderOrder = 11; scene.add(finjaRing); }
-    finjaRing.visible = Boolean(mate) && !mate.aboard && mate.mood === 'swim';
-    if (finjaRing.visible) { finjaRing.position.set(mate.x, 2.5, mate.y); finjaRing.scale.setScalar(mate.size * .5 + 8); }
   }
   const deckBox = new T.Box3(), deckSize = new T.Vector3();
   function drawFrogs(state, dt) {
