@@ -297,7 +297,7 @@
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
     // A frog on the deck: any click on it swats it off.
-    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70) || (world.state.frogShots || []).some(s => s.kind === 'grenade' && !s.pal && !s.back && Math.hypot(s.x - at.x, s.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
+    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70) || (world.state.frogShots || []).some(s => (s.kind === 'grenade' || s.kind === 'shuriken') && !s.pal && !s.back && Math.hypot(s.x - at.x, s.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();

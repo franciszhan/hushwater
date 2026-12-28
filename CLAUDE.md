@@ -601,3 +601,9 @@ Rules in `world.js`: `FROG_BREEDS`, `FROG_SHOTS`, `state.frogShots` (a click bat
 A caught frog, or one knocked off twice, can join as a pal (`frogPet`, kept in `state.pets`, `state.frogPal` rides the
 gunwale). Owner is considering frogs as the only pals: not decided, the other pals are still in. Owner wants frogs to be
 the game's face, "like the creepers in Minecraft".
+
+### 28 Dec, swimming, the frog gang, frog-only pals
+- Frogs swim (`mood: swim`, stroke keyed from underwater footage: alternate legs when lazy, both when hurried, float with eyes out).
+- Gang breeds (alpha, shades, inked, punk, grinner, sunny) with cigarettes and tattoos; originals only, never copies of the owner's Naruto references. The Lily King's body is the alpha (`bosses3d.js`).
+- Enemy frogs perch on the boat (`ride`), somersault into kicks, throw shuriken (click to bat back).
+- Pals are frogs only (owner). Other pals sit untouched in `save.shelved`. Everyone starts with a guard frog.

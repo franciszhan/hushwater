@@ -7381,11 +7381,13 @@ three/build/three.module.js:
     brute: { name: "Big Mouth", school: "Meteor hammer", hp: 3, cry: "Meteor hammer!" }, teamaster: { name: "Madam Fan", school: "Iron fan", hp: 2, cry: "Fan slap!" },
     gunslinger: { name: "Six Pads", school: "Pistols", hp: 2, shot: "bullet", cry: "Pew!" }, bomber: { name: "Boom Toad", school: "Grenades", hp: 2, shot: "grenade", cry: "Boom!" },
     spearman: { name: "Reed Spear", school: "Spear", hp: 2, shot: "spear", cry: "Spear!" }, archer: { name: "Lily Archer", school: "Bow", hp: 2, shot: "arrow", cry: "Arrow!" },
+    shades: { name: "Slick", school: "Kung fu", hp: 2, cry: "Too slow!" }, inked: { name: "Tattoo Tam", school: "Twin sai", hp: 3, cry: "Sai jab!" },
+    punk: { name: "Spike", school: "Nunchaku", hp: 2, cry: "Hi-yah!" }, grinner: { name: "Chuckles", school: "Belly bump", hp: 3, cry: "Hehehe, bump!" }, sunny: { name: "Lucky Fatso", school: "Iron fan", hp: 3, cry: "Fan slap!" },
   };
   // What each sends over: how it flies, how wide it hurts, how much of the hull.
-  const FROG_SHOTS = { bullet: { speed: 430, arc: 0, radius: 22, hurt: 0.02 }, arrow: { speed: 360, arc: 30, radius: 24, hurt: 0.02 }, spear: { speed: 310, arc: 45, radius: 28, hurt: 0.03 }, grenade: { speed: 0, arc: 110, radius: 52, hurt: 0.05, time: 1.45 } };
+  const FROG_SHOTS = { shuriken: { speed: 480, arc: 6, radius: 22, hurt: 0.02 }, bullet: { speed: 430, arc: 0, radius: 22, hurt: 0.02 }, arrow: { speed: 360, arc: 30, radius: 24, hurt: 0.02 }, spear: { speed: 310, arc: 45, radius: 28, hurt: 0.03 }, grenade: { speed: 0, arc: 110, radius: 52, hurt: 0.05, time: 1.45 } };
   const FROG_PAL_NAMES = ["Sir Croaks", "Ribbit Lee", "Master Plop", "Gulp", "Wartson", "Little Bao", "Puddles", "Drunken Boot", "Jumpy Chan", "Mochi", "Grumbles", "Lil Smirk", "Pond Uncle", "Toadally", "Bonk", "Sticky Fingers"];
-  const frogBreedOf = (seed) => Object.keys(FROG_BREEDS)[Math.floor(hash(seed % 9973, (seed >>> 13) % 9967, 4417) * 12) % 12];
+  const frogBreedOf = (seed) => Object.keys(FROG_BREEDS)[Math.floor(hash(seed % 9973, (seed >>> 13) % 9967, 4417) * Object.keys(FROG_BREEDS).length) % Object.keys(FROG_BREEDS).length];
   // A frog won over, kept with the other pals. `boss` is only what the rest of the code looks up for its numbers.
   function frogPet(frog, id) {
     if (!frog || !FROG_BREEDS[frog.breed] || !Number.isFinite(frog.seed)) return null;
@@ -7900,7 +7902,7 @@ three/build/three.module.js:
     {level:7, boat:"koi",rod:"glass",pal:"reeffry",text:"Schooling fish ignore your approach. A flawless catch gives one extra scale."},
     {level:12,boat:"whaler",rod:"rod-flintjaw",text:"A tiring cast saves two irons, and lasts 30 seconds."}
   ];
-  const hasSet = (s,set)=>s.boatId===set.boat && (s.worn.rod||"reed")===set.rod && (!set.pal||s.companion===set.pal);
+  const hasSet = (s,set)=>s.boatId===set.boat && (s.worn.rod||"reed")===set.rod && (!set.pal||Boolean(s.companion));
   const slotWork = [
     {id:"guides",name:"Line guides",text:"+15 reach per craft",costs:[{credits:25,scale:5},{credits:95,plate:6},{credits:290,pearl:3}]},
     {id:"grip",name:"Wrapped grip",text:"+4% timing per craft",costs:[{credits:30,fiber:4},{credits:120,fiber:10},{credits:320,fiber:18,plate:6}]}
@@ -9182,11 +9184,21 @@ three/build/three.module.js:
     const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
       .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
     // Tamed bosses (see `petOf`): each is grown again from its seed, so only { id, boss, seed } has to be right.
-    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? (one.frog ? frogPet(one.frog, one.id) : one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
+    // Pals are frogs and nothing else now. What an older save had of other kinds is set aside untouched, not thrown away.
+    const before = save?.shelved || {};
+    const shelved = {
+      friends: [...new Set([...(before.friends || []), ...friends])],
+      pets: [...(before.pets || []), ...(Array.isArray(save?.pets) ? save.pets : []).filter((one) => one && typeof one === "object" && !one.frog)].filter((one, i, list) => list.findIndex((other) => other.id === one.id) === i),
+      companion: before.companion || (typeof save?.companion === "string" && !save.companion.startsWith("pet:frog-") ? save.companion : null),
+    };
+    friends.length = 0;
+    const pets = (Array.isArray(save?.pets) ? save.pets.filter((one) => one?.frog) : []).map((one) => (one && typeof one === "object" ? (one.frog ? frogPet(one.frog, one.id) : one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
       .filter((one, i, list) => one && list.findIndex((other) => other && other.id === one.id) === i);
     const savedPet = typeof save?.companion === "string" && save.companion.startsWith("pet:") ? pets.find((one) => "pet:" + one.id === save.companion) || null : null;
-    const companion = savedPet ? save.companion : Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
-      : oldFleet.find((id) => friends.includes(id)) ?? (friends.includes(save?.companion) ? save.companion : null);
+    // Everyone sets out with a frog at their side.
+    let companion = savedPet ? save.companion : null;
+    if (!pets.length) pets.push(frogPet({ breed: "shades", seed: 20261228, size: 30 }));
+    if (!companion && !(save?.shelved && save.companion === null)) companion = "pet:" + pets[0].id;
     // The forge: what has been made, what is worn (one per slot), and the trophies still in the hold.
     const forged = (Array.isArray(save?.forged) ? save.forged : []).filter((id, i, list) => forgeById[id] && list.indexOf(id) === i);
     // What bosses have left: relics (worn in the same four slots as forged pieces), things fitted to the gun, and
@@ -9211,7 +9223,7 @@ three/build/three.module.js:
       .filter(([id, n]) => (species[id] || trophyNames[id]) && Number.isFinite(n) && n >= 1).map(([id, n]) => [id, Math.floor(n)]));
     // The Drowncoil and the Pale Choir are gone from the sea; a trophy of either counts as the one that took its place at the forge.
     for (const [old, now] of [["drowncoil", "hydra"], ["palechoir", "spiralking"]]) if (trophies[old]) { trophies[now] = (trophies[now] || 0) + trophies[old]; delete trophies[old]; }
-    { const start = perksOf(savedPet || companion, worn); maxHull = Math.round((maxHull + start.hull) * (1 + start.hullPct)); }
+    { const start = perksOf(pets.find((one) => "pet:" + one.id === companion) || null, worn); maxHull = Math.round((maxHull + start.hull) * (1 + start.hullPct)); }
     const state = {
       seed, time: Math.max(0, coordinate(save?.time)),
       boat: {
@@ -9226,14 +9238,14 @@ three/build/three.module.js:
       equippedBait: Object.hasOwn(baits, save?.equippedBait) ? save.equippedBait : "worm",
       credits: Math.max(0, coordinate(save?.credits, 18)) | 0,
       seen: records(species, save?.seen), known: records(species, save?.known), tamed,
-      friends, companion, forged, worn, trophies, relics, gunMods, slain, installed, hardware, rodCase, work, plates:clamp(save?.plates|0,0,9), tow: null,
+      friends, shelved, companion, forged, worn, trophies, relics, gunMods, slain, installed, hardware, rodCase, work, plates:clamp(save?.plates|0,0,9), tow: null,
       // Tamed bosses, what the companion has been told to do (`ORDERS`; "stay" is not kept over a save, as where it
       // was is not), and the animal a hunting companion is on just now ({ id, species, x, y, on } or null, not saved).
       pets, order: ORDER_NAMES.includes(save?.order) && save.order !== "stay" ? save.order : "follow", hunt: null,
       // Where a boss is about to strike (see `BOSSES`), the three chests it leaves, and the sea the boat is in. None is saved.
       echoes: Math.max(0, Math.floor(save?.echoes) || 0),
       challenges: Math.max(0, Math.floor(save?.challenges) || 0),
-      hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: { ...save.spoils.tame } } : null, sea: null,
+      hazards: [], spoils: save?.spoils && spoils[save.spoils.boss] ? { ...save.spoils, tame: save.spoils.tame && { ...save.spoils.tame } } : null, sea: null,
       // The chief being fought ({ id, name, level, hp, maxHp, kind: "chief", ... }), the gauntlet the boat is inside
       // ({ id, stage, of, name }), the wanderer in hail ({ id, npc, name, text, cost, gives, can }), the places a
       // mapmaker has marked, a shrine's blessing, a wager under way and whoever is being carried to a port.
@@ -10929,8 +10941,7 @@ three/build/three.module.js:
         // Three chests come up where it went down; the sea waits until one is opened (`interact("spoil", ...)`).
         // And, once, it may be talked round (`interact("tame")`): likelier the further the player is above it.
         // (One that was shut behind a gauntlet pays better: `top` is how many times as likely the best drop is.)
-        if (spoils[item.species]) state.spoils = { boss: item.species, name: "Spoils of " + the(data), chests: 3, picked: null, item: null, x: item.x, y: item.y, top: item.trial ? TRIAL_TOP : 1,
-          tame: { chance: Math.round(tameChance(state.level, item.level || data.level || 1) * 1000) / 1000, done: false } };
+        if (spoils[item.species]) state.spoils = { boss: item.species, name: "Spoils of " + the(data), chests: 3, picked: null, item: null, x: item.x, y: item.y, top: item.trial ? TRIAL_TOP : 1 };
         const trophy = giveTrophy(item.species);
         if (fight) signal("fought", "", { species: item.species, seconds: Math.round((state.time - fight.began) * 10) / 10, dealt: Math.round(fight.dealt), assisted: Math.round(fight.assisted), guarded: fight.guarded });
         return signal("slain", the(data) + " sinks, and the water goes quiet · +3 pearls · +4 plates · a trophy", { x: item.x, y: item.y, species: item.species, trophy, size: item.size });
@@ -12835,7 +12846,7 @@ three/build/three.module.js:
     }
     function frogCrouch(frog, tx, ty, threat, arc) {
       frog.mood = "crouch"; frog.t = frog.dur = threat ? 0.8 : 0.45;
-      frog.from = [frog.x, frog.y]; frog.to = [tx, ty]; frog.threat = threat; frog.arc = arc;
+      frog.from = [frog.x, frog.y]; frog.to = [tx, ty]; frog.threat = threat; frog.arc = arc; frog.ninja = threat ? 1 : 0;
       frog.heading = Math.atan2(ty - frog.y, tx - frog.x);
     }
     // The push of one stroke: quick on the kick, coasting on the glide, slowest while the legs come back up.
@@ -12881,6 +12892,7 @@ three/build/three.module.js:
         if (far >= 430 && far < 700) { const x = frog.x + dx / far * 190, y = frog.y + dy / far * 190; if (frogRoom(x, y)) return frogCrouch(frog, x, y, false, 45 + frog.size * 0.6); }
       }
       if (!gun && far < 430 && keen && !(state.time < frog.cool)) {
+        if (far > 140 && !(state.time < frog.reload) && state.frogShots.filter((s) => !s.pal).length < 2 && random() < 0.35) { frog.mood = "aim"; frog.t = frog.dur = 0.6; frog.heading = Math.atan2(dy, dx); return; }
         if (far > 230 && random() < 0.4) { const x = frog.x + dx / far * (far - 190), y = frog.y + dy / far * (far - 190); if (frogRoom(x, y)) return frogSwim(frog, x, y, false); }
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         // Onto the boat, or clean over it to the other side; never onto a shore or out of the lily water.
@@ -12900,12 +12912,12 @@ three/build/three.module.js:
     function frogLand(frog) {
       const boat = state.boat;
       signal("frog", "", { stage: "land", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
-      if (frog.threat && !state.sinking && state.wrecked <= 0 && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 34 && !state.frogs.some((o) => o !== frog && (o.mood === "board" || o.mood === "strike"))) {
-        // It is aboard, and squaring up.
-        frog.mood = "board"; frog.t = frog.dur = 1.25; frog.move = random() < 0.5 ? "chop" : "kick"; frog.seat = random() < 0.65 ? 1 : -1;
+      if (frog.threat && !state.sinking && state.wrecked <= 0 && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 34 && !state.frogs.some((o) => o !== frog && (o.mood === "board" || o.mood === "strike" || o.mood === "ride"))) {
+        // It is aboard, and makes itself at home before it squares up.
+        frog.mood = "ride"; frog.ninja = 0; frog.t = frog.dur = 1.6 + random() * 2; frog.move = random() < 0.5 ? "chop" : "kick"; frog.seat = random() < 0.65 ? 1 : -1;
         frogRide(frog);
         signal("frog", "", { stage: "board", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
-        signal("notice", "A frog is aboard! Click it off", { x: frog.x, y: frog.y });
+        signal("notice", "A frog has sat down on your boat. Click it off", { x: frog.x, y: frog.y });
         return;
       }
       // Knocked off the boat, or short of it: into the water, and it swims for it.
@@ -12949,9 +12961,9 @@ three/build/three.module.js:
     // Any click near a frog on the deck is a swat at it, whatever is in hand.
     function shooBoarder(x, y) {
       // A grenade can be batted back at whoever threw it.
-      const bomb = state.frogShots.find((s) => s.kind === "grenade" && !s.pal && !s.back && Math.hypot(s.x - x, s.y - y) < 70 && Math.hypot(s.x - state.boat.x, s.y - state.boat.y) < 170);
+      const bomb = state.frogShots.find((s) => (s.kind === "grenade" || s.kind === "shuriken") && !s.pal && !s.back && Math.hypot(s.x - x, s.y - y) < 70 && Math.hypot(s.x - state.boat.x, s.y - state.boat.y) < 170);
       if (bomb) { swatBack(bomb); signal("notice", "Return to sender!", { x: bomb.x, y: bomb.y }); return true; }
-      const frog = state.frogs.find((one) => (one.mood === "board" || one.mood === "strike") && Math.hypot(one.x - x, one.y - y) < 70);
+      const frog = state.frogs.find((one) => (one.mood === "board" || one.mood === "strike" || one.mood === "ride") && Math.hypot(one.x - x, one.y - y) < 70);
       if (!frog) return false;
       frogShoo(frog, "you");
       return true;
@@ -13025,7 +13037,11 @@ three/build/three.module.js:
           signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
         }
         if (frog.hp < frog.maxHp && frog.mood !== "caught" && state.time - frog.struck > 14) { frog.hp = frog.maxHp; signal("notice", "It shook the irons out", { x: frog.x, y: frog.y }); }
-        if (frog.mood === "board" || frog.mood === "strike") {
+        if (frog.mood === "ride") {
+          if (state.sinking || state.wrecked > 0) frogShoo(frog);
+          else { frogRide(frog); if (frog.t <= 0) { frog.mood = "board"; frog.t = frog.dur = 1; } }
+        }
+        else if (frog.mood === "board" || frog.mood === "strike") {
           if (state.sinking || state.wrecked > 0) frogShoo(frog);
           else {
             frogRide(frog);
@@ -13040,7 +13056,7 @@ three/build/three.module.js:
         }
         else if (frog.mood === "aim") {
           frog.heading = Math.atan2(boat.y - frog.y, boat.x - frog.x);
-          if (frog.t <= 0) { frog.mood = "fire"; frog.t = frog.dur = 0.45; frogShoot(frog, FROG_BREEDS[frog.breed].shot, { x: boat.x + boat.vx * 0.45, y: boat.y + boat.vy * 0.45 }); }
+          if (frog.t <= 0) { frog.mood = "fire"; frog.t = frog.dur = 0.45; frogShoot(frog, FROG_BREEDS[frog.breed].shot || "shuriken", { x: boat.x + boat.vx * 0.45, y: boat.y + boat.vy * 0.45 }); }
         }
         else if (frog.mood === "fire") { if (frog.t <= 0) { frog.mood = "sit"; frog.t = 0.8; frog.reload = state.time + 3.5 + random() * 3.5; } }
         else if (frog.mood === "swim") frogPaddle(frog, dt);
@@ -13124,8 +13140,8 @@ three/build/three.module.js:
       if (me.mood === "ride") {
         sit(); me.heading = boat.angle;
         if (me.t > 0 || state.wrecked > 0 || state.sinking || state.time < me.ready) return;
-        const boarder = state.frogs.find((one) => one.mood === "board" && one.t < one.dur - 0.25);
-        const bomb = state.frogShots.find((s) => s.kind === "grenade" && !s.pal && !s.back && s.t > s.dur * 0.6 && Math.hypot(s.x - boat.x, s.y - boat.y) < 110);
+        const boarder = state.frogs.find((one) => (one.mood === "board" && one.t < one.dur - 0.25) || (one.mood === "ride" && one.t < one.dur - 0.7));
+        const bomb = state.frogShots.find((s) => (s.kind === "grenade" || s.kind === "shuriken") && !s.pal && !s.back && s.t > s.dur * 0.45 && Math.hypot(s.x - boat.x, s.y - boat.y) < 110);
         const rival = state.frogs.find((one) => (one.mood === "aim" || one.mood === "fire" || (one.mood === "leap" && one.threat)) && distance(one, boat) < 420);
         let foe = state.boss?.stage === "fight" ? entities.get(state.boss.id) : state.foe ? entities.get(state.foe.id) : null;
         if (!foe) foe = state.creatures.find((item) => item.visible && !item.spent && item.hp > 0 && ((item.stalker && item.stalker.phase !== "lurk") || (species[item.species].hostile && item.alert && !item.sealed && item.size < 200)) && distance(item, boat) < 280);
@@ -13740,15 +13756,13 @@ three/build/three.module.js:
       if (Date.now() < egg.readyAt) return false;
       const tier = EGG_TIERS[egg.tier];
       let pet = null, friend = null;
-      if (egg.boss || egg.tier >= 2) {
+      if (egg.boss || egg.tier >= 2) {   // a frog climbs out
         if (state.friends.length + state.pets.length >= PAL_SLOTS) { if (!egg.waiting) { egg.waiting = true; signal("egg", "An egg is ready, but there is no room for another pal", { stage: "full", egg: { ...egg } }); } return false; }
-        pet = egg.boss ? petOf(egg.boss, egg.seed) : radiantPet(egg.species, egg.seed, state.level + (egg.tier === 3 ? 4 : 1));
-        if (state.pets.some((one) => one.id === pet.id)) pet = egg.boss ? petOf(egg.boss, egg.seed + 1) : radiantPet(egg.species, egg.seed + 1, state.level + 1);
+        for (let seed = egg.seed >>> 0; !pet || state.pets.some((one) => one.id === pet.id); seed++) pet = frogPet({ breed: frogBreedOf(seed), seed, size: 30, fancy: egg.tier >= 3 });
         pet.egg = tier.id;
         state.pets.push(pet);
         if (!state.companion) { state.companion = "pet:" + pet.id; syncHull(); }
-      } else if (!state.friends.includes(egg.species) && state.friends.length + state.pets.length < PAL_SLOTS) { state.friends.push(egg.species); state.tamed[egg.species] = true; friend = egg.species; state.seen[egg.species] = state.known[egg.species] = true; }
-      else { state.inventory[egg.species]++; friend = egg.species; }
+      } else { state.inventory[egg.species]++; friend = egg.species; }
       state.eggs = state.eggs.filter((e) => e !== egg);
       gainXp(15 + egg.tier * 25);
       const name = pet ? pet.name : species[friend].name;
@@ -14592,17 +14606,13 @@ three/build/three.module.js:
         const things = Object.keys(itemById).filter((key) => itemById[key].kind !== "bait"), thing = things[Math.floor(random() * things.length)];
         const got = thing && giveItem(thing, 1) ? thing : null;
         let pet = null;
-        if (state.friends.length + state.pets.length < PAL_SLOTS) {
-          do pet = radiantPet(target.species, Math.floor(random() * 4294967296), level); while (pet && state.pets.some((one) => one.id === pet.id));
-          if (pet) state.pets.push(pet);
-        }
         reward = { crowns: pay, glimmer: RADIANT_GLIMMER, xp: bonus, item: got, pet };
         state.offer = pet ? { kind: "radiant", pet, name: pet.name, species: target.species } : null;
         const was = state.radiant;
         if (was && was.id === target.id) { state.radiant = null; radiantIn = RADIANT_EVERY[0] + random() * (RADIANT_EVERY[1] - RADIANT_EVERY[0]); }
         target.radiant = false;
         if (target.wasTemper) target.temper = target.wasTemper;
-        signal("radiant", "", { stage: "caught", id: target.id, species: target.species, x: target.x, y: target.y, reward, pet, full: !pet });
+        signal("radiant", "", { stage: "caught", id: target.id, species: target.species, x: target.x, y: target.y, reward, pet, full: false });
         // (That one is with the boat now, or gone: it is not seen again where it was.)
         mark(target);
       }
@@ -15175,14 +15185,14 @@ three/build/three.module.js:
     function serialize() {
       const data = {
         version: 1, rev: 2, seed, rng, lampRest, challenges: state.challenges, echoes: state.echoes, echo: echo && !state.slain[echo.id] ? echo.lampNo : null, time: state.time, boat: { ...state.boat }, eventSeq, charted: [...charted],
-        spoils: state.spoils ? { ...state.spoils, tame: { ...state.spoils.tame } } : null,
+        spoils: state.spoils ? { ...state.spoils, tame: state.spoils.tame && { ...state.spoils.tame } } : null,
         frogsCaught: state.frogsCaught,
         gunMode: state.gunMode, harpoonId: state.harpoonId, lamps: state.lamps, lampStage: state.lampStage, story: { step: state.story.step, afterLamp: state.story.afterLamp, haul: state.story.haul, chapter: state.story.chapter }, arms: [...state.arms], armId: state.armId, eggs: state.eggs.map((e) => ({ ...e })),
         gear: { ...state.gear }, equippedRod: state.equippedRod,
         inventory: { ...state.inventory }, materials: { ...state.materials },
         bait: { ...state.bait }, equippedBait: state.equippedBait, credits: state.credits,
         seen: { ...state.seen }, known: { ...state.known }, tamed: { ...state.tamed },
-        companion: state.companion, friends: [...state.friends], forged: [...state.forged], worn: { ...state.worn }, trophies: { ...state.trophies },
+        companion: state.companion, shelved: state.shelved, friends: [...state.friends], forged: [...state.forged], worn: { ...state.worn }, trophies: { ...state.trophies },
         relics: [...state.relics], gunMods: [...state.gunMods],
         hardware:[...state.hardware], installed:{...state.installed}, rodCase:[...state.rodCase], work:{...state.work}, plates:state.plates, slain: { ...state.slain },
         pets: state.pets.map((one) => ({ ...one, traits: [...one.traits] })), order: state.order,
@@ -24287,76 +24297,29 @@ urchin: { wave: [0, 0, 0, 2], stride: .2, idle: .3, limbs: 1, walker: true },
   // ---- The Lily King: a huge blotched frog half out of the water, gold eyes on top of its head, a lily pad for a hat
   //      crowned with a lit lotus, reeds and two hanging lamps; a tongue that lashes ----
   builders.lilyking = (K, group) => {
-    const { T, bag, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
-    const GR = ['#6f8f4a', '#5f7f44', '#86a35a'], DGR = '#33502c', BELLY = '#e6dfc0', WART = ['#b3744a', '#4f6a3a', '#c9a05a'], PAD = ['#7ab648', '#8fc85a', '#5f9a3c'], PINK = ['#f08ab0', '#f6b3c8', '#e0608e'];
-    const root = pivot(group), rise = common(K, root, -.5, 0), hitter = striker(), body = pivot(root), fx = effects(K, group, { color: '#c8f27a', r: 1.4 });
-    const eyeMat = K.glow('#ffb83a'), budMat = K.glow('#ffe27a'), glandMat = K.glow('#ff7a3a'), haloMat = K.shine('#ffd27a', .7), sporeMat = K.glow('#ffb86a');
-    const top = (x, z) => .44 * Math.sqrt(Math.max(0, 1 - (x / .67) ** 2 - (z / .72) ** 2));
-    const bb = bag();
-    bb.add(rock(.6, 3, .1, 2), (n, m) => (n.y < -.25 || (m.x > .25 && m.y < .12)) ? BELLY : K.pick(GR), 0, .0, 0, 0, 0, 0, [1.12, .74, 1.2]);
-    // Bold dark blotches down the back, then warts between them.
-    for (const p of [[-.1, 0, .17], [-.36, .22, .13], [-.34, -.26, .14], [.1, .34, .11], [.12, -.36, .12], [-.56, 0, .1], [.3, 0, .08], [-.12, .52, .09], [-.1, -.54, .09]]) bb.add(rock(p[2], p[0] * 7, .2), DGR, p[0], top(p[0], p[1]) - .02, p[1], 0, rnd() * 3, 0, [1.3, .3, 1]);
-    for (let i = 0; i < 30; i++) { const a = rnd() * TAU, e = .35 + rnd() * .9, r = .025 + rnd() * .04, x = Math.cos(a) * Math.sin(e) * .66, z = Math.sin(a) * Math.sin(e) * .7, y = Math.cos(e) * .43; if (x > .4 && y < .15) continue; bb.add(rock(r, i, .2), K.pick(WART), x, y, z, 0, 0, 0, [1, .6, 1]); }
-    bb.add(box(.04, .035, .9), '#2f3a26', .62, .12, 0).add(box(.14, .035, .04), '#2f3a26', .57, .14, .46, 0, .6, 0).add(box(.14, .035, .04), '#2f3a26', .57, .14, -.46, 0, -.6, 0);
-    for (const sd of [1, -1]) {
-      bb.add(rock(.17, 5, .1), K.pick(GR), .36, .4, sd * .31).add(orb(.014, 4, 3), '#2f3a26', .66, .24, sd * .06);
-      // Hind legs folded at its sides: banded thighs, long feet spread on the water.
-      bb.add(rock(.3, 7, .12), K.pick(GR), -.3, -.1, sd * .64, 0, 0, 0, [1.35, .72, .85]).add(wedge(.56, .12, .16, .08, .12), GR[1], -.08, -.2, sd * .92, 0, sd * -.35, 0);
-      for (let k = 0; k < 3; k++) bb.add(rock(.12, k + 9, .15), DGR, -.5 + k * .2, .08, sd * .72, 0, 0, 0, [.5, .5, 1.1]);
-      for (let k = 0; k < 3; k++) bb.add(wedge(.34, .035, .05, .02, .03), GR[2], .3, -.22, sd * (.98 + k * .09), 0, -sd * (k - .6) * .4, 0).add(orb(.035, 5, 3), WART[2], .46 + (k === 1 ? .02 : -.02), -.22, sd * (1.0 + k * .16));
-      bb.add(K.sheet([[[.16, -.22, sd * .96], [.44, -.22, sd * 1.0], [.46, -.22, sd * 1.3]], [[.16, -.22, sd * .96], [.46, -.22, sd * 1.3], [.3, -.22, sd * 1.2]]], true), '#a6c26a');
-    }
-    bb.mesh(body);
-    const R = K.rig(body), drop = K.shed(), on = b => { const o = { add: (...g) => { R.add(b, ...g); return o; } }; return o; }, fixed = on(R.bone(pivot(body)));
-    // Eyes: gold, lit, on top where the pad does not cover them; a bar of a pupil; a heavy lid that blinks.
-    const lids = [1, -1].map(sd => {
-      const lid = pivot(body, .36, .4, sd * .31), ol = on(R.bone(lid));
-      R.layer(1); fixed.add(cyl(.105, .105, .03, 10), '#ffffff', .44, .52, sd * .385, sd * .6, 0, -.55);
-      R.layer(0); fixed.add(box(.04, .022, .15), '#16120e', .452, .536, sd * .394, sd * .6, 0, -.55).add(cyl(.128, .128, .02, 10), DGR, .436, .514, sd * .381, sd * .6, 0, -.55);
-      ol.add(new T.SphereGeometry(.178, 8, 4, 0, TAU, 0, 1.0), GR[1], 0, 0, 0).add(new T.SphereGeometry(.182, 8, 2, 0, TAU, .8, .25), DGR, 0, 0, 0);
-      R.layer(4); K.halo(fixed, .46, .56, sd * .4, .1, .8);
-      return { lid, sd };
-    });
-    // The hat: a lily pad with its notch and veins. The front corner is torn off first, the rest of it later.
-    const hat = pivot(body, -.24, .5, 0), padA = on(R.bone(drop.add(pivot(hat), 3, -.6, .7, .2, 1.2))), cx = Math.sin(.72) * .36, cz = Math.cos(.72) * .36, padB = on(R.bone(drop.add(pivot(hat, cx, 0, cz), 2, .6, .7, .7, 2.5)));
-    R.layer(0); padA.add(new T.CylinderGeometry(.56, .58, .03, 13, 1, false, PI / 2 + .25, TAU - 1.7), () => K.pick(PAD), 0, 0, 0, 0, 0, .04); padB.add(new T.CylinderGeometry(.56, .58, .03, 4, 1, false, PI / 2 + .25 + TAU - 1.7, 1.2), () => K.pick(PAD), -cx, 0, -cz, 0, 0, .04);
-    for (let i = 0; i < 10; i++) { const th = PI / 2 + .45 + i / 9 * (TAU - .9), inB = th > PI / 2 + .25 + TAU - 1.7, o = inB ? padB : padA; o.add(box(.016, .014, .5), '#b6e87a', Math.sin(th) * .28 - (inB ? cx : 0), .024, Math.cos(th) * .28 - (inB ? cz : 0), 0, th, 0); }
-    const lotus = (o, x, z, sc) => { R.layer(0); for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r * .4, t = .35 + r * .4; o.add(cone(.04 * sc, .18 * sc, 4), PINK[(k + r) % 3], x + Math.cos(a) * .05 * sc * (2.4 - r), .08 * sc + r * .02, z + Math.sin(a) * .05 * sc * (2.4 - r), Math.sin(a) * t, 0, -Math.cos(a) * t, [1, 1, .5]); } R.layer(2); o.add(orb(.045 * sc, 6, 4), '#ffffff', x, .11 * sc, z); R.layer(4); K.halo(o, x, .16 * sc, z, .06 * sc, .9); R.layer(0); };
-    lotus(padA, -.02, 0, 2.1); lotus(padA, -.3, -.28, 1); lotus(padB, .16 - cx, .3 - cz, .9);
-    for (const c of [[-.4, .16], [-.44, .06], [-.36, .26]]) padA.add(cyl(.007, .009, .36, 4), PAD[2], c[0], .2, c[1], 0, 0, c[1] - .16).add(cyl(.022, .022, .11, 6), '#6a4326', c[0] - (c[1] - .16) * .2, .39, c[1], 0, 0, c[1] - .16);
-    padA.add(rock(.055, 2, .15), '#9fd05a', -.06, .05, -.36, 0, 0, 0, [1.2, .8, 1]).add(orb(.016, 4, 3), '#ffd84a', -.02, .085, -.335).add(orb(.016, 4, 3), '#ffd84a', -.02, .085, -.385);
-    const lamps = [1, -1].map(sd => { const p = pivot(drop.add ? hat : hat, -.3, -.01, sd * .46), o = on(R.bone(p)); R.layer(0); o.add(cyl(.004, .004, .12, 3), '#3a2c22', 0, -.06, 0).add(cone(.04, .03, 5), '#c23a2e', 0, -.11, 0); R.layer(2); o.add(box(.05, .06, .05), '#ffffff', 0, -.15, 0); R.layer(4); K.halo(o, 0, -.15, 0, .05, .8); return p; });
-    // Poison glands that light up along the back when it is hurt.
-    const g2 = pivot(body), g3 = pivot(body), og2 = on(R.bone(g2)), og3 = on(R.bone(g3)), spots = [];
-    R.layer(3); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = .18 + (i % 5) * .09, x = Math.cos(a) * r * .9 - .12, z = Math.sin(a) * r, y = top(x, z); (i % 2 ? og3 : og2).add(rock(.05 + (i % 3) * .015, i, .2), '#ffffff', x, y + .01, z, 0, 0, 0, [1, .6, 1]); spots.push([x, y + .04, z]); }
-    R.layer(0);
-    const sac = pivot(body, .5, -.06, 0), os = on(R.bone(sac)); os.add(orb(.2, 9, 6), () => K.pick([BELLY, '#f2ecd2', '#d9cfa8']), 0, 0, 0, 0, 0, 0, [.9, .8, 1.3]);
-    const arms = [1, -1].map(sd => { const p = pivot(body, .36, -.1, sd * .5), o = on(R.bone(p)); o.add(wedge(.42, .2, .2, .13, .14), K.pick(GR), .2, 0, 0).add(rock(.09, 3, .15), DGR, .16, .08, 0, 0, 0, 0, [1.2, .4, 1]); for (let k = 0; k < 4; k++) o.add(wedge(.24, .045, .055, .02, .03), GR[2], .5, 0, (k - 1.5) * .075, 0, -(k - 1.5) * .3, 0).add(orb(.035, 5, 3), WART[2], .61, 0, (k - 1.5) * .13); return { p, sd }; });
-    R.build([K.flat, eyeMat, budMat, glandMat, haloMat]);
-    const tongue = pivot(body, .6, .13, 0), tb = bag(); tb.add(wedge(1, .05, .1, .04, .07), '#e0607a', .5, 0, 0).add(orb(.08, 6, 4), '#f08aa0', 1, 0, 0, 0, 0, 0, [1, .7, 1.2]); tb.mesh(tongue);
-    const spores = K.vent(body, spots, sporeMat, { n: 14, size: .035, rise: .7, spread: .2, speed: .4 });
-    let puffed = 0;
+    // The alpha frog himself, from the Frog Engine: coat, tattoos, anchor and cigarette, at the size of a house.
+    const { T, pivot } = K;
+    const root = pivot(group), rise = common(K, root, -.5, 0), hitter = striker(), fx = effects(K, group, { color: '#c8f27a', r: 1.4 });
+    const big = globalThis.HushFrogs.build(T, { seed: 5, size: 1 / (.34 * globalThis.HushFrogs.breeds.alpha.k), breed: 'alpha' });
+    const stand = pivot(root); stand.scale.setScalar(.8); stand.add(big.group);
+    const frog = { x: 0, y: 0, z: -2, mood: 'sit', t: 1, dur: 1, heading: 0, face: 0, from: [0, 0], hp: 3, maxHp: 3, pal: 1, seat: 1, move: 'chop' };
     return (dt, s) => {
-      const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.3, 1.3), k = a.kind === 'spit' ? 'sweep' : a.kind;
-      puffed += ((ph >= 3 ? 1 : 0) - puffed) * Math.min(1, dt * 1.5);
-      const breath = Math.sin(t * (1.2 + mad * 2.2)) * .5 + .5; let sq = 1 + .03 * breath + .14 * puffed, back = 0, hop = 0, go = 0, puff = .75 + .2 * breath + .35 * puffed * breath, lash = 0, tilt = .02 * Math.sin(t * .7) - .08 * puffed, yaw = 0;
-      if (k === 'slam') { sq -= .34 * w - .1 * h * (1 - h); back = -.14 * w; hop = 4 * h * (1 - h) * .6 + .1 * h; go = h * .62; tilt += .2 * w - .25 * h; yaw = face * on; }
-      else if (k === 'sweep') { lash = h; tilt += .34 * w - .3 * h; yaw = face * .5 * on; puff += 1.0 * w - .3 * h; sq += .1 * w - .14 * h; back = -.16 * w + .2 * h; }
-      else if (k === 'ring') { puff += 1.5 * w - .4 * h; sq += .2 * w - .26 * h; tilt += .16 * w - .1 * h; } else if (k) { puff += 1.0 * w - .3 * h; sq += .14 * w - .2 * h; tilt += .26 * w - .24 * h; back = -.14 * w + .2 * h; yaw = face * .5 * on; }
-      const wide = 1 + Math.max(0, 1 - sq) * .6 + .2 * puffed, cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
-      body.position.set(a.dx * go * .7 + cy * back, hop - Math.max(0, 1 - sq) * .2, a.dz * go * .7 + sy * back); body.scale.set(wide, sq, wide); body.rotation.set(0, yaw, tilt);
-      sac.scale.setScalar(Math.max(.3, puff) * up + .3 * (1 - up)); hat.rotation.set(.04 * Math.sin(t * .9), 0, .05 * Math.sin(t * .6) - .2 * w + (s.hurt || 0) * .2);
-      arms.forEach(m => { m.p.rotation.set(0, -m.sd * .55, lerp(-.9, -.45 + .7 * w - .4 * h + .04 * breath + .25 * puffed, up)); });
-      const blink = Math.max(0, Math.sin(t * .43 + 1) * 30 - 29), shut = Math.max(1 - smooth(up * 2 - .7), blink, (s.hurt || 0) * .6) * (1 - .5 * on);
-      lids.forEach(l => { l.lid.rotation.set(l.sd * .6, 0, lerp(.75, -.5, shut)); });
-      lamps.forEach((p, i) => { p.visible = ph < 3; p.rotation.set(.25 * Math.sin(t * 1.5 + i * 2), 0, .2 * Math.sin(t * 1.1 + i) - tilt); });
-      drop.update(dt, ph); g2.visible = ph >= 2; g3.visible = ph >= 3; R.update();
-      // The tongue: nothing until the strike, then out to the boat and across it.
-      const len = lash * Math.min(2.4, a.dist + .3); tongue.visible = lash > .03; tongue.scale.set(Math.max(.01, len), 1, 1); tongue.rotation.y = -(a.yaw + (1 - lash) * -1.1 + lash * .35) - yaw;
-      const beat = .5 + .5 * Math.sin(t * (2 + mad * 7)), glowv = up * (.6 + .3 * beat + .6 * on);
-      K.tint(budMat, glowv, glowv * .85, glowv * .4); K.tint(eyeMat, 1, lerp(.72, .16, mad), lerp(.22, .06, mad)); K.tint(haloMat, .7 * glowv, .7 * glowv * lerp(.75, .3, mad), .2 * glowv); K.tint(glandMat, 1, .3 + .3 * beat, .08 + .1 * beat);
-      K.tint(K.flat, 1, 1 - .16 * puffed, 1 - .34 * puffed); spores(t, up * (ph >= 3 ? 1 : ph === 2 ? .45 : 0));
-      fx(dt, s, a, up, { at: [body.position.x, body.position.z] });
+      const up = rise(s), a = hitter(dt, s.attack), hurt = s.hurt || 0;
+      const winding = a.wind > .05 && a.wind >= a.hit, striking = !winding && a.hit > .12;
+      const after = clamp(a.after * 1.6, 0, 1), slam = a.kind === 'slam';
+      let mood = 'sit', k = 0, lift = 0;
+      if (winding) { mood = slam ? 'crouch' : 'board'; k = a.wind; }
+      else if (striking) {
+        if (slam) { mood = 'leap'; k = .1 + .85 * after; lift = 4 * after * (1 - after) * .9; }
+        else { mood = a.kind === 'ring' ? 'gape' : 'strike'; k = after * .7; }
+      }
+      frog.mood = mood; frog.t = 1 - k; frog.hp = hurt > .5 ? 2 : 3;
+      big.update(dt, frog, s.time);
+      const go = slam && striking ? a.hit * .6 : 0;
+      stand.position.set(a.dx * go, lift, a.dz * go);
+      stand.rotation.y = -clamp(a.yaw, -1.3, 1.3) * Math.max(a.wind, a.hit);
+      stand.scale.setScalar(.8 * (1 + (s.phase >= 3 ? .06 : 0)));
+      fx(dt, s, a, up, { at: [stand.position.x, stand.position.z] });
     };
   };
 
@@ -32389,6 +32352,13 @@ globalThis.HushFrogs = (() => {
     bomber:    { name: 'Boom Toad',      school: 'Grenades',    weapon: 'grenade', frog: 'Fire-belly toad', k: 1.06, fat: 1.2, head: 1.05, leg: .8,  arm: 1.15, skin: '#3c5432', under: '#f0642c', mark: '#141c10', lip: '#c8481c', iris: '#e8b020', pattern: 'blotch', warts: 16, lid: .34, sash: '#3a3428', trim: '#c8a040', helmet: '#5c6448', belt: 1, ranged: 'grenade' },
     spearman:  { name: 'Reed Spear',     school: 'Spear',       weapon: 'spear',   frog: 'Wood frog',      k: 1.04, fat: .92,  head: .98,  leg: 1.08, arm: 1.0, skin: '#a8663c', under: '#f4deb8', mark: '#4c2814', lip: '#5c2c18', iris: '#d8a834', pattern: 'leopard', folds: 1, lid: .5, apron: '#3c6c48', trim: '#e8d8a0', band: '#b83c2c', ranged: 'spear' },
     archer:    { name: 'Lily Archer',    school: 'Bow',         weapon: 'bow',     frog: 'Glass frog',     k: .9,   fat: .82,  head: 1.0,  leg: 1.1,  arm: .85, skin: '#a8d860', under: '#eaf8d8', mark: '#f0e860', lip: '#8ca834', iris: '#c8781c', pattern: 'mottle', lid: .28, hat: 'leaf', trim: '#7c5428', sash: '#7c5428', toepads: 1, ranged: 'arrow' },
+    // the gang: smokers and show-offs, under one very large boss
+    alpha:     { name: 'Boss Anchor',    school: 'Anchor',      weapon: 'anchor',  frog: 'Old warty toad', k: 1.7, fat: 1.34, head: 1.24, leg: .84, arm: 1.6, skin: '#7f8858', under: '#dcc890', mark: '#4c5434', lip: '#3a2a1c', iris: '#ffc31e', pattern: 'mottle', warts: 46, glands: 1, lid: .5, coat: '#5c1424', trim: '#d8a838', sash: '#1c1a20', chain: 1, scar: 1, scowl: 1, ink: '#122430', smoke: 1 },
+    shades:    { name: 'Slick',          school: 'Kung fu',     weapon: 'palm',    frog: 'Reed frog',      k: .96, fat: .86,  head: 1.02, leg: 1.1,  arm: .9,  skin: '#8fd0a0', under: '#f4f2d0', mark: '#3c7c5c', lip: '#8c4c3c', iris: '#c89c30', pattern: 'flank', lid: .6, vest: '#202028', trim: '#e8e0c8', shades: 1, smoke: 1, toepads: 1 },
+    inked:     { name: 'Tattoo Tam',     school: 'Twin sai',    weapon: 'sai',     frog: 'Marble toad',    k: 1.1, fat: 1.06, head: 1.06, leg: .96,  arm: 1.3, skin: '#c9c2ae', under: '#efe8d6', mark: '#8c8474', lip: '#6c3c34', iris: '#d8781c', pattern: 'plain', lid: .58, sash: '#1c2430', trim: '#b83c2c', band: '#1c2430', ink: '#16324c', scowl: 1, smoke: 1 },
+    punk:      { name: 'Spike',          school: 'Nunchaku',    weapon: 'nunchaku', frog: 'Golden toad',   k: .9,  fat: .9,   head: 1.0,  leg: 1.06, arm: 1.0, skin: '#e8b02c', under: '#fbe8b0', mark: '#2c1c34', lip: '#7c2c3c', iris: '#d8381c', pattern: 'blotch', lid: .46, vest: '#241c2c', trim: '#c8ccd4', mohawk: '#d8306c', smoke: 1 },
+    grinner:   { name: 'Chuckles',       school: 'Belly bump',  weapon: 'belly',   frog: 'Milk frog',      k: 1.14, fat: 1.3, head: 1.3,  leg: .74,  arm: 1.1, skin: '#b49ccc', under: '#f4ecf6', mark: '#6c547c', lip: '#5c2c4c', iris: '#e8b820', pattern: 'saddle', lid: .36, apron: '#2c6c6c', trim: '#f0d890', grin: 1 },
+    sunny:     { name: 'Lucky Fatso',    school: 'Iron fan',    weapon: 'fan',     frog: 'Cream frog',     k: 1.12, fat: 1.5, head: 1.16, leg: .66,  arm: 1.15, skin: '#f0b8a0', under: '#fff0dc', mark: '#c86c5c', lip: '#a83c44', iris: '#30200c', pattern: 'mottle', lid: .62, vest: '#2c8c84', trim: '#f8e070', cheeks: 1, flower: '#f87c50', grin: 1 },
   };
   const ORDER = Object.keys(BREEDS);
   const breedOf = seed => ORDER[(Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 8) % ORDER.length];
@@ -32618,6 +32588,45 @@ globalThis.HushFrogs = (() => {
     if (B.beard) for (const s of [-1, 1]) line([lipAt(s * .34), lipAt(s * .5).add(new T.Vector3(.1, -.22, s * .05)), lipAt(s * .6).add(new T.Vector3(.05, -.56, s * .1))], .038, white, head);
     if (fancy) for (const s of [-1, 1]) { const p = onHead(1.0, flank(s, .05), 1.07); mesh(new T.TorusGeometry(.085, .024, 6, 14), gold, head, p.x, p.y - .12, p.z); }
 
+    // ink: flames curling up the chest, rolling waves on the flanks
+    const ink = B.ink && cel(B.ink);
+    if (ink) for (const s of [-1, 1]) {
+      const on = (x, h, out = 1.035) => hideAt(x, flank(s, h), out), deep = B.coat ? 1.04 : 1.035;
+      for (let f = 0; f < 3; f++) line(Array.from({ length: 11 }, (_, i) => { const t = i / 10; return onHead(1.46 - f * .2 + Math.sin(t * 8) * .07 * (1 - t * .5), flank(s, -.8 + f * .1 + t * (.6 - f * .08)), 1.07); }), .062 - f * .008, ink, head);
+      for (const [cx, ch, r] of [[.02, .24, .2], [.5, .08, .16]]) line(Array.from({ length: 22 }, (_, i) => { const t = i / 21, a = t * 10, q = r * (1 - t * .8); return on(cx + Math.cos(a) * q, ch + Math.sin(a) * q * 1.6, deep); }), .03, ink, trunk);
+      line(Array.from({ length: 11 }, (_, i) => on(-.2 + i * .09, -.12 + Math.sin(i * 1.3) * .1)), .028, ink, trunk);
+      const brow = [0, 1, 2].map(i => onHead(1.12 + i * .13, flank(s, .12 - i * .12), 1.045)); line(brow, .028, ink, head);
+    }
+    if (B.coat) {
+      const cloth = cel(B.coat, { side: T.DoubleSide });
+      loft(-.3, .94, -.34, R + .34, 1.12, 18, 36, cloth, trunk, 0, false);
+      band(.94, trim, .045, trunk, 0, -.34, R + .34);
+      for (let i = 0; i < 26; i++) { const a = -.3 + i / 25 * (R + .6), p = hideAt(.9, a, 1.13), q = hideAt(.72, a, 1.3); const tuft = mesh(new T.ConeGeometry(.085, .34, 5), cel(i % 2 ? '#2a2428' : '#3c343a'), trunk, p.x, p.y, p.z); tuft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize()); }
+    }
+    if (B.chain) for (let i = 0; i < 17; i++) { const t = i / 16, a = -R * .5 + (t - .5) * 2.1, p = hideAt(1.16 - Math.sin(t * R) * .06, a, 1.09); ball(.05, gold, trunk, p.x, p.y + (1 - Math.sin(t * R)) * .06, p.z); if (i === 8) ball(.12, gold, trunk, p.x + .02, p.y - .12, p.z, .5, 1, 1); }
+    if (B.scowl) for (const s of [-1, 1]) line([onHead(1.66, flank(s, .93), 1.0).add(new T.Vector3(.02, er * .9, -s * .01)), onHead(1.34, flank(s, .8), .93).add(new T.Vector3(.04, er * 1.95, s * er * .5)), onHead(1.08, flank(s, .62), 1.0).add(new T.Vector3(0, er * 2.1, s * er * .9))], .046, mark, head);
+    if (B.scar) { const s = -1; line([onHead(1.28, flank(s, .98), 1.2).add(new T.Vector3(.05, er * 1.6, 0)), onHead(1.52, flank(s, .5), 1.08), onHead(1.6, flank(s, .12), 1.05)], .022, cel('#e8b0a0'), head); }
+    if (B.shades) {
+      const glass = keep(new T.MeshBasicMaterial({ color: '#101418' })), at_ = [-1, 1].map(s => onHead(1.34, flank(s, .8), .93).add(new T.Vector3(er * 1.3, er * .5, s * er * .4)));
+      for (const p of at_) { ball(er * .92, glass, head, p.x, p.y, p.z, .3, .72, 1.25); ball(er * .18, white, head, p.x + er * .3, p.y + er * .2, p.z - er * .4, .4, 1, 2); }
+      line(at_, .025, gold, head);
+    }
+    if (B.mohawk) for (let i = 0; i < 6; i++) { const x = 1.5 - i * .2, c = mesh(new T.ConeGeometry(.1, .42 - Math.abs(i - 2) * .04, 6), cel(B.mohawk), head, x - NECK, at(x).top + .14, 0); c.rotation.z = .25 + i * .1; }
+    if (B.grin) line(Array.from({ length: 17 }, (_, i) => { const t = i / 16 * 1.6 - .8, p = lipAt(t); p.y -= .05 * (1 - t * t); p.x += .012; return p; }), .05 * B.head, white, head);
+    // the cigarette, at the corner of the mouth, and the thread of smoke off it
+    const puffs = [];
+    if (B.smoke) {
+      const from = lipAt(.34), aim = new T.Vector3(.8, -.16, .56).normalize(), long = .62;
+      const cig = new T.Group(); cig.position.copy(from); cig.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), aim); head.add(cig);
+      rod(.04, .04, long * .32, cel('#d89048'), cig); rod(.038, .038, long * .68, cel('#fbf6ea', { emissiveIntensity: .25 }), cig, 0, long * .32, 0);
+      ball(.042, keep(new T.MeshBasicMaterial({ color: '#ff6a1c' })), cig, 0, long, 0);
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), soft = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      soft.addColorStop(0, 'rgba(255,255,255,.9)'); soft.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
+      const map = keep(new T.CanvasTexture(c)), end = from.clone().addScaledVector(aim, long);
+      for (let i = 0; i < 6; i++) { const puff = new T.Sprite(keep(new T.SpriteMaterial({ map, color: '#dfe6e4', transparent: true, depthWrite: false }))); head.add(puff); puffs.push({ puff, end }); }
+    }
+
     // ---- limbs: each length is one muscled piece, rounded at both ends so the joints run on -----------------------
     function bone(long, r0, rm, r1, parent, painted, seedX) {
       const pts = [], n = 14;
@@ -32670,6 +32679,11 @@ globalThis.HushFrogs = (() => {
       hand: digits(rig, [[-.7, .2], [-.24, .29], [.22, .31], [.68, .23]], .036 * B.arm, false),
     }));
 
+    for (const arm of fore) {
+      if (ink) for (let i = 0; i < 4; i++) { const ring = mesh(new T.TorusGeometry((.085 - i * .006) * B.arm, .014, 5, 18, TAU * .82), ink, arm.lower, 0, .06 + i * .085, 0); ring.rotation.set(R / 2 + (i % 2 ? .35 : -.35), 0, i * 1.7); }
+      if (B.coat) { rod(.2 * B.arm, .15 * B.arm, L.upper * .9, cel(B.coat), arm.upper); mesh(new T.TorusGeometry(.152 * B.arm, .03, 5, 18), trim, arm.upper, 0, L.upper * .9, 0).rotation.x = R / 2; }
+    }
+
     // ---- weapons: held along +x in the right hand, or slung across the back ---------------------------------------
     const held = new T.Group(), slung = new T.Group(), extra = new T.Group();
     rig.add(held, extra); trunk.add(slung);
@@ -32697,6 +32711,16 @@ globalThis.HushFrogs = (() => {
       swing = new T.Group(); swing.position.x = .36; held.add(swing);
       for (let i = 0; i < 4; i++) ball(.03, steel, swing, .05 + i * .065, 0, 0);
       const far = new T.Group(); far.position.x = .3; swing.add(far); stick(far);
+    }
+    if (B.weapon === 'anchor') {
+      const iron = cel('#565c68', { emissiveIntensity: .14 });
+      const anchor = g => {
+        rod(.075, .075, 1.6, iron, g, -.3, 0, 0).rotation.z = -R / 2;
+        mesh(new T.TorusGeometry(.15, .045, 6, 16), gold, g, -.42, 0, 0);
+        rod(.055, .055, .7, iron, g, .1, -.35, 0);
+        for (const s of [-1, 1]) { line([new T.Vector3(1.34, 0, 0), new T.Vector3(1.24, s * .34, 0), new T.Vector3(.94, s * .56, 0)], .08, iron, g); const tip = mesh(new T.ConeGeometry(.14, .3, 5), steel, g, .86, s * .6, 0); tip.rotation.z = R / 2 + s * -.6; }
+      };
+      anchor(held); anchor(slung); slung.position.set(-.1, .86, -.2); slung.rotation.set(0, .5, .55);
     }
     if (B.weapon === 'fan') {
       const open = new T.Group(); open.position.x = .1; held.add(open); swing = open;
@@ -32834,6 +32858,8 @@ globalThis.HushFrogs = (() => {
         let i = 1; while (i < keys.length - 1 && keys[i][0] < k) i++;
         set(want, keys[i - 1][1], keys[i][1], clamp((k - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]), 0, 1));
         grounded = k < .2 || k > .9 ? 1 : 0;
+        // the ninja leap: over once in the air, then one leg out in front
+        if (frog.ninja && k > .56 && k < .9) { limbTo(want.hind[1], STAND.hind, KICK, clamp((k - .56) * 9, 0, 1)); limbTo(want.fore[1], WOUND, STRUCK, clamp((k - .6) * 6, 0, 1)); }
       } else if (mood === 'caught') {
         set(want, GLIDE); grounded = 0;
         for (let n = 0; n < 2; n++) { want.hind[n][1].y += Math.sin(time * 17 + n * 3) * .7; want.hind[n][1].normalize(); want.fore[n][0].set(Math.sin(time * 13 + n * 2) * .5, .8, .6).normalize(); want.fore[n][1].set(.2, .9, Math.cos(time * 15 + n) * .6).normalize(); }
@@ -32844,6 +32870,9 @@ globalThis.HushFrogs = (() => {
           const n = frog.seat > 0 ? 1 : 0;
           if (board) limbTo(want.hind[n], STAND.hind, CHAMBER, wind); else limbTo(want.hind[n], CHAMBER, KICK, go);
           want.pitch += board ? wind * .14 : .14 + go * .3;
+        } else if (shooting && !B.ranged) {
+          if (board) limbTo(want.fore[1], STAND.fore, WOUND, wind); else limbTo(want.fore[1], WOUND, STRUCK, go);
+          want.pitch += board ? wind * .08 : -go * .2;
         } else if (B.weapon === 'pistol') {
           for (const n of [0, 1]) if (board) limbTo(want.fore[n], STAND.fore, AIM, wind); else limbTo(want.fore[n], AIM, RECOIL, Math.sin(go * R));
           want.pitch += strike ? Math.sin(go * R) * .14 : 0;
@@ -32891,7 +32920,7 @@ globalThis.HushFrogs = (() => {
       const breath = Math.sin(time * 2.2 + phase);
       rig.position.y = rootY - .7;
       spin.position.set(0, .7, 0);
-      spin.rotation.z = tumble > 0 ? (1 - tumble) * TAU : 0;
+      spin.rotation.z = tumble > 0 ? (1 - tumble) * TAU : mood === 'leap' && frog.ninja ? -ease(clamp((k - .14) / .42, 0, 1)) * TAU : 0;
       trunk.rotation.z = now.pitch;
       trunk.scale.set(1, 1 + breath * .012 + flinch * .2, 1 + flinch * .1 - breath * .006);
       // the head turns down on the trunk as it rears, so the face stays to the front
@@ -32933,7 +32962,7 @@ globalThis.HushFrogs = (() => {
       }
 
       // -- weapons ------------------------------------------------------------------------------------------------
-      const drawn = fighting && stand > .35;
+      const drawn = fighting && stand > .35 && !(shooting && !B.ranged);
       held.visible = drawn; extra.visible = drawn; slung.visible = !drawn;
       if (drawn) {
         orient(held, hands[1], now.fore[1][2], 1);
@@ -32984,8 +33013,15 @@ globalThis.HushFrogs = (() => {
       }
       irons.forEach((iron, i) => { iron.visible = i < (frog.maxHp || 0) - (frog.hp || 0); });
 
+      puffs.forEach(({ puff, end }, i) => {
+        const age = (time * .45 + i / puffs.length + phase) % 1;
+        puff.position.set(end.x + age * .12 + Math.sin(age * 7 + i) * .09 * age, end.y + age * 1.15, end.z + Math.cos(age * 5 + i * 2) * .1 * age);
+        puff.scale.setScalar(.14 + age * .5); puff.material.opacity = .6 * Math.min(1, age * 6) * (1 - age);
+        puff.visible = mood !== 'swim' || !!frog.still;
+      });
+
       // -- where it is --------------------------------------------------------------------------------------------
-      const turnTo = frog.face !== undefined ? -frog.face : idle && !frog.pal ? -Math.PI / 2 + Math.sin(phase * 7) * .8 : -frog.heading;
+      const turnTo = frog.face !== undefined ? -frog.face : mood === 'sit' && !frog.pal ? -Math.PI / 2 + Math.sin(phase * 7) * .8 : -frog.heading;
       if (turned === null) turned = turnTo;
       turned += Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned)) * Math.min(1, dt * 8);
       // in the water only the eyes and the top of the head show; a hard kick takes it right under
@@ -32995,8 +33031,8 @@ globalThis.HushFrogs = (() => {
       group.rotation.y = turned;
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
       const from = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];
-      if (mood !== 'caught' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
-      pad.visible = !fighting && !frog.pal && !swimming;
+      if (mood !== 'caught' && mood !== 'ride' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
+      pad.visible = !fighting && !frog.pal && !swimming && mood !== 'ride';
       if (padAt.x !== null) pad.position.set(padAt.x, .9 + Math.sin(time * 1.4 + phase) * .5, padAt.z);
       pad.scale.setScalar(opts.size * .55 * B.k);
       pad.rotation.y = phase;
@@ -33012,6 +33048,12 @@ globalThis.HushFrogs = (() => {
     if (kind === 'bullet') { add(new T.SphereGeometry(2.2, 8, 6), '#fff2a0').scale.set(2.4, 1, 1); add(new T.SphereGeometry(1.4, 6, 5), '#ff9c30', -6).scale.set(3, 1, 1); }
     if (kind === 'grenade') { add(new T.SphereGeometry(4.2, 12, 9), '#3c4c24'); add(new T.SphereGeometry(1.3, 6, 5), '#ffcc40', 4.6); }
     if (kind === 'spear') { add(new T.CylinderGeometry(.8, .8, 30, 6).rotateZ(Math.PI / 2), '#6c3c18'); add(new T.ConeGeometry(2.4, 8, 6).rotateZ(-Math.PI / 2), '#e8f0f4', 18); add(new T.SphereGeometry(2, 6, 5), '#c83c28', 13); }
+    if (kind === 'shuriken') {
+      const star = new T.Group(); g.add(star);
+      for (let i = 0; i < 4; i++) { const blade = new T.Mesh(new T.ConeGeometry(2.4, 9, 4).translate(0, 4.5, 0).rotateX(Math.PI / 2), m(i % 2 ? '#e8f0f4' : '#9aa8b4')); blade.rotation.y = i * Math.PI / 2; blade.scale.y = .3; star.add(blade); }
+      star.add(new T.Mesh(new T.SphereGeometry(1.8, 8, 6), m('#2c2c34')));
+      g.userData.spin = star;
+    }
     if (kind === 'arrow') { add(new T.CylinderGeometry(.6, .6, 18, 5).rotateZ(Math.PI / 2), '#7c5428'); add(new T.ConeGeometry(1.8, 5, 5).rotateZ(-Math.PI / 2), '#e8f0f4', 11); add(new T.BoxGeometry(5, 4, .6), '#f0e0c0', -9); }
     g.userData.dispose = () => g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
     return g;
@@ -36913,17 +36955,17 @@ globalThis.HushRealmFx = (() => {
       C(50, 32, 13, y) + P('M38 32Q50 22 62 32Q50 42 38 32Z', INK) + C(50, 32, 2.4, y);
   });
 
-  icon('lilyking', 'The Lily King', '#18281a', () => {
-    const a = '#6a9a3a', d = '#2a4a1a', l = '#d8e8a0', p = '#f078a0';
-    return P('M8 84L2 94L20 92L18 80Z', a) + P('M92 84L98 94L80 92L82 80Z', a) +
-      P('M10 82Q8 52 50 50Q92 52 90 82Q72 94 50 94Q28 94 10 82Z', a) +
-      P('M28 80Q50 70 72 80Q62 94 50 94Q38 94 28 80Z', l) +
-      C(30, 50, 10.5, a) + C(70, 50, 10.5, a) + C(30, 50, 7, l) + C(70, 50, 7, l) + R(24.5, 48.4, 11, 3.2, INK) + R(64.5, 48.4, 11, 3.2, INK) +
-      S('M22 68Q50 78 78 68', d, 3, 'stroke-linecap="square"') + dots([[45, 60], [55, 60]], 1.4, d) +
-      dots([[16, 72], [20, 80], [84, 72], [80, 80], [14, 64], [86, 64]], 2, d) +
-      P('M38 94L36 84L41 90L44 82L47 94Z', l) + P('M62 94L64 84L59 90L56 82L53 94Z', l) +
-      P('M10 32Q50 8 90 32Q50 46 10 32Z', d) + P('M50 32L74 40L66 43Z', '#18281a') + S('M50 32L20 31M50 32L36 24M50 32L62 22M50 32L80 30', a, 1.6) +
-      P('M50 4L57 22L43 22Z', p) + P('M38 12L50 24L40 26Z', p) + P('M62 12L50 24L60 26Z', p) + P('M50 12L53.5 22L46.5 22Z', '#ffd0dc');
+  icon('lilyking', 'The Lily King', '#1c1a14', () => {
+    const a = '#7f8858', d = '#4c5434', l = '#dcc890', coat = '#7c1c30', g = '#d8a838';
+    return P('M4 96L12 62L32 72L50 96Z', coat) + P('M96 96L88 62L68 72L50 96Z', coat) +
+      P('M14 66Q6 34 30 30L50 36L70 30Q94 34 86 66Q74 82 50 82Q26 82 14 66Z', a) +
+      P('M26 72Q50 66 74 72Q66 92 50 92Q34 92 26 72Z', l) +
+      C(31, 34, 12, a) + C(69, 34, 12, a) + C(32, 38, 6.5, '#e8a018') + C(68, 38, 6.5, '#e8a018') + R(27, 36.8, 10, 2.8, INK) + R(63, 36.8, 10, 2.8, INK) +
+      P('M16 22L46 34L45 39L18 32Z', d) + P('M84 22L54 34L55 39L82 32Z', d) +
+      S('M18 62Q50 54 82 62', '#3a2a1c', 4.5) + dots([[22, 48], [78, 48], [42, 26], [58, 24], [50, 30]], 2.4, d) +
+      S('M36 86q-6-6 1-10M64 86q6-6-1-10M50 90v-10', '#122430', 3) +
+      S('M66 61L90 70', '#fbf6ea', 4.4) + C(91, 70.4, 2.8, '#ff6a1c') + S('M93 64q-6-7 0-13t0-12', '#c8d4d0', 2.2) +
+      S('M32 82Q50 96 68 82', g, 3, 'stroke-dasharray="3 3"');
   });
 
   icon('palewalker', 'The Pale Walker', '#22262e', () => {
@@ -40686,6 +40728,7 @@ globalThis.HushRealmFx = (() => {
       }
       const dx = shot.x - b.x, dz = shot.y - b.y, dy = shot.z - b.z;
       b.body.position.set(shot.x, shot.z, shot.y);
+      if (b.body.userData.spin) b.body.userData.spin.rotation.y += .7;
       if (shot.kind === 'grenade') { b.body.rotation.x += .22; b.body.rotation.z += .13; }
       else if (dx || dz) b.body.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX');
       b.x = shot.x; b.y = shot.y; b.z = shot.z; b.shot = shot;
@@ -49048,7 +49091,7 @@ globalThis.HushHelm = (() => {
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
     // A frog on the deck: any click on it swats it off.
-    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70) || (world.state.frogShots || []).some(s => s.kind === 'grenade' && !s.pal && !s.back && Math.hypot(s.x - at.x, s.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
+    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70) || (world.state.frogShots || []).some(s => (s.kind === 'grenade' || s.kind === 'shuriken') && !s.pal && !s.back && Math.hypot(s.x - at.x, s.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();

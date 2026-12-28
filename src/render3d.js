@@ -3343,6 +3343,7 @@
       }
       const dx = shot.x - b.x, dz = shot.y - b.y, dy = shot.z - b.z;
       b.body.position.set(shot.x, shot.z, shot.y);
+      if (b.body.userData.spin) b.body.userData.spin.rotation.y += .7;
       if (shot.kind === 'grenade') { b.body.rotation.x += .22; b.body.rotation.z += .13; }
       else if (dx || dz) b.body.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX');
       b.x = shot.x; b.y = shot.y; b.z = shot.z; b.shot = shot;

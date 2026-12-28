@@ -31,6 +31,13 @@ globalThis.HushFrogs = (() => {
     bomber:    { name: 'Boom Toad',      school: 'Grenades',    weapon: 'grenade', frog: 'Fire-belly toad', k: 1.06, fat: 1.2, head: 1.05, leg: .8,  arm: 1.15, skin: '#3c5432', under: '#f0642c', mark: '#141c10', lip: '#c8481c', iris: '#e8b020', pattern: 'blotch', warts: 16, lid: .34, sash: '#3a3428', trim: '#c8a040', helmet: '#5c6448', belt: 1, ranged: 'grenade' },
     spearman:  { name: 'Reed Spear',     school: 'Spear',       weapon: 'spear',   frog: 'Wood frog',      k: 1.04, fat: .92,  head: .98,  leg: 1.08, arm: 1.0, skin: '#a8663c', under: '#f4deb8', mark: '#4c2814', lip: '#5c2c18', iris: '#d8a834', pattern: 'leopard', folds: 1, lid: .5, apron: '#3c6c48', trim: '#e8d8a0', band: '#b83c2c', ranged: 'spear' },
     archer:    { name: 'Lily Archer',    school: 'Bow',         weapon: 'bow',     frog: 'Glass frog',     k: .9,   fat: .82,  head: 1.0,  leg: 1.1,  arm: .85, skin: '#a8d860', under: '#eaf8d8', mark: '#f0e860', lip: '#8ca834', iris: '#c8781c', pattern: 'mottle', lid: .28, hat: 'leaf', trim: '#7c5428', sash: '#7c5428', toepads: 1, ranged: 'arrow' },
+    // the gang: smokers and show-offs, under one very large boss
+    alpha:     { name: 'Boss Anchor',    school: 'Anchor',      weapon: 'anchor',  frog: 'Old warty toad', k: 1.7, fat: 1.34, head: 1.24, leg: .84, arm: 1.6, skin: '#7f8858', under: '#dcc890', mark: '#4c5434', lip: '#3a2a1c', iris: '#ffc31e', pattern: 'mottle', warts: 46, glands: 1, lid: .5, coat: '#5c1424', trim: '#d8a838', sash: '#1c1a20', chain: 1, scar: 1, scowl: 1, ink: '#122430', smoke: 1 },
+    shades:    { name: 'Slick',          school: 'Kung fu',     weapon: 'palm',    frog: 'Reed frog',      k: .96, fat: .86,  head: 1.02, leg: 1.1,  arm: .9,  skin: '#8fd0a0', under: '#f4f2d0', mark: '#3c7c5c', lip: '#8c4c3c', iris: '#c89c30', pattern: 'flank', lid: .6, vest: '#202028', trim: '#e8e0c8', shades: 1, smoke: 1, toepads: 1 },
+    inked:     { name: 'Tattoo Tam',     school: 'Twin sai',    weapon: 'sai',     frog: 'Marble toad',    k: 1.1, fat: 1.06, head: 1.06, leg: .96,  arm: 1.3, skin: '#c9c2ae', under: '#efe8d6', mark: '#8c8474', lip: '#6c3c34', iris: '#d8781c', pattern: 'plain', lid: .58, sash: '#1c2430', trim: '#b83c2c', band: '#1c2430', ink: '#16324c', scowl: 1, smoke: 1 },
+    punk:      { name: 'Spike',          school: 'Nunchaku',    weapon: 'nunchaku', frog: 'Golden toad',   k: .9,  fat: .9,   head: 1.0,  leg: 1.06, arm: 1.0, skin: '#e8b02c', under: '#fbe8b0', mark: '#2c1c34', lip: '#7c2c3c', iris: '#d8381c', pattern: 'blotch', lid: .46, vest: '#241c2c', trim: '#c8ccd4', mohawk: '#d8306c', smoke: 1 },
+    grinner:   { name: 'Chuckles',       school: 'Belly bump',  weapon: 'belly',   frog: 'Milk frog',      k: 1.14, fat: 1.3, head: 1.3,  leg: .74,  arm: 1.1, skin: '#b49ccc', under: '#f4ecf6', mark: '#6c547c', lip: '#5c2c4c', iris: '#e8b820', pattern: 'saddle', lid: .36, apron: '#2c6c6c', trim: '#f0d890', grin: 1 },
+    sunny:     { name: 'Lucky Fatso',    school: 'Iron fan',    weapon: 'fan',     frog: 'Cream frog',     k: 1.12, fat: 1.5, head: 1.16, leg: .66,  arm: 1.15, skin: '#f0b8a0', under: '#fff0dc', mark: '#c86c5c', lip: '#a83c44', iris: '#30200c', pattern: 'mottle', lid: .62, vest: '#2c8c84', trim: '#f8e070', cheeks: 1, flower: '#f87c50', grin: 1 },
   };
   const ORDER = Object.keys(BREEDS);
   const breedOf = seed => ORDER[(Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 8) % ORDER.length];
@@ -260,6 +267,45 @@ globalThis.HushFrogs = (() => {
     if (B.beard) for (const s of [-1, 1]) line([lipAt(s * .34), lipAt(s * .5).add(new T.Vector3(.1, -.22, s * .05)), lipAt(s * .6).add(new T.Vector3(.05, -.56, s * .1))], .038, white, head);
     if (fancy) for (const s of [-1, 1]) { const p = onHead(1.0, flank(s, .05), 1.07); mesh(new T.TorusGeometry(.085, .024, 6, 14), gold, head, p.x, p.y - .12, p.z); }
 
+    // ink: flames curling up the chest, rolling waves on the flanks
+    const ink = B.ink && cel(B.ink);
+    if (ink) for (const s of [-1, 1]) {
+      const on = (x, h, out = 1.035) => hideAt(x, flank(s, h), out), deep = B.coat ? 1.04 : 1.035;
+      for (let f = 0; f < 3; f++) line(Array.from({ length: 11 }, (_, i) => { const t = i / 10; return onHead(1.46 - f * .2 + Math.sin(t * 8) * .07 * (1 - t * .5), flank(s, -.8 + f * .1 + t * (.6 - f * .08)), 1.07); }), .062 - f * .008, ink, head);
+      for (const [cx, ch, r] of [[.02, .24, .2], [.5, .08, .16]]) line(Array.from({ length: 22 }, (_, i) => { const t = i / 21, a = t * 10, q = r * (1 - t * .8); return on(cx + Math.cos(a) * q, ch + Math.sin(a) * q * 1.6, deep); }), .03, ink, trunk);
+      line(Array.from({ length: 11 }, (_, i) => on(-.2 + i * .09, -.12 + Math.sin(i * 1.3) * .1)), .028, ink, trunk);
+      const brow = [0, 1, 2].map(i => onHead(1.12 + i * .13, flank(s, .12 - i * .12), 1.045)); line(brow, .028, ink, head);
+    }
+    if (B.coat) {
+      const cloth = cel(B.coat, { side: T.DoubleSide });
+      loft(-.3, .94, -.34, R + .34, 1.12, 18, 36, cloth, trunk, 0, false);
+      band(.94, trim, .045, trunk, 0, -.34, R + .34);
+      for (let i = 0; i < 26; i++) { const a = -.3 + i / 25 * (R + .6), p = hideAt(.9, a, 1.13), q = hideAt(.72, a, 1.3); const tuft = mesh(new T.ConeGeometry(.085, .34, 5), cel(i % 2 ? '#2a2428' : '#3c343a'), trunk, p.x, p.y, p.z); tuft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize()); }
+    }
+    if (B.chain) for (let i = 0; i < 17; i++) { const t = i / 16, a = -R * .5 + (t - .5) * 2.1, p = hideAt(1.16 - Math.sin(t * R) * .06, a, 1.09); ball(.05, gold, trunk, p.x, p.y + (1 - Math.sin(t * R)) * .06, p.z); if (i === 8) ball(.12, gold, trunk, p.x + .02, p.y - .12, p.z, .5, 1, 1); }
+    if (B.scowl) for (const s of [-1, 1]) line([onHead(1.66, flank(s, .93), 1.0).add(new T.Vector3(.02, er * .9, -s * .01)), onHead(1.34, flank(s, .8), .93).add(new T.Vector3(.04, er * 1.95, s * er * .5)), onHead(1.08, flank(s, .62), 1.0).add(new T.Vector3(0, er * 2.1, s * er * .9))], .046, mark, head);
+    if (B.scar) { const s = -1; line([onHead(1.28, flank(s, .98), 1.2).add(new T.Vector3(.05, er * 1.6, 0)), onHead(1.52, flank(s, .5), 1.08), onHead(1.6, flank(s, .12), 1.05)], .022, cel('#e8b0a0'), head); }
+    if (B.shades) {
+      const glass = keep(new T.MeshBasicMaterial({ color: '#101418' })), at_ = [-1, 1].map(s => onHead(1.34, flank(s, .8), .93).add(new T.Vector3(er * 1.3, er * .5, s * er * .4)));
+      for (const p of at_) { ball(er * .92, glass, head, p.x, p.y, p.z, .3, .72, 1.25); ball(er * .18, white, head, p.x + er * .3, p.y + er * .2, p.z - er * .4, .4, 1, 2); }
+      line(at_, .025, gold, head);
+    }
+    if (B.mohawk) for (let i = 0; i < 6; i++) { const x = 1.5 - i * .2, c = mesh(new T.ConeGeometry(.1, .42 - Math.abs(i - 2) * .04, 6), cel(B.mohawk), head, x - NECK, at(x).top + .14, 0); c.rotation.z = .25 + i * .1; }
+    if (B.grin) line(Array.from({ length: 17 }, (_, i) => { const t = i / 16 * 1.6 - .8, p = lipAt(t); p.y -= .05 * (1 - t * t); p.x += .012; return p; }), .05 * B.head, white, head);
+    // the cigarette, at the corner of the mouth, and the thread of smoke off it
+    const puffs = [];
+    if (B.smoke) {
+      const from = lipAt(.34), aim = new T.Vector3(.8, -.16, .56).normalize(), long = .62;
+      const cig = new T.Group(); cig.position.copy(from); cig.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), aim); head.add(cig);
+      rod(.04, .04, long * .32, cel('#d89048'), cig); rod(.038, .038, long * .68, cel('#fbf6ea', { emissiveIntensity: .25 }), cig, 0, long * .32, 0);
+      ball(.042, keep(new T.MeshBasicMaterial({ color: '#ff6a1c' })), cig, 0, long, 0);
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), soft = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      soft.addColorStop(0, 'rgba(255,255,255,.9)'); soft.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
+      const map = keep(new T.CanvasTexture(c)), end = from.clone().addScaledVector(aim, long);
+      for (let i = 0; i < 6; i++) { const puff = new T.Sprite(keep(new T.SpriteMaterial({ map, color: '#dfe6e4', transparent: true, depthWrite: false }))); head.add(puff); puffs.push({ puff, end }); }
+    }
+
     // ---- limbs: each length is one muscled piece, rounded at both ends so the joints run on -----------------------
     function bone(long, r0, rm, r1, parent, painted, seedX) {
       const pts = [], n = 14;
@@ -312,6 +358,11 @@ globalThis.HushFrogs = (() => {
       hand: digits(rig, [[-.7, .2], [-.24, .29], [.22, .31], [.68, .23]], .036 * B.arm, false),
     }));
 
+    for (const arm of fore) {
+      if (ink) for (let i = 0; i < 4; i++) { const ring = mesh(new T.TorusGeometry((.085 - i * .006) * B.arm, .014, 5, 18, TAU * .82), ink, arm.lower, 0, .06 + i * .085, 0); ring.rotation.set(R / 2 + (i % 2 ? .35 : -.35), 0, i * 1.7); }
+      if (B.coat) { rod(.2 * B.arm, .15 * B.arm, L.upper * .9, cel(B.coat), arm.upper); mesh(new T.TorusGeometry(.152 * B.arm, .03, 5, 18), trim, arm.upper, 0, L.upper * .9, 0).rotation.x = R / 2; }
+    }
+
     // ---- weapons: held along +x in the right hand, or slung across the back ---------------------------------------
     const held = new T.Group(), slung = new T.Group(), extra = new T.Group();
     rig.add(held, extra); trunk.add(slung);
@@ -339,6 +390,16 @@ globalThis.HushFrogs = (() => {
       swing = new T.Group(); swing.position.x = .36; held.add(swing);
       for (let i = 0; i < 4; i++) ball(.03, steel, swing, .05 + i * .065, 0, 0);
       const far = new T.Group(); far.position.x = .3; swing.add(far); stick(far);
+    }
+    if (B.weapon === 'anchor') {
+      const iron = cel('#565c68', { emissiveIntensity: .14 });
+      const anchor = g => {
+        rod(.075, .075, 1.6, iron, g, -.3, 0, 0).rotation.z = -R / 2;
+        mesh(new T.TorusGeometry(.15, .045, 6, 16), gold, g, -.42, 0, 0);
+        rod(.055, .055, .7, iron, g, .1, -.35, 0);
+        for (const s of [-1, 1]) { line([new T.Vector3(1.34, 0, 0), new T.Vector3(1.24, s * .34, 0), new T.Vector3(.94, s * .56, 0)], .08, iron, g); const tip = mesh(new T.ConeGeometry(.14, .3, 5), steel, g, .86, s * .6, 0); tip.rotation.z = R / 2 + s * -.6; }
+      };
+      anchor(held); anchor(slung); slung.position.set(-.1, .86, -.2); slung.rotation.set(0, .5, .55);
     }
     if (B.weapon === 'fan') {
       const open = new T.Group(); open.position.x = .1; held.add(open); swing = open;
@@ -476,6 +537,8 @@ globalThis.HushFrogs = (() => {
         let i = 1; while (i < keys.length - 1 && keys[i][0] < k) i++;
         set(want, keys[i - 1][1], keys[i][1], clamp((k - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]), 0, 1));
         grounded = k < .2 || k > .9 ? 1 : 0;
+        // the ninja leap: over once in the air, then one leg out in front
+        if (frog.ninja && k > .56 && k < .9) { limbTo(want.hind[1], STAND.hind, KICK, clamp((k - .56) * 9, 0, 1)); limbTo(want.fore[1], WOUND, STRUCK, clamp((k - .6) * 6, 0, 1)); }
       } else if (mood === 'caught') {
         set(want, GLIDE); grounded = 0;
         for (let n = 0; n < 2; n++) { want.hind[n][1].y += Math.sin(time * 17 + n * 3) * .7; want.hind[n][1].normalize(); want.fore[n][0].set(Math.sin(time * 13 + n * 2) * .5, .8, .6).normalize(); want.fore[n][1].set(.2, .9, Math.cos(time * 15 + n) * .6).normalize(); }
@@ -486,6 +549,9 @@ globalThis.HushFrogs = (() => {
           const n = frog.seat > 0 ? 1 : 0;
           if (board) limbTo(want.hind[n], STAND.hind, CHAMBER, wind); else limbTo(want.hind[n], CHAMBER, KICK, go);
           want.pitch += board ? wind * .14 : .14 + go * .3;
+        } else if (shooting && !B.ranged) {
+          if (board) limbTo(want.fore[1], STAND.fore, WOUND, wind); else limbTo(want.fore[1], WOUND, STRUCK, go);
+          want.pitch += board ? wind * .08 : -go * .2;
         } else if (B.weapon === 'pistol') {
           for (const n of [0, 1]) if (board) limbTo(want.fore[n], STAND.fore, AIM, wind); else limbTo(want.fore[n], AIM, RECOIL, Math.sin(go * R));
           want.pitch += strike ? Math.sin(go * R) * .14 : 0;
@@ -533,7 +599,7 @@ globalThis.HushFrogs = (() => {
       const breath = Math.sin(time * 2.2 + phase);
       rig.position.y = rootY - .7;
       spin.position.set(0, .7, 0);
-      spin.rotation.z = tumble > 0 ? (1 - tumble) * TAU : 0;
+      spin.rotation.z = tumble > 0 ? (1 - tumble) * TAU : mood === 'leap' && frog.ninja ? -ease(clamp((k - .14) / .42, 0, 1)) * TAU : 0;
       trunk.rotation.z = now.pitch;
       trunk.scale.set(1, 1 + breath * .012 + flinch * .2, 1 + flinch * .1 - breath * .006);
       // the head turns down on the trunk as it rears, so the face stays to the front
@@ -575,7 +641,7 @@ globalThis.HushFrogs = (() => {
       }
 
       // -- weapons ------------------------------------------------------------------------------------------------
-      const drawn = fighting && stand > .35;
+      const drawn = fighting && stand > .35 && !(shooting && !B.ranged);
       held.visible = drawn; extra.visible = drawn; slung.visible = !drawn;
       if (drawn) {
         orient(held, hands[1], now.fore[1][2], 1);
@@ -626,8 +692,15 @@ globalThis.HushFrogs = (() => {
       }
       irons.forEach((iron, i) => { iron.visible = i < (frog.maxHp || 0) - (frog.hp || 0); });
 
+      puffs.forEach(({ puff, end }, i) => {
+        const age = (time * .45 + i / puffs.length + phase) % 1;
+        puff.position.set(end.x + age * .12 + Math.sin(age * 7 + i) * .09 * age, end.y + age * 1.15, end.z + Math.cos(age * 5 + i * 2) * .1 * age);
+        puff.scale.setScalar(.14 + age * .5); puff.material.opacity = .6 * Math.min(1, age * 6) * (1 - age);
+        puff.visible = mood !== 'swim' || !!frog.still;
+      });
+
       // -- where it is --------------------------------------------------------------------------------------------
-      const turnTo = frog.face !== undefined ? -frog.face : idle && !frog.pal ? -Math.PI / 2 + Math.sin(phase * 7) * .8 : -frog.heading;
+      const turnTo = frog.face !== undefined ? -frog.face : mood === 'sit' && !frog.pal ? -Math.PI / 2 + Math.sin(phase * 7) * .8 : -frog.heading;
       if (turned === null) turned = turnTo;
       turned += Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned)) * Math.min(1, dt * 8);
       // in the water only the eyes and the top of the head show; a hard kick takes it right under
@@ -637,8 +710,8 @@ globalThis.HushFrogs = (() => {
       group.rotation.y = turned;
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
       const from = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];
-      if (mood !== 'caught' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
-      pad.visible = !fighting && !frog.pal && !swimming;
+      if (mood !== 'caught' && mood !== 'ride' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
+      pad.visible = !fighting && !frog.pal && !swimming && mood !== 'ride';
       if (padAt.x !== null) pad.position.set(padAt.x, .9 + Math.sin(time * 1.4 + phase) * .5, padAt.z);
       pad.scale.setScalar(opts.size * .55 * B.k);
       pad.rotation.y = phase;
@@ -654,6 +727,12 @@ globalThis.HushFrogs = (() => {
     if (kind === 'bullet') { add(new T.SphereGeometry(2.2, 8, 6), '#fff2a0').scale.set(2.4, 1, 1); add(new T.SphereGeometry(1.4, 6, 5), '#ff9c30', -6).scale.set(3, 1, 1); }
     if (kind === 'grenade') { add(new T.SphereGeometry(4.2, 12, 9), '#3c4c24'); add(new T.SphereGeometry(1.3, 6, 5), '#ffcc40', 4.6); }
     if (kind === 'spear') { add(new T.CylinderGeometry(.8, .8, 30, 6).rotateZ(Math.PI / 2), '#6c3c18'); add(new T.ConeGeometry(2.4, 8, 6).rotateZ(-Math.PI / 2), '#e8f0f4', 18); add(new T.SphereGeometry(2, 6, 5), '#c83c28', 13); }
+    if (kind === 'shuriken') {
+      const star = new T.Group(); g.add(star);
+      for (let i = 0; i < 4; i++) { const blade = new T.Mesh(new T.ConeGeometry(2.4, 9, 4).translate(0, 4.5, 0).rotateX(Math.PI / 2), m(i % 2 ? '#e8f0f4' : '#9aa8b4')); blade.rotation.y = i * Math.PI / 2; blade.scale.y = .3; star.add(blade); }
+      star.add(new T.Mesh(new T.SphereGeometry(1.8, 8, 6), m('#2c2c34')));
+      g.userData.spin = star;
+    }
     if (kind === 'arrow') { add(new T.CylinderGeometry(.6, .6, 18, 5).rotateZ(Math.PI / 2), '#7c5428'); add(new T.ConeGeometry(1.8, 5, 5).rotateZ(-Math.PI / 2), '#e8f0f4', 11); add(new T.BoxGeometry(5, 4, .6), '#f0e0c0', -9); }
     g.userData.dispose = () => g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
     return g;
