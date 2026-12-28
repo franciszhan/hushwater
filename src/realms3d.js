@@ -111,17 +111,8 @@ globalThis.HushRealmFx = (() => {
           vec2 ab = uBow-uStern; float t = clamp(dot(vAt-uStern,ab)/max(1.,dot(ab,ab)),0.,1.); float off = smoothstep(14.,30., distance(vAt, uStern+ab*t));
           gl_FragColor = vec4(vec3(.72,.82,1.)*(disc*.85 + halo + road*.5*smoothstep(1.,.6,abs(vUv.x-.5)*2.))*uAmount*off, 1.); }` }));
     moon.frustumCulled = false; moon.visible = false; glowScene.add(moon);
-    const whale = cloud(900, { dynamic: true }), flesh = [];
-    {
-      const r = rng(47);
-      // A long body, two great side fins and a forked tail, dusted with its own light: thicker along the edges and spine.
-      const half = u => u > -.34 ? .15 * Math.pow(Math.max(0, 1 - Math.pow((u - .1) / .4, 2)), .6) : .018;
-      while (flesh.length < 620) { const u = -.34 + r() * .84, edge = r() < .55, v = half(u) * (edge ? (r() < .5 ? -1 : 1) * (.9 + r() * .1) : (r() * 2 - 1) * .5); flesh.push([u, v, edge ? .85 : .4]); }
-      for (let i = 0; i < 160; i++) { const t = r(), side = i % 2 ? 1 : -1; flesh.push([.16 - t * .22 - r() * .05 * (1 - t), side * (half(.16 - t * .22) + t * .2), .8 - t * .3]); }
-      for (let i = 0; i < 118; i++) { const t = r(), side = i % 2 ? 1 : -1; flesh.push([-.34 - t * .13 - r() * .035, side * (.012 + t * .17), .85 - t * .3]); }
-      flesh.push([.42, .07, 3], [.42, -.07, 3]);
-    }
-    let swim = null, swimIn = 5;
+    // What swims below: real bodies at their own depths (deep3d.js).
+    const deep = globalThis.HushDeep?.create(T, { scene: glowScene, cloud, shared, hull });
 
     // ---- the great eye --------------------------------------------------------------------------------------------
     function painted(draw) {
@@ -380,6 +371,8 @@ globalThis.HushRealmFx = (() => {
         const colour = globalThis.HushOdd?.glow?.[e.species] || globalThis.HushWorld?.species?.[e.species]?.palette?.[3] || '#6adcff';
         const size = e.size || 90, up = clamp(e.shown ?? 0, 0, 1), far = clamp((760 - d) / 260, 0, 1), pulse = .72 + .28 * Math.sin(time * 1.4 + (e.phase || 0) * 9);
         const c = Math.cos(e.angle || 0), s = Math.sin(e.angle || 0), a = far * pulse * (.3 + m.k * .7);
+        // In the dark the bodies speak for themselves; only a faint stain goes before them.
+        if (m.id === 'night') { beasts.set(n++, e.x, -14, e.y, colour, size * 1.4, a * (.3 - up * .15)); continue; }
         beasts.set(n++, e.x, -14, e.y, colour, size * 1.7, a * (.62 - up * .3));
         beasts.set(n++, e.x - c * size * .2, -12, e.y - s * size * .2, colour, size * .7, a * (.55 - up * .28));
         for (const side of [-1, 1]) beasts.set(n++, e.x + c * size * .36 - s * size * .09 * side, -8, e.y + s * size * .36 + c * size * .09 * side, colour, 10 + size * .045, a * (up > .7 ? .5 : .95));
@@ -390,26 +383,7 @@ globalThis.HushRealmFx = (() => {
       for (const set of built.values()) if (set.g.visible) for (const [x, y, z, colour, s] of set.lights) if (l < lamps.n - 2) lamps.set(l++, x, y, z, colour, s * (1 + Math.sin(time * 5 + x) * .08), .9);
       if (night > .05) { lamps.set(l++, b.x + Math.cos(b.angle) * 34, 22, b.y + Math.sin(b.angle) * 34, '#ffb65a', 26, night * .85); }
       lamps.flush(l);
-      // Now and then something longer than the boat by far slides under it, lit by what it disturbs.
-      let v = 0;
-      if (night > .6 && !(state.gaze?.open > .05)) {
-        if (!swim && (swimIn -= dt) <= 0) {
-          const heading = Math.random() * TAU, c = Math.cos(heading), s = Math.sin(heading), aside = (Math.random() - .5) * 120;
-          swim = { x: b.x - c * 560 - s * aside, z: b.y - s * 560 + c * aside, c, s, t: 0, long: 300 + Math.random() * 130 };
-        }
-        if (swim) {
-          swim.t += dt;
-          const gone = swim.t * 62, cx = swim.x + swim.c * gone, cz = swim.z + swim.s * gone, L = swim.long;
-          if (gone > 1150) { swim = null; swimIn = 14 + Math.random() * 22; }
-          else for (const [u, across, a] of flesh) {
-            const bend = Math.sin(swim.t * 1.5 - (.5 - u) * 5) * .05 * Math.pow(.6 - u, 2) * L * 2;
-            const x = cx + swim.c * u * L - swim.s * (across * L + bend), z = cz + swim.s * u * L + swim.c * (across * L + bend);
-            if (Math.hypot(x - b.x, z - b.y) < 36) continue;
-            whale.set(v++, x, -30, z, a > 2 ? '#e8ffff' : a > .6 ? '#2fe6e0' : '#2a78ff', a > 2 ? 16 : 5 + (v % 7), Math.min(1, a) * .62 * night * (.75 + .25 * Math.sin(swim.t * 3 + v)));
-          }
-        }
-      } else swim = null;
-      whale.flush(v);
+      deep?.update(dt, { boat: b, camera, time, amount: night > .35 ? clamp((night - .35) / .5, 0, 1) * shared.uHush.value : 0 });
 
       // Fish that leave the black water in a streak of their own light.
       let f = 0;
@@ -448,6 +422,7 @@ globalThis.HushRealmFx = (() => {
       stars.points.visible = algae.points.visible = blooms.points.visible = shared.uNight.value > .01;
       const was = renderer.autoClear;
       renderer.autoClear = false;
+      renderer.clearDepth();
       renderer.render(glowScene, camera);
       renderer.autoClear = was;
     }

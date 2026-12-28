@@ -38,7 +38,7 @@ const game = three + '\n' + [
   ...simulation,
   'strokes3d.js', 'scenery3d.js', 'creaturelab.js', 'creatures3d.js', 'lairs3d.js',
   'bosses3d.js', 'bosses3d-b.js', 'bosses3d-c.js', 'bosses3d-d.js', 'ships3d.js',
-  'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogs3d.js', 'folk3d.js', 'trader3d.js', 'dread3d.js', 'ambush3d.js', 'odd3d.js', 'realms3d.js',
+  'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogs3d.js', 'folk3d.js', 'trader3d.js', 'dread3d.js', 'ambush3d.js', 'odd3d.js', 'deep3d.js', 'realms3d.js',
   'bossicons.js', 'bossicons-d.js', 'render-pools.js', 'render3d.js',
   'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'play.js', 'yard.js', 'music.js', 'intro.js', 'title.js', 'main.js'
 ].map(text).join('\n');
