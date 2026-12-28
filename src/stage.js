@@ -165,7 +165,7 @@
     orderChip.classList.toggle('off', Boolean(off));
     if (!who || !order) return;
     const pet = String(who).startsWith('pet:') ? (state.pets || []).find(one => 'pet:' + one.id === who) : null;
-    const poster = pet ? globalThis.HushPortrait?.(pet.boss) : globalThis.HushAssets?.[who];
+    const poster = pet ? (pet.frog ? globalThis.HushFrogs?.portrait(window.THREE, pet.frog.breed) : globalThis.HushPortrait?.(pet.boss)) : globalThis.HushAssets?.[who];
     const art = !pet && poster && poster.startsWith('data:image/png') ? (globalThis.HushShot?.('animal:' + who) || poster) : poster;
     const key = who + '|' + order + '|' + (art ? art.length : 0);
     if (key === orderKey) return;

@@ -772,6 +772,35 @@
       style: pickOf(Object.keys(PET_STYLES).filter((key) => key !== "radiant"), roll(3)),
     };
   }
+  // The great frogs' schools (the bodies are in frogengine.js). `shot` marks the ones that keep their distance.
+  const FROG_BREEDS = {
+    sensei: { name: "Old Warts", school: "Staff", hp: 3, cry: "Staff whack!" }, ronin: { name: "Pond Ronin", school: "Katana", hp: 2, cry: "Katana slash!" },
+    nunchaku: { name: "Blue Lightning", school: "Nunchaku", hp: 2, cry: "Nunchaku to the hull!" }, shadow: { name: "Red Eye", school: "Twin sai", hp: 2, cry: "Sai jab!" },
+    dumpling: { name: "Dumpling", school: "Belly bump", hp: 2, cry: "Belly bump!" }, ironbelly: { name: "Iron Belly", school: "Iron palm", hp: 3, cry: "Iron palm!" },
+    brute: { name: "Big Mouth", school: "Meteor hammer", hp: 3, cry: "Meteor hammer!" }, teamaster: { name: "Madam Fan", school: "Iron fan", hp: 2, cry: "Fan slap!" },
+    gunslinger: { name: "Six Pads", school: "Pistols", hp: 2, shot: "bullet", cry: "Pew!" }, bomber: { name: "Boom Toad", school: "Grenades", hp: 2, shot: "grenade", cry: "Boom!" },
+    spearman: { name: "Reed Spear", school: "Spear", hp: 2, shot: "spear", cry: "Spear!" }, archer: { name: "Lily Archer", school: "Bow", hp: 2, shot: "arrow", cry: "Arrow!" },
+  };
+  // What each sends over: how it flies, how wide it hurts, how much of the hull.
+  const FROG_SHOTS = { bullet: { speed: 430, arc: 0, radius: 22, hurt: 0.02 }, arrow: { speed: 360, arc: 30, radius: 24, hurt: 0.02 }, spear: { speed: 310, arc: 45, radius: 28, hurt: 0.03 }, grenade: { speed: 0, arc: 110, radius: 52, hurt: 0.05, time: 1.45 } };
+  const FROG_PAL_NAMES = ["Sir Croaks", "Ribbit Lee", "Master Plop", "Gulp", "Wartson", "Little Bao", "Puddles", "Drunken Boot", "Jumpy Chan", "Mochi", "Grumbles", "Lil Smirk", "Pond Uncle", "Toadally", "Bonk", "Sticky Fingers"];
+  const frogBreedOf = (seed) => Object.keys(FROG_BREEDS)[Math.floor(hash(seed % 9973, (seed >>> 13) % 9967, 4417) * 12) % 12];
+  // A frog won over, kept with the other pals. `boss` is only what the rest of the code looks up for its numbers.
+  function frogPet(frog, id) {
+    if (!frog || !FROG_BREEDS[frog.breed] || !Number.isFinite(frog.seed)) return null;
+    const seed = frog.seed >>> 0;
+    const roll = (n) => hash(n * 17 + 3, n * 29 - 11, seed);
+    const pickOf = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+    const traits = Object.keys(PET_TRAITS), first = pickOf(traits, roll(4));
+    return {
+      id: typeof id === "string" && id ? id : "frog-" + seed.toString(36), boss: "lanternfrog",
+      frog: { breed: frog.breed, seed, size: clamp(Number(frog.size) || 30, 20, 50), fancy: Boolean(frog.fancy) },
+      name: pickOf(FROG_PAL_NAMES, roll(6)), seed, size: 1,
+      nature: pickOf(Object.keys(PET_NATURES), roll(2)),
+      traits: [first, pickOf(traits.filter((key) => key !== first), roll(5))],
+      style: pickOf(Object.keys(PET_STYLES).filter((key) => key !== "radiant"), roll(3)),
+    };
+  }
   // A radiant animal that was landed (see `maintainRadiant`): that one individual, kept as a pal. It lives with the
   // tamed bosses in `state.pets` (so "pet:<id>" works everywhere), with `radiant: true`, its `species` (also in
   // `boss`, which is where the rest of the code looks for what to draw), a `level`, and the species' own companion
@@ -1442,6 +1471,8 @@
     village: [["gardenocto", 4], ["reedcaiman", 3], ["rootcroc", 1], ["pancake", 2], ["mudbaron", 2], ["lanternfrog", 3], ["mudskip", 2]],
     cove: [["bellmoss", 3], ["sumpmaw", 2], ["mirehulk", 1], ["reedgrub", 3], ["rootstalker", 2], ["slateeater", 2]],
     frogs: [],
+    frogShots: [],
+    frogPal: null,
     night: [["glowshark", 2], ["luremother", 1], ["gulper", 1], ["cloaksquid", 2], ["lanterncomb", 3], ["moonsaucer", 3]],
   };
   const realmCache = new Map();
@@ -2550,7 +2581,7 @@
     const friends = [...(Array.isArray(save?.friends) ? save.friends : []), ...oldFleet, ...Object.keys(tamed).filter((id) => tamed[id])]
       .filter((id, i, list) => typeof id === "string" && tamed[id] === true && list.indexOf(id) === i);
     // Tamed bosses (see `petOf`): each is grown again from its seed, so only { id, boss, seed } has to be right.
-    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? (one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
+    const pets = (Array.isArray(save?.pets) ? save.pets : []).map((one) => (one && typeof one === "object" ? (one.frog ? frogPet(one.frog, one.id) : one.radiant ? radiantPet(one.species, Number(one.seed), one.level, one.id) : petOf(one.boss, Number(one.seed), one.id)) : null))
       .filter((one, i, list) => one && list.findIndex((other) => other && other.id === one.id) === i);
     const savedPet = typeof save?.companion === "string" && save.companion.startsWith("pet:") ? pets.find((one) => "pet:" + one.id === save.companion) || null : null;
     const companion = savedPet ? save.companion : Array.isArray(save?.friends) ? (friends.includes(save.companion) ? save.companion : null)
@@ -2642,7 +2673,7 @@
       story: { step: movedLamp ? 5 : savedStep, afterLamp: movedLamp ? savedStep + 1 : save?.story?.afterLamp, haul: save?.story?.haul ? 1 : 0, chapter: Math.floor(save?.story?.chapter ?? -1), now: null },
       arms: (Array.isArray(save?.arms) ? save.arms : []).filter((id) => armById[id]),
       armId: armById[save?.armId] && save?.arms?.includes(save.armId) ? save.armId : "",
-      eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [], frogs: [], frogsCaught: Math.max(0, Math.floor(save?.frogsCaught) || 0),
+      eggs: (Array.isArray(save?.eggs) ? save.eggs : []).filter((e) => e && EGG_TIERS[e.tier] && Number.isFinite(e.readyAt)).slice(0, EGG_HOLD).map((e) => ({ ...e })), eggSites: [], frogs: [], frogShots: [], frogPal: null, frogsCaught: Math.max(0, Math.floor(save?.frogsCaught) || 0),
       look: Object.fromEntries(Object.keys(looks).map((part) => [part, looks[part].includes(save?.look?.[part]) ? save.look[part] : looks[part][0]])),
       receipts: Array.isArray(save?.receipts) ? save.receipts.slice(0, 4) : [],
       quests: Array.isArray(save?.quests) ? save.quests.filter((q) => q && Object.hasOwn(tasks, q.kind) && (save.taskVersion === 1 || q.have > 0) && q.need > 0 && (!q.species || species[q.species])).slice(0, 3)
@@ -6186,15 +6217,17 @@
     // Frogs as big as a boat sit on pads in the lily waters. They hop; the bold ones leap over the boat or come down
     // on it, and some lash with the tongue. Irons wear one down; a small or spent one goes in the net.
     const FROG_WATERS = { marsh: 1, mangrove: 1 };   // the lily waters only: shallow, and nowhere a frog could surprise you in the deep
-    let frogAt_ = 4, frogId = 0, frogMet = false;
+    let frogAt_ = 4, frogId = 0, frogMet = false, frogHurtAt = -9;
+    // However many there are, the hull only takes one of their blows every few seconds.
+    const frogHurt = (amount, cry) => { if (state.time - frogHurtAt < 5) return; const bump = Math.min(amount, Math.floor(state.boat.hull - state.boat.maxHull / 3)); if (bump > 0) { frogHurtAt = state.time; damage(bump, null, cry, "ram"); } };
     const frogNetable = (frog) => frog.size < 38 || frog.hp <= 1;
     const frogNear = (x, y, slack) => state.frogs.find((frog) => frog.mood !== "caught" && Math.hypot(frog.x - x, frog.y - y) < frog.size * 0.5 + slack);
     const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
     function frogSpawn(x, y) {
       const seed = Math.floor(random() * 4294967296), size = Math.round(24 + random() * random() * 20), fancy = random() < 0.18;
       const r = random(), temper = r < 0.12 ? "shy" : r < 0.3 ? "hopper" : "hunter";
-      const maxHp = size > 36 ? 3 : 2;
-      const frog = { id: "frog" + ++frogId, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
+      const breed = frogBreedOf(seed), maxHp = FROG_BREEDS[breed].hp;
+      const frog = { id: "frog" + ++frogId, breed, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
       state.frogs.push(frog);
       if (!frogMet) { frogMet = true; signal("notice", "Someone small and round is sitting on the lily pads", { x, y }); }
       return frog;
@@ -6206,13 +6239,23 @@
     }
     function frogChoose(frog) {
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
-      if (far < 430 && frog.temper !== "shy" && !(state.time < frog.cool) && !state.sinking && FROG_WATERS[eggWater(boat.x, boat.y)]) {
+      const keen = frog.temper !== "shy" && !state.sinking && state.wrecked <= 0 && FROG_WATERS[eggWater(boat.x, boat.y)];
+      const gun = FROG_BREEDS[frog.breed].shot;
+      if (gun && keen) {
+        // The army stays back and shoots. Never more than two things in the air at once.
+        if (far > 110 && far < 430) {
+          if (!(state.time < frog.reload) && state.frogShots.filter((s) => !s.pal).length < 2) { frog.mood = "aim"; frog.t = frog.dur = 0.95; frog.heading = Math.atan2(dy, dx); return; }
+          frog.t = 0.4; return;
+        }
+        if (far >= 430 && far < 700) { const x = frog.x + dx / far * 190, y = frog.y + dy / far * 190; if (frogRoom(x, y)) return frogCrouch(frog, x, y, false, 45 + frog.size * 0.6); }
+      }
+      if (!gun && far < 430 && keen && !(state.time < frog.cool)) {
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         // Onto the boat, or clean over it to the other side; never onto a shore or out of the lily water.
         const hunts = frog.temper === "hunter", tx = boat.x + (hunts ? boat.vx * 0.6 : dx / far * 150), ty = boat.y + (hunts ? boat.vy * 0.6 : dy / far * 150);
         if (frogRoom(tx, ty)) return frogCrouch(frog, tx, ty, true, (hunts ? 90 : 150) + frog.size);
       }
-      const away = far < 330 ? Math.atan2(-dy, -dx) : null;
+      const away = far < (gun ? 130 : 330) ? Math.atan2(-dy, -dx) : null;
       for (let k = 0; k < 8; k++) {
         const a = away === null ? random() * TAU : away + (random() - 0.5) * (0.8 + k * 0.4), d = 90 + random() * 130;
         const x = frog.x + Math.cos(a) * d, y = frog.y + Math.sin(a) * d;
@@ -6247,10 +6290,27 @@
       for (let k = 0; k < 8; k++) { const a = away + k * 0.8, x = boat.x + Math.cos(a) * 150, y = boat.y + Math.sin(a) * 150; if (frogRoom(x, y)) { to = [x, y]; break; } }
       frog.mood = "leap"; frog.t = frog.dur = 0.8; frog.from = [frog.x, frog.y]; frog.to = to; frog.arc = 80; frog.threat = false; frog.spun = state.time; frog.cool = state.time + 9;
       signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
-      if (by === "you") signal("notice", "Off you go!", { x: frog.x, y: frog.y });
+      if (by !== "you") return;
+      // Beaten fairly twice over (now and then once), it bows and asks to come along.
+      frog.bonks = (frog.bonks || 0) + 1;
+      if ((frog.bonks > 1 || random() < 0.2) && frogJoins(frog)) { state.frogs.splice(state.frogs.indexOf(frog), 1); return; }
+      signal("notice", "Off you go!", { x: frog.x, y: frog.y });
+    }
+    function frogJoins(frog) {
+      if (state.friends.length + state.pets.length >= PAL_SLOTS) return false;
+      const pet = frogPet(frog);
+      if (!pet || state.pets.some((one) => one.id === pet.id)) return false;
+      state.pets.push(pet);
+      const first = !state.companion;
+      if (first) { state.companion = "pet:" + pet.id; syncHull(); signal("companion", "", { species: pet.boss, pet, id: state.companion, x: frog.x, y: frog.y }); }
+      signal("notice", pet.name + " (" + FROG_BREEDS[frog.breed].school + ") bows and joins you" + (first ? "" : " · right mouse to pick pals"), { x: frog.x, y: frog.y, loot: true });
+      return true;
     }
     // Any click near a frog on the deck is a swat at it, whatever is in hand.
     function shooBoarder(x, y) {
+      // A grenade can be batted back at whoever threw it.
+      const bomb = state.frogShots.find((s) => s.kind === "grenade" && !s.pal && !s.back && Math.hypot(s.x - x, s.y - y) < 70 && Math.hypot(s.x - state.boat.x, s.y - state.boat.y) < 170);
+      if (bomb) { swatBack(bomb); signal("notice", "Return to sender!", { x: bomb.x, y: bomb.y }); return true; }
       const frog = state.frogs.find((one) => (one.mood === "board" || one.mood === "strike") && Math.hypot(one.x - x, one.y - y) < 70);
       if (!frog) return false;
       frogShoo(frog, "you");
@@ -6266,6 +6326,8 @@
       if (frog.fancy && random() < 0.3) state.materials.glimmer += 1;
       state.frogsCaught = (state.frogsCaught || 0) + 1;
       gainXp(xpFor(12 + Math.round(frog.size * .7), 8));
+      // The first one ever caught always stays; after that, some do.
+      if ((state.frogsCaught === 1 || random() < (frog.fancy ? 0.7 : 0.35)) && frogJoins(frog)) return;
       signal("notice", (frog.fancy ? "A very fancy frog aboard" : "One round frog aboard") + " · +" + crowns + " crowns · +" + scale + " scales · +" + fiber + " fiber", { x: frog.x, y: frog.y, loot: true });
     }
     // An iron into one: two if it is caught in the air.
@@ -6294,7 +6356,7 @@
       if (atHome && frogAt_ > 1.5) frogAt_ = 1.5;
       if (atHome && frogAt_ <= 0 && !state.boss && !state.haul && !state.sinking) {
         frogAt_ = 1.1;
-        if (state.frogs.length < 10) for (let k = 0; k < 8; k++) {
+        if (state.frogs.length < 8) for (let k = 0; k < 8; k++) {
           const a = random() * TAU, r = 130 + random() * 340, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
           if (!frogRoom(x, y)) continue;
           frogSpawn(x, y);
@@ -6330,13 +6392,17 @@
             if (frog.t <= 0 && frog.mood === "board") {
               frog.mood = "strike"; frog.t = frog.dur = 0.5;
               // A nuisance, not a killer: it never takes a hull under a third.
-              const bump = Math.min(Math.round(boat.maxHull * 0.04) + 2, Math.floor(boat.hull - boat.maxHull / 3));
-              if (bump > 0) damage(bump, null, frog.move === "kick" ? "Kung fu kick!" : "Karate chop!", "ram");
+              frogHurt(Math.round(boat.maxHull * 0.03) + 1, frog.move === "kick" ? "Kung fu kick!" : FROG_BREEDS[frog.breed].cry);
               boat.vx -= Math.cos(boat.angle) * frog.seat * 90; boat.vy -= Math.sin(boat.angle) * frog.seat * 90;
               signal("frog", "", { stage: "strike", id: frog.id, x: frog.x, y: frog.y, size: frog.size, move: frog.move });
             } else if (frog.t <= 0) frogShoo(frog);
           }
         }
+        else if (frog.mood === "aim") {
+          frog.heading = Math.atan2(boat.y - frog.y, boat.x - frog.x);
+          if (frog.t <= 0) { frog.mood = "fire"; frog.t = frog.dur = 0.45; frogShoot(frog, FROG_BREEDS[frog.breed].shot, { x: boat.x + boat.vx * 0.45, y: boat.y + boat.vy * 0.45 }); }
+        }
+        else if (frog.mood === "fire") { if (frog.t <= 0) { frog.mood = "sit"; frog.t = 0.8; frog.reload = state.time + 3.5 + random() * 3.5; } }
         else if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
         else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
         else if (frog.mood === "leap") {
@@ -6349,7 +6415,7 @@
             frog.mood = "lash"; frog.t = frog.dur = 0.3;
             const dx = boat.x - frog.x, dy = boat.y - frog.y, off = Math.atan2(dy, dx) - frog.heading;
             frog.reach = Math.min(170, Math.hypot(dx, dy));
-            if (Math.hypot(dx, dy) < 170 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) { const bump = Math.min(Math.round(boat.maxHull * 0.02) + 1, Math.floor(boat.hull - boat.maxHull / 3)); if (bump > 0) damage(bump, null, "A little tongue went thwap on the boat", "ram"); }
+            if (Math.hypot(dx, dy) < 170 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45) frogHurt(Math.round(boat.maxHull * 0.01) + 1, "A little tongue went thwap on the boat");
           }
         } else if (frog.mood === "lash") { if (frog.t <= 0) { frog.mood = "sit"; frog.threat = false; frog.t = 1.6; } }
         else if (frog.mood === "caught") {
@@ -6359,6 +6425,104 @@
           if (k >= 1) { state.frogs.splice(state.frogs.indexOf(frog), 1); frogPay(frog); continue; }
         }
         if (frog.mood !== "caught" && distance(frog, boat) > 1100) state.frogs.splice(state.frogs.indexOf(frog), 1);
+      }
+      maintainFrogShots(dt);
+    }
+    // ---- what the frogs send over --------------------------------------------------------------------------------
+    let frogShotId = 0;
+    function frogShoot(frog, kind, at, more) {
+      const rule = FROG_SHOTS[kind], far = Math.hypot(at.x - frog.x, at.y - frog.y);
+      const dur = rule.time || Math.max(0.15, far / rule.speed);
+      state.frogShots.push({ id: "shot" + ++frogShotId, kind, from: frog.id, x: frog.x, y: frog.y, z: 22 + (frog.z || 0), sx: frog.x, sy: frog.y, sz: 22 + (frog.z || 0), tx: at.x, ty: at.y, t: 0, dur, arc: rule.arc, ...more });
+      signal("frog", "", { stage: "shoot", kind, id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+    }
+    function swatBack(shot) {
+      const who = state.frogs.find((one) => one.id === shot.from);
+      Object.assign(shot, { back: true, sx: shot.x, sy: shot.y, sz: shot.z, tx: who ? who.x : shot.sx, ty: who ? who.y : shot.sy, t: 0, dur: 0.6, arc: 70 });
+    }
+    function frogShotLands(shot) {
+      const rule = FROG_SHOTS[shot.kind], boat = state.boat;
+      if (shot.kind === "grenade") signal("frog", "", { stage: "boom", x: shot.tx, y: shot.ty, size: 40 });
+      if (shot.back || shot.pal) {
+        for (const frog of state.frogs) {
+          if (frog.mood === "caught" || frog.mood === "board" || frog.mood === "strike" || Math.hypot(frog.x - shot.tx, frog.y - shot.ty) > rule.radius + frog.size * 0.4) continue;
+          const a = Math.atan2(frog.y - boat.y, frog.x - boat.x);
+          Object.assign(frog, { mood: "leap", dur: 0.8, t: 0.8, from: [frog.x, frog.y], to: [frog.x + Math.cos(a) * 90, frog.y + Math.sin(a) * 90], arc: 80, threat: false, spun: state.time, cool: state.time + 6, reload: state.time + 6 });
+          signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+        }
+        const foe = shot.foe && entities.get(shot.foe);
+        if (foe && foe.visible && foe.hp > 0) wound(foe, species[foe.species], shot.harm, "assist");
+      } else if (!state.sinking && state.wrecked <= 0 && Math.hypot(boat.x - shot.tx, boat.y - shot.ty) < rule.radius + 26) {
+        const who = state.frogs.find((one) => one.id === shot.from);
+        frogHurt(Math.round(boat.maxHull * rule.hurt) + 1, who ? FROG_BREEDS[who.breed].cry : "Frog fire!");
+      }
+    }
+    function maintainFrogShots(dt) {
+      for (const shot of [...state.frogShots]) {
+        shot.t += dt;
+        const k = clamp(shot.t / shot.dur, 0, 1);
+        shot.x = shot.sx + (shot.tx - shot.sx) * k; shot.y = shot.sy + (shot.ty - shot.sy) * k;
+        shot.z = shot.sz * (1 - k) + 10 * k + Math.sin(Math.PI * k) * shot.arc;
+        if (k >= 1) { state.frogShots.splice(state.frogShots.indexOf(shot), 1); frogShotLands(shot); }
+      }
+    }
+    // ---- the frog pal: rides the gunwale, and answers anything that comes ----------------------------------------
+    function frogPalStep(pet, dt) {
+      const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
+      const seat = [boat.x + cos * 4 - sin * 22, boat.y + sin * 4 + cos * 22];
+      let me = state.frogPal;
+      if (!me || me.petId !== pet.id) me = state.frogPal = { id: "frogpal-" + pet.id, petId: pet.id, breed: pet.frog.breed, seed: pet.frog.seed, size: pet.frog.size, fancy: pet.frog.fancy, pal: 1, hp: 2, maxHp: 2, x: seat[0], y: seat[1], z: 17, heading: boat.angle, mood: "ride", t: 0.6, dur: 1, from: seat, job: null, ready: 0 };
+      const gun = FROG_BREEDS[me.breed].shot;
+      me.t -= dt;
+      if (state.wrecked > 0 || state.sinking) { me.mood = "ride"; me.job = null; }
+      const look = (to) => { me.heading = Math.atan2(to.y - me.y, to.x - me.x); };
+      const act = (mood, time) => { me.mood = mood; me.t = me.dur = time; };
+      const hop = (to, time, arc) => { act("leap", time); me.from = [me.x, me.y]; me.z0 = me.z; me.to = to; me.arc = arc; me.heading = Math.atan2(to[1] - me.y, to[0] - me.x); };
+      const sit = () => { me.x = seat[0]; me.y = seat[1]; me.z = 17; };
+      const job = me.job;
+      if (me.mood === "ride") {
+        sit(); me.heading = boat.angle;
+        if (me.t > 0 || state.wrecked > 0 || state.sinking || state.time < me.ready) return;
+        const boarder = state.frogs.find((one) => one.mood === "board" && one.t < one.dur - 0.25);
+        const bomb = state.frogShots.find((s) => s.kind === "grenade" && !s.pal && !s.back && s.t > s.dur * 0.6 && Math.hypot(s.x - boat.x, s.y - boat.y) < 110);
+        const rival = state.frogs.find((one) => (one.mood === "aim" || one.mood === "fire" || (one.mood === "leap" && one.threat)) && distance(one, boat) < 420);
+        let foe = state.boss?.stage === "fight" ? entities.get(state.boss.id) : state.foe ? entities.get(state.foe.id) : null;
+        if (!foe) foe = state.creatures.find((item) => item.visible && !item.spent && item.hp > 0 && ((item.stalker && item.stalker.phase !== "lurk") || (species[item.species].hostile && item.alert && !item.sealed && item.size < 200)) && distance(item, boat) < 280);
+        if (boarder) { look(boarder); frogShoo(boarder, "pal"); act("strike", 0.45); me.ready = state.time + 1.2; signal("notice", pet.name + " knocks it off!", { x: me.x, y: me.y }); }
+        else if (bomb) { look(bomb); swatBack(bomb); act("strike", 0.45); me.ready = state.time + 1.6; signal("notice", pet.name + " bats it back!", { x: me.x, y: me.y }); }
+        else if (rival || foe) {
+          me.job = rival ? { frog: rival.id } : { foe: foe.id };
+          const at = rival || foe;
+          if (gun) { look(at); act("aim", 0.55); }
+          else if (distance(at, boat) < 300) hop([at.x, at.y], 0.45, 70);
+          else me.job = null;
+          me.ready = state.time + 2.6;
+        }
+        return;
+      }
+      const at = job && (job.frog ? state.frogs.find((one) => one.id === job.frog) : entities.get(job.foe));
+      const harm = () => (job && job.foe && at ? Math.max(1, Math.round(at.maxHp * (state.boss?.id === at.id ? 0.012 : 0.07))) : 0);
+      if (me.mood === "aim") {
+        sit(); if (at) look(at);
+        if (me.t <= 0) {
+          if (at) frogShoot(me, gun, { x: at.x, y: at.y }, { pal: true, foe: job.foe, harm: harm() });
+          act("fire", 0.4);
+        }
+      } else if (me.mood === "leap") {
+        const k = clamp(1 - me.t / me.dur, 0, 1), to = job && at ? [at.x, at.y] : me.to;
+        const end = job ? to : seat, z1 = job ? 0 : 17;
+        me.x = me.from[0] + (end[0] - me.from[0]) * k; me.y = me.from[1] + (end[1] - me.from[1]) * k;
+        me.z = me.z0 * (1 - k) + z1 * k + Math.sin(Math.PI * k) * me.arc;
+        if (k >= 1) {
+          if (!job) { act("ride", 0.3); return; }
+          if (at && job.frog && at.mood !== "board") frogShoo(at, "pal");
+          else if (at && job.foe && at.hp > 0) { const dent = harm(); signal("assist", "", { species: pet.boss, pet: pet.id, x: at.x, y: at.y, damage: dent, target: at.species }); wound(at, species[at.species], dent, "assist"); }
+          act("strike", 0.45);
+        }
+      } else if (me.t <= 0) {
+        // A blow or a shot is over: home, or settle.
+        if (Math.hypot(me.x - seat[0], me.y - seat[1]) > 30) { me.job = null; hop(seat, 0.5, 80); }
+        else { me.job = null; act("ride", 0.3); sit(); }
       }
     }
 
@@ -6746,10 +6910,12 @@
       const boat = state.boat, cos = Math.cos(boat.angle), sin = Math.sin(boat.angle);
       // (The companion is a species, or a tamed boss: "pet:<id>".)
       const key = state.companion, pet = petBy(key), id = pet ? pet.boss : key, data = id ? species[id] : null;
-      state.escort = data ? state.escort.filter((mate) => mate.key === key).slice(0, 1) : [];
+      state.escort = data && !pet?.frog ? state.escort.filter((mate) => mate.key === key).slice(0, 1) : [];
       // Something that mends the hull (a companion, or a relic worn) works while the boat is at sea and whole enough to float.
       if (state.wrecked <= 0) { const mend = perks().mend; if (mend && boat.hull > 0 && boat.hull < boat.maxHull) boat.hull = Math.min(boat.maxHull, boat.hull + mend * dt); }
+      if (!pet?.frog) state.frogPal = null;
       if (!data) { towFresh = false; return; }
+      if (pet?.frog) { towFresh = false; frogPalStep(pet, dt); return; }
       const rule = ORDERS[state.order], craft = petCraft();
       // After taking a blow for the boat it keeps well astern for a while. Told to guard, it swims at the hull's side.
       const shy = state.time < hangBackUntil, tight = state.order === "guard";

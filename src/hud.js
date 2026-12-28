@@ -1820,7 +1820,7 @@
       const s = w.state, c = catalog(), slots = clamp(Number(c.PAL_SLOTS) || 10, 8, 10), now = typeof s.companion === "string" ? s.companion : "";
       const pals = friendsOf(s).map((id) => ({ pal: id, label: c.species[id].name, sub: skillOf(id)?.name || "", icon: picture(id) }))
         .concat((Array.isArray(s.pets) ? s.pets : []).map((pet) => {
-          const face = globalThis.HushPortrait?.(pet.boss);
+          const face = pet.frog ? globalThis.HushFrogs?.portrait(window.THREE, pet.frog.breed) : globalThis.HushPortrait?.(pet.boss);
           return { pal: "pet:" + pet.id, label: pet.name || c.species[pet.boss]?.name || "Tamed", sub: skillOf("pet:" + pet.id)?.name || "Tamed", icon: face ? '<img src="' + attr(face) + '" alt="" draggable="false">' : icons("heart") };
         })).slice(0, slots);
       const out = pals.map((p) => ({ label: p.label, sub: p.pal === now ? "Call back" : p.sub, icon: p.icon, action: "companion", id: p.pal === now ? "" : p.pal, selected: p.pal === now }));

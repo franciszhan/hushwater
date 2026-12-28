@@ -592,3 +592,12 @@ Frog Village is a fourth realm (`frogs`; `?verify&realm=frogs`; `frogVillage` in
 (`board` / `strike` moods), a click or a pal knocks them off. `R` reels in, `T` uses a Repair Kit (`src/helm.js`).
 
 - Frogs are now cel-drawn toads (one bell-shaped body, `PROFILE` in `frogs3d.js`), small (size x .36). Pals pounce on frogs and raiders. A waiting line is pulled back with R, the button, or a click far from the float (`line.phase = 'winding'`). Island and mangrove trees have roots, trunks and limbs. The deep eye stays where it opens.
+
+### 27 Dec, the Frog Engine and the frog army
+`src/frogengine.js` replaces `frogs3d.js` (same `HushFrogs` name). One anatomy (thigh, shin, ankle, webbed toes; jump
+keyed from slow-motion footage), twelve breeds in `BREEDS` with outfits and weapons; `HushFrogs.missile` and `.portrait`.
+`FrogStudio.html` (`node tools/build-frog-studio.cjs`) shows every breed in any pose, with frame strips.
+Rules in `world.js`: `FROG_BREEDS`, `FROG_SHOTS`, `state.frogShots` (a click bats a grenade back), one frog blow per 5 s.
+A caught frog, or one knocked off twice, can join as a pal (`frogPet`, kept in `state.pets`, `state.frogPal` rides the
+gunwale). Owner is considering frogs as the only pals: not decided, the other pals are still in. Owner wants frogs to be
+the game's face, "like the creepers in Minecraft".

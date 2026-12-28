@@ -3324,10 +3324,44 @@
   // For looking at it on demand (the ?verify page).
   globalThis.__belowNow = () => { belowNext = 0; };
   // The great frogs, their pads, and a red ring on the water where one means to come down.
-  const frogBodies = new Map();
+  const frogBodies = new Map(), frogFlights = new Map();
+  const blasts = [];
+  function drawShots(state) {
+    const live = new Set();
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const { ball, at } = blasts[i], k = (time - at) / .45;
+      if (k >= 1) { scene.remove(ball); ball.geometry.dispose(); ball.material.dispose(); blasts.splice(i, 1); continue; }
+      ball.scale.setScalar(10 + 46 * Math.sqrt(k)); ball.rotation.y = k * 2; ball.material.opacity = .9 * (1 - k); ball.material.color.set(k < .25 ? '#fff0b0' : '#f07820');
+    }
+    for (const shot of state.frogShots || []) {
+      live.add(shot.id);
+      let b = frogFlights.get(shot.id);
+      if (!b) {
+        const body = globalThis.HushFrogs.missile(T, shot.kind);
+        const ring = new T.Mesh(new T.RingGeometry(.8, 1, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff8a24', transparent: true, depthWrite: false, depthTest: false, fog: false }));
+        ring.renderOrder = 11; scene.add(body, ring); b = { body, ring, x: shot.x, y: shot.y, z: shot.z, shot }; frogFlights.set(shot.id, b);
+      }
+      const dx = shot.x - b.x, dz = shot.y - b.y, dy = shot.z - b.z;
+      b.body.position.set(shot.x, shot.z, shot.y);
+      if (shot.kind === 'grenade') { b.body.rotation.x += .22; b.body.rotation.z += .13; }
+      else if (dx || dz) b.body.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX');
+      b.x = shot.x; b.y = shot.y; b.z = shot.z; b.shot = shot;
+      b.ring.visible = shot.kind === 'grenade' && !shot.pal;
+      b.ring.position.set(shot.tx, 3, shot.ty); b.ring.scale.setScalar(52 * (1.15 - .15 * Math.min(1, shot.t / shot.dur))); b.ring.material.opacity = .4 + .35 * Math.sin(time * 18);
+    }
+    for (const [id, b] of frogFlights) if (!live.has(id)) {
+      if (b.shot.kind === 'grenade') {
+        spray(b.shot.tx, b.shot.ty, 70, 2.4, 30, 0);
+        const ball = new T.Mesh(new T.IcosahedronGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffb030', transparent: true, depthWrite: false, fog: false }));
+        ball.position.set(b.shot.tx, 14, b.shot.ty); scene.add(ball); blasts.push({ ball, at: time });
+      }
+      scene.remove(b.body, b.ring); b.body.userData.dispose(); b.ring.geometry.dispose(); b.ring.material.dispose(); frogFlights.delete(id);
+    }
+  }
   function drawFrogs(state, dt) {
     const live = new Set();
-    for (const frog of state.frogs || []) {
+    drawShots(state);
+    for (const frog of state.frogPal ? [...(state.frogs || []), state.frogPal] : state.frogs || []) {
       live.add(frog.id);
       let b = frogBodies.get(frog.id);
       if (!b) {
