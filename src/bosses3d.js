@@ -1245,7 +1245,12 @@
     // The alpha frog himself, from the Frog Engine: coat, tattoos, anchor and cigarette, at the size of a house.
     const { T, pivot } = K;
     const root = pivot(group), rise = common(K, root, -.5, 0), hitter = striker(), fx = effects(K, group, { color: '#c8f27a', r: 1.4 });
-    const big = globalThis.HushFrogs.build(T, { seed: 5, size: 1 / (.34 * globalThis.HushFrogs.breeds.alpha.k), breed: 'alpha' });
+    const big = globalThis.HushFrogs.build(T, { seed: 5, size: 1 / (.34 * globalThis.HushFrogs.breeds.alpha.k), breed: 'alpha', weapon: 'katana', blade: 1.9 });
+    // the cut itself: a white crescent that flashes round with the blade
+    const slash = new T.Mesh(new T.RingGeometry(1.15, 1.9, 40, 1, -1.25, 2.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    slash.position.y = .75; slash.visible = false; root.add(slash);
+    const streak = new T.Mesh(new T.PlaneGeometry(2.6, .5).rotateX(-Math.PI / 2), slash.material.clone());
+    streak.position.y = .5; streak.visible = false; root.add(streak);
     const stand = pivot(root); stand.scale.setScalar(.8); stand.add(big.group);
     const frog = { x: 0, y: 0, z: -2, mood: 'sit', t: 1, dur: 1, heading: 0, face: 0, from: [0, 0], hp: 3, maxHp: 3, pal: 1, seat: 1, move: 'chop' };
     return (dt, s) => {
@@ -1253,10 +1258,11 @@
       const winding = a.wind > .05 && a.wind >= a.hit, striking = !winding && a.hit > .12;
       const after = clamp(a.after * 1.6, 0, 1), slam = a.kind === 'slam';
       let mood = 'sit', k = 0, lift = 0;
+      const slicing = a.kind === 'sweep' && striking, dashing = a.kind === 'charge' && striking;
       if (winding) { mood = slam ? 'crouch' : 'board'; k = a.wind; }
       else if (striking) {
         if (slam) { mood = 'leap'; k = .1 + .85 * after; lift = 4 * after * (1 - after) * .9; }
-        else { mood = a.kind === 'ring' ? 'gape' : 'strike'; k = after * .7; }
+        else { mood = 'strike'; k = dashing ? .45 : after * .7; }
       }
       frog.mood = mood; frog.t = 1 - k; frog.hp = hurt > .5 ? 2 : 3;
       big.update(dt, frog, s.time);
@@ -1264,6 +1270,14 @@
       stand.position.set(a.dx * go, lift, a.dz * go);
       stand.rotation.y = -clamp(a.yaw, -1.3, 1.3) * Math.max(a.wind, a.hit);
       stand.scale.setScalar(.8 * (1 + (s.phase >= 3 ? .06 : 0)));
+      // a dash leans into it, a slice turns the whole body through the cut
+      stand.rotation.z = dashing ? -.42 : 0;
+      if (slicing) stand.rotation.y += (after - .5) * 2.6;
+      const flash = slicing ? Math.sin(Math.PI * clamp(after * 1.2, 0, 1)) : 0;
+      slash.visible = flash > .02; slash.material.opacity = flash * .85;
+      slash.rotation.y = stand.rotation.y; slash.position.x = stand.position.x; slash.position.z = stand.position.z;
+      streak.visible = dashing; streak.material.opacity = dashing ? .55 : 0;
+      streak.rotation.y = stand.rotation.y; streak.position.set(stand.position.x - Math.cos(stand.rotation.y) * 1.5, .5, stand.position.z + Math.sin(stand.rotation.y) * 1.5);
       fx(dt, s, a, up, { at: [stand.position.x, stand.position.z] });
     };
   };

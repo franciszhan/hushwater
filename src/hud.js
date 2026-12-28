@@ -1516,7 +1516,7 @@
       // Five families side by side, each a ladder climbed from the bottom rung: what you hold, what is next, what is far off.
       arms(w, add) {
         const s = w.state, W = globalThis.HushWorld, owned = new Set(s.arms || []);
-        return '<div class="hud-arms">' + Object.entries(W.armClasses).map(([cls, c]) => '<div class="hud-arms-line"><h4>' + attr(c.label) + '</h4>' + W.arms.filter((a) => a.cls === cls).sort((a, b) => a.tier - b.tier).map((a) => {
+        return '<div class="hud-arms">' + Object.entries(W.armClasses).map(([cls, c]) => '<div class="hud-arms-line"><h4>' + attr(c.label) + '</h4>' + W.arms.filter((a) => a.cls === cls && (!a.secret || owned.has(a.id))).sort((a, b) => a.tier - b.tier).map((a) => {
           const have_ = owned.has(a.id), current = s.armId === a.id, open = (!a.parent || owned.has(a.parent)) && s.level >= a.level;
           return add("arm:" + a.id, armArt(a), { state: current ? "current" : have_ ? "owned" : open ? "next" : "locked", title: a.name,
             badge: have_ ? "" : "Lv " + a.level, mark: current ? icons("anchor") : have_ ? icons("tick") : open ? "" : icons("lock"), cls: "hud-tile-item" });

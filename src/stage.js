@@ -287,6 +287,7 @@
     if (v.fish) say((v.n || 1) + ' ' + (W?.species?.[v.fish]?.name || v.fish));
     if (v.blessing) say(v.name + ' \u00b7 ' + Math.round(v.seconds / 60) + ' min');
     if (v.rod) say(v.name || 'A new rod');
+    if (v.gear) say(v.name);
     if (v.mod) say('New gun fitting');
     for (const [id, n] of Object.entries(v.bait || {})) if (n) say(n + ' ' + (({ worm: 'Sea Worms', shrimp: 'Reef Shrimp', glow: 'Glow Slugs' })[id] || id));
     for (const [k, n] of Object.entries(v)) if (n && typeof n === 'number' && !['n', 'seconds'].includes(k)) say(n + ' ' + k);

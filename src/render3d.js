@@ -3388,7 +3388,7 @@
   function drawTags(state) {
     const b = state.boat, mate = state.frogPal;
     const pet = mate && (state.pets || []).find((one) => one.id === mate.petId);
-    tag('finja', String(pet?.name || 'Finja').replace(/[<>&]/g, ''), '#7dff96', mate && !state.sinking ? [mate.x, 24 + (mate.z || 0), mate.y] : null);
+    tag('finja', String(pet?.name || 'Finja').replace(/[<>&]/g, ''), '#7dff96', mate && !mate.gone && !state.sinking ? [mate.x, 24 + (mate.z || 0), mate.y] : null);
   }
   const deckBox = new T.Box3(), deckSize = new T.Vector3();
   function drawFrogs(state, dt) {
@@ -3403,6 +3403,15 @@
         ring.renderOrder = 11; ring.visible = false;
         scene.add(model.group, model.pad, ring); b = { model, ring }; frogBodies.set(frog.id, b);
       }
+      // a knocked-out pal sinks from sight
+      if (frog.mood === 'dive') {
+        if (b.model.group.visible && !b.dived) { b.dived = true; spray(frog.x, frog.y, 30, 90, 16); ripple(frog.x, frog.y, frog.size * 2, 1.8, .9); }
+        b.model.update(dt, { ...frog, mood: 'swim', stroke: (time * 1.6) % 1, still: 0, haste: 1 }, time);
+        b.model.group.position.y += frog.z || 0;
+        b.model.group.visible = !frog.gone; b.model.pad.visible = false; b.ring.visible = false;
+        continue;
+      }
+      b.dived = false; b.model.group.visible = true;
       b.model.update(dt, frog, time);
       // aboard: stood on the deck itself, so it rolls and lifts with the boat instead of hanging in the air
       const onDeck = !state.sinking && (frog.pal ? frog.aboard && frog.mood !== 'leap' && frog.mood !== 'swim' : frog.mood === 'ride' || frog.mood === 'board' || frog.mood === 'strike');
@@ -3424,7 +3433,18 @@
       if (frog.mood === 'swim') {
         b.model.group.position.y += (swellAt(frog.x, frog.y) - .55) * 3.2;
         const c = frog.still ? time * 1.4 % 1 : frog.stroke;
-        if (b.stroke !== undefined && c < b.stroke) ripple(frog.x, frog.y, frog.size * (frog.still ? .8 : 1.3), 1.5, frog.still ? .35 : .7);
+        const hx = Math.cos(frog.heading || 0), hz = Math.sin(frog.heading || 0), rump = frog.size * .45;
+        // the kick: two feet throw water back and leave a ring each
+        if (b.stroke !== undefined && c < b.stroke) {
+          ripple(frog.x, frog.y, frog.size * (frog.still ? .8 : 1.7), 1.6, frog.still ? .35 : .85);
+          if (!frog.still) for (const side of [-1, 1]) {
+            const fx = frog.x - hx * rump - hz * side * rump * .7, fz = frog.y - hz * rump + hx * side * rump * .7;
+            spray(fx, fz, frog.haste ? 16 : 9, frog.haste ? 80 : 52, 8, [-hx * 45, -hz * 45]);
+            ripple(fx, fz, frog.size * .7, 1.1, .6);
+          }
+        }
+        // and a wake of small rings behind it while it is under way
+        if (!frog.still && time > (b.wakeAt || 0)) { b.wakeAt = time + .14; ripple(frog.x - hx * rump, frog.y - hz * rump, frog.size * 1.1, 1.3, frog.haste ? .55 : .35); }
         b.stroke = c;
       }
       const aimed = frog.threat && (frog.mood === 'crouch' || frog.mood === 'leap');
@@ -3901,6 +3921,26 @@
       p.text = text; p.color = color; p.x = x; p.y = y; p.z = z;
       p.big = big; p.at = time; p.tilt = (Math.random() - .5) * .5;
       pops.push(p);
+    }
+    // A bar over every pirate hull that has been hit: how much of her is left.
+    function drawHulls(state) {
+      const g = overlay, kinds = speciesInfo();
+      for (const e of state.creatures) {
+        const hurt = e.maxHp && e.hp < e.maxHp && (kinds[e.species]?.hostile || e.enemy);
+        if (e.spent || e.visible === false || e.hp <= 0 || !(hurt || e.poison || e.enemy)) continue;
+        projector.set(e.x, Math.max(46, (e.size || 100) * .55), e.y).project(camera);
+        if (projector.z > 1 || Math.abs(projector.x) > 1.1 || Math.abs(projector.y) > 1.1) continue;
+        const wide = clamp((e.size || 100) * .5, 34, 92), x = (projector.x * .5 + .5) * view.width - wide / 2, y = (-projector.y * .5 + .5) * view.height;
+        g.save();
+        g.fillStyle = 'rgba(8,16,22,.75)'; g.fillRect(x - 2, y - 2, wide + 4, 9);
+        g.fillStyle = '#e8563c'; g.fillRect(x, y, wide * clamp(e.hp / e.maxHp, 0, 1), 5);
+        if (e.poison) {
+          g.font = '700 11px "Century Gothic",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#8dff5a'; g.strokeStyle = 'rgba(8,16,22,.85)'; g.lineWidth = 3;
+          g.strokeText('POISONED', x + wide / 2, y - 6); g.fillText('POISONED', x + wide / 2, y - 6);
+          for (let k = 0; k < 4; k++) { const rise = (time * .8 + k * .25) % 1; g.globalAlpha = 1 - rise; g.beginPath(); g.arc(x + wide * (.15 + .23 * k), y + 18 - rise * 26, 2.5 + k % 2, 0, 6.3); g.fill(); }
+        }
+        g.restore();
+      }
     }
     function drawPops() {
       const g = overlay;
@@ -5587,6 +5627,7 @@
         }
       }
       drawEggMarks(state);
+      drawHulls(state);
       drawPops();
       if (line?.phase === 'bite' && !yardOn) {
         // Keep the hook and pull gestures in the same visual language. At the

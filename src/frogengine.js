@@ -101,7 +101,7 @@ globalThis.HushFrogs = (() => {
   function build(T, opts) {
     const rnd = random(opts.seed || 1);
     const id = BREEDS[opts.breed] ? opts.breed : breedOf(opts.seed || 1);
-    const B = BREEDS[id], fancy = opts.fancy;
+    const B = opts.weapon ? { ...BREEDS[id], weapon: opts.weapon } : BREEDS[id], fancy = opts.fancy;
     const owned = [];
     const keep = x => (owned.push(x), x);
     const ramp = keep(new T.DataTexture(new Uint8Array([140, 140, 140, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1, T.RGBAFormat));
@@ -404,6 +404,7 @@ globalThis.HushFrogs = (() => {
       const curve = [new T.Vector3(.15, 0, 0), new T.Vector3(.7, .025, 0), new T.Vector3(1.2, .09, 0), new T.Vector3(1.62, .2, 0)];
       const blade = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(curve), 16, .045, 4), steel, held); blade.scale.z = .34;
       hilt(slung); rod(.07, .055, 1.5, cel('#6c1c24'), slung, .15, 0, 0).rotation.z = -R / 2;
+      if (opts.blade) held.scale.setScalar(opts.blade);
       slung.position.set(.34, .62, -.08); slung.rotation.set(0, .34, .16);
     }
     if (B.weapon === 'sai') for (const [g, s] of [[held, 1], [extra, -1]]) {

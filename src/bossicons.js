@@ -124,7 +124,7 @@
       C(50, 32, 13, y) + P('M38 32Q50 22 62 32Q50 42 38 32Z', INK) + C(50, 32, 2.4, y);
   });
 
-  icon('lilyking', 'The Lily King', '#1c1a14', () => {
+  icon('lilyking', 'Mod Boss LILY', '#1c1a14', () => {
     const a = '#7f8858', d = '#4c5434', l = '#dcc890', coat = '#7c1c30', g = '#d8a838';
     return P('M4 96L12 62L32 72L50 96Z', coat) + P('M96 96L88 62L68 72L50 96Z', coat) +
       P('M14 66Q6 34 30 30L50 36L70 30Q94 34 86 66Q74 82 50 82Q26 82 14 66Z', a) +

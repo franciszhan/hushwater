@@ -624,3 +624,6 @@ the game's face, "like the creepers in Minecraft".
 - Not checked: winning the shrine fight through to the spoils; island tree roots up close. Village roofs can hide the boat.
 
 - The game embeds `assets/opening.webm` (VP9 re-encode, 10 MB); `assets/opening.mp4` is the master. After changing the film, re-encode it. The finja swims with both hind legs together and holds its lily pad until its target is gone.
+
+### 28 Dec, last pass
+Bosses enrage at half health; 8+ levels over a boss caps the hits needed. Pirate escorts have a tenth of the lead's health and shot (`lesser`). Wanderers are shops or quests only (recruit errands disabled); shooting one starts a level 35 fight, killing it marks a Tyrant chest (`tyrantsmirk` 0.05%). The frog pal is knocked out after six hits and revives after five minutes (`pet.reviveAt`). Lily is 'Mod Boss LILY' with a katana. Not judged by eye: the dash and slice, the Smirk's darts, the Tyrant chest.
