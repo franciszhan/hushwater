@@ -233,6 +233,85 @@ globalThis.HushRealmFx = (() => {
       }
       return { g, solids, bob, lights };
     }
+    // Frog Village: domed huts on stilts round the master's statue, strung lanterns, red umbrellas, giant leaves.
+    function frogVillage(zone) {
+      const g = new T.Group(), r = rng(303), solids = [], bob = [], lights = [];
+      const wood = lam('#8a5a34'), old = lam('#a8784a'), wall = ['#e8d8a8', '#d8c090', '#c8d0a0'].map(lam), caps = ['#c8503c', '#3c8c78', '#d89838', '#7c9c3c'].map(lam),
+        leaf = ['#4c9440', '#66a838', '#3c8048'].map(lam), stone = lam('#8c9884'), moss = lam('#5c8c38'), cream = lam('#f0e4c0'), red = lam('#b83828'),
+        glow = new T.MeshBasicMaterial({ color: '#ffc468' }), dark = new T.MeshBasicMaterial({ color: '#2a2016' });
+      for (const m of [...caps, ...leaf, cream]) m.side = T.DoubleSide;
+      const add = (geo, mat, x, y, z, parent = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+      const post = (x, z, h, w, mat = wood, parent = g) => add(new T.CylinderGeometry(w, w * 1.15, h + 30, 7), mat, x, h / 2 - 15, z, parent);
+      const dome = (rad, mat, x, y, z, flat, parent = g) => { const m = add(new T.SphereGeometry(rad, 16, 8, 0, TAU, 0, Math.PI * .5), mat, x, y, z, parent); m.scale.y = flat; return m; };
+      function hut(x, z, size, i) {
+        const h = new T.Group(); h.position.set(x, 0, z); h.rotation.y = Math.atan2(zone.y - z, x - zone.x) + Math.PI; g.add(h);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) post(sx * size * .6, sz * size * .6, 14, 3, wood, h);
+        add(new T.CylinderGeometry(size, size, 4, 14), old, 0, 15, 0, h);
+        add(new T.CylinderGeometry(size * .62, size * .72, size * .8, 14), wall[i % 3], -size * .14, 17 + size * .4, 0, h);
+        const top = 17 + size * .8;
+        dome(size * 1.04, caps[i % 4], -size * .14, top, 0, .66, h);
+        add(new T.TorusGeometry(size * 1.04, 2.2, 5, 26), cream, -size * .14, top, 0, h).rotation.x = Math.PI / 2;
+        for (let k = 0; k < 7; k++) { const a = r() * TAU, b = .35 + r() * .9; dome(size * (.08 + r() * .07), cream, -size * .14 + Math.cos(a) * Math.cos(b) * size, top + Math.sin(b) * size * .64, Math.sin(a) * Math.cos(b) * size, .5, h); }
+        add(new T.SphereGeometry(size * .09, 8, 6), red, -size * .14, top + size * .72, 0, h);
+        add(new T.CircleGeometry(size * .2, 12), dark, size * .52, 17 + size * .28, 0, h).rotation.y = Math.PI / 2;
+        for (const side of [-1, 1]) add(new T.CircleGeometry(size * .11, 10), glow, size * .4, 17 + size * .48, side * size * .42, h).rotation.y = Math.PI / 2 - side * .75;
+        solids.push({ x, y: z, r: size * .9 });
+      }
+      const spots = [];
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * TAU + (r() - .5) * .2, far = (i % 2 ? 330 : 440) + r() * 40, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        // (a way in from the south)
+        if (Math.abs(x - zone.x) < 100 && z > zone.y) continue;
+        hut(x, z, 28 + r() * 20, i); spots.push([x, z]);
+      }
+      // Lanterns strung from hut to hut.
+      for (let i = 0; i < spots.length - 1; i++) {
+        const [ax, az] = spots[i], [bx, bz] = spots[i + 1], long = Math.hypot(bx - ax, bz - az);
+        if (long > 270) continue;
+        for (let k = 1; k < 7; k++) {
+          const t = k / 7, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = 62 - Math.sin(t * Math.PI) * 20;
+          const lamp = add(new T.SphereGeometry(4.2, 8, 6), k % 2 ? glow : red, x, y, z); lamp.scale.y = 1.25;
+          if (k % 2) lights.push([x, y, z, '#ffb048', 15]);
+        }
+        post(ax, az, 66, 1.6);
+      }
+      // The master: a great stone frog sitting on the rock, moss on its head, a rope round its middle.
+      {
+        const s = new T.Group(); s.position.set(zone.x, 16, zone.y); s.rotation.y = -Math.PI / 2 + .25; g.add(s);
+        const lump = (rad, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = add(new T.SphereGeometry(rad, 18, 12), mat, x, y, z, s); m.scale.set(sx, sy, sz); return m; };
+        lump(34, stone, 0, 26, 0, 1, .95, 1.15); lump(31, stone, 8, 66, 0, 1, .82, 1.25);
+        for (const side of [-1, 1]) {
+          lump(13, stone, 22, 90, side * 19); lump(9, cream, 30, 91, side * 19, .7, 1, 1); lump(3, dark, 37, 89, side * 19, .5, .5, 1.6);
+          lump(19, stone, -4, 14, side * 36, 1.4, .8, .8); lump(9, stone, 34, 6, side * 17, 1.5, .6, 1.2); lump(8, stone, 28, 28, side * 27, .8, 2.2, .8);
+        }
+        add(new T.TorusGeometry(35, 4, 6, 28), red, 0, 30, 0, s).rotation.x = Math.PI / 2;
+        add(new T.TorusGeometry(24, 2.4, 5, 16, Math.PI * .7), dark, 16, 63, 0, s).rotation.set(Math.PI / 2, 0, -Math.PI * .35, 'XYZ');
+        for (let k = 0; k < 9; k++) lump(6 + r() * 7, moss, (r() - .6) * 36, 82 + r() * 12, (r() - .5) * 40, 1, .5, 1);
+      }
+      // Red umbrellas, training posts, and great leaves on tall stalks.
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.13 + .4, far = 150 + r() * 90, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        if (i % 2) {
+          add(new T.CylinderGeometry(30, 30, 3, 14), old, x, 8, z); post(x, z, 8, 4);
+          post(x, z, 46, 1.6); add(new T.ConeGeometry(30, 14, 14, 1, true), lam(i % 3 ? '#c8382c' : '#e07830'), x, 52, z).material.side = T.DoubleSide;
+          lights.push([x, 38, z, '#ff8a3a', 20]); solids.push({ x, y: z, r: 24 });
+        } else for (let k = 0; k < 4; k++) { const px = x + k * 17 - 26, pz = z + (k % 2) * 14; post(px, pz, 20 + k * 6, 5, old); add(new T.CylinderGeometry(7, 7, 5, 9), red, px, 20 + k * 6, pz); solids.push({ x: px, y: pz, r: 6 }); }
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = r() * TAU, far = 500 + r() * 90, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        if (Math.abs(x - zone.x) < 110 && z > zone.y) continue;
+        const tall = 50 + r() * 70, pad = new T.Mesh(new T.CircleGeometry(30 + r() * 30, 18, .25, TAU - .5), leaf[i % 3]);
+        post(x, z, tall, 2.6, moss); pad.position.set(x, tall, z); pad.rotation.set(-Math.PI / 2 + (r() - .5) * .5, (r() - .5) * .5, r() * TAU); pad.castShadow = true; g.add(pad);
+        solids.push({ x, y: z, r: 7 });
+      }
+      for (let i = 0; i < 70; i++) {
+        const a = r() * TAU, far = 110 + r() * 480, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        const m = add(new T.CircleGeometry(9 + r() * 17, 14, .25, TAU - .5), leaf[i % 3], x, .7, z); m.rotation.set(-Math.PI / 2, 0, r() * TAU); m.castShadow = false;
+        bob.push({ m, y: .7, phase: r() * TAU, tilt: 0, flat: true });
+        if (i % 7 === 0) { const bud = add(new T.ConeGeometry(5, 10, 7), lam('#f098b0'), x, 6, z); bob.push({ m: bud, y: 6, phase: r() * TAU, tilt: 0, flat: true }); }
+      }
+      return { g, solids, bob, lights };
+    }
 
     // ---- the animals' own lights --------------------------------------------------------------------------------
     // Their glowing markings are drawn a second time over the painting, so the murk cannot put them out.
@@ -273,6 +352,7 @@ globalThis.HushRealmFx = (() => {
       const k = realm.k * realm.k * (3 - 2 * realm.k);
       if (realm.id === 'night') return { id: 'night', k, night: clamp(k * 1.5, 0, 1), abyss: clamp((k - .15) / .8, 0, 1), sunOff: clamp(k * 1.3, 0, 1), fog: [.03, .05, .09], fogAmt: 0 };
       if (realm.id === 'cove') return { id: 'cove', k, night: k * .78, abyss: k * .34, sunOff: k * .75, fog: [.07, .15, .13], fogAmt: k * .46 };
+      if (realm.id === 'frogs') return { id: 'frogs', k, night: 0, abyss: 0, sunOff: 0, fog: [.20, .36, .24], fogAmt: k * .22 };
       return { id: 'village', k, night: k * .56, abyss: k * .08, sunOff: k * .6, fog: [.10, .19, .18], fogAmt: k * .55 };
     }
 
@@ -296,12 +376,12 @@ globalThis.HushRealmFx = (() => {
         const near = Math.hypot(zone.x - b.x, zone.y - b.y) < zone.r + 1400;
         let set = built.get(zone.id);
         if (near && !set) {
-          set = (zone.id === 'village' ? village : cove)(zone);
+          set = (zone.id === 'village' ? village : zone.id === 'frogs' ? frogVillage : cove)(zone);
           scene.add(set.g); built.set(zone.id, set);
         }
         if (!set) continue;
         if (set.g.visible !== near || !set.told) { set.g.visible = near; set.told = true; world.setSolids?.('realm-' + zone.id, near ? set.solids : null); }
-        if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * 1.7; f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
+        if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * 1.7; if (!f.flat) f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
       }
       const hc = Math.cos(b.angle), hs = Math.sin(b.angle);
       hull.bow.value.set(b.x + hc * 34, b.y + hs * 34); hull.stern.value.set(b.x - hc * 40, b.y - hs * 40);

@@ -37,7 +37,7 @@ globalThis.HushHelm = (() => {
       requestAnimationFrame(tick);
       const world = getWorld(), hud = getHud();
       if (!world || !hud) return;
-      const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.() || document.querySelector('#hud-yard:not([hidden])');
+      const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.();
       const waiting = !away && s.line && !s.reel && s.line.phase !== 'towing';
       reel.hidden = !waiting;
       const failing = !away && !s.sinking && b.hull > 0 && b.hull < b.maxHull * LOW;
@@ -47,7 +47,7 @@ globalThis.HushHelm = (() => {
       const text = 'Nearest port: ' + p.name + ' · ' + Math.round(p.far) + ' ';
       if (where.dataset.text !== text) { where.dataset.text = text; where.innerHTML = ''; const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '➤'; where.append(text, arrow); }
       where.querySelector('.arrow').style.transform = 'rotate(' + angle + 'rad)';
-      const label = kits ? 'Use Repair Kit ×' + kits + '  (H)' : 'No kit · buy one at port';
+      const label = kits ? 'Use Repair Kit ×' + kits + '  (T)' : 'No kit · buy one at port';
       if (mend.textContent !== label) mend.textContent = label;
       mend.disabled = !kits;
     }

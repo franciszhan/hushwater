@@ -49,7 +49,7 @@
   // wheel. `stats` are added to the boat's perks while the buff lasts. `level` is the player level it can be brewed at.
   const ITEM_LIST = [
     { id: "tar", name: "Hull Tar", kind: "heal", glyph: "tar", tint: "#4a382c", max: 5, level: 1, recipe: { fiber: 2, scale: 2 }, seconds: 6, heal: 0.35, text: "Mends 35% of the hull over six seconds." },
-    { id: "kit", name: "Repair Kit", kind: "heal", glyph: "kit", tint: "#5aa878", max: 3, level: 1, recipe: null, price: 90, text: "Makes the whole hull good at once. Sold at any port. Press H at sea." },
+    { id: "kit", name: "Repair Kit", kind: "heal", glyph: "kit", tint: "#5aa878", max: 3, level: 1, recipe: null, price: 90, text: "Makes the whole hull good at once. Sold at any port. Press T at sea." },
     { id: "tea", name: "Kettle Tea", kind: "buff", glyph: "tea", tint: "#c98a3a", max: 5, level: 2, recipe: { fiber: 2 }, seconds: 45, stats: { speed: 0.2 }, text: "+20% speed for 45 seconds." },
     { id: "tonic", name: "Ginger Fizz", kind: "buff", glyph: "flask", tint: "#f0a23c", max: 5, level: 2, recipe: { fiber: 1, scale: 1 }, seconds: 40, energy: 0.5, drain: 0.5, gain: 2, text: "Half the breath back at once. For 40 seconds sprinting costs half, rest gives double." },
     { id: "baitoil", name: "Bait Oil", kind: "buff", glyph: "oil", tint: "#e8c85a", max: 5, level: 3, recipe: { scale: 3 }, seconds: 90, stats: { luck: 0.15 }, text: "Hooks hold better for 90 seconds." },
@@ -1433,6 +1433,7 @@
   // far out, which few will ever reach. `r` is the heart of the place; the light and water turn over `blend` more.
   const REALMS = [
     { id: "village", name: "The Sunken Village", dist: 1550, turn: 0, r: 620, blend: 420, biome: "shoal" },
+    { id: "frogs", name: "Frog Village", dist: 2050, turn: 1.15, r: 560, blend: 380, biome: "marsh" },
     { id: "cove", name: "Wreckers' Cove", dist: 2600, turn: 2.3, r: 600, blend: 450, biome: "marsh" },
     { id: "night", name: "The Unlit Sea", dist: 4600, turn: 4.2, r: 1100, blend: 1000, biome: "trench" },
   ];
@@ -1440,6 +1441,7 @@
   const REALM_FAUNA = {
     village: [["gardenocto", 4], ["reedcaiman", 3], ["rootcroc", 1], ["pancake", 2], ["mudbaron", 2], ["lanternfrog", 3], ["mudskip", 2]],
     cove: [["bellmoss", 3], ["sumpmaw", 2], ["mirehulk", 1], ["reedgrub", 3], ["rootstalker", 2], ["slateeater", 2]],
+    frogs: [],
     night: [["glowshark", 2], ["luremother", 1], ["gulper", 1], ["cloaksquid", 2], ["lanterncomb", 3], ["moonsaucer", 3]],
   };
   const realmCache = new Map();
@@ -2611,7 +2613,7 @@
       // What is carried ({ id: count }; a save from before there were items starts with two hull tar), what is at work
       // ([{ id, t, max }]: seconds left and length), the quick wheel (QUICK_SLOTS ids or null), and the wait between
       // uses ({ cool, max, horn }: `horn` is the Storm Horn's own wait).
-      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max + (save.allies?.length ? ALLY_SKILLS.carry.stack : 0)) : row.id === "tar" ? 2 : row.id === "tonic" || row.id === "kit" ? 1 : 0])),
+      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id] ?? (row.id === "kit" ? 1 : 0)) || 0), 0, row.max + (save.allies?.length ? ALLY_SKILLS.carry.stack : 0)) : row.id === "tar" ? 2 : row.id === "tonic" || row.id === "kit" ? 1 : 0])),
       buffs: (Array.isArray(save?.buffs) ? save.buffs : []).filter((one, i, list) => one && itemById[one.id]?.seconds && one.t > 0 && list.findIndex((other) => other && other.id === one.id) === i)
         .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
       quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
@@ -3002,6 +3004,8 @@
           made.basks = true;
           cells.creatures.push(made);
         });
+        // The frogs' own rock, with their master's statue on it.
+        if (zone.id === "frogs" && here(zone)) cells.islands.push({ id: "realm/frogs", x: zone.x, y: zone.y, size: 230, angle: 1.9, radius: 76, variant: 0, feature: null });
         // Old bones lie on the bed of the unlit sea.
         if (zone.id === "night") [[330, 210, 0.6, 1.3], [-470, -300, 2.5, 1.1]].forEach(([dx, dy, angle, scale], i) => {
           if (here({ x: zone.x + dx, y: zone.y + dy })) cells.landmarks.push({ id: "realm/night/bones" + i, kind: "bones", x: zone.x + dx, y: zone.y + dy, angle, scale });
@@ -3187,7 +3191,7 @@
             const kin = { age: k === 0 ? (alpha ? "alpha" : "adult") : k >= count - young ? "baby" : "adult", group: lead, leader: k ? lead : null, grown: k === 0 && alpha ? undefined : grown };
             const made = entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin);
             // (The cove's own animals lie out of sight until the boat is nearly over them; only their glow gives them away.)
-            if (zone && zone.id !== "village") made.lurk = true;
+            if (zone && (zone.id === "cove" || zone.id === "night")) made.lurk = true;
             // (In the drowned village they lie about in the open, among the roofs.)
             else if (zone) made.basks = true;
             list.push(made);
@@ -3644,8 +3648,13 @@
     const lampKeepers = Object.keys(BOSSES).filter((id) => !["abyssworm", "custodian", "keptone"].includes(id))
       .sort((a, b) => (BOSS_TIER[a] ?? 3) - (BOSS_TIER[b] ?? 3));
     function lampSpot(i) {
-      const at = lampFigure((seed % 628) / 100)[i];
-      return { n: i, x: at[0], y: at[1], level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
+      let [x, y] = lampFigure((seed % 628) / 100)[i];
+      // No keeper comes up in one of the strange places: its lamp stands off beyond the edge.
+      for (const zone of realmsOf(seed)) {
+        const far = Math.hypot(x - zone.x, y - zone.y) || 1, clear = zone.r + 650;
+        if (far < clear) { x = zone.x + (x - zone.x) / far * clear; y = zone.y + (y - zone.y) / far * clear; }
+      }
+      return { n: i, x, y, level: clamp(Math.round(4 + i * 1.6), 4, MAX_LEVEL), boss: lampKeepers[i % lampKeepers.length] };
     }
     let echo = null, keeper = null, guard = null, lampRest = Math.max(0, Number(save?.lampRest) || 0);
     function lampIsle(spot, k) {
@@ -6282,7 +6291,19 @@
     function maintainFrogs(dt) {
       const boat = state.boat;
       frogAt_ -= dt;
-      if (frogAt_ <= 0) {
+      // In their own village they are everywhere, whatever your level, and very keen to show you their technique.
+      const atHome = state.realm?.id === "frogs" && state.realm.k > 0.5;
+      if (atHome && frogAt_ > 1.5) frogAt_ = 1.5;
+      if (atHome && frogAt_ <= 0 && !state.boss && !state.haul && !state.sinking) {
+        frogAt_ = 1.1;
+        if (state.frogs.length < 10) for (let k = 0; k < 8; k++) {
+          const a = random() * TAU, r = 130 + random() * 340, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
+          if (!frogRoom(x, y)) continue;
+          frogSpawn(x, y);
+          break;
+        }
+      }
+      if (!atHome && frogAt_ <= 0) {
         frogAt_ = 15 + random() * 18;
         if (state.level >= NET_LEVEL && state.frogs.length < 3 && !state.boss && !state.haul && !state.sinking && distance(boat, state.port) > 420) {
           for (let k = 0; k < 8; k++) {

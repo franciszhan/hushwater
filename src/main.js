@@ -453,7 +453,7 @@
       return;
     }
     if (event.code === 'KeyR' && !event.repeat && world.state.line && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('reelIn'); return; }
-    if (event.code === 'KeyH' && !event.repeat && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('use', 'kit'); return; }
+    if (event.code === 'KeyT' && !event.repeat && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('use', 'kit'); return; }
     if (event.code === 'KeyE') {
       event.preventDefault();
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }

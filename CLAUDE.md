@@ -583,3 +583,10 @@ Scenery, hour and fog, and the glow layer drawn over the finished painting (star
 great eye) are in `src/realms3d.js`; the six cove animals in `src/odd3d.js`. The worm lives only in the Unlit Sea.
 `?verify&realm=village|cove|night` starts the boat at a place. Not yet played through: the worm fight in the dark, catching
 a cove animal, docking at the cove trader, sailing in from outside to watch the hour change.
+
+### 27 Dec, frog village and night sea
+The Unlit Sea is the ordinary water at night (owner: everything sunk in the water with depth, like the bone skeletons; no moon,
+no star field, very few animals). `src/deep3d.js` puts a few bodies in the main scene; only the eye's iris is drawn over.
+Frog Village is a fourth realm (`frogs`; `?verify&realm=frogs`; `frogVillage` in `realms3d.js`). Frogs are martial-arts frogs
+(`src/frogs3d.js`; original designs, smug and punchable, faces tipped up to the camera). They board the boat and chop or kick
+(`board` / `strike` moods), a click or a pal knocks them off. `R` reels in, `T` uses a Repair Kit (`src/helm.js`).
