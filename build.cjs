@@ -51,7 +51,7 @@ const shell = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#132e43">
-<title>Wicka: The Last Lamp</title>
+<title>Wicko and the Lost Lamp</title>
 <style>
 html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#132f46;color:#ede5c8;color-scheme:dark;overscroll-behavior:none}
 #sea-surface,#sea-scene{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -65,8 +65,8 @@ ${text('wick.css')}
 </head>
 <body>
 <canvas id="sea-surface" aria-hidden="true"></canvas>
-<canvas id="sea-scene" tabindex="0" aria-label="Wicka. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
-<div id="voyage-loading" role="status">Launching Wicka…</div>
+<canvas id="sea-scene" tabindex="0" aria-label="Wicko. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
+<div id="voyage-loading" role="status">Launching Wicko…</div>
 ${text('hud.html')}
 <script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushOpening = "data:video/mp4;base64,${opening}";\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>

@@ -37,7 +37,7 @@ globalThis.HushHelm = (() => {
       requestAnimationFrame(tick);
       const world = getWorld(), hud = getHud();
       if (!world || !hud) return;
-      const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.();
+      const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.() || document.querySelector('#title:not(.gone)');   // nothing over the opening screen
       const waiting = !away && s.line && !s.reel && s.line.phase !== 'towing' && s.line.phase !== 'winding';
       reel.hidden = !waiting;
       const failing = !away && !s.sinking && b.hull > 0 && b.hull < b.maxHull * LOW;

@@ -319,7 +319,7 @@
             // A gust reaches it: it is pushed a little downwind, its windward rim lifts and it flutters, then it settles back.
             float gust = gustAt(home, uWind, uTime);
             vec2 rim = mvPosition.xz - home;
-            mvPosition.y += (dot(rim,-uWind.xy)*.03 + sin(uTime*1.7 + home.x*.7 + home.y*.4)*length(rim)*.008)*gust;
+            mvPosition.y += max(0., dot(rim,-uWind.xy)*.03 + sin(uTime*1.7 + home.x*.7 + home.y*.4)*length(rim)*.008)*gust;   // (a rim lifts; none goes under)
             mvPosition.xz += uWind.xy*gust*1.6;
           #endif
           mvPosition = modelViewMatrix * mvPosition;
@@ -1387,7 +1387,7 @@
             for (let k = 0; k < rafts; k++) {
               const a = randomAt(i * 5 + k, j * 7 - k) * TAU, d = randomAt(k + i, j * 3 + k) * 30, size = 4.5 + randomAt(k - i, j + k) ** 2 * 11;
               const mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d;
-              if (!blocked(mx, mz, 0)) place(mats, mx, .42 + k * .01, mz, size, 1, size * (.6 + r3 * .5), a * 3, ['#86a83a', '#9dbb48', '#6f9638', '#7fa040'][Math.abs(i + k * 3) % 4]);
+              if (!blocked(mx, mz, 0)) place(mats, mx, .3 + k * .09, mz, size, 1, size * (.6 + r3 * .5), a * 3, ['#86a83a', '#9dbb48', '#6f9638', '#7fa040'][Math.abs(i + k * 3) % 4]);
             }
           }
         }
@@ -1400,15 +1400,15 @@
             const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
             if (blocked(x, z, -4)) continue;
             const size = 5 + randomAt(k + i, j - k) * 7;
-            place(pads, x, .55 + k * .012, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
+            place(pads, x, .8 + k * .28, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
             padSpots.push([x, z, size]);
             if (randomAt(k * 9 + i, j) > .80) {
               const pink = randomAt(i, k + j) > .45 ? '#f6a9c8' : '#fff4ee';
               for (let petal = 0; petal < 7; petal++) {
                 const turn = petal / 7 * TAU;
-                place(blooms, x, .8, z, size * .34, size * .42, size * .34, turn, pink, Math.sin(turn) * .0 + .78, 0);
+                place(blooms, x, 1.1 + k * .28, z, size * .34, size * .42, size * .34, turn, pink, Math.sin(turn) * .0 + .78, 0);
               }
-              place(blooms, x, .9, z, size * .22, size * .3, size * .22, 0, '#ffd75a');
+              place(blooms, x, 1.2 + k * .28, z, size * .22, size * .3, size * .22, 0, '#ffd75a');
             }
           }
         }

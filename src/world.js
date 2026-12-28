@@ -782,6 +782,8 @@
     spearman: { name: "Reed Spear", school: "Spear", hp: 2, shot: "spear", cry: "Spear!" }, archer: { name: "Lily Archer", school: "Bow", hp: 2, shot: "arrow", cry: "Arrow!" },
     shades: { name: "Slick", school: "Kung fu", hp: 2, cry: "Too slow!" }, inked: { name: "Tattoo Tam", school: "Twin sai", hp: 3, cry: "Sai jab!" },
     punk: { name: "Spike", school: "Nunchaku", hp: 2, cry: "Hi-yah!" }, grinner: { name: "Chuckles", school: "Belly bump", hp: 3, cry: "Hehehe, bump!" }, sunny: { name: "Lucky Fatso", school: "Iron fan", hp: 3, cry: "Fan slap!" },
+    elder: { name: "Master Moss", school: "Iron palm", hp: 3, cry: "Too young!" }, nightjar: { name: "Nightjar", school: "Twin sai", hp: 2, cry: "From the shadows!" },
+    scald: { name: "Scald", school: "Meteor hammer", hp: 3, cry: "Meteor hammer!" }, plum: { name: "Miss Plum", school: "Spear", hp: 2, shot: "spear", cry: "Spear!" }, oldshell: { name: "Old Shell", school: "Staff", hp: 3, cry: "Staff whack!" },
   };
   // What each sends over: how it flies, how wide it hurts, how much of the hull.
   const FROG_SHOTS = { shuriken: { speed: 480, arc: 6, radius: 22, hurt: 0.02 }, bullet: { speed: 430, arc: 0, radius: 22, hurt: 0.02 }, arrow: { speed: 360, arc: 30, radius: 24, hurt: 0.02 }, spear: { speed: 310, arc: 45, radius: 28, hurt: 0.03 }, grenade: { speed: 0, arc: 110, radius: 52, hurt: 0.05, time: 1.45 } };

@@ -67,7 +67,7 @@ globalThis.HushRealmFx = (() => {
       algae.flush();
     }
     const beasts = cloud(420, { dynamic: true });
-    const lamps = cloud(120, { dynamic: true });
+    const lamps = cloud(420, { dynamic: true });
 
     // What swims below: a few real bodies, far down in the water itself (deep3d.js).
     const hull = { bow: { value: new T.Vector2() }, stern: { value: new T.Vector2() } };
@@ -233,84 +233,239 @@ globalThis.HushRealmFx = (() => {
       }
       return { g, solids, bob, lights };
     }
-    // Frog Village: domed huts on stilts round the master's statue, strung lanterns, red umbrellas, giant leaves.
+    // Frog Village: a canal of green-lit water between timber stilt houses with steep shingle roofs, the master's shrine
+    // at its head (stone frogs sitting round it, water falling off the rock behind), a pavilion where a frog band
+    // plays under a great paper lantern, and a shop stacked with glowing jars.
     function frogVillage(zone) {
-      const g = new T.Group(), r = rng(303), solids = [], bob = [], lights = [];
-      const wood = lam('#8a5a34'), old = lam('#a8784a'), wall = ['#e8d8a8', '#d8c090', '#c8d0a0'].map(lam), caps = ['#c8503c', '#3c8c78', '#d89838', '#7c9c3c'].map(lam),
-        leaf = ['#4c9440', '#66a838', '#3c8048'].map(lam), stone = lam('#8c9884'), moss = lam('#5c8c38'), cream = lam('#f0e4c0'), red = lam('#b83828'),
-        glow = new T.MeshBasicMaterial({ color: '#ffc468' }), dark = new T.MeshBasicMaterial({ color: '#2a2016' });
-      for (const m of [...caps, ...leaf, cream]) m.side = T.DoubleSide;
-      const add = (geo, mat, x, y, z, parent = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-      const post = (x, z, h, w, mat = wood, parent = g) => add(new T.CylinderGeometry(w, w * 1.15, h + 30, 7), mat, x, h / 2 - 15, z, parent);
-      const dome = (rad, mat, x, y, z, flat, parent = g) => { const m = add(new T.SphereGeometry(rad, 16, 8, 0, TAU, 0, Math.PI * .5), mat, x, y, z, parent); m.scale.y = flat; return m; };
-      function hut(x, z, size, i) {
-        const h = new T.Group(); h.position.set(x, 0, z); h.rotation.y = Math.atan2(zone.y - z, x - zone.x) + Math.PI; g.add(h);
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) post(sx * size * .6, sz * size * .6, 14, 3, wood, h);
-        add(new T.CylinderGeometry(size, size, 4, 14), old, 0, 15, 0, h);
-        add(new T.CylinderGeometry(size * .62, size * .72, size * .8, 14), wall[i % 3], -size * .14, 17 + size * .4, 0, h);
-        const top = 17 + size * .8;
-        dome(size * 1.04, caps[i % 4], -size * .14, top, 0, .66, h);
-        add(new T.TorusGeometry(size * 1.04, 2.2, 5, 26), cream, -size * .14, top, 0, h).rotation.x = Math.PI / 2;
-        for (let k = 0; k < 7; k++) { const a = r() * TAU, b = .35 + r() * .9; dome(size * (.08 + r() * .07), cream, -size * .14 + Math.cos(a) * Math.cos(b) * size, top + Math.sin(b) * size * .64, Math.sin(a) * Math.cos(b) * size, .5, h); }
-        add(new T.SphereGeometry(size * .09, 8, 6), red, -size * .14, top + size * .72, 0, h);
-        add(new T.CircleGeometry(size * .2, 12), dark, size * .52, 17 + size * .28, 0, h).rotation.y = Math.PI / 2;
-        for (const side of [-1, 1]) add(new T.CircleGeometry(size * .11, 10), glow, size * .4, 17 + size * .48, side * size * .42, h).rotation.y = Math.PI / 2 - side * .75;
-        solids.push({ x, y: z, r: size * .9 });
-      }
-      const spots = [];
-      for (let i = 0; i < 14; i++) {
-        const a = i / 14 * TAU + (r() - .5) * .2, far = (i % 2 ? 330 : 440) + r() * 40, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
-        // (a way in from the south)
-        if (Math.abs(x - zone.x) < 100 && z > zone.y) continue;
-        hut(x, z, 28 + r() * 20, i); spots.push([x, z]);
-      }
-      // Lanterns strung from hut to hut.
-      for (let i = 0; i < spots.length - 1; i++) {
-        const [ax, az] = spots[i], [bx, bz] = spots[i + 1], long = Math.hypot(bx - ax, bz - az);
-        if (long > 270) continue;
-        for (let k = 1; k < 7; k++) {
-          const t = k / 7, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = 62 - Math.sin(t * Math.PI) * 20;
-          const lamp = add(new T.SphereGeometry(4.2, 8, 6), k % 2 ? glow : red, x, y, z); lamp.scale.y = 1.25;
-          if (k % 2) lights.push([x, y, z, '#ffb048', 15]);
+      const g = new T.Group(), r = rng(303), solids = [], bob = [], lights = [], folk = [];
+      const X = zone.x, Z = zone.y;
+      const wood = lam('#5a3c28'), beam = lam('#3a261a'), deck = lam('#7a5636'), plank = lam('#8c6840'),
+        walls = ['#a88a5c', '#94764c', '#8a8a66'].map(lam), shingles = ['#3c4a44', '#4a3c34', '#34464c', '#54402c'].map(c => lam(c)), shingles2 = ['#4e5e54', '#5e4c40', '#455a60', '#68503a'].map(c => lam(c)),
+        leaf = ['#2c5c38', '#376c3c', '#25503c'].map(lam), trunk = lam('#3a3026'), moss = lam('#4c7c34'), stone = lam('#c4ccb8'), stone2 = lam('#a8b4a2'), rock = ['#5a5244', '#6a5e4a', '#4a463c'].map(lam),
+        red = lam('#a8321e'), cream = lam('#e8d8b0'), cloth = ['#8a2c2c', '#2c5c6c', '#8c6c24'].map(lam);
+      const flat = c => new T.MeshBasicMaterial({ color: c });
+      const warm = flat('#ffb050'), hot = flat('#ffd890'), coral = flat('#ff7038'), dim = flat('#140e0a'), water = flat('#e8fbf0');
+      const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+      const bx = (w, h, d, mat, x, y, z, parent) => add(new T.BoxGeometry(w, h, d), mat, x, y, z, parent);
+      const cyl = (a, b, h, n, mat, x, y, z, parent) => add(new T.CylinderGeometry(a, b, h, n), mat, x, y, z, parent);
+      const ball = (rad, mat, x, y, z, parent, sx = 1, sy = 1, sz = 1) => { const m = add(new T.SphereGeometry(rad, 14, 10), mat, x, y, z, parent); m.scale.set(sx, sy, sz); return m; };
+      // a lamp that can be seen: a paper body and a halo over the painting
+      const lantern = (x, y, z, parent, wx, wy, wz, size = 1, mat = warm) => {
+        ball(4.2 * size, mat, x, y, z, parent, 1, 1.25, 1);
+        cyl(2.2 * size, 2.2 * size, 1.6 * size, 8, beam, x, y + 5.6 * size, z, parent);
+        lights.push([wx, wy, wz, mat === coral ? '#ff6a30' : '#ffac48', 17 * size]);
+      };
+
+      // A house on stilts. Its front (+x) looks onto the water.
+      function house(x, z, w, d, i, face) {
+        const h = new T.Group(); h.position.set(x, 0, z); h.rotation.y = face; g.add(h);
+        const at = (lx, lz) => [x + Math.cos(face) * lx + Math.sin(face) * lz, z - Math.sin(face) * lx + Math.cos(face) * lz];
+        for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) cyl(2.6, 3, 44, 7, beam, sx * d * .48, -4, sz * w * .46, h);
+        bx(d + 22, 3.4, w + 10, deck, 9, 19, 0, h);
+        for (let k = -3; k <= 3; k++) bx(1, .8, w + 10, beam, 9 + k * (d + 20) / 7, 21, 0, h);
+        const tall = 24 + (i % 3) * 5;
+        bx(d, tall, w, walls[i % 3], -2, 20 + tall / 2, 0, h);
+        // the dark timber frame
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(3, tall + 2, 3, beam, -2 + sx * d / 2, 20 + tall / 2, sz * w / 2, h);
+        for (const y of [21.5, 20 + tall * .55, 20 + tall]) { bx(d + 2.4, 2, w + 2.4, beam, -2, y, 0, h); }
+        for (const sz of [-1, 1]) for (const s of [-1, 1]) { const brace = bx(1.6, tall * .62, 1.6, beam, -2 + s * d * .24, 20 + tall * .3, sz * (w / 2 + .6), h); brace.rotation.z = s * .7; }
+        // doorway and windows, lit from inside
+        const fx = d / 2 - 1.2;
+        bx(1.6, 17, 11, warm, fx, 29, -w * .12, h); bx(2.4, 19, 2, beam, fx, 30, -w * .12 - 6, h); bx(2.4, 19, 2, beam, fx, 30, -w * .12 + 6, h); bx(2.4, 2.4, 15, beam, fx, 39, -w * .12, h);
+        bx(1.6, 10, 12, hot, fx, 34, w * .27, h); bx(2.4, 10, 1.2, beam, fx, 34, w * .27, h); bx(2.4, 1.2, 12, beam, fx, 34, w * .27, h);
+        for (const sz of [-1, 1]) if (r() < .75) { bx(10, 9, 1.4, warm, -d * .15, 33, sz * (w / 2 + .4), h); bx(1.2, 9, 2, beam, -d * .15, 33, sz * (w / 2 + .4), h); }
+        // the steep roof, two slopes of overlapping shingle courses, and gables
+        const base = 20 + tall, rise = 26 + (i % 4) * 5, half = w / 2 + 12, slope = Math.hypot(half, rise), lean = Math.atan2(rise, half), long = d + 16;
+        for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
+          const t = (k + .5) / 6, course = bx(long + (k % 2) * 3, 2.6, slope / 6 + 3, (k % 2 ? shingles : shingles2)[i % 4], -2 + (r() - .5) * 2, base + rise * (1 - t) + 1.6, side * half * t, h);
+          course.rotation.x = side * (lean - .09);
         }
-        post(ax, az, 66, 1.6);
+        const gable = new T.Shape(); gable.moveTo(-w / 2, 0); gable.lineTo(0, rise * w / 2 / half + 3); gable.lineTo(w / 2, 0); gable.lineTo(-w / 2, 0);
+        for (const sx of [-1, 1]) add(new T.ShapeGeometry(gable).rotateY(Math.PI / 2 * sx), walls[(i + 1) % 3], -2 + sx * d / 2, base, 0, h);
+        ball(3.2, warm, d / 2 - 1.4, base + rise * .34, 0, h, .35, 1, 1);
+        // crossed gable boards and an up-swept ridge
+        for (const sx of [-1, 1]) for (const side of [-1, 1]) { const b = bx(2.6, 2.6, slope + 10, beam, -2 + sx * long / 2, base + rise / 2 + 3, side * half / 2, h); b.rotation.x = side * lean; }
+        bx(long + 6, 3.4, 3.4, beam, -2, base + rise + 2.4, 0, h);
+        for (const sx of [-1, 1]) { const tip = bx(14, 2.6, 2.6, beam, -2 + sx * (long / 2 + 7), base + rise + 6, 0, h); tip.rotation.z = sx * .55; }
+        for (let k = 0; k < 4; k++) ball(3 + r() * 4, moss, (r() - .5) * d, base + rise * (.25 + r() * .5), (r() < .5 ? -1 : 1) * half * (.3 + r() * .5), h, 1.4, .45, 1);
+        // porch rail and hanging lanterns
+        for (let k = 0; k <= 4; k++) bx(1.8, 9, 1.8, wood, d / 2 + 18, 25, -w / 2 - 4 + k * (w + 8) / 4, h);
+        bx(2, 1.8, w + 9, wood, d / 2 + 18, 29.5, 0, h);
+        for (const sz of i % 2 ? [-1] : [-1, 1]) { const [wx, wz] = at(d / 2 + 14, sz * w * .44); lantern(d / 2 + 14, 40, sz * w * .44, h, wx, 40, wz, 1, i % 3 ? warm : coral); }
+        solids.push({ x, y: z, r: Math.max(w, d) * .55 });
       }
-      // The master: a great stone frog sitting on the rock, moss on its head, a rope round its middle.
-      {
-        const s = new T.Group(); s.position.set(zone.x, 16, zone.y); s.rotation.y = -Math.PI / 2 + .25; g.add(s);
-        const lump = (rad, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = add(new T.SphereGeometry(rad, 18, 12), mat, x, y, z, s); m.scale.set(sx, sy, sz); return m; };
-        lump(34, stone, 0, 26, 0, 1, .95, 1.15); lump(31, stone, 8, 66, 0, 1, .82, 1.25);
+      // The two banks of the canal, then more roofs stepping back behind them.
+      let n = 0;
+      for (const side of [-1, 1]) {
+        for (const dz of [-150, -40, 80, 350]) house(X + side * (166 + r() * 16), Z + dz + (r() - .5) * 20, 52 + r() * 14, 40 + r() * 10, n++, side < 0 ? (r() - .5) * .3 : Math.PI + (r() - .5) * .3);
+        for (const dz of [-230, -80, 60, 220, 420]) house(X + side * (284 + r() * 60), Z + dz + (r() - .5) * 40, 44 + r() * 16, 36 + r() * 10, n++, (side < 0 ? 0 : Math.PI) + (r() - .5) * .8);
+      }
+      for (const dx of [-260, 260]) house(X + dx, Z - 350, 60, 44, n++, -Math.PI / 2 + (r() - .5) * .3);
+
+      // Plank walks along both banks, on posts, with lamp posts at the water's edge.
+      for (const side of [-1, 1]) for (let dz = -190; dz <= 400; dz += 13) {
+        if (dz > 140 && dz < 310) continue;
+        const px = X + side * (112 + Math.sin(dz * .02) * 8), pz = Z + dz;
+        bx(30, 2.2, 11.4, r() < .5 ? deck : plank, px, 7 + r() * 1.2, pz).rotation.y = (r() - .5) * .08;
+        if (Math.round(dz / 13) % 3 === 0) for (const s of [-13, 13]) cyl(2, 2.4, 30, 6, beam, px + s, -6, pz);
+        if (Math.round(dz / 13) % 9 === 0) { cyl(1.6, 2, 34, 6, beam, px - side * 16, 20, pz); bx(9, 1.6, 1.6, beam, px - side * 20, 37, pz); lantern(px - side * 23, 31, pz, g, px - side * 23, 31, pz, .85); }
+      }
+
+      // Moored punts with their awnings.
+      for (const [dx, dz, turn, k] of [[-84, -70, .2, 0], [88, 40, -.15, 1], [-82, 330, .4, 2], [86, 390, -.3, 0]]) {
+        const boat = new T.Group(); boat.position.set(X + dx, 0, Z + dz); boat.rotation.y = turn; g.add(boat);
+        const hull = new T.Mesh(new T.SphereGeometry(1, 14, 7, 0, TAU, Math.PI / 2, Math.PI / 2), plank); hull.scale.set(15, 10, 36); hull.position.y = 7; hull.material.side = T.DoubleSide; boat.add(hull);
+        add(new T.TorusGeometry(1, .07, 5, 22), beam, 0, 7, 0, boat).rotation.x = Math.PI / 2; boat.children.at(-1).scale.set(15, 36, 14);
+        for (const s of [-1, 1]) for (const t of [-1, 1]) cyl(1, 1, 18, 5, beam, s * 10, 14, t * 11, boat);
+        add(new T.CylinderGeometry(13, 13, 30, 12, 1, true, -Math.PI / 2, Math.PI), cloth[k], 0, 20, 0, boat).rotation.x = -Math.PI / 2;
+        solids.push({ x: X + dx, y: Z + dz, r: 17 });
+        bob.push({ m: boat, y: 0, phase: r() * TAU, tilt: 0, flat: true });
+      }
+
+      // ---- the shrine: the master on his rock under an umbrella, stone frogs sitting round him, the falls behind ----
+      function statue(x, z, s, face, mat) {
+        const f = new T.Group(); f.position.set(x, 4, z); f.rotation.y = face; f.scale.setScalar(s); g.add(f);
+        cyl(14, 17, 8, 10, stone2, 0, 0, 0, f);
+        ball(11, mat, -1, 12, 0, f, 1, 1.05, 1.1); ball(10, mat, 3, 25, 0, f, 1.05, .76, 1.2);
         for (const side of [-1, 1]) {
-          lump(13, stone, 22, 90, side * 19); lump(9, cream, 30, 91, side * 19, .7, 1, 1); lump(3, dark, 37, 89, side * 19, .5, .5, 1.6);
-          lump(19, stone, -4, 14, side * 36, 1.4, .8, .8); lump(9, stone, 34, 6, side * 17, 1.5, .6, 1.2); lump(8, stone, 28, 28, side * 27, .8, 2.2, .8);
+          ball(4.4, mat, 7, 32, side * 6.4, f); bx(1, .9, 4.6, beam, 11.3, 32.2, side * 6.4, f);
+          ball(6, mat, -3, 8, side * 11, f, 1.5, .9, .8); ball(3, mat, 8, 6, side * 10, f, 1.6, .5, 1);
+          const arm = cyl(2.2, 2.6, 13, 7, mat, 9, 16, side * 5, f); arm.rotation.set(side * .55, 0, .25);
         }
-        add(new T.TorusGeometry(35, 4, 6, 28), red, 0, 30, 0, s).rotation.x = Math.PI / 2;
-        add(new T.TorusGeometry(24, 2.4, 5, 16, Math.PI * .7), dark, 16, 63, 0, s).rotation.set(Math.PI / 2, 0, -Math.PI * .35, 'XYZ');
-        for (let k = 0; k < 9; k++) lump(6 + r() * 7, moss, (r() - .6) * 36, 82 + r() * 12, (r() - .5) * 40, 1, .5, 1);
+        ball(3, mat, 12, 18, 0, f, 1, 1.4, 1);
+        bx(.8, .8, 17, beam, 12.4, 24, 0, f);
+        for (let k = 0; k < 4; k++) ball(2 + r() * 2.5, moss, (r() - .6) * 12, 32 + r() * 3, (r() - .5) * 16, f, 1.3, .4, 1.1);
       }
-      // Red umbrellas, training posts, and great leaves on tall stalks.
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.13 + .4, far = 150 + r() * 90, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
-        if (i % 2) {
-          add(new T.CylinderGeometry(30, 30, 3, 14), old, x, 8, z); post(x, z, 8, 4);
-          post(x, z, 46, 1.6); add(new T.ConeGeometry(30, 14, 14, 1, true), lam(i % 3 ? '#c8382c' : '#e07830'), x, 52, z).material.side = T.DoubleSide;
-          lights.push([x, 38, z, '#ff8a3a', 20]); solids.push({ x, y: z, r: 24 });
-        } else for (let k = 0; k < 4; k++) { const px = x + k * 17 - 26, pz = z + (k % 2) * 14; post(px, pz, 20 + k * 6, 5, old); add(new T.CylinderGeometry(7, 7, 5, 9), red, px, 20 + k * 6, pz); solids.push({ x: px, y: pz, r: 6 }); }
+      for (let i = 0; i < 17; i++) {
+        const a = -Math.PI / 2 + (i - 8) * .33;   // an open mouth to the south
+        const x = X + Math.cos(a) * 118, z = Z + Math.sin(a) * 108;
+        statue(x, z, 1.3 + (i % 3) * .16 + (Math.abs(i - 8) < 3 ? .45 : 0), Math.atan2(z - Z, X - x), i % 2 ? stone : stone2);
+        solids.push({ x, y: z, r: 14 });
       }
-      for (let i = 0; i < 16; i++) {
-        const a = r() * TAU, far = 500 + r() * 90, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
-        if (Math.abs(x - zone.x) < 110 && z > zone.y) continue;
-        const tall = 50 + r() * 70, pad = new T.Mesh(new T.CircleGeometry(30 + r() * 30, 18, .25, TAU - .5), leaf[i % 3]);
-        post(x, z, tall, 2.6, moss); pad.position.set(x, tall, z); pad.rotation.set(-Math.PI / 2 + (r() - .5) * .5, (r() - .5) * .5, r() * TAU); pad.castShadow = true; g.add(pad);
-        solids.push({ x, y: z, r: 7 });
+      {
+        const s = new T.Group(); s.position.set(X, 22, Z); s.rotation.y = -Math.PI / 2; g.add(s);
+        ball(30, stone, 0, 24, 0, s, 1, .95, 1.15); ball(27, stone, 8, 58, 0, s, 1.05, .78, 1.28);
+        for (const side of [-1, 1]) {
+          ball(11, stone, 20, 79, side * 17, s); bx(2, 2, 12, beam, 31, 79, side * 17, s);
+          ball(16, stone, -4, 12, side * 32, s, 1.4, .8, .8); ball(8, stone, 30, 4, side * 15, s, 1.5, .6, 1.2); ball(7, stone, 25, 26, side * 24, s, .8, 2.2, .8);
+        }
+        bx(2, 2, 40, beam, 36, 52, 0, s);
+        add(new T.TorusGeometry(31, 3.6, 6, 28), red, 0, 26, 0, s).rotation.x = Math.PI / 2;
+        for (let k = 0; k < 10; k++) ball(5 + r() * 6, moss, (r() - .6) * 32, 72 + r() * 10, (r() - .5) * 36, s, 1, .45, 1);
+        // the umbrella over him
+        cyl(2, 2.4, 150, 8, beam, -44, 76, 0, s);
+        const top = add(new T.ConeGeometry(46, 20, 18, 1, true), lam('#8c3424'), -40, 152, 0, s); top.material.side = T.DoubleSide;
+        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU, x = -40 + Math.cos(a) * 45, z = Math.sin(a) * 45; ball(2.6, coral, x, 138, z, s, 1, 1.3, 1); }
       }
-      for (let i = 0; i < 70; i++) {
-        const a = r() * TAU, far = 110 + r() * 480, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
-        const m = add(new T.CircleGeometry(9 + r() * 17, 14, .25, TAU - .5), leaf[i % 3], x, .7, z); m.rotation.set(-Math.PI / 2, 0, r() * TAU); m.castShadow = false;
-        bob.push({ m, y: .7, phase: r() * TAU, tilt: 0, flat: true });
-        if (i % 7 === 0) { const bud = add(new T.ConeGeometry(5, 10, 7), lam('#f098b0'), x, 6, z); bob.push({ m: bud, y: 6, phase: r() * TAU, tilt: 0, flat: true }); }
+      // The rock wall behind, its cave mouth and the water coming off it into a round basin.
+      for (let i = 0; i < 19; i++) {
+        const t = (i - 9) / 9, x = X + t * 230, z = Z - 210 - (1 - t * t) * 40 + r() * 16, tall = 90 + r() * 80 - Math.abs(t) * 30;
+        cyl(16 + r() * 12, 30 + r() * 10, tall, 6, rock[i % 3], x, tall / 2 - 20, z).rotation.y = r() * TAU;
+        ball(18 + r() * 8, moss, x, tall - 16, z, g, 1.2, .45, 1.1);
+        solids.push({ x, y: z, r: 24 });
       }
-      return { g, solids, bob, lights };
+      bx(50, 70, 8, dim, X, 44, Z - 212);
+      for (let k = 0; k < 7; k++) { const fall = bx(5 + r() * 4, 96 + r() * 14, 2, water, X - 21 + k * 7, 42, Z - 205 + r() * 3); fall.castShadow = false; }
+      for (let k = 0; k < 3; k++) add(new T.TorusGeometry(14 + k * 12, 1.2, 4, 32), water, X, 1.2, Z - 178).rotation.x = Math.PI / 2;
+      add(new T.TorusGeometry(48, 5, 7, 30), stone2, X, 2, Z - 178).rotation.x = Math.PI / 2;
+      for (let k = 0; k < 9; k++) lights.push([X - 24 + k * 6, 6 + r() * 30, Z - 200, '#9ef0e0', 12]);
+
+      // ---- a frog that only sits and does its thing ----------------------------------------------------------------
+      function player(breed, x, y, z, face, size, seed) {
+        if (!globalThis.HushFrogs) return;
+        const model = globalThis.HushFrogs.build(T, { seed, size, breed });
+        const frog = { x, y: z, z: y - 2, mood: 'ride', t: 1, dur: 1, heading: face, face, from: [x, z], hp: 2, maxHp: 2, pal: 1 };
+        g.add(model.group); folk.push({ model, frog });
+      }
+
+      // ---- the pavilion: a band under a great paper lantern --------------------------------------------------------
+      {
+        const px = X - 124, pz = Z + 224;
+        bx(96, 4, 78, deck, px, 9, pz);
+        for (let k = -5; k <= 5; k++) bx(1.2, .8, 78, beam, px + k * 8.6, 11.4, pz);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(2.6, 3, 40, 7, beam, px + sx * 44, -8, pz + sz * 35);
+        for (const sx of [-1, 1]) cyl(3, 3.4, 74, 8, red, px + sx * 44, 46, pz - 35);
+        bx(108, 5, 6, beam, px, 84, pz - 35);
+        for (let k = 0; k < 4; k++) { const c = bx(128 - k * 14, 3, 14, (k % 2 ? shingles : shingles2)[1], px, 88 + k * 6, pz - 26 - k * 7); c.rotation.x = .55; }
+        for (let k = 0; k < 9; k++) bx(3.4, 9 + (k % 3) * 4, 1, k % 2 ? red : cream, px - 40 + k * 10, 76, pz - 34);
+        // the great lantern and its blossom
+        cyl(.8, .8, 16, 5, beam, px, 74, pz - 30);
+        ball(17, hot, px, 54, pz - 30, g, 1, 1.12, 1); for (const y of [36, 72]) cyl(8, 8, 3.4, 12, beam, px, y, pz - 30);
+        for (let k = 0; k < 14; k++) { const a = r() * TAU, b = r() * 1.2; ball(2.6 + r() * 2, coral, px + Math.cos(a) * Math.cos(b) * 17, 56 + Math.sin(b) * 17, pz - 30 + Math.sin(a) * Math.cos(b) * 17, g, 1, .7, 1); }
+        lights.push([px, 54, pz - 30, '#ffa040', 40, .7], [px, 30, pz, '#ff8a38', 24, .5]);
+        // the band: a lute, a long-necked fiddle, two drums
+        const band = [['teamaster', 0, -8, Math.PI / 2, 'lute'], ['sensei', -30, 0, .9, 'fiddle'], ['dumpling', 30, 0, 2.2, 'drum'], ['ironbelly', -20, 24, -.2, 'drum'], ['archer', 24, 22, 3.3, 'lute']];
+        band.forEach(([breed, dx, dz, face, tool], i) => {
+          player(breed, px + dx, 11, pz + dz, face, 30, 40 + i);
+          const fx = Math.cos(face), fz = Math.sin(face), t = new T.Group(); t.position.set(px + dx + fx * 13, 21, pz + dz + fz * 13); t.rotation.y = -face; g.add(t);
+          if (tool === 'drum') { cyl(6.5, 6.5, 8, 14, red, 0, -5, 0, t); cyl(6, 6, .8, 14, cream, 0, -.6, 0, t); }
+          else { const body = cyl(tool === 'lute' ? 6 : 3.6, tool === 'lute' ? 6 : 3.6, 3, 16, tool === 'lute' ? cream : plank, 0, 0, 0, t); body.rotation.z = Math.PI / 2; const neck = bx(1.4, 1.4, 18, beam, 0, 6, 9, t); neck.rotation.x = -.62; }
+        });
+        solids.push({ x: px, y: pz, r: 52 });
+      }
+
+      // ---- the jar shop ---------------------------------------------------------------------------------------------
+      {
+        const px = X + 122, pz = Z + 222;
+        bx(84, 4, 64, deck, px, 8, pz);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(2.6, 3, 36, 7, beam, px + sx * 38, -8, pz + sz * 28);
+        for (const sx of [-1, 1]) cyl(2.4, 2.8, 58, 7, beam, px + sx * 36, 38, pz - 24);
+        bx(84, 30, 3, lam('#24363a'), px, 36, pz - 30);
+        for (const y of [30, 45]) bx(78, 2, 9, wood, px, y, pz - 26);
+        for (let k = 0; k < 5; k++) { const c = bx(96, 2.6, 9, (k % 2 ? shingles : shingles2)[0], px, 74 - k * 1.6, pz - 30 + k * 8); c.rotation.x = .2; }
+        bx(86, 14, 12, wood, px, 17, pz + 18); bx(92, 3, 16, plank, px, 25, pz + 18);
+        const inside = ['#8cf080', '#ffc848', '#ff7a40', '#70e0d8', '#ffdc70'];
+        const jar = (x, y, z, k, s) => { cyl(3.4 * s, 3.4 * s, 7 * s, 9, flat(inside[k % 5]), x, y + 3.5 * s, z); cyl(3 * s, 3 * s, 2 * s, 9, beam, x, y + 8 * s, z); };
+        for (let k = 0; k < 9; k++) { jar(px - 34 + k * 8.5, 31, pz - 24, k, .8 + r() * .3); jar(px - 34 + k * 8.5, 46, pz - 24, k + 2, .7 + r() * .3); }
+        for (const [dx, k] of [[-38, 0], [-30, 2], [-22, 1], [22, 3], [30, 4], [38, 1]]) jar(px + dx, 26.5, pz + 18, k, .95);
+        for (let k = 0; k < 6; k++) { const x = px - 35 + k * 14, z = pz + 14; bx(.7, 14, .7, beam, x, 62, z); jar(x, 48, z, k, 1.1); lights.push([x, 52, z, inside[k % 5], 15]); }
+        player('ronin', px, 12, pz - 2, Math.PI / 2, 42, 7);
+        solids.push({ x: px, y: pz, r: 46 });
+      }
+
+      // ---- the trees over it all ------------------------------------------------------------------------------------
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * TAU + r() * .2, far = 470 + r() * 110, x = X + Math.cos(a) * far, z = Z + Math.sin(a) * far;
+        if (Math.abs(x - X) < 130 && z > Z) continue;
+        const tall = 130 + r() * 90, lean = (r() - .5) * .2;
+        cyl(7, 15, tall, 7, trunk, x, tall / 2 - 16, z).rotation.z = lean;
+        for (let k = 0; k < 4; k++) { const b = r() * TAU; const branch = cyl(2.4, 4, 54, 5, trunk, x + Math.cos(b) * 20, tall * (.6 + k * .1), z + Math.sin(b) * 20); branch.rotation.set(Math.sin(b) * .9, 0, -Math.cos(b) * .9); }
+        for (let k = 0; k < 6; k++) ball(22 + r() * 20, leaf[k % 3], x - lean * tall + (r() - .5) * 76, tall - 14 + r() * 26, z + (r() - .5) * 76, g, 1.2, .48, 1.2);
+        solids.push({ x, y: z, r: 15 });
+      }
+      // Lily pads drifting in the canal, and weed glowing under it.
+      for (let i = 0; i < 46; i++) {
+        const x = X + (r() < .5 ? -1 : 1) * (40 + r() * 80), z = Z + 100 + r() * 340;
+        const y = 1.5 + (i % 8) * .3, m = add(new T.CircleGeometry(6 + r() * 9, 14, .25, TAU - .5), leaf[i % 3], x, y, z); m.rotation.set(-Math.PI / 2, 0, r() * TAU); m.castShadow = false;
+        bob.push({ m, y, amp: .3, phase: r() * TAU, tilt: 0, flat: true });
+      }
+      for (let i = 0; i < 130; i++) lights.push([X + (r() - .5) * 250, -3, Z - 130 + r() * 580, i % 3 ? '#38d8a8' : '#58c8ff', 3 + r() * 7, .55]);
+
+      // One mesh for each colour of thing that stands still.
+      const still = new Set(bob.map(b => b.m)); for (const f of folk) still.add(f.model.group);
+      const piles = new Map(), gone = [];
+      g.updateMatrixWorld(true);
+      (function walk(o) {
+        if (still.has(o)) return;
+        if (o.isMesh) {
+          const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+          if (!piles.has(o.material)) piles.set(o.material, []);
+          piles.get(o.material).push(geo); gone.push(o);
+        }
+        for (const c of o.children) walk(c);
+      })(g);
+      for (const o of gone) { o.parent.remove(o); o.geometry.dispose(); }
+      for (const [mat, list] of piles) {
+        const geo = new T.BufferGeometry();
+        for (const name of ['position', 'normal']) {
+          const all = new Float32Array(list.reduce((n, one) => n + one.attributes[name].array.length, 0));
+          let at = 0; for (const one of list) { all.set(one.attributes[name].array, at); at += one.attributes[name].array.length; }
+          geo.setAttribute(name, new T.BufferAttribute(all, 3));
+        }
+        list.forEach(one => one.dispose());
+        const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+      }
+      return { g, solids, bob, lights, folk };
     }
 
     // ---- the animals' own lights --------------------------------------------------------------------------------
@@ -352,7 +507,7 @@ globalThis.HushRealmFx = (() => {
       const k = realm.k * realm.k * (3 - 2 * realm.k);
       if (realm.id === 'night') return { id: 'night', k, night: clamp(k * 1.5, 0, 1), abyss: clamp((k - .15) / .8, 0, 1), sunOff: clamp(k * 1.3, 0, 1), fog: [.03, .05, .09], fogAmt: 0 };
       if (realm.id === 'cove') return { id: 'cove', k, night: k * .78, abyss: k * .34, sunOff: k * .75, fog: [.07, .15, .13], fogAmt: k * .46 };
-      if (realm.id === 'frogs') return { id: 'frogs', k, night: 0, abyss: 0, sunOff: 0, fog: [.20, .36, .24], fogAmt: k * .22 };
+      if (realm.id === 'frogs') return { id: 'frogs', k, night: k * .5, abyss: k * .08, sunOff: k * .55, fog: [.04, .21, .27], fogAmt: k * .34 };
       return { id: 'village', k, night: k * .56, abyss: k * .08, sunOff: k * .6, fog: [.10, .19, .18], fogAmt: k * .55 };
     }
 
@@ -381,7 +536,8 @@ globalThis.HushRealmFx = (() => {
         }
         if (!set) continue;
         if (set.g.visible !== near || !set.told) { set.g.visible = near; set.told = true; world.setSolids?.('realm-' + zone.id, near ? set.solids : null); }
-        if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * 1.7; if (!f.flat) f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
+        if (near) for (const f of set.folk || []) f.model.update(dt, f.frog, time);
+        if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * (f.amp ?? 1.7); if (!f.flat) f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
       }
       const hc = Math.cos(b.angle), hs = Math.sin(b.angle);
       hull.bow.value.set(b.x + hc * 34, b.y + hs * 34); hull.stern.value.set(b.x - hc * 40, b.y - hs * 40);
@@ -412,7 +568,7 @@ globalThis.HushRealmFx = (() => {
       beasts.flush(n);
       // Lamps of the cove, and the boat's own lantern in the dark.
       let l = 0;
-      for (const set of built.values()) if (set.g.visible) for (const [x, y, z, colour, s] of set.lights) if (l < lamps.n - 2) lamps.set(l++, x, y, z, colour, s * (1 + Math.sin(time * 5 + x) * .08), .9);
+      for (const set of built.values()) if (set.g.visible) for (const [x, y, z, colour, s, a = .9] of set.lights) if (l < lamps.n - 2) lamps.set(l++, x, y, z, colour, s * (1 + Math.sin(time * 5 + x) * .08), a);
       if (night > .05) { lamps.set(l++, b.x + Math.cos(b.angle) * 34, 22, b.y + Math.sin(b.angle) * 34, '#ffb65a', 26, night * .85); }
       lamps.flush(l);
       deep?.update(dt, { boat: b, camera, time, amount: night > .35 ? clamp((night - .35) / .5, 0, 1) * shared.uHush.value : 0 });

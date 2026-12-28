@@ -3880,8 +3880,15 @@ globalThis.HushFrogs = (() => {
     punk:      { name: 'Spike',          school: 'Nunchaku',    weapon: 'nunchaku', frog: 'Golden toad',   k: .9,  fat: .9,   head: 1.0,  leg: 1.06, arm: 1.0, skin: '#e8b02c', under: '#fbe8b0', mark: '#2c1c34', lip: '#7c2c3c', iris: '#d8381c', pattern: 'blotch', lid: .46, vest: '#241c2c', trim: '#c8ccd4', mohawk: '#d8306c', smoke: 1 },
     grinner:   { name: 'Chuckles',       school: 'Belly bump',  weapon: 'belly',   frog: 'Milk frog',      k: 1.14, fat: 1.3, head: 1.3,  leg: .74,  arm: 1.1, skin: '#b49ccc', under: '#f4ecf6', mark: '#6c547c', lip: '#5c2c4c', iris: '#e8b820', pattern: 'saddle', lid: .36, apron: '#2c6c6c', trim: '#f0d890', grin: 1 },
     sunny:     { name: 'Lucky Fatso',    school: 'Iron fan',    weapon: 'fan',     frog: 'Cream frog',     k: 1.12, fat: 1.5, head: 1.16, leg: .66,  arm: 1.15, skin: '#f0b8a0', under: '#fff0dc', mark: '#c86c5c', lip: '#a83c44', iris: '#30200c', pattern: 'mottle', lid: .62, vest: '#2c8c84', trim: '#f8e070', cheeks: 1, flower: '#f87c50', grin: 1 },
+    elder:     { name: 'Master Moss',    school: 'Iron palm',   weapon: 'palm',    frog: 'Tiny old frog',  k: .66, fat: .74,  head: 1.12, leg: 1.04, arm: .76, skin: '#97a860', under: '#d8dca8', mark: '#5c6c38', lip: '#4c5428', iris: '#e89c20', pattern: 'mottle', lid: .66, vest: '#d8d0b8', trim: '#6c5c44', tufts: '#f4f2ea', warts: 10 },
+    nightjar:  { name: 'Nightjar',       school: 'Twin sai',    weapon: 'sai',     frog: 'Harlequin frog', k: .98, fat: .92,  head: 1.04, leg: 1.1,  arm: .9,  skin: '#6c2c5c', under: '#e8c8b8', mark: '#341430', lip: '#2c1028', iris: '#ffd428', pattern: 'plain', lid: .5, sash: '#243c44', trim: '#d8b860', mask: '#141c3c', goggles: 1, scowl: 1 },
+    scald:     { name: 'Scald',          school: 'Meteor hammer', weapon: 'hammer', frog: 'Ember toad',     k: 1.28, fat: 1.28, head: 1.18, leg: .82,  arm: 1.4, skin: '#c4664c', under: '#ecc8a0', mark: '#7c3424', lip: '#4c1c14', iris: '#ffcc30', pattern: 'plain', lid: .56, sash: '#4c4438', trim: '#c8b070', flames: '#1c4450', pauldrons: '#8c7448', scowl: 1, warts: 14 },
+    plum:      { name: 'Miss Plum',      school: 'Spear',       weapon: 'spear',   frog: 'Rose frog',      k: 1.06, fat: 1.0, head: 1.1,  leg: 1.0,  arm: .9,  skin: '#d8608c', under: '#f8dcd0', mark: '#8c2c5c', lip: '#6c1c40', iris: '#f0b428', pattern: 'plain', lid: .6, vest: '#3c3446', trim: '#d8c8a0', swoops: '#3c2430', flower: '#f8e0e8', smoke: 1, ranged: 'spear' },
+    oldshell:  { name: 'Old Shell',      school: 'Staff',       weapon: 'staff',   frog: 'Ridge toad',     k: 1.2,  fat: 1.14, head: 1.12, leg: .84, arm: 1.3, skin: '#8c6048', under: '#d0b490', mark: '#4c3428', lip: '#3c2418', iris: '#d8b428', pattern: 'saddle', lid: .6, ridges: '#34404c', pauldrons: '#6c7058', sash: '#54583c', trim: '#b89c5c', scowl: 1, warts: 20 },
   };
   const ORDER = Object.keys(BREEDS);
+  // the boss sits bolt upright in a wide squat, hands on his knees, looking down on everyone
+  Object.assign(BREEDS.alpha, { k: 2.05, head: 1.42, fat: 1.42, upright: 1 });
   const breedOf = seed => ORDER[(Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 8) % ORDER.length];
 
   function random(seed) {
@@ -3901,6 +3908,7 @@ globalThis.HushFrogs = (() => {
   const GLIDE  = P(.08, [[-.95,-.1,.3], [-.99,-.08,.08], [-.98,-.16,.02], [-.97,-.22,.08]], [[-.3,-.62,.72], [.55,-.82,.08], [.9,-.4,0]]);
   const REACH  = P(-.3, [[-.5,-.2,.85], [-.94,.1,-.28], [-.7,-.34,.3], [-.66,-.2,.72]],  [[.72,-.5,.48],  [.72,-.69,-.06], [.98,-.1,-.1]]);
   const IMPACT = P(-.12,[[.2,-.1,.97], [-.98,-.1,.12], [.2,-.52,.83], [.4,0,.92]],        [[.2,-.5,.84],   [.5,-.7,-.5],   [.7,-.04,-.7]]);
+  const SUMO   = P(1.02,[[.5,-.12,.86],  [-.55,-.72,.42],  [.5,-.86,.1],   [.82,0,.57]],     [[.16,-.84,.52], [.34,-.93,-.12], [.82,-.5,-.26]]);
   const STAND  = P(1.08,[[.42,-.34,.84], [-.6,-.77,-.2], [.46,-.88,.1], [.82,0,.57]],     [[.1,-.6,.8],    [.85,-.1,-.5],  [1,0,-.2]]);
   // kicking leg, drawn up and driven out
   const CHAMBER = [[.78,.34,.52], [-.55,-.83,0], [.4,-.9,.1], [.9,-.2,.3]];
@@ -4134,6 +4142,25 @@ globalThis.HushFrogs = (() => {
     }
     if (B.mohawk) for (let i = 0; i < 6; i++) { const x = 1.5 - i * .2, c = mesh(new T.ConeGeometry(.1, .42 - Math.abs(i - 2) * .04, 6), cel(B.mohawk), head, x - NECK, at(x).top + .14, 0); c.rotation.z = .25 + i * .1; }
     if (B.grin) line(Array.from({ length: 17 }, (_, i) => { const t = i / 16 * 1.6 - .8, p = lipAt(t); p.y -= .05 * (1 - t * t); p.x += .012; return p; }), .05 * B.head, white, head);
+    // white hair: brows that droop to the jaw, a crest, a wisp of beard
+    if (B.tufts) {
+      const hair = cel(B.tufts, { emissiveIntensity: .2 });
+      for (let i = 0; i < 11; i++) { const a = (i - 5) / 5, c = mesh(new T.ConeGeometry(.07, .5 - Math.abs(a) * .18, 5), hair, head, .1 - Math.abs(a) * .1, at(1.1).top + .14, a * .34); c.rotation.set(a * .9, 0, .75); }
+      for (const s of [-1, 1]) line([onHead(1.66, flank(s, .72), 1.12).add(new T.Vector3(0, er * .9, 0)), onHead(1.5, flank(s, .55), 1.16).add(new T.Vector3(0, er * .5, s * .06)), onHead(1.36, flank(s, .12), 1.12).add(new T.Vector3(0, -.04, s * .08)), onHead(1.3, flank(s, -.4), 1.1).add(new T.Vector3(0, -.2, s * .1))], .05, hair, head);
+      line([lipAt(0).add(new T.Vector3(0, -.08, 0)), lipAt(0).add(new T.Vector3(.08, -.3, 0)), lipAt(0).add(new T.Vector3(-.02, -.55, .04))], .05, hair, head);
+    }
+    // a painted diamond across each eye
+    if (B.mask) { const paint = cel(B.mask, { side: T.DoubleSide }); for (const s of [-1, 1]) for (const [h0, h1, x1] of [[.62, -.12, 1.72], [.62, .98, 1.02], [.5, -.05, .96]]) { const a = onHead(1.34, flank(s, h0), 1.09), b = onHead(x1, flank(s, h1), 1.05); line([a, a.clone().lerp(b, .5).multiplyScalar(1.03), b], .085, paint, head); } }
+    // face paint: a long stroke under the eye that sweeps up past it
+    if (B.swoops) { const paint = cel(B.swoops); for (const s of [-1, 1]) { line([onHead(1.74, flank(s, .2), 1.05), onHead(1.42, flank(s, .2), 1.08), onHead(1.1, flank(s, .46), 1.08), onHead(.9, flank(s, .84), 1.12)], .058, paint, head); line([onHead(1.3, flank(s, .12), 1.07), onHead(1.02, flank(s, .14), 1.07)], .036, paint, head); } }
+    if (B.goggles) for (const s of [-1, 1]) { const p = onHead(1.3, flank(s, .93), 1.16); const rim = mesh(new T.TorusGeometry(.13, .038, 6, 18), gold, head, p.x, p.y, p.z); rim.rotation.y = Math.PI / 2 - s * .4; const glass = ball(.11, cel('#9ce0e8', { emissiveIntensity: .35 }), head, p.x, p.y, p.z, .35, 1, 1); glass.rotation.y = -s * .4; line([p, onHead(.9, flank(s, .6), 1.1)], .034, cel(B.sash), head); }
+    // dark flames all over the back
+    if (B.flames) { const paint = cel(B.flames); for (let i = 0; i < 20; i++) { const x = -.25 + rnd() * 1.15, s = i % 2 ? 1 : -1, h = -.1 + rnd() * 1.0; line([0, 1, 2, 3].map(j => hideAt(x + j * .1 + (j % 2) * .04, flank(s, Math.min(.98, h + j * .07 + (j % 2 ? .12 : 0))), 1.03)), .05, paint, trunk); }
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) line([onHead(1.1 + i * .18, flank(s, .34), 1.04), onHead(1.04 + i * .18, flank(s, .58), 1.06), onHead(.96 + i * .2, flank(s, .7), 1.04)], .042, paint, head); }
+    // ridged plates down the skull and back
+    if (B.ridges) { const plate = cel(B.ridges); for (let i = 0; i < 6; i++) { const x = 1.2 - i * .24, host = x > NECK ? head : trunk, c = ball(.2 - i * .012, plate, host, x - (x > NECK ? NECK : 0), at(x).top - .02, 0, .55, .62, 2.4 - i * .12); c.rotation.z = .2; ball(.04, gold, host, c.position.x, c.position.y + .12, 0); } }
+    if (B.pauldrons) for (const s of [-1, 1]) { const g = new T.Group(); g.position.copy(hideAt(.84, flank(s, .46), 1.14)); g.rotation.x = s * .85; trunk.add(g); for (let i = 0; i < 3; i++) { mesh(new T.SphereGeometry(.34 - i * .04, 12, 8, 0, TAU, 0, Math.PI * .42), cel(B.pauldrons, { side: T.DoubleSide }), g, -i * .14, -.14 + i * .02, 0); } for (let i = 0; i < 3; i++) ball(.035, gold, g, -.14 + i * .14, .2, 0); }
+
     // the cigarette, at the corner of the mouth, and the thread of smoke off it
     const puffs = [];
     if (B.smoke) {
@@ -4411,8 +4438,8 @@ globalThis.HushFrogs = (() => {
           want.pitch += board ? wind * .08 : -go * .2;
         }
       } else {
-        set(want, SIT);
-        if (settle < .3) set(want, IMPACT, SIT, ease(settle / .3));
+        set(want, B.upright ? SUMO : SIT);
+        if (settle < .3) set(want, IMPACT, B.upright ? SUMO : SIT, ease(settle / .3));
         // sitting about: a chin propped on one hand, now and then
         if (idle && settle > 1 && ((time + phase) % 12) < 3.5 && (id === 'teamaster' || id === 'ironbelly' || id === 'dumpling' || id === 'sensei')) {
           want.fore[0][0].set(.55, -.55, .62).normalize(); want.fore[0][1].set(.2, .96, -.2).normalize(); want.fore[0][2].set(.3, .9, -.3).normalize(); want.chin = 1;
@@ -4462,7 +4489,7 @@ globalThis.HushFrogs = (() => {
         shoulders[n].copy(shoulderB[n]); turnZ(shoulders[n], now.pitch);
         joint.copy(shoulders[n]);
         // sitting, the hands are planted: reach for the ground with the elbow out
-        const planted = idle && !(n === 0 && f[1].y > .5) && settle > .12;
+        const planted = idle && !B.upright && !(n === 0 && f[1].y > .5) && settle > .12;
         if (planted) {
           const floor = -rig.position.y + .05 - (rootY - .7) * 0 - .0, target = a.set(shoulders[n].x + .14, .05 - rootY + .0, shoulders[n].z + s * .02);
           const down = c.subVectors(target, shoulders[n]), far = clamp(down.length(), .2, L.upper + L.fore - .01);

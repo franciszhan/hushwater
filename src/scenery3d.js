@@ -379,7 +379,7 @@ globalThis.HushPuffMap ||= (() => {
         u.legs.visible = B.legs > 0; u.legs.scale.set(Math.max(.1, B.legs), .6, .9); u.legs.position.set(-B.long * .7, -.3, 0);
         u.bill.scale.set(B.pouch ? 2 : .9, B.pouch ? 6.5 : 3.6, B.pouch ? 1.5 : .9); u.bill.position.set(B.long * .5 + B.neck * .9 + (B.pouch ? 3 : 1.6), B.pouch ? -.5 : .4, 0);
         u.wings.forEach(w => w.scale.set(B.span * (kind === 'albatross' ? .7 : 1), 1, w.userData.side * B.span));
-        bird.scale.setScalar(big);
+        bird.scale.setScalar(big * .68);   // (they fly much nearer the eye than the sea)
         const row = Math.ceil(k / 2), side = k % 2 ? 1 : -1;
         if (form === 'vee') bird.position.set(-row * gap + (k * 7.3 % 5), (k * 3.7) % 6, side * row * gap * .82);
         else if (form === 'echelon') bird.position.set(-k * gap * .95, (k * 3.7) % 5, k * gap * .7 * (hashAt(time * 5.5) > .5 ? 1 : -1));
@@ -388,8 +388,10 @@ globalThis.HushPuffMap ||= (() => {
         u.beat = k * 1.7 + hashAt(k + time) * 3; u.home = bird.position.y;
       });
       const pass = B.curl ? 30 : 18;
-      flight = { kind, B, n, heading, x: ax - Math.cos(heading) * 820 - Math.sin(heading) * aside, z: az - 60 - Math.sin(heading) * 820 + Math.cos(heading) * aside, gone: 0, pass,
-        high: B.high + Math.abs(aside) * .06, curl: (B.curl || 0) * (hashAt(time * 8.8) > .5 ? 1 : -1) };
+      // Well over every roof and tree. The eye looks down at a slant, so a high flock is laid south to stay in the picture.
+      const high = 185 + B.high * .6;
+      flight = { kind, B, n, heading, x: ax - Math.cos(heading) * 820 - Math.sin(heading) * aside, z: az - 60 + high * .7 - Math.sin(heading) * 820 + Math.cos(heading) * aside, gone: 0, pass,
+        high, curl: (B.curl || 0) * (hashAt(time * 8.8) > .5 ? 1 : -1) };
       // Now and then the lead bird carries something, and lets it fall when it passes the boat.
       const carrier = FORCE_BIRD.endsWith('!') || ((kind === 'pelican' || kind === 'crane' || kind === 'albatross') && hashAt(time * 4.4) < .38);
       gift = carrier ? { held: true, x: 0, y: 0, z: 0, vy: 0, spin: 0 } : null;
@@ -432,7 +434,7 @@ globalThis.HushPuffMap ||= (() => {
         gift.x = flight.x + ca * lead.position.x - sa * lead.position.z; gift.z = flight.z + sa * lead.position.x + ca * lead.position.z; gift.y = flight.high + lead.position.y - 4.5;
         parcel.position.set(gift.x, gift.y, gift.z); parcel.rotation.set(0, -flight.heading, Math.sin(time * 3) * .15);
         const boat = state?.boat, d = boat ? Math.hypot(gift.x - boat.x, gift.z - boat.y) : 999;
-        if (d < 170 && flight.gone > 3) { gift.held = false; gift.vy = 0; }
+        if (d < 210 && flight.gone > 3) { gift.held = false; gift.vy = 0; }
       }
       if (flight.gone > flight.pass) { if (gift?.held) { parcel.visible = false; gift = null; } flight = null; flock.visible = false; nextFlight = time + (FORCE_BIRD ? 2 : 26 + hashAt(time * 7.1) * 44); }
     }

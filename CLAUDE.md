@@ -607,3 +607,9 @@ the game's face, "like the creepers in Minecraft".
 - Gang breeds (alpha, shades, inked, punk, grinner, sunny) with cigarettes and tattoos; originals only, never copies of the owner's Naruto references. The Lily King's body is the alpha (`bosses3d.js`).
 - Enemy frogs perch on the boat (`ride`), somersault into kicks, throw shuriken (click to bat back).
 - Pals are frogs only (owner). Other pals sit untouched in `save.shelved`. Everyone starts with a guard frog.
+
+### 28 Dec, later: Wicko, the village rebuilt, more frogs
+- The game is now "Wicko and the Lost Lamp" (title, loading line, gunsmith header). The file is still Hushwater.html.
+- Frog Village (`frogVillage` in `realms3d.js`): canal of stilt houses, shrine ringed by stone frogs, band pavilion, jar shop. Standing parts are merged by material at build.
+- Five more breeds (elder, nightjar, scald, plum, oldshell), original designs inspired by the owner's gang picture. The alpha sits upright (`SUMO`).
+- Flocks fly at about 200 (above every roof); lily pads are spaced in height so they do not flicker.

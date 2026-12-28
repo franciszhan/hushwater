@@ -1,4 +1,4 @@
-/* Wicka's interface, laid over hud.css. Thin lines, open space, round portraits; the sea is the background of everything.
+/* Wicko's interface, laid over hud.css. Thin lines, open space, round portraits; the sea is the background of everything.
    Corners: top left what you carry and what you just caught, top right the chart and the tasks, bottom left the tool in
    hand, bottom right your own strength. */
 :root { --w-ink: #f4f1e4; --w-dim: #c4d3cc; --w-line: #f4f1e466; --w-gold: #ffd877; --w-smoke: #06181dcc; }
