@@ -1601,7 +1601,7 @@
       if (island.size > 96) {
         const trees = 2 + Math.floor(island.size / 40);
         // All the wood on the island is one instanced mesh: roots that grip, a bent trunk, a limb up into every clump.
-        const wood = new T.InstancedMesh(trunkShape, islandTrunk, trees * 14);
+        const wood = new T.InstancedMesh(trunkShape, islandTrunk, trees * 30);
         const from = new T.Vector3(), to = new T.Vector3(), way = new T.Vector3(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), girth = new T.Vector3(), place = new T.Matrix4();
         let limbs = 0;
         const limb = (a, b, r) => {
@@ -1618,10 +1618,17 @@
           const thick = 1.8 + crown * .13, bx = x + (r2 - .5) * crown * .5, bz = z + (r1 - .5) * crown * .5, fork = [x, tall * .7, z];
           limb([x, ground - 4, z], [bx, ground + (tall * .7 - ground) * .55, bz], thick);
           limb([bx, ground + (tall * .7 - ground) * .52, bz], fork, thick * .72);
+          // Roots crawl over the soil and dive into it, each one crooked in its own way.
           for (let j = 0; j < 5; j++) {
-            const b = r1 * TAU + j * TAU / 5, far = thick * (2.6 + randomAt(k + j, island.x) * 1.8);
-            const rx = x + Math.cos(b) * far, rz = z + Math.sin(b) * far;
-            limb([x, ground + crown * .35, z], [rx, groundAt(rx, rz) - 1.5, rz], thick * .42);
+            const jitter = randomAt(k + j, island.x), b = r1 * TAU + j * TAU / 5 + jitter * .7, far = thick * (2.4 + jitter * 2.2);
+            let last = [x, ground + thick * .9, z];
+            [[.34, .34, .62], [.66, .08, .42], [1, -.7, .26]].forEach(([reach, high, wide], n) => {
+              const turn = b + Math.sin(jitter * 17 + n * 2.3) * .42;
+              const rx = x + Math.cos(turn) * far * reach, rz = z + Math.sin(turn) * far * reach;
+              const next = [rx, groundAt(rx, rz) + thick * high, rz];
+              limb(last, next, thick * wide);
+              last = next;
+            });
           }
           [[0, 0, 0, 1, 0], [.34, .30, -.26, .74, 1], [.52, .54, -.42, .46, 2]].forEach(([ox, oy, oz, s, tone], j) => {
             const leaf = new T.Mesh(mossShapes[(k + j) % 3], canopy[tone]);
@@ -3363,11 +3370,11 @@
   // Name tags: which is you, and which is your finja.
   const tags = {};
   let finjaRing = null;
-  function tag(id, text, colour, at) {
+  function tag(id, text, colour, at) {   // a small marker: a name and a point, over whoever it is
     let el = tags[id];
     if (!el) {
       el = tags[id] = document.createElement('div');
-      el.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:none;transform:translate(-50%,-100%);font:700 11px/1.1 system-ui,sans-serif;letter-spacing:.14em;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 7px #000';
+      el.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:none;transform:translate(-50%,-100%);font:700 9px/1.05 system-ui,sans-serif;letter-spacing:.14em;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 7px #000';
       document.body.append(el);
     }
     const covered = !at || titleOn || yardOn || document.querySelector('dialog[open],#stage.on,#title:not(.gone)');
@@ -3381,12 +3388,13 @@
   }
   function drawTags(state) {
     const b = state.boat, mate = state.frogPal;
-    tag('you', 'YOU', '#ffffff', state.sinking ? null : [b.x - Math.cos(b.angle) * 16, 56, b.y - Math.sin(b.angle) * 16]);   // over the Lamplighter, clear of a finja on the bow
-    tag('finja', 'FINJA', '#7dff96', mate && !state.sinking ? [mate.x, 30 + (mate.z || 0), mate.y] : null);
+    const pet = mate && (state.pets || []).find((one) => one.id === mate.petId);
+    tag('finja', String(pet?.name || 'Finja').replace(/[<>&]/g, ''), '#7dff96', mate && !state.sinking ? [mate.x, 24 + (mate.z || 0), mate.y] : null);
     if (!finjaRing) { finjaRing = new T.Mesh(new T.RingGeometry(.8, 1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5cff7a', transparent: true, opacity: .75, depthWrite: false, fog: false })); finjaRing.renderOrder = 11; scene.add(finjaRing); }
     finjaRing.visible = Boolean(mate) && !mate.aboard && mate.mood === 'swim';
     if (finjaRing.visible) { finjaRing.position.set(mate.x, 2.5, mate.y); finjaRing.scale.setScalar(mate.size * .5 + 8); }
   }
+  const deckBox = new T.Box3(), deckSize = new T.Vector3();
   function drawFrogs(state, dt) {
     const live = new Set();
     drawShots(state);
@@ -3405,12 +3413,21 @@
       if (onDeck) {
         const boat = state.boat, along = (frog.x - boat.x) * Math.cos(boat.angle) + (frog.y - boat.y) * Math.sin(boat.angle);
         skiff.group.updateMatrixWorld();
-        b.model.group.position.copy(skiff.group.localToWorld(deckSpot.set(clamp(along, -31, 27) * boatLong, 3.4, 0)));
+        // your finja has the open deck amidships, and is drawn small enough that no toe pokes through the planks
+        if (frog.pal) {
+          if (!b.span) {
+            const g = b.model.group, turn = g.rotation.y;
+            g.rotation.y = 0; g.updateMatrixWorld(true); deckBox.setFromObject(g).getSize(deckSize); g.rotation.y = turn;
+            b.span = Math.max(deckSize.x, deckSize.z) / g.scale.x || 1;
+          }
+          b.model.group.scale.setScalar(Math.min(b.model.group.scale.x, 19 * boatLong / b.span));
+        }
+        b.model.group.position.copy(skiff.group.localToWorld(deckSpot.set((frog.pal ? -5 : clamp(along, -31, 27)) * boatLong, 3.4, 0)));
       }
       // swimming: it rides the swell, and every kick leaves a ring behind it
       if (frog.mood === 'swim') {
         b.model.group.position.y += (swellAt(frog.x, frog.y) - .55) * 3.2;
-        const c = frog.still ? time * .5 % 1 : frog.stroke;
+        const c = frog.still ? time * 1.4 % 1 : frog.stroke;
         if (b.stroke !== undefined && c < b.stroke) ripple(frog.x, frog.y, frog.size * (frog.still ? .8 : 1.3), 1.5, frog.still ? .35 : .7);
         b.stroke = c;
       }
@@ -4010,8 +4027,10 @@
       const hero = crew.hero, worn = state.worn || {}, W = globalThis.HushWorld || {};
       const piece = (slot) => (((W.forge || []).find(item => item.id === worn[slot]) || (W.relics || []).find?.(item => item.id === worn[slot]) || {}).look) || {};
       const r = piece('robe'), m = piece('mask'), h = piece('hat');
-      hero.dress({ hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
-        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: W.rodStyle(state) }, scarf: wear.scarf });
+      const clothes = { hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
+        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: W.rodStyle(state) }, scarf: wear.scarf };
+      hero.dress(clothes);
+      globalThis.__heroLook = clothes;   // the corner of the screen shows his face dressed the same way
       if (heroAngle === null) heroAngle = b.angle;
       let swing = b.angle - heroAngle; swing = Math.atan2(Math.sin(swing), Math.cos(swing)); heroAngle = b.angle;
       heroTurn += (swing / Math.max(dt, .001) - heroTurn) * Math.min(1, dt * 8);
@@ -5341,7 +5360,7 @@
             if (body) {
               body.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.blending !== T.AdditiveBlending) o.castShadow = true; });
               scene.add(body.group);
-              titan = { body, awake: e.asleep ? 0 : 1, hp: e.hp, hurt: 0, heading: e.angle || 0, lastX: e.x, lastY: e.y };
+              titan = { body, awake: e.asleep || e.village ? 0 : 1, hp: e.hp, hurt: 0, heading: e.angle || 0, lastX: e.x, lastY: e.y };
               titans.set(e.id, titan);
             }
           }
@@ -5356,7 +5375,7 @@
             const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - titan.lastX, e.y - titan.lastY) / dt) : 0;
             titan.lastX = e.x; titan.lastY = e.y;
             const g = titan.body.group, ch = Math.cos(titan.heading), sh = Math.sin(titan.heading), frac = e.pet ? 1 : clamp(e.hp / full, 0, 1);
-            g.position.set(e.x, 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
+            g.position.set(e.x, e.z || 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
             let attack = null;
             if (e.attack) {
               const ax = (e.attack.x ?? b.x) - e.x, ay = (e.attack.y ?? b.y) - e.y;

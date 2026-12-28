@@ -37,9 +37,10 @@
 #hud-play .you .top{font-size:17px}
 #hud-play .you .line{height:6px}
 #hud-play .you .line.xp{height:2px}
-#hud-play .you .face{width:92px;height:92px;border:3px solid #fbf8ec;flex-direction:column;align-content:center;gap:0;line-height:1}
-#hud-play .you .face small{font-size:10px;letter-spacing:.24em;color:#cfe0d8}
-#hud-play .you .face b{font-weight:400;font-size:34px}
+#hud-play .you .face{width:92px;height:92px;border:0;padding:5px;background:conic-gradient(#ffd877 var(--xp,0deg),#fbf8ec42 0)}
+#hud-play .you .head{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1d4a52,#06181d 75%);display:block;overflow:hidden}
+#hud-play .you .head img{width:100%;height:100%;object-fit:cover}
+#hud-play .you .lv{font-size:12px;letter-spacing:.14em;color:#ffd877;margin-right:8px;text-transform:uppercase}
 #hud-play .you.hurt .line.hp i{background:#ff6b52}
 
 #hud-play .hand{left:30px;bottom:30px;width:236px;height:236px;text-shadow:${SHADOW}}
@@ -124,7 +125,7 @@
       const s = W.species[id];
       if (s) list.push({ id, name: s.name, art: globalThis.HushShot?.('animal:' + id) || globalThis.HushAssets?.[id] });
     }
-    for (const pet of state.pets || []) list.push({ id: 'pet:' + pet.id, name: pet.name || W.species[pet.boss]?.name || 'Tamed', art: (W.species[pet.species] && (globalThis.HushShot?.('animal:' + pet.species) || globalThis.HushAssets?.[pet.species])) || globalThis.HushBossIcons?.url?.(pet.boss, 96) });
+    for (const pet of state.pets || []) list.push({ id: 'pet:' + pet.id, name: pet.name || W.species[pet.boss]?.name || 'Tamed', art: pet.frog ? globalThis.HushFrogs?.portrait(window.THREE, pet.frog.breed) : (W.species[pet.species] && (globalThis.HushShot?.('animal:' + pet.species) || globalThis.HushAssets?.[pet.species])) || globalThis.HushBossIcons?.url?.(pet.boss, 96) });
     // The one at the helm's side is drawn nearest to him.
     list.sort((a, b) => (a.id === state.companion) - (b.id === state.companion));
     return list.slice(-3);
@@ -140,8 +141,8 @@
         return '<button type="button" class="row pal' + (on ? ' on' : '') + '" data-pal="' + safe(p.id) + '" title="' + safe(skill?.text || p.name) + '"><span class="words"><span class="top"><span>' + safe(p.name) +
           '</span><small>' + safe((p.id.startsWith('pet:') ? 'Finja · ' : '') + (on ? skill?.name || 'With you' : 'Call')) + '</small></span><span class="line" style="display:block"></span></span><span class="face">' +
           (p.art ? '<img alt="" src="' + p.art + '">' : icon('hook')) + '</span></button>';
-      }).join('') + '<button type="button" class="row you" data-you title="Field book (Tab)"><span class="words"><span class="top"><span class="boat"></span><small class="hull"></small></span>' +
-        '<span class="line hp" style="display:block"><i></i></span><span class="line xp" style="display:block"><i></i></span></span><span class="face"><small>LV</small><b></b></span></button>';
+      }).join('') + '<button type="button" class="row you" data-you title="Field book (Tab)"><span class="words"><span class="top"><span><small class="lv"></small><span class="boat"></span></span><small class="hull"></small></span>' +
+        '<span class="line hp" style="display:block"><i></i></span></span><span class="face"><span class="head"></span></span></button>';
       you = party.lastElementChild;
       keys.you = '';
     }
@@ -150,15 +151,18 @@
     const xp = level >= (W.MAX_LEVEL || 50) || ceil <= floor ? 1 : Math.max(0, Math.min(1, (state.xp - floor) / (ceil - floor)));
     const hp = Math.max(0, Math.min(1, boat.hull / (boat.maxHull || 1)));
     const name = (globalThis.HushBoats?.list || []).find((b) => b.id === state.boatId)?.name || 'Lamplighter';
-    const key = [level, Math.round(boat.hull), boat.maxHull, Math.round(xp * 100), name].join();
+    const mug = globalThis.HushHero?.portrait(window.THREE, globalThis.__heroLook);
+    const key = [level, Math.round(boat.hull), boat.maxHull, Math.round(xp * 100), name, mug ? mug.length : 0].join();
     if (key === keys.you) return;
     keys.you = key;
     you.classList.toggle('hurt', hp < .35);
     you.querySelector('.boat').textContent = name;
     you.querySelector('.hull').textContent = 'Hull ' + Math.ceil(boat.hull) + ' / ' + boat.maxHull;
     you.querySelector('.hp i').style.width = hp * 100 + '%';
-    you.querySelector('.xp i').style.width = xp * 100 + '%';
-    you.querySelector('.face b').textContent = level;
+    you.querySelector('.face').style.setProperty('--xp', (xp * 360).toFixed(1) + 'deg');   // the ring round his head fills with experience
+    you.querySelector('.lv').textContent = 'Lv ' + level;
+    you.querySelector('.head').innerHTML = mug ? '<img alt="" src="' + mug + '">' : '';
+    you.title = 'Level ' + level + ', ' + Math.round(xp * 100) + '% to the next. Field book (Tab)';
   }
 
   function drawHand(world, state) {

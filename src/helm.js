@@ -53,6 +53,48 @@ globalThis.HushHelm = (() => {
       mend.disabled = !kits;
     }
     requestAnimationFrame(tick);
+    shrine(getWorld, getHud);
+  }
+  // The shrine in Frog Village: three empty cups, and a question.
+  function shrine(getWorld, getHud) {
+    const style = document.createElement('style');
+    style.textContent = `
+      #shrine-hint { position: fixed; left: 50%; bottom: 215px; transform: translateX(-50%); z-index: 7; font: 16px/1.3 Georgia, serif; letter-spacing: .06em; color: #fff2d8; background: #2a1408ee; border: 1px solid #ffcf6a; border-radius: 999px; padding: 11px 22px; cursor: pointer; }
+      #shrine-ask { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(440px, 90vw); text-align: center; font: 16px/1.55 Georgia, serif; color: #f4ecd8; background: #101c1ff5; border: 1px solid #ffcf6a; border-radius: 14px; padding: 26px 28px 22px; box-shadow: 0 24px 70px #000c; }
+      #shrine-hint[hidden], #shrine-ask[hidden] { display: none; }
+      #shrine-ask .cups { display: flex; justify-content: center; gap: 26px; margin: 0 0 16px; }
+      #shrine-ask .cups i { width: 46px; height: 24px; border-radius: 4px 4px 22px 22px; background: #efe6cf; box-shadow: inset 0 5px 0 #5a4630; transition: box-shadow .5s; }
+      #shrine-ask .cups.full i { box-shadow: inset 0 5px 0 #dff4ff; }
+      #shrine-ask .row { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
+      #shrine-ask button { font: inherit; color: #f4ecd8; background: none; border: 1px solid #ffffff66; border-radius: 999px; padding: 9px 20px; cursor: pointer; }
+      #shrine-ask button.yes { background: #ffcf6a; border-color: #ffcf6a; color: #241404; }`;
+    document.head.append(style);
+    const hint = document.createElement('button'); hint.type = 'button'; hint.id = 'shrine-hint'; hint.hidden = true; hint.textContent = 'Place three sake cups at the shrine  [E]';
+    const ask = document.createElement('div'); ask.id = 'shrine-ask'; ask.hidden = true;
+    ask.innerHTML = '<div class="cups"><i></i><i></i><i></i></div><div class="say">You set three sake cups before the stone frog. They are empty.<br>Would you like to fill them?</div><div class="row"><button type="button" class="yes">Fill the three cups</button><button type="button" class="no">Leave them</button></div>';
+    document.body.append(hint, ask);
+    for (const el of [hint, ask]) for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) el.addEventListener(type, e => e.stopPropagation());
+    let pouring = 0;
+    const close = () => { ask.hidden = true; clearTimeout(pouring); pouring = 0; ask.querySelector('.cups').classList.remove('full'); };
+    const open = () => { if (getWorld()?.state.shrine) { ask.hidden = false; hint.hidden = true; } };
+    hint.addEventListener('click', open);
+    ask.querySelector('.no').addEventListener('click', close);
+    ask.querySelector('.yes').addEventListener('click', () => {
+      if (pouring) return;
+      ask.querySelector('.cups').classList.add('full');
+      pouring = setTimeout(() => { close(); getWorld().summonLord(); }, 900);
+    });
+    addEventListener('keydown', e => {
+      if (e.repeat || document.querySelector('#title:not(.gone)') || getHud()?.isPaused?.() || getHud()?.isDocked?.()) return;
+      if (e.code === 'KeyE' && ask.hidden && !hint.hidden) { e.stopImmediatePropagation(); e.preventDefault(); open(); }
+      else if (e.code === 'Escape' && !ask.hidden) { e.stopImmediatePropagation(); e.preventDefault(); close(); }
+    }, true);
+    (function watch() {
+      requestAnimationFrame(watch);
+      const s = getWorld()?.state, near = Boolean(s?.shrine) && !document.querySelector('#title:not(.gone)') && !getHud()?.isDocked?.();
+      hint.hidden = !near || !ask.hidden;
+      if (!near && !ask.hidden) close();
+    })();
   }
   return { create };
 })();

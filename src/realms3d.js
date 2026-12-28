@@ -244,6 +244,7 @@ globalThis.HushRealmFx = (() => {
         leaf = ['#2c5c38', '#376c3c', '#25503c'].map(lam), trunk = lam('#3a3026'), moss = lam('#4c7c34'), stone = lam('#c4ccb8'), stone2 = lam('#a8b4a2'), rock = ['#5a5244', '#6a5e4a', '#4a463c'].map(lam),
         red = lam('#a8321e'), cream = lam('#e8d8b0'), cloth = ['#8a2c2c', '#2c5c6c', '#8c6c24'].map(lam);
       const flat = c => new T.MeshBasicMaterial({ color: c });
+      const roofs = [];   // where something heavy and springy can stand
       const warm = flat('#ffb050'), hot = flat('#ffd890'), coral = flat('#ff7038'), dim = flat('#140e0a'), water = flat('#e8fbf0');
       const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
       const bx = (w, h, d, mat, x, y, z, parent) => add(new T.BoxGeometry(w, h, d), mat, x, y, z, parent);
@@ -283,6 +284,7 @@ globalThis.HushRealmFx = (() => {
         const gable = new T.Shape(); gable.moveTo(-w / 2, 0); gable.lineTo(0, rise * w / 2 / half + 3); gable.lineTo(w / 2, 0); gable.lineTo(-w / 2, 0);
         for (const sx of [-1, 1]) add(new T.ShapeGeometry(gable).rotateY(Math.PI / 2 * sx), walls[(i + 1) % 3], -2 + sx * d / 2, base, 0, h);
         ball(3.2, warm, d / 2 - 1.4, base + rise * .34, 0, h, .35, 1, 1);
+        roofs.push({ x, y: z, z: base + rise + 3 });
         // crossed gable boards and an up-swept ridge
         for (const sx of [-1, 1]) for (const side of [-1, 1]) { const b = bx(2.6, 2.6, slope + 10, beam, -2 + sx * long / 2, base + rise / 2 + 3, side * half / 2, h); b.rotation.x = side * lean; }
         bx(long + 6, 3.4, 3.4, beam, -2, base + rise + 2.4, 0, h);
@@ -465,7 +467,7 @@ globalThis.HushRealmFx = (() => {
         list.forEach(one => one.dispose());
         const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
       }
-      return { g, solids, bob, lights, folk };
+      return { g, solids, bob, lights, folk, roofs };
     }
 
     // ---- the animals' own lights --------------------------------------------------------------------------------
@@ -535,7 +537,7 @@ globalThis.HushRealmFx = (() => {
           scene.add(set.g); built.set(zone.id, set);
         }
         if (!set) continue;
-        if (set.g.visible !== near || !set.told) { set.g.visible = near; set.told = true; world.setSolids?.('realm-' + zone.id, near ? set.solids : null); }
+        if (set.g.visible !== near || !set.told) { set.g.visible = near; set.told = true; world.setSolids?.('realm-' + zone.id, near ? set.solids : null); if (near && set.roofs) world.setPerches?.(set.roofs); }
         if (near) for (const f of set.folk || []) f.model.update(dt, f.frog, time);
         if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * (f.amp ?? 1.7); if (!f.flat) f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
       }

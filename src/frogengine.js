@@ -542,9 +542,10 @@ globalThis.HushFrogs = (() => {
         const c = frog.stroke || 0;
         for (let n = 0; n < 2; n++) {
           if (frog.still) {
-            const tread = Math.sin(time * 2.4 + phase + n * Math.PI);
-            limbTo(want.hind[n], HANG.hind, TUCK.hind, Math.max(0, tread) * .3);
-            limbTo(want.fore[n], HANG.fore, DANGLE, .5 + tread * .5);
+            // treading water: the legs take turns kicking and the hands scull, so it is never just parked there
+            const tread = Math.sin(time * 4.4 + phase + n * Math.PI);
+            limbTo(want.hind[n], HANG.hind, TUCK.hind, .5 + tread * .45);
+            limbTo(want.fore[n], DANGLE, SWEPT, .3 - tread * .3);
             webs[n] = HANG.web;
             continue;
           }
@@ -732,13 +733,16 @@ globalThis.HushFrogs = (() => {
       turned += Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned)) * Math.min(1, dt * 8);
       // in the water only the eyes and the top of the head show; a hard kick takes it right under
       wet += ((swimming ? 1 : 0) - wet) * Math.min(1, dt * 7);
-      const under = frog.still ? .62 + Math.sin(time * 1.7 + phase) * .05 : frog.haste ? .55 + surge(frog.stroke || 0) * .45 : .62;
+      const under = frog.still ? .48 + Math.sin(time * 4.4 + phase) * .07 + Math.sin(time * 1.3) * .03 : frog.haste ? .55 + surge(frog.stroke || 0) * .45 : .62;
       group.position.set(frog.x, (2 + frog.z) * (1 - wet) - under * scale * wet, frog.y);
       group.rotation.y = turned;
+      group.rotation.z = swimming && frog.still ? Math.sin(time * 2.2 + phase) * .09 : 0;
+      if (swimming && frog.still) { group.position.x += Math.sin(time * .9 + phase) * 3.5; group.position.z += Math.cos(time * .7 + phase) * 3; }
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
       const from = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];
       if (mood !== 'caught' && mood !== 'ride' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
-      pad.visible = !fighting && !frog.pal && !swimming && mood !== 'ride';
+      pad.visible = frog.pal ? !!frog.pad && !swimming : !fighting && !swimming && mood !== 'ride';
+      if (frog.pal && frog.pad) { padAt.x = frog.pad[0]; padAt.z = frog.pad[1]; }
       if (padAt.x !== null) pad.position.set(padAt.x, .9 + Math.sin(time * 1.4 + phase) * .5, padAt.z);
       pad.scale.setScalar(opts.size * .55 * B.k);
       pad.rotation.y = phase;

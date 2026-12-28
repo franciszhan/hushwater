@@ -1292,7 +1292,7 @@ globalThis.HushPuffMap ||= (() => {
     const CELL = 120, SPAN = 6;
     const sown = {
       floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 260),
-      stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 2600),
+      stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 3800),
       crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 560),
       heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 1000),
       stag: new T.InstancedMesh(kit.stag(3), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 300),
@@ -1506,18 +1506,23 @@ globalThis.HushPuffMap ||= (() => {
             set('floes', fx, -s * .12, fz, s, s * (.18 + r() * .12), s * (.6 + r() * .4), r() * TAU);
           }
         } else if (water === 'mangrove' && pick < .5) {
-          // A mangrove: a short trunk held clear of the water on arching prop roots, under a low wide crown.
+          // A mangrove: the trunk goes straight down into the water, and its roots twist away from it under the surface,
+          // so from the boat they are shapes in the shallows and not legs standing on top of it.
           const tall = 20 + r() * 12;
-          // Prop roots arch out of the trunk and stride down into the mud; above, a limb runs up into every clump.
           solid(x, z, 8);
-          const waist = tall * .45, forkY = tall * .92;
-          beam('stilts', x, waist - 8, z, x, forkY, z, 5.2);
-          const roots = 5 + Math.floor(r() * 4);
+          const forkY = tall * .92;
+          beam('stilts', x, -14, z, x, 3, z, 7.6);
+          beam('stilts', x, 2, z, x + (r() - .5) * 3, forkY, z + (r() - .5) * 3, 5.2);
+          const roots = 5 + Math.floor(r() * 3);
           for (let k = 0; k < roots; k++) {
-            const a = k / roots * TAU + r(), out = 12 + r() * 11, c = Math.cos(a), d = Math.sin(a), high = waist + r() * tall * .3;
-            const kx = x + c * out * .62, kz = z + d * out * .62, ky = high * .78;
-            beam('stilts', x, high, z, kx, ky, kz, 2.4);
-            beam('stilts', kx, ky, kz, x + c * out, -16, z + d * out, 1.9);
+            const a = k / roots * TAU + r() * .9, out = 15 + r() * 14, bend = (r() - .5) * 1.5;
+            let px = x, py = 3.5, pz = z;
+            [[.3, -1.2, 3.8], [.55, -4, 2.9], [.8, -7.5, 2.1], [1, -12.5, 1.3]].forEach(([reach, down, wide]) => {
+              const turn = a + bend * reach * reach + (r() - .5) * .45;
+              const nx = x + Math.cos(turn) * out * reach, ny = down + (r() - .5) * 1.6, nz = z + Math.sin(turn) * out * reach;
+              beam('stilts', px, py, pz, nx, ny, nz, wide);
+              px = nx; py = ny; pz = nz;
+            });
           }
           for (let k = 0; k < 3; k++) {
             const lx = x + (r() - .5) * 24, ly = tall + 4 + k * 4, lz = z + (r() - .5) * 24;

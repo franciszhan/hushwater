@@ -1268,5 +1268,28 @@
     update(0, { pose: 'idle', time: 0 });
     return api;
   }
-  globalThis.HushHero = { build, poses: Object.keys(POSES), defaults: DEFAULT };
+  // His head and hat, photographed for the corner of the screen. One picture per way of being dressed.
+  const faces = new Map();
+  let studio = null;
+  function portrait(T, look) {
+    const key = JSON.stringify(look || null);
+    if (faces.has(key) || !T) return faces.get(key) || null;
+    if (!studio) {
+      const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.setSize(160, 160, false);
+      const scene = new T.Scene(); scene.add(new T.HemisphereLight('#f4fbff', '#4a5a50', 1.5));
+      const sun = new T.DirectionalLight('#ffe6bc', 1.7); sun.position.set(3, 3, 1.5); scene.add(sun);
+      studio = { renderer, scene, cam: new T.OrthographicCamera(-6, 6, 6, -6, .1, 300) };
+    }
+    const hero = build(T, {});
+    if (look) hero.dress(look);
+    for (let i = 0; i < 30; i++) hero.update(.05, { pose: 'idle', time: i * .05, speed: 0, turn: 0, wind: [0, 0], strain: 0, bigness: 0 });
+    studio.scene.add(hero.group); hero.group.updateMatrixWorld(true);
+    const at = hero.bones.head.getWorldPosition ? hero.bones.head.getWorldPosition(new T.Vector3()) : new T.Vector3(0, 20, 0);
+    studio.cam.position.set(at.x + 60, at.y + 16, at.z + 24); studio.cam.lookAt(at.x, at.y + 1.6, at.z);
+    studio.renderer.render(studio.scene, studio.cam);
+    faces.set(key, studio.renderer.domElement.toDataURL());
+    studio.scene.remove(hero.group); hero.dispose();
+    return faces.get(key);
+  }
+  globalThis.HushHero = { build, portrait, poses: Object.keys(POSES), defaults: DEFAULT };
 })();

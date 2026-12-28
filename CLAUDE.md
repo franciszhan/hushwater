@@ -615,3 +615,10 @@ the game's face, "like the creepers in Minecraft".
 - Flocks fly at about 200 (above every roof); lily pads are spaced in height so they do not flicker.
 
 - "Finja" is the owner's working name for the frog pal: it swims beside the boat and climbs on the foredeck only when she lies still. Name tags and a map legend mark you and it. A waiting line is cancelled with right-click, Esc, R or the button. Befriending other animals is off.
+
+### 28 Dec, night: shrine fight and fixes
+- Frog King lives only in Frog Village: `world.summonLord()` after the three cups (`state.shrine`, dialog in `helm.js`), rooftop hops via `villageStep` and `world.setPerches` (roofs from `realms3d.js`). `village: true` keeps him out of sea lairs.
+- No more timed boss drops (only alphas hunt); `LAIR_RATE` lowered.
+- Finja: treads water, climbs aboard amidships after 7 s, fights from a lily pad. Lower right: frog portrait, `HushHero.portrait` head with XP ring.
+- Knotmother has no separate sucker meshes (they read as chains).
+- Not checked: winning the shrine fight through to the spoils; island tree roots up close. Village roofs can hide the boat.
