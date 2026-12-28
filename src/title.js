@@ -32,7 +32,7 @@
     document.head.appendChild(style);
     const root = document.createElement('div');
     root.id = 'title';
-    root.innerHTML = '<h1><b>W</b>icka</h1>' + RULE + '<p class="sub">The Last Lamp</p><nav></nav>';
+    root.innerHTML = '<h1><b>W</b>icko</h1>' + RULE + '<p class="sub">and the Lost Lamp</p><nav></nav>';
     const nav = root.querySelector('nav');
     let page = 'main', erasing = 0, up = false;
 

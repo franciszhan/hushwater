@@ -583,3 +583,48 @@ Scenery, hour and fog, and the glow layer drawn over the finished painting (star
 great eye) are in `src/realms3d.js`; the six cove animals in `src/odd3d.js`. The worm lives only in the Unlit Sea.
 `?verify&realm=village|cove|night` starts the boat at a place. Not yet played through: the worm fight in the dark, catching
 a cove animal, docking at the cove trader, sailing in from outside to watch the hour change.
+
+### 27 Dec, frog village and night sea
+The Unlit Sea is the ordinary water at night (owner: everything sunk in the water with depth, like the bone skeletons; no moon,
+no star field, very few animals). `src/deep3d.js` puts a few bodies in the main scene; only the eye's iris is drawn over.
+Frog Village is a fourth realm (`frogs`; `?verify&realm=frogs`; `frogVillage` in `realms3d.js`). Frogs are martial-arts frogs
+(`src/frogs3d.js`; original designs, smug and punchable, faces tipped up to the camera). They board the boat and chop or kick
+(`board` / `strike` moods), a click or a pal knocks them off. `R` reels in, `T` uses a Repair Kit (`src/helm.js`).
+
+- Frogs are now cel-drawn toads (one bell-shaped body, `PROFILE` in `frogs3d.js`), small (size x .36). Pals pounce on frogs and raiders. A waiting line is pulled back with R, the button, or a click far from the float (`line.phase = 'winding'`). Island and mangrove trees have roots, trunks and limbs. The deep eye stays where it opens.
+
+### 27 Dec, the Frog Engine and the frog army
+`src/frogengine.js` replaces `frogs3d.js` (same `HushFrogs` name). One anatomy (thigh, shin, ankle, webbed toes; jump
+keyed from slow-motion footage), twelve breeds in `BREEDS` with outfits and weapons; `HushFrogs.missile` and `.portrait`.
+`FrogStudio.html` (`node tools/build-frog-studio.cjs`) shows every breed in any pose, with frame strips.
+Rules in `world.js`: `FROG_BREEDS`, `FROG_SHOTS`, `state.frogShots` (a click bats a grenade back), one frog blow per 5 s.
+A caught frog, or one knocked off twice, can join as a pal (`frogPet`, kept in `state.pets`, `state.frogPal` rides the
+gunwale). Owner is considering frogs as the only pals: not decided, the other pals are still in. Owner wants frogs to be
+the game's face, "like the creepers in Minecraft".
+
+### 28 Dec, swimming, the frog gang, frog-only pals
+- Frogs swim (`mood: swim`, stroke keyed from underwater footage: alternate legs when lazy, both when hurried, float with eyes out).
+- Gang breeds (alpha, shades, inked, punk, grinner, sunny) with cigarettes and tattoos; originals only, never copies of the owner's Naruto references. The Lily King's body is the alpha (`bosses3d.js`).
+- Enemy frogs perch on the boat (`ride`), somersault into kicks, throw shuriken (click to bat back).
+- Pals are frogs only (owner). Other pals sit untouched in `save.shelved`. Everyone starts with a guard frog.
+
+### 28 Dec, later: Wicko, the village rebuilt, more frogs
+- The game is now "Wicko and the Lost Lamp" (title, loading line, gunsmith header). The file is still Hushwater.html.
+- Frog Village (`frogVillage` in `realms3d.js`): canal of stilt houses, shrine ringed by stone frogs, band pavilion, jar shop. Standing parts are merged by material at build.
+- Five more breeds (elder, nightjar, scald, plum, oldshell), original designs inspired by the owner's gang picture. The alpha sits upright (`SUMO`).
+- Flocks fly at about 200 (above every roof); lily pads are spaced in height so they do not flicker.
+
+- "Finja" is the owner's working name for the frog pal: it swims beside the boat and climbs on the foredeck only when she lies still. Name tags and a map legend mark you and it. A waiting line is cancelled with right-click, Esc, R or the button. Befriending other animals is off.
+
+### 28 Dec, night: shrine fight and fixes
+- Frog King lives only in Frog Village: `world.summonLord()` after the three cups (`state.shrine`, dialog in `helm.js`), rooftop hops via `villageStep` and `world.setPerches` (roofs from `realms3d.js`). `village: true` keeps him out of sea lairs.
+- No more timed boss drops (only alphas hunt); `LAIR_RATE` lowered.
+- Finja: treads water, climbs aboard amidships after 7 s, fights from a lily pad. Lower right: frog portrait, `HushHero.portrait` head with XP ring.
+- Knotmother has no separate sucker meshes (they read as chains).
+- Not checked: winning the shrine fight through to the spoils; island tree roots up close. Village roofs can hide the boat.
+
+- The game embeds `assets/opening.webm` (VP9 re-encode, 10 MB); `assets/opening.mp4` is the master. After changing the film, re-encode it. The finja swims with both hind legs together and holds its lily pad until its target is gone.
+
+### 28 Dec, last pass
+Bosses enrage at half health; 8+ levels over a boss caps the hits needed. Pirate escorts have a tenth of the lead's health and shot (`lesser`). Wanderers are shops or quests only (recruit errands disabled); shooting one starts a level 35 fight, killing it marks a Tyrant chest (`tyrantsmirk` 0.05%). The frog pal is knocked out after six hits and revives after five minutes (`pet.reviveAt`). Lily is 'Mod Boss LILY' with a katana. Not judged by eye: the dash and slice, the Smirk's darts, the Tyrant chest.
+Frog pal attacks rotate chop, kick, whirl (`me.combo`). Wild frogs die to a shot or iron; only the net catches, 1 in 10 (`FROG_CATCH`), with a card (`frogcaught`). Beating LILY gifts a frog (`frogGift`, `FROG_RARITY`); the cups can call them again. Chiefs are landed the moment they die; pirates no longer retreat.

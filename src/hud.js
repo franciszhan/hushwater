@@ -1294,6 +1294,7 @@
         const quick = Array.isArray(s.quick) ? s.quick : [], at = quick.indexOf(id), free = quick.indexOf(null);
         return card(itemArt(it), "", "×" + count + " / " + it.max, it.name,
           it.recipe ? '<div class="hud-chips">' + (locked ? lv(it.level, true) : '') + Object.entries(it.recipe).map(([m, n]) => chip(m, n, { short: have(s, m) < n, have: have(s, m) })).join("") + '</div>' : "",
+          (docked && id === "kit" ? button(full ? "Full" : "Buy · 90 crowns", "buyItem", id, { primary: true, disabled: full || s.credits < 90 }) : "") +
           (docked && it.recipe ? button(full ? "Full" : "Brew", "brew", id, { primary: true, disabled: locked || full || short }) : "") +
           (at >= 0 ? button("On the wheel", "quick", at + "=", {}) : free >= 0 ? button("Add to wheel", "quick", free + "=" + id) : ""),
           (it.text || "") + " Q opens the item wheel at sea.", "hud-art-icon");
@@ -1515,7 +1516,7 @@
       // Five families side by side, each a ladder climbed from the bottom rung: what you hold, what is next, what is far off.
       arms(w, add) {
         const s = w.state, W = globalThis.HushWorld, owned = new Set(s.arms || []);
-        return '<div class="hud-arms">' + Object.entries(W.armClasses).map(([cls, c]) => '<div class="hud-arms-line"><h4>' + attr(c.label) + '</h4>' + W.arms.filter((a) => a.cls === cls).sort((a, b) => a.tier - b.tier).map((a) => {
+        return '<div class="hud-arms">' + Object.entries(W.armClasses).map(([cls, c]) => '<div class="hud-arms-line"><h4>' + attr(c.label) + '</h4>' + W.arms.filter((a) => a.cls === cls && (!a.secret || owned.has(a.id))).sort((a, b) => a.tier - b.tier).map((a) => {
           const have_ = owned.has(a.id), current = s.armId === a.id, open = (!a.parent || owned.has(a.parent)) && s.level >= a.level;
           return add("arm:" + a.id, armArt(a), { state: current ? "current" : have_ ? "owned" : open ? "next" : "locked", title: a.name,
             badge: have_ ? "" : "Lv " + a.level, mark: current ? icons("anchor") : have_ ? icons("tick") : open ? "" : icons("lock"), cls: "hud-tile-item" });
@@ -1560,7 +1561,8 @@
         const s = w.state, cost = w.getRepairCost?.() ?? 0, damaged = s.boat.hull < s.boat.maxHull;
         return '<div class="hud-repair">' + icons("hull") + meter(s.boat.hull / Math.max(1, s.boat.maxHull), s.boat.hull < s.boat.maxHull * 0.4 ? "hud-low" : "") +
           '<output>' + Math.ceil(s.boat.hull) + ' / ' + s.boat.maxHull + '</output>' + (damaged ? '<div class="hud-chips">' + chip("crowns", cost, { short: cost > s.credits, have: s.credits }) + '</div>' : '') +
-          '<div class="hud-card-actions">' + button(damaged ? "Repair" : "Hull intact", "repair", "", { primary: damaged, disabled: !damaged || cost > s.credits }) + '</div></div>';
+          '<div class="hud-card-actions">' + button(damaged ? "Repair" : "Hull intact", "repair", "", { primary: damaged, disabled: !damaged || cost > s.credits }) +
+          button("Repair Kit ×" + (s.items?.kit || 0) + " · buy 90", "buyItem", "kit", { disabled: (s.items?.kit || 0) >= 3 || s.credits < 90 }) + '</div></div>';
       }
     };
 
@@ -1794,6 +1796,7 @@
     // Small drawn pictures for what is carried in the item wheel, one per kind of thing, tinted by the item.
     const ITEM_GLYPHS = {
       flask: '<path fill="@" d="M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3z"/><path d="M9 3h6"/><path d="M8 15h8" stroke="#ffffff90"/>',
+      kit: '<rect fill="@" x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5h6v3"/><path d="M12 11v6M9 14h6" stroke="#ffffff"/>',
       tar: '<path fill="@" d="M5 9h14l-1.6 11H6.6z"/><path d="M5 9c0-6 14-6 14 0"/><path d="M8 13v4" stroke="#ffffff70"/>',
       tea: '<path fill="@" d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 12h2a2 2 0 0 1 0 5h-2M8 8c0-2 2-2 2-4M12 8c0-2 2-2 2-4"/>',
       powder: '<path fill="@" d="M7 5h10c2 4 2 10 0 14H7C5 15 5 9 7 5z"/><path d="M6 9h12M6 15h12M12 5V2"/>',
@@ -1817,7 +1820,7 @@
       const s = w.state, c = catalog(), slots = clamp(Number(c.PAL_SLOTS) || 10, 8, 10), now = typeof s.companion === "string" ? s.companion : "";
       const pals = friendsOf(s).map((id) => ({ pal: id, label: c.species[id].name, sub: skillOf(id)?.name || "", icon: picture(id) }))
         .concat((Array.isArray(s.pets) ? s.pets : []).map((pet) => {
-          const face = globalThis.HushPortrait?.(pet.boss);
+          const face = pet.frog ? globalThis.HushFrogs?.portrait(window.THREE, pet.frog.breed) : globalThis.HushPortrait?.(pet.boss);
           return { pal: "pet:" + pet.id, label: pet.name || c.species[pet.boss]?.name || "Tamed", sub: skillOf("pet:" + pet.id)?.name || "Tamed", icon: face ? '<img src="' + attr(face) + '" alt="" draggable="false">' : icons("heart") };
         })).slice(0, slots);
       const out = pals.map((p) => ({ label: p.label, sub: p.pal === now ? "Call back" : p.sub, icon: p.icon, action: "companion", id: p.pal === now ? "" : p.pal, selected: p.pal === now }));

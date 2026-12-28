@@ -604,7 +604,7 @@
     for (let i = 0; i < 8; i++) {
       const sp = S.spine(N), ang = (i + .5) / 8 * TAU, big = 1 - .12 * (i % 3);
       S.tube(sp, t => { const r = (.118 * (1 - t) ** .8 + .014) * big; return [r * .8, r]; }, 6, (t, around, k) => Math.abs(around - .5) < .19 ? (k % 2 ? CREAM : PINK) : hash(k * 7.1 + i, Math.floor(around * 6)) > .66 ? ORANGE : hash(k, i) > .5 ? WINE : DEEP);
-      for (let k = 1; k < N - 1; k++) { const t = k / (N - 1), r = (.118 * (1 - t) ** .8 + .014) * big; for (const sd of [1, -1]) S.piece(sp, k, cyl(r * .42, r * .5, r * .3, 6), '#f7e6cf', 0, -r * .86, sd * r * .42).piece(sp, k, cyl(r * .2, r * .2, r * .34, 5), '#b3565a', 0, -r * .88, sd * r * .42); }
+      // (No separate suckers: as loose rings they read as chains hung beside each arm. The pale underside is painted on the arm.)
       arms.push({ sp, ang, ph: i * 1.7, x: .08 + Math.cos(ang) * .36, z: Math.sin(ang) * .4, len: .112 * big, stump: 0 });
     }
     S.build(root);
@@ -1242,76 +1242,43 @@
   // ---- The Lily King: a huge blotched frog half out of the water, gold eyes on top of its head, a lily pad for a hat
   //      crowned with a lit lotus, reeds and two hanging lamps; a tongue that lashes ----
   builders.lilyking = (K, group) => {
-    const { T, bag, pivot, rock, wedge, box, cyl, cone, orb, rnd } = K;
-    const GR = ['#6f8f4a', '#5f7f44', '#86a35a'], DGR = '#33502c', BELLY = '#e6dfc0', WART = ['#b3744a', '#4f6a3a', '#c9a05a'], PAD = ['#7ab648', '#8fc85a', '#5f9a3c'], PINK = ['#f08ab0', '#f6b3c8', '#e0608e'];
-    const root = pivot(group), rise = common(K, root, -.5, 0), hitter = striker(), body = pivot(root), fx = effects(K, group, { color: '#c8f27a', r: 1.4 });
-    const eyeMat = K.glow('#ffb83a'), budMat = K.glow('#ffe27a'), glandMat = K.glow('#ff7a3a'), haloMat = K.shine('#ffd27a', .7), sporeMat = K.glow('#ffb86a');
-    const top = (x, z) => .44 * Math.sqrt(Math.max(0, 1 - (x / .67) ** 2 - (z / .72) ** 2));
-    const bb = bag();
-    bb.add(rock(.6, 3, .1, 2), (n, m) => (n.y < -.25 || (m.x > .25 && m.y < .12)) ? BELLY : K.pick(GR), 0, .0, 0, 0, 0, 0, [1.12, .74, 1.2]);
-    // Bold dark blotches down the back, then warts between them.
-    for (const p of [[-.1, 0, .17], [-.36, .22, .13], [-.34, -.26, .14], [.1, .34, .11], [.12, -.36, .12], [-.56, 0, .1], [.3, 0, .08], [-.12, .52, .09], [-.1, -.54, .09]]) bb.add(rock(p[2], p[0] * 7, .2), DGR, p[0], top(p[0], p[1]) - .02, p[1], 0, rnd() * 3, 0, [1.3, .3, 1]);
-    for (let i = 0; i < 30; i++) { const a = rnd() * TAU, e = .35 + rnd() * .9, r = .025 + rnd() * .04, x = Math.cos(a) * Math.sin(e) * .66, z = Math.sin(a) * Math.sin(e) * .7, y = Math.cos(e) * .43; if (x > .4 && y < .15) continue; bb.add(rock(r, i, .2), K.pick(WART), x, y, z, 0, 0, 0, [1, .6, 1]); }
-    bb.add(box(.04, .035, .9), '#2f3a26', .62, .12, 0).add(box(.14, .035, .04), '#2f3a26', .57, .14, .46, 0, .6, 0).add(box(.14, .035, .04), '#2f3a26', .57, .14, -.46, 0, -.6, 0);
-    for (const sd of [1, -1]) {
-      bb.add(rock(.17, 5, .1), K.pick(GR), .36, .4, sd * .31).add(orb(.014, 4, 3), '#2f3a26', .66, .24, sd * .06);
-      // Hind legs folded at its sides: banded thighs, long feet spread on the water.
-      bb.add(rock(.3, 7, .12), K.pick(GR), -.3, -.1, sd * .64, 0, 0, 0, [1.35, .72, .85]).add(wedge(.56, .12, .16, .08, .12), GR[1], -.08, -.2, sd * .92, 0, sd * -.35, 0);
-      for (let k = 0; k < 3; k++) bb.add(rock(.12, k + 9, .15), DGR, -.5 + k * .2, .08, sd * .72, 0, 0, 0, [.5, .5, 1.1]);
-      for (let k = 0; k < 3; k++) bb.add(wedge(.34, .035, .05, .02, .03), GR[2], .3, -.22, sd * (.98 + k * .09), 0, -sd * (k - .6) * .4, 0).add(orb(.035, 5, 3), WART[2], .46 + (k === 1 ? .02 : -.02), -.22, sd * (1.0 + k * .16));
-      bb.add(K.sheet([[[.16, -.22, sd * .96], [.44, -.22, sd * 1.0], [.46, -.22, sd * 1.3]], [[.16, -.22, sd * .96], [.46, -.22, sd * 1.3], [.3, -.22, sd * 1.2]]], true), '#a6c26a');
-    }
-    bb.mesh(body);
-    const R = K.rig(body), drop = K.shed(), on = b => { const o = { add: (...g) => { R.add(b, ...g); return o; } }; return o; }, fixed = on(R.bone(pivot(body)));
-    // Eyes: gold, lit, on top where the pad does not cover them; a bar of a pupil; a heavy lid that blinks.
-    const lids = [1, -1].map(sd => {
-      const lid = pivot(body, .36, .4, sd * .31), ol = on(R.bone(lid));
-      R.layer(1); fixed.add(cyl(.105, .105, .03, 10), '#ffffff', .44, .52, sd * .385, sd * .6, 0, -.55);
-      R.layer(0); fixed.add(box(.04, .022, .15), '#16120e', .452, .536, sd * .394, sd * .6, 0, -.55).add(cyl(.128, .128, .02, 10), DGR, .436, .514, sd * .381, sd * .6, 0, -.55);
-      ol.add(new T.SphereGeometry(.178, 8, 4, 0, TAU, 0, 1.0), GR[1], 0, 0, 0).add(new T.SphereGeometry(.182, 8, 2, 0, TAU, .8, .25), DGR, 0, 0, 0);
-      R.layer(4); K.halo(fixed, .46, .56, sd * .4, .1, .8);
-      return { lid, sd };
-    });
-    // The hat: a lily pad with its notch and veins. The front corner is torn off first, the rest of it later.
-    const hat = pivot(body, -.24, .5, 0), padA = on(R.bone(drop.add(pivot(hat), 3, -.6, .7, .2, 1.2))), cx = Math.sin(.72) * .36, cz = Math.cos(.72) * .36, padB = on(R.bone(drop.add(pivot(hat, cx, 0, cz), 2, .6, .7, .7, 2.5)));
-    R.layer(0); padA.add(new T.CylinderGeometry(.56, .58, .03, 13, 1, false, PI / 2 + .25, TAU - 1.7), () => K.pick(PAD), 0, 0, 0, 0, 0, .04); padB.add(new T.CylinderGeometry(.56, .58, .03, 4, 1, false, PI / 2 + .25 + TAU - 1.7, 1.2), () => K.pick(PAD), -cx, 0, -cz, 0, 0, .04);
-    for (let i = 0; i < 10; i++) { const th = PI / 2 + .45 + i / 9 * (TAU - .9), inB = th > PI / 2 + .25 + TAU - 1.7, o = inB ? padB : padA; o.add(box(.016, .014, .5), '#b6e87a', Math.sin(th) * .28 - (inB ? cx : 0), .024, Math.cos(th) * .28 - (inB ? cz : 0), 0, th, 0); }
-    const lotus = (o, x, z, sc) => { R.layer(0); for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r * .4, t = .35 + r * .4; o.add(cone(.04 * sc, .18 * sc, 4), PINK[(k + r) % 3], x + Math.cos(a) * .05 * sc * (2.4 - r), .08 * sc + r * .02, z + Math.sin(a) * .05 * sc * (2.4 - r), Math.sin(a) * t, 0, -Math.cos(a) * t, [1, 1, .5]); } R.layer(2); o.add(orb(.045 * sc, 6, 4), '#ffffff', x, .11 * sc, z); R.layer(4); K.halo(o, x, .16 * sc, z, .06 * sc, .9); R.layer(0); };
-    lotus(padA, -.02, 0, 2.1); lotus(padA, -.3, -.28, 1); lotus(padB, .16 - cx, .3 - cz, .9);
-    for (const c of [[-.4, .16], [-.44, .06], [-.36, .26]]) padA.add(cyl(.007, .009, .36, 4), PAD[2], c[0], .2, c[1], 0, 0, c[1] - .16).add(cyl(.022, .022, .11, 6), '#6a4326', c[0] - (c[1] - .16) * .2, .39, c[1], 0, 0, c[1] - .16);
-    padA.add(rock(.055, 2, .15), '#9fd05a', -.06, .05, -.36, 0, 0, 0, [1.2, .8, 1]).add(orb(.016, 4, 3), '#ffd84a', -.02, .085, -.335).add(orb(.016, 4, 3), '#ffd84a', -.02, .085, -.385);
-    const lamps = [1, -1].map(sd => { const p = pivot(drop.add ? hat : hat, -.3, -.01, sd * .46), o = on(R.bone(p)); R.layer(0); o.add(cyl(.004, .004, .12, 3), '#3a2c22', 0, -.06, 0).add(cone(.04, .03, 5), '#c23a2e', 0, -.11, 0); R.layer(2); o.add(box(.05, .06, .05), '#ffffff', 0, -.15, 0); R.layer(4); K.halo(o, 0, -.15, 0, .05, .8); return p; });
-    // Poison glands that light up along the back when it is hurt.
-    const g2 = pivot(body), g3 = pivot(body), og2 = on(R.bone(g2)), og3 = on(R.bone(g3)), spots = [];
-    R.layer(3); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = .18 + (i % 5) * .09, x = Math.cos(a) * r * .9 - .12, z = Math.sin(a) * r, y = top(x, z); (i % 2 ? og3 : og2).add(rock(.05 + (i % 3) * .015, i, .2), '#ffffff', x, y + .01, z, 0, 0, 0, [1, .6, 1]); spots.push([x, y + .04, z]); }
-    R.layer(0);
-    const sac = pivot(body, .5, -.06, 0), os = on(R.bone(sac)); os.add(orb(.2, 9, 6), () => K.pick([BELLY, '#f2ecd2', '#d9cfa8']), 0, 0, 0, 0, 0, 0, [.9, .8, 1.3]);
-    const arms = [1, -1].map(sd => { const p = pivot(body, .36, -.1, sd * .5), o = on(R.bone(p)); o.add(wedge(.42, .2, .2, .13, .14), K.pick(GR), .2, 0, 0).add(rock(.09, 3, .15), DGR, .16, .08, 0, 0, 0, 0, [1.2, .4, 1]); for (let k = 0; k < 4; k++) o.add(wedge(.24, .045, .055, .02, .03), GR[2], .5, 0, (k - 1.5) * .075, 0, -(k - 1.5) * .3, 0).add(orb(.035, 5, 3), WART[2], .61, 0, (k - 1.5) * .13); return { p, sd }; });
-    R.build([K.flat, eyeMat, budMat, glandMat, haloMat]);
-    const tongue = pivot(body, .6, .13, 0), tb = bag(); tb.add(wedge(1, .05, .1, .04, .07), '#e0607a', .5, 0, 0).add(orb(.08, 6, 4), '#f08aa0', 1, 0, 0, 0, 0, 0, [1, .7, 1.2]); tb.mesh(tongue);
-    const spores = K.vent(body, spots, sporeMat, { n: 14, size: .035, rise: .7, spread: .2, speed: .4 });
-    let puffed = 0;
+    // The alpha frog himself, from the Frog Engine: coat, tattoos, anchor and cigarette, at the size of a house.
+    const { T, pivot } = K;
+    const root = pivot(group), rise = common(K, root, -.5, 0), hitter = striker(), fx = effects(K, group, { color: '#c8f27a', r: 1.4 });
+    const big = globalThis.HushFrogs.build(T, { seed: 5, size: 1 / (.34 * globalThis.HushFrogs.breeds.alpha.k), breed: 'alpha', weapon: 'katana', blade: 1.9 });
+    // the cut itself: a white crescent that flashes round with the blade
+    const slash = new T.Mesh(new T.RingGeometry(1.15, 1.9, 40, 1, -1.25, 2.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    slash.position.y = .75; slash.visible = false; root.add(slash);
+    const streak = new T.Mesh(new T.PlaneGeometry(2.6, .5).rotateX(-Math.PI / 2), slash.material.clone());
+    streak.position.y = .5; streak.visible = false; root.add(streak);
+    const stand = pivot(root); stand.scale.setScalar(.8); stand.add(big.group);
+    const frog = { x: 0, y: 0, z: -2, mood: 'sit', t: 1, dur: 1, heading: 0, face: 0, from: [0, 0], hp: 3, maxHp: 3, pal: 1, seat: 1, move: 'chop' };
     return (dt, s) => {
-      const up = rise(s), a = hitter(dt, s.attack), t = s.time, ph = s.phase | 0, w = a.wind * up, h = a.hit * up, on = Math.max(w, h), mad = ph >= 3 ? 1 : ph === 2 ? .5 : 0, face = -clamp(a.yaw, -1.3, 1.3), k = a.kind === 'spit' ? 'sweep' : a.kind;
-      puffed += ((ph >= 3 ? 1 : 0) - puffed) * Math.min(1, dt * 1.5);
-      const breath = Math.sin(t * (1.2 + mad * 2.2)) * .5 + .5; let sq = 1 + .03 * breath + .14 * puffed, back = 0, hop = 0, go = 0, puff = .75 + .2 * breath + .35 * puffed * breath, lash = 0, tilt = .02 * Math.sin(t * .7) - .08 * puffed, yaw = 0;
-      if (k === 'slam') { sq -= .34 * w - .1 * h * (1 - h); back = -.14 * w; hop = 4 * h * (1 - h) * .6 + .1 * h; go = h * .62; tilt += .2 * w - .25 * h; yaw = face * on; }
-      else if (k === 'sweep') { lash = h; tilt += .34 * w - .3 * h; yaw = face * .5 * on; puff += 1.0 * w - .3 * h; sq += .1 * w - .14 * h; back = -.16 * w + .2 * h; }
-      else if (k === 'ring') { puff += 1.5 * w - .4 * h; sq += .2 * w - .26 * h; tilt += .16 * w - .1 * h; } else if (k) { puff += 1.0 * w - .3 * h; sq += .14 * w - .2 * h; tilt += .26 * w - .24 * h; back = -.14 * w + .2 * h; yaw = face * .5 * on; }
-      const wide = 1 + Math.max(0, 1 - sq) * .6 + .2 * puffed, cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
-      body.position.set(a.dx * go * .7 + cy * back, hop - Math.max(0, 1 - sq) * .2, a.dz * go * .7 + sy * back); body.scale.set(wide, sq, wide); body.rotation.set(0, yaw, tilt);
-      sac.scale.setScalar(Math.max(.3, puff) * up + .3 * (1 - up)); hat.rotation.set(.04 * Math.sin(t * .9), 0, .05 * Math.sin(t * .6) - .2 * w + (s.hurt || 0) * .2);
-      arms.forEach(m => { m.p.rotation.set(0, -m.sd * .55, lerp(-.9, -.45 + .7 * w - .4 * h + .04 * breath + .25 * puffed, up)); });
-      const blink = Math.max(0, Math.sin(t * .43 + 1) * 30 - 29), shut = Math.max(1 - smooth(up * 2 - .7), blink, (s.hurt || 0) * .6) * (1 - .5 * on);
-      lids.forEach(l => { l.lid.rotation.set(l.sd * .6, 0, lerp(.75, -.5, shut)); });
-      lamps.forEach((p, i) => { p.visible = ph < 3; p.rotation.set(.25 * Math.sin(t * 1.5 + i * 2), 0, .2 * Math.sin(t * 1.1 + i) - tilt); });
-      drop.update(dt, ph); g2.visible = ph >= 2; g3.visible = ph >= 3; R.update();
-      // The tongue: nothing until the strike, then out to the boat and across it.
-      const len = lash * Math.min(2.4, a.dist + .3); tongue.visible = lash > .03; tongue.scale.set(Math.max(.01, len), 1, 1); tongue.rotation.y = -(a.yaw + (1 - lash) * -1.1 + lash * .35) - yaw;
-      const beat = .5 + .5 * Math.sin(t * (2 + mad * 7)), glowv = up * (.6 + .3 * beat + .6 * on);
-      K.tint(budMat, glowv, glowv * .85, glowv * .4); K.tint(eyeMat, 1, lerp(.72, .16, mad), lerp(.22, .06, mad)); K.tint(haloMat, .7 * glowv, .7 * glowv * lerp(.75, .3, mad), .2 * glowv); K.tint(glandMat, 1, .3 + .3 * beat, .08 + .1 * beat);
-      K.tint(K.flat, 1, 1 - .16 * puffed, 1 - .34 * puffed); spores(t, up * (ph >= 3 ? 1 : ph === 2 ? .45 : 0));
-      fx(dt, s, a, up, { at: [body.position.x, body.position.z] });
+      const up = rise(s), a = hitter(dt, s.attack), hurt = s.hurt || 0;
+      const winding = a.wind > .05 && a.wind >= a.hit, striking = !winding && a.hit > .12;
+      const after = clamp(a.after * 1.6, 0, 1), slam = a.kind === 'slam';
+      let mood = 'sit', k = 0, lift = 0;
+      const slicing = a.kind === 'sweep' && striking, dashing = a.kind === 'charge' && striking;
+      if (winding) { mood = slam ? 'crouch' : 'board'; k = a.wind; }
+      else if (striking) {
+        if (slam) { mood = 'leap'; k = .1 + .85 * after; lift = 4 * after * (1 - after) * .9; }
+        else { mood = 'strike'; k = dashing ? .45 : after * .7; }
+      }
+      frog.mood = mood; frog.t = 1 - k; frog.hp = hurt > .5 ? 2 : 3;
+      big.update(dt, frog, s.time);
+      const go = slam && striking ? a.hit * .6 : 0;
+      stand.position.set(a.dx * go, lift, a.dz * go);
+      stand.rotation.y = -clamp(a.yaw, -1.3, 1.3) * Math.max(a.wind, a.hit);
+      stand.scale.setScalar(.8 * (1 + (s.phase >= 3 ? .06 : 0)));
+      // a dash leans into it, a slice turns the whole body through the cut
+      stand.rotation.z = dashing ? -.42 : 0;
+      if (slicing) stand.rotation.y += (after - .5) * 2.6;
+      const flash = slicing ? Math.sin(Math.PI * clamp(after * 1.2, 0, 1)) : 0;
+      slash.visible = flash > .02; slash.material.opacity = flash * .85;
+      slash.rotation.y = stand.rotation.y; slash.position.x = stand.position.x; slash.position.z = stand.position.z;
+      streak.visible = dashing; streak.material.opacity = dashing ? .55 : 0;
+      streak.rotation.y = stand.rotation.y; streak.position.set(stand.position.x - Math.cos(stand.rotation.y) * 1.5, .5, stand.position.z + Math.sin(stand.rotation.y) * 1.5);
+      fx(dt, s, a, up, { at: [stand.position.x, stand.position.z] });
     };
   };
 

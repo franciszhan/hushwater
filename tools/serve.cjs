@@ -5,7 +5,7 @@ const path = require('node:path');
 const {gzipSync} = require('node:zlib');
 const file = path.resolve(__dirname, '../Hushwater.html');
 
-const film = path.resolve(__dirname, '../assets/opening.mp4');
+const film = path.resolve(__dirname, '../assets/opening.webm');
 
 // Browsers use byte ranges for seeking, including Space to advance one shot.
 function serveFilm(req, res) {
@@ -25,7 +25,7 @@ function serveFilm(req, res) {
       res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
     }
     res.writeHead(range ? 206 : 200, {
-      'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+      'Content-Type': 'video/webm', 'Accept-Ranges': 'bytes',
       'Content-Length': end - start + 1, 'Cache-Control': 'no-cache'
     });
     if (req.method === 'HEAD') return res.end();
@@ -42,7 +42,7 @@ function currentBuild() {
   if (cache?.stamp === stamp) return cache;
   const images = new Map();
   const html = fs.readFileSync(file, 'utf8')
-    .replace(/^globalThis\.HushOpening = .*;$/m, 'globalThis.HushOpening = "assets/opening.mp4";')
+    .replace(/^globalThis\.HushOpening = .*;$/m, 'globalThis.HushOpening = "assets/opening.webm";')
     .replace(/^globalThis\.HushGallery = (.+);$/m, (_, raw) => {
       const gallery = JSON.parse(raw);
       for (const [id, image] of Object.entries(gallery)) {
@@ -60,7 +60,7 @@ function currentBuild() {
 
 function serve(req, res) {
   const route = req.url.split('?')[0];
-  if (route === '/assets/opening.mp4') return serveFilm(req, res);
+  if (route === '/assets/opening.webm') return serveFilm(req, res);
   const build = currentBuild();
   let data;
   if (build.images.has(route)) {

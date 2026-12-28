@@ -7,7 +7,8 @@ const path = require('node:path');
 
 const text = name => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8');
 const artDir = path.join(__dirname, 'assets');
-const opening = fs.readFileSync(path.join(artDir, 'opening.mp4')).toString('base64');
+// The game carries a re-encoded copy of the film (VP9, about a quarter of the size). assets/opening.mp4 is the master.
+const opening = fs.readFileSync(path.join(artDir, 'opening.webm')).toString('base64');
 const types = {jpg:'jpeg', png:'png', webp:'webp'};
 function imageFiles(dir, prefix = '') {
   return fs.readdirSync(dir, {withFileTypes:true})
@@ -38,9 +39,9 @@ const game = three + '\n' + [
   ...simulation,
   'strokes3d.js', 'scenery3d.js', 'creaturelab.js', 'creatures3d.js', 'lairs3d.js',
   'bosses3d.js', 'bosses3d-b.js', 'bosses3d-c.js', 'bosses3d-d.js', 'ships3d.js',
-  'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogs3d.js', 'folk3d.js', 'trader3d.js', 'dread3d.js', 'ambush3d.js', 'odd3d.js', 'realms3d.js',
+  'tackle3d.js', 'arms3d.js', 'hero3d.js', 'frogengine.js', 'folk3d.js', 'trader3d.js', 'dread3d.js', 'ambush3d.js', 'odd3d.js', 'deep3d.js', 'realms3d.js',
   'bossicons.js', 'bossicons-d.js', 'render-pools.js', 'render3d.js',
-  'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'play.js', 'yard.js', 'music.js', 'intro.js', 'title.js', 'main.js'
+  'workshop.js', 'cartography.js', 'chart.js', 'hud.js', 'radar.js', 'stage.js', 'play.js', 'yard.js', 'music.js', 'intro.js', 'title.js', 'helm.js', 'main.js'
 ].map(text).join('\n');
 const shell = `<!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION
@@ -51,7 +52,7 @@ const shell = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#132e43">
-<title>Wicka: The Last Lamp</title>
+<title>Wicko and the Lost Lamp</title>
 <style>
 html,body{margin:0;inline-size:100%;block-size:100%;overflow:hidden;background:#132f46;color:#ede5c8;color-scheme:dark;overscroll-behavior:none}
 #sea-surface,#sea-scene{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -65,10 +66,10 @@ ${text('wick.css')}
 </head>
 <body>
 <canvas id="sea-surface" aria-hidden="true"></canvas>
-<canvas id="sea-scene" tabindex="0" aria-label="Wicka. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
-<div id="voyage-loading" role="status">Launching Wicka…</div>
+<canvas id="sea-scene" tabindex="0" aria-label="Wicko. Sail with WASD or arrows. Click open water to cast, or press Space to cast ahead. Press Q for tackle or J for the journal."></canvas>
+<div id="voyage-loading" role="status">Launching Wicko…</div>
 ${text('hud.html')}
-<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushOpening = "data:video/mp4;base64,${opening}";\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
+<script>globalThis.HushAssets = ${JSON.stringify(images)};\nglobalThis.HushOpening = "data:video/webm;base64,${opening}";\nglobalThis.HushGallery = ${JSON.stringify(gallery)};\nglobalThis.HushPalette = ${JSON.stringify(colors)};\nglobalThis.HushLabGenes = ${labGenes};\n${game.replace(/<\/script/gi,'<\\/script')}\n</script>
 </body>
 </html>`;
 const target = path.join(__dirname, 'Hushwater.html');

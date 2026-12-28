@@ -4,7 +4,7 @@ for (const file of require('./simulation-files.cjs')) require('../src/' + file);
 const H = globalThis.HushWorld;
 function voyage(level = 1, extra = {}) {
   const events = [];
-  const w = H.create({seed:4, save:{version:1, rev:2, curve:H.XP_CURVE, xp:H.xpForLevel(level), story:{chapter:0}, ...extra},
+  const w = H.create({seed:4, save:{version:1, rev:2, curve:H.XP_CURVE, xp:H.xpForLevel(level), story:{chapter:0}, shelved:{}, companion:null, ...extra},
     emit:e => events.push(e)});
   const s = w.state, fish = s.schools.find(e => e.id === 'first-reef');
   function tick(n) { for (let i=0; i<n; i++) w.update(.05); }

@@ -165,7 +165,7 @@
     orderChip.classList.toggle('off', Boolean(off));
     if (!who || !order) return;
     const pet = String(who).startsWith('pet:') ? (state.pets || []).find(one => 'pet:' + one.id === who) : null;
-    const poster = pet ? globalThis.HushPortrait?.(pet.boss) : globalThis.HushAssets?.[who];
+    const poster = pet ? (pet.frog ? globalThis.HushFrogs?.portrait(window.THREE, pet.frog.breed) : globalThis.HushPortrait?.(pet.boss)) : globalThis.HushAssets?.[who];
     const art = !pet && poster && poster.startsWith('data:image/png') ? (globalThis.HushShot?.('animal:' + who) || poster) : poster;
     const key = who + '|' + order + '|' + (art ? art.length : 0);
     if (key === orderKey) return;
@@ -287,6 +287,7 @@
     if (v.fish) say((v.n || 1) + ' ' + (W?.species?.[v.fish]?.name || v.fish));
     if (v.blessing) say(v.name + ' \u00b7 ' + Math.round(v.seconds / 60) + ' min');
     if (v.rod) say(v.name || 'A new rod');
+    if (v.gear) say(v.name);
     if (v.mod) say('New gun fitting');
     for (const [id, n] of Object.entries(v.bait || {})) if (n) say(n + ' ' + (({ worm: 'Sea Worms', shrimp: 'Reef Shrimp', glow: 'Glow Slugs' })[id] || id));
     for (const [k, n] of Object.entries(v)) if (n && typeof n === 'number' && !['n', 'seconds'].includes(k)) say(n + ' ' + k);

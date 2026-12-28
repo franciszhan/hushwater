@@ -319,7 +319,7 @@
             // A gust reaches it: it is pushed a little downwind, its windward rim lifts and it flutters, then it settles back.
             float gust = gustAt(home, uWind, uTime);
             vec2 rim = mvPosition.xz - home;
-            mvPosition.y += (dot(rim,-uWind.xy)*.03 + sin(uTime*1.7 + home.x*.7 + home.y*.4)*length(rim)*.008)*gust;
+            mvPosition.y += max(0., dot(rim,-uWind.xy)*.03 + sin(uTime*1.7 + home.x*.7 + home.y*.4)*length(rim)*.008)*gust;   // (a rim lifts; none goes under)
             mvPosition.xz += uWind.xy*gust*1.6;
           #endif
           mvPosition = modelViewMatrix * mvPosition;
@@ -1387,7 +1387,7 @@
             for (let k = 0; k < rafts; k++) {
               const a = randomAt(i * 5 + k, j * 7 - k) * TAU, d = randomAt(k + i, j * 3 + k) * 30, size = 4.5 + randomAt(k - i, j + k) ** 2 * 11;
               const mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d;
-              if (!blocked(mx, mz, 0)) place(mats, mx, .42 + k * .01, mz, size, 1, size * (.6 + r3 * .5), a * 3, ['#86a83a', '#9dbb48', '#6f9638', '#7fa040'][Math.abs(i + k * 3) % 4]);
+              if (!blocked(mx, mz, 0)) place(mats, mx, .3 + k * .09, mz, size, 1, size * (.6 + r3 * .5), a * 3, ['#86a83a', '#9dbb48', '#6f9638', '#7fa040'][Math.abs(i + k * 3) % 4]);
             }
           }
         }
@@ -1400,15 +1400,15 @@
             const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
             if (blocked(x, z, -4)) continue;
             const size = 5 + randomAt(k + i, j - k) * 7;
-            place(pads, x, .55 + k * .012, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
+            place(pads, x, .8 + k * .28, z, size, 1, size, a * 3, padGreens[Math.abs(i + j + k) % 5]);
             padSpots.push([x, z, size]);
             if (randomAt(k * 9 + i, j) > .80) {
               const pink = randomAt(i, k + j) > .45 ? '#f6a9c8' : '#fff4ee';
               for (let petal = 0; petal < 7; petal++) {
                 const turn = petal / 7 * TAU;
-                place(blooms, x, .8, z, size * .34, size * .42, size * .34, turn, pink, Math.sin(turn) * .0 + .78, 0);
+                place(blooms, x, 1.1 + k * .28, z, size * .34, size * .42, size * .34, turn, pink, Math.sin(turn) * .0 + .78, 0);
               }
-              place(blooms, x, .9, z, size * .22, size * .3, size * .22, 0, '#ffd75a');
+              place(blooms, x, 1.2 + k * .28, z, size * .22, size * .3, size * .22, 0, '#ffd75a');
             }
           }
         }
@@ -1571,7 +1571,11 @@
         own.push(beach, foamLine);
         group.add(sand, foam);
       }
+      const rocks = [];
+      // How high the island's stone stands at a spot, so that whatever grows there grows on top of it.
+      const groundAt = (x, z) => rocks.reduce((high, o) => { const q = 1 - ((x - o.x) / o.sx) ** 2 - ((z - o.z) / o.sz) ** 2; return q > 0 ? Math.max(high, o.y + o.sy * Math.sqrt(q) * .92) : high; }, 1.5);
       const stone = (shape, x, y, z, sx, sy, sz, turn, material) => {
+        if (material === islandRock) rocks.push({ x, y, z, sx, sy, sz });
         const mesh = new T.Mesh((material === islandMoss ? mossShapes : islandShapes)[shape % 3], material);
         mesh.position.set(x, y, z);
         mesh.scale.set(sx, sy, sz);
@@ -1589,22 +1593,43 @@
         stone(k, x, tall * .1, z, size * 1.1, tall, size, r1 * TAU, islandRock);
         if (r2 > .3 || !k) for (let j = 0; j < 3; j++) {
           const b = r1 * TAU + j * 2.2, off = j ? size * .42 : 0, s = size * (j ? .34 : .52);
-          stone(k + j, x + Math.cos(b) * off, tall * (j ? .50 : .62), z + Math.sin(b) * off, s, s * .52, s * .9, r2 * TAU + j, islandMoss);
+          // lying on the rock as a mat, not standing on it as a bush
+          stone(k + j, x + Math.cos(b) * off, tall * (j ? .90 : 1.0), z + Math.sin(b) * off, s, s * .3, s * .9, r2 * TAU + j, islandMoss);
         }
       }
       // A grove on anything big enough to hold soil: dark crowns underneath, lit crowns on the sunward side.
       if (island.size > 96) {
         const trees = 2 + Math.floor(island.size / 40);
+        // All the wood on the island is one instanced mesh: roots that grip, a bent trunk, a limb up into every clump.
+        const wood = new T.InstancedMesh(trunkShape, islandTrunk, trees * 30);
+        const from = new T.Vector3(), to = new T.Vector3(), way = new T.Vector3(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), girth = new T.Vector3(), place = new T.Matrix4();
+        let limbs = 0;
+        const limb = (a, b, r) => {
+          from.fromArray(a); to.fromArray(b); way.subVectors(to, from);
+          const long = way.length() || 1;
+          turn.setFromUnitVectors(up, way.divideScalar(long));
+          wood.setMatrixAt(limbs++, place.compose(from, turn, girth.set(r, long, r)));
+        };
         for (let k = 0; k < trees; k++) {
           const r1 = randomAt(island.x - k * 11, island.y + k * 5), r2 = randomAt(island.y - k * 3, island.x + k * 13);
           const a = r1 * TAU * 3, d = reach * (.06 + r2 * .5);
           const x = Math.cos(a) * d, z = Math.sin(a) * d;
-          const crown = 8 + r1 * 8 + reach * .07, tall = 12 + reach * .5 * (1 - d / reach) + r2 * 10;
-          const trunk = new T.Mesh(trunkShape, islandTrunk);
-          trunk.position.set(x, 0, z);
-          trunk.scale.set(1.5 + crown * .08, tall, 1.5 + crown * .08);
-          trunk.castShadow = true;
-          group.add(trunk);
+          const crown = 7 + r1 * 5 + reach * .05, ground = groundAt(x, z), tall = ground + crown * 1.7 + r2 * 9;
+          const thick = 1.8 + crown * .13, bx = x + (r2 - .5) * crown * .5, bz = z + (r1 - .5) * crown * .5, fork = [x, tall * .7, z];
+          limb([x, ground - 4, z], [bx, ground + (tall * .7 - ground) * .55, bz], thick);
+          limb([bx, ground + (tall * .7 - ground) * .52, bz], fork, thick * .72);
+          // Roots crawl over the soil and dive into it, each one crooked in its own way.
+          for (let j = 0; j < 5; j++) {
+            const jitter = randomAt(k + j, island.x), b = r1 * TAU + j * TAU / 5 + jitter * .7, far = thick * (2.4 + jitter * 2.2);
+            let last = [x, ground + thick * .9, z];
+            [[.34, .34, .62], [.66, .08, .42], [1, -.7, .26]].forEach(([reach, high, wide], n) => {
+              const turn = b + Math.sin(jitter * 17 + n * 2.3) * .42;
+              const rx = x + Math.cos(turn) * far * reach, rz = z + Math.sin(turn) * far * reach;
+              const next = [rx, groundAt(rx, rz) + thick * high, rz];
+              limb(last, next, thick * wide);
+              last = next;
+            });
+          }
           [[0, 0, 0, 1, 0], [.34, .30, -.26, .74, 1], [.52, .54, -.42, .46, 2]].forEach(([ox, oy, oz, s, tone], j) => {
             const leaf = new T.Mesh(mossShapes[(k + j) % 3], canopy[tone]);
             leaf.position.set(x + ox * crown, tall + oy * crown - crown * .2, z + oz * crown);
@@ -1612,8 +1637,15 @@
             leaf.rotation.y = r2 * TAU + j;
             leaf.castShadow = leaf.receiveShadow = true;
             group.add(leaf);
+            // the limb that holds it, and a twig off that limb
+            const end = leaf.position.toArray(), half = [(fork[0] + end[0]) / 2, (fork[1] + end[1]) / 2 - crown * .06, (fork[2] + end[2]) / 2];
+            limb(fork, half, thick * .46);
+            limb(half, end, thick * .3);
+            limb(half, [half[0] + (end[2] - fork[2]) * .5 + crown * .2, half[1] + crown * .22, half[2] - (end[0] - fork[0]) * .5], thick * .2);
           });
         }
+        wood.count = limbs; wood.castShadow = true; wood.frustumCulled = false;
+        own.push(wood); group.add(wood);
       }
       // Stones that have rolled down to the waterline break up the shore.
       for (let k = 0; k < 9; k++) {
@@ -2437,7 +2469,7 @@
             dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
             color = mix(color, dark, uNight);
             // The unlit sea: nothing is left but what gives its own light, and a small warm ring under the lantern.
-            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*34.); vec3 black = color*vec3(.020,.040,.095) + vec3(.0016,.0042,.011) + color*vec3(.72,.55,.34)*lamp; color = mix(color, black, uAbyss); }
+            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*20.); vec3 black = color*vec3(.23,.33,.52) + vec3(.0012,.0035,.009) + color*vec3(.70,.50,.30)*lamp; color = mix(color, black, uAbyss); }
           }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
@@ -2767,15 +2799,16 @@
     function drawDread(state, dt) {
       if (!globalThis.HushDread) return;
       const b = state.boat, gaze = state.gaze;
-      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; } }
+      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; realmFx?.adoptEye(deep.eye); } }
       if (deep.eye) {
         const eye = deep.eye, want = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
         eye.open += (want - eye.open) * Math.min(1, dt * 1.4);
         eye.group.visible = eye.open > .01 || Boolean(gaze);
         if (gaze) {
           const size = gaze.size || 420;
-          eye.group.position.set(gaze.x, -34 - size * .05, gaze.y);
-          eye.group.scale.setScalar(size);
+          // A little to one side, so the skiff rides over the rim of it and both are seen.
+          eye.group.position.set(gaze.x - size * .2, -34 - size * .05, gaze.y - size * .1);
+          eye.group.scale.setScalar(size * .7);
           eye.look = gaze.look || [0, 0];
           if (want > .5 && eye.open < .5 && time - deep.seen > 20) { deep.seen = time; shake = Math.max(shake, 1.6); }
         }
@@ -3298,10 +3331,70 @@
   // For looking at it on demand (the ?verify page).
   globalThis.__belowNow = () => { belowNext = 0; };
   // The great frogs, their pads, and a red ring on the water where one means to come down.
-  const frogBodies = new Map();
+  const frogBodies = new Map(), frogFlights = new Map();
+  const blasts = [];
+  function drawShots(state) {
+    const live = new Set();
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const { ball, at } = blasts[i], k = (time - at) / .45;
+      if (k >= 1) { scene.remove(ball); ball.geometry.dispose(); ball.material.dispose(); blasts.splice(i, 1); continue; }
+      ball.scale.setScalar(10 + 46 * Math.sqrt(k)); ball.rotation.y = k * 2; ball.material.opacity = .9 * (1 - k); ball.material.color.set(k < .25 ? '#fff0b0' : '#f07820');
+    }
+    for (const shot of state.frogShots || []) {
+      live.add(shot.id);
+      let b = frogFlights.get(shot.id);
+      if (!b) {
+        const body = globalThis.HushFrogs.missile(T, shot.kind);
+        const ring = new T.Mesh(new T.RingGeometry(.8, 1, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff8a24', transparent: true, depthWrite: false, depthTest: false, fog: false }));
+        ring.renderOrder = 11; scene.add(body, ring); b = { body, ring, x: shot.x, y: shot.y, z: shot.z, shot }; frogFlights.set(shot.id, b);
+      }
+      const dx = shot.x - b.x, dz = shot.y - b.y, dy = shot.z - b.z;
+      b.body.position.set(shot.x, shot.z, shot.y);
+      if (b.body.userData.spin) b.body.userData.spin.rotation.y += .7;
+      if (shot.kind === 'grenade') { b.body.rotation.x += .22; b.body.rotation.z += .13; }
+      else if (dx || dz) b.body.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX');
+      b.x = shot.x; b.y = shot.y; b.z = shot.z; b.shot = shot;
+      b.ring.visible = shot.kind === 'grenade' && !shot.pal;
+      b.ring.position.set(shot.tx, 3, shot.ty); b.ring.scale.setScalar(52 * (1.15 - .15 * Math.min(1, shot.t / shot.dur))); b.ring.material.opacity = .4 + .35 * Math.sin(time * 18);
+    }
+    for (const [id, b] of frogFlights) if (!live.has(id)) {
+      if (b.shot.kind === 'grenade') {
+        spray(b.shot.tx, b.shot.ty, 70, 2.4, 30, 0);
+        const ball = new T.Mesh(new T.IcosahedronGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffb030', transparent: true, depthWrite: false, fog: false }));
+        ball.position.set(b.shot.tx, 14, b.shot.ty); scene.add(ball); blasts.push({ ball, at: time });
+      }
+      scene.remove(b.body, b.ring); b.body.userData.dispose(); b.ring.geometry.dispose(); b.ring.material.dispose(); frogFlights.delete(id);
+    }
+  }
+  const deckSpot = new T.Vector3();
+  // Name tags: which is you, and which is your finja.
+  const tags = {};
+  function tag(id, text, colour, at) {   // a small marker: a name and a point, over whoever it is
+    let el = tags[id];
+    if (!el) {
+      el = tags[id] = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:0;top:0;z-index:4;pointer-events:none;transform:translate(-50%,-100%);font:700 9px/1.05 system-ui,sans-serif;letter-spacing:.14em;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 7px #000';
+      document.body.append(el);
+    }
+    const covered = !at || titleOn || yardOn || document.querySelector('dialog[open],#stage.on,#title:not(.gone)');
+    el.hidden = Boolean(covered);
+    if (covered) return;
+    el.style.color = colour;
+    if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = text + '<br>▼'; }
+    projector.set(at[0], at[1], at[2]).project(camera);
+    el.style.left = ((projector.x * .5 + .5) * view.width) + 'px';
+    el.style.top = ((-projector.y * .5 + .5) * view.height) + 'px';
+  }
+  function drawTags(state) {
+    const b = state.boat, mate = state.frogPal;
+    const pet = mate && (state.pets || []).find((one) => one.id === mate.petId);
+    tag('finja', String(pet?.name || 'Finja').replace(/[<>&]/g, ''), '#7dff96', mate && !mate.gone && !state.sinking ? [mate.x, 24 + (mate.z || 0), mate.y] : null);
+  }
+  const deckBox = new T.Box3(), deckSize = new T.Vector3();
   function drawFrogs(state, dt) {
     const live = new Set();
-    for (const frog of state.frogs || []) {
+    drawShots(state);
+    for (const frog of state.frogPal ? [...(state.frogs || []), state.frogPal] : state.frogs || []) {
       live.add(frog.id);
       let b = frogBodies.get(frog.id);
       if (!b) {
@@ -3310,7 +3403,56 @@
         ring.renderOrder = 11; ring.visible = false;
         scene.add(model.group, model.pad, ring); b = { model, ring }; frogBodies.set(frog.id, b);
       }
+      // a knocked-out pal sinks from sight
+      if (frog.mood === 'dive') {
+        if (b.model.group.visible && !b.dived) { b.dived = true; spray(frog.x, frog.y, 30, 90, 16); ripple(frog.x, frog.y, frog.size * 2, 1.8, .9); }
+        b.model.update(dt, { ...frog, mood: 'swim', stroke: (time * 1.6) % 1, still: 0, haste: 1 }, time);
+        b.model.group.position.y += frog.z || 0;
+        b.model.group.visible = !frog.gone; b.model.pad.visible = false; b.ring.visible = false;
+        continue;
+      }
+      b.dived = false; b.model.group.visible = true;
+      // the ultimate: a ring of water thrown out as it whirls
+      const whirl = frog.pal && frog.move === 'spin' && (frog.mood === 'strike' || frog.mood === 'fire');
+      if (whirl && time > (b.whirlAt || 0)) {
+        b.whirlAt = time + .2;
+        ripple(frog.x, frog.y, 90 + Math.random() * 60, .8, 1); spray(frog.x, frog.y, 24, 120, 40);
+      }
       b.model.update(dt, frog, time);
+      // aboard: stood on the deck itself, so it rolls and lifts with the boat instead of hanging in the air
+      const onDeck = !state.sinking && (frog.pal ? frog.aboard && frog.mood !== 'leap' && frog.mood !== 'swim' : frog.mood === 'ride' || frog.mood === 'board' || frog.mood === 'strike');
+      if (onDeck) {
+        const boat = state.boat, along = (frog.x - boat.x) * Math.cos(boat.angle) + (frog.y - boat.y) * Math.sin(boat.angle);
+        skiff.group.updateMatrixWorld();
+        // your finja has the open deck amidships, and is drawn small enough that no toe pokes through the planks
+        if (frog.pal) {
+          if (!b.span) {
+            const g = b.model.group, turn = g.rotation.y;
+            g.rotation.y = 0; g.updateMatrixWorld(true); deckBox.setFromObject(g).getSize(deckSize); g.rotation.y = turn;
+            b.span = Math.max(deckSize.x, deckSize.z) / g.scale.x || 1;
+          }
+          b.model.group.scale.setScalar(Math.min(b.model.group.scale.x, 19 * boatLong / b.span));
+        }
+        b.model.group.position.copy(skiff.group.localToWorld(deckSpot.set((frog.pal ? -5 : clamp(along, -31, 27)) * boatLong, 3.4, 0)));
+      }
+      // swimming: it rides the swell, and every kick leaves a ring behind it
+      if (frog.mood === 'swim') {
+        b.model.group.position.y += (swellAt(frog.x, frog.y) - .55) * 3.2;
+        const c = frog.still ? time * 1.4 % 1 : frog.stroke;
+        const hx = Math.cos(frog.heading || 0), hz = Math.sin(frog.heading || 0), rump = frog.size * .45;
+        // the kick: two feet throw water back and leave a ring each
+        if (b.stroke !== undefined && c < b.stroke) {
+          ripple(frog.x, frog.y, frog.size * (frog.still ? .8 : 1.7), 1.6, frog.still ? .35 : .85);
+          if (!frog.still) for (const side of [-1, 1]) {
+            const fx = frog.x - hx * rump - hz * side * rump * .7, fz = frog.y - hz * rump + hx * side * rump * .7;
+            spray(fx, fz, frog.haste ? 16 : 9, frog.haste ? 80 : 52, 8, [-hx * 45, -hz * 45]);
+            ripple(fx, fz, frog.size * .7, 1.1, .6);
+          }
+        }
+        // and a wake of small rings behind it while it is under way
+        if (!frog.still && time > (b.wakeAt || 0)) { b.wakeAt = time + .14; ripple(frog.x - hx * rump, frog.y - hz * rump, frog.size * 1.1, 1.3, frog.haste ? .55 : .35); }
+        b.stroke = c;
+      }
       const aimed = frog.threat && (frog.mood === 'crouch' || frog.mood === 'leap');
       b.ring.visible = aimed;
       if (aimed) { b.ring.position.set(frog.to[0], 3, frog.to[1]); b.ring.scale.setScalar((frog.size * .45 + 28) * (1 + .06 * Math.sin(time * 16))); b.ring.material.opacity = .45 + .3 * Math.sin(time * 16); }
@@ -3771,6 +3913,33 @@
     }
     let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
     // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
+    // A frog in the hands: held up, legs going, and a card to say who it is.
+    function frogCaught(e) {
+      if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
+      const frog = globalThis.HushFrogs.build(T, e.frog), group = new T.Group(), holder = new T.Group();
+      const pose = { ...e.frog, x: 0, y: 0, z: 0, mood: 'caught', t: 1, dur: 1, heading: -Math.PI / 2, from: [0, 0], hp: 2, maxHp: 2 };
+      frog.update(.016, pose, time);
+      new T.Box3().setFromObject(frog.group).getSize(deckSize);
+      holder.scale.setScalar(1 / (Math.max(deckSize.x, deckSize.y, deckSize.z) || 1));
+      holder.add(frog.group); group.add(holder); scene.add(group);
+      cheer = { at: time + HOOK + FLY + CATCHES.snatch, kind: 'snatch', extra: CATCHES.snatch, side: 1, from: { x: e.x, y: e.y }, started: time, size: 40, big: false, life: 3.6, long: 34,
+        model: { group, update: (dt) => frog.update(dt, pose, time), dispose: () => frog.dispose() } };
+      shake = Math.max(shake, 3); spray(e.x, e.y, 30, 100, 22); ripple(e.x, e.y, 90, 1.6, 1);
+      document.getElementById('hud-frogcard')?.remove();
+      const card = document.createElement('div');
+      card.id = 'hud-frogcard';
+      const name = String(e.name || 'Frog').replace(/[<>&]/g, '');
+      card.style.cssText = 'position:fixed;left:50%;top:16%;z-index:40;pointer-events:none;text-align:center;padding:18px 34px 16px;border-radius:18px;background:rgba(10,28,24,.93);border:2px solid #7dff96;color:#f4f6e8;font-family:"Century Gothic",Avenir,sans-serif;box-shadow:0 18px 60px rgba(0,0,0,.5);transform:translateX(-50%) scale(.4);opacity:0;transition:transform .45s cubic-bezier(.2,1.6,.35,1),opacity .25s';
+      card.innerHTML = '<div style="letter-spacing:.3em;font-size:13px;color:#7dff96">' + (e.rarity ? 'A GIFT · ' + e.rarity.toUpperCase() : 'CAUGHT!') + '</div>'
+        + '<img alt="" style="width:150px;height:150px;object-fit:contain" src="' + globalThis.HushFrogs.portrait(window.THREE, e.frog.breed) + '">'
+        + '<div style="font-size:24px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
+        + '<div style="opacity:.75;font-size:13px">' + (e.school || '') + (e.frog.fancy ? ' · very fancy' : '') + '</div>'
+        + '<div style="margin-top:9px;font-size:13px">' + (e.joined ? 'Joins your frogs' : 'No room for another pal') + (e.crowns ? ' · +' + e.crowns + ' crowns' : '') + '</div>';
+      document.body.appendChild(card);
+      requestAnimationFrame(() => requestAnimationFrame(() => { card.style.transform = 'translateX(-50%) scale(1)'; card.style.opacity = '1'; }));
+      setTimeout(() => { card.style.opacity = '0'; }, 3400);
+      setTimeout(() => card.remove(), 3900);
+    }
     const HOOK = .5, FLY = .6, CATCHES = { snatch: .16, fumble: .55, juggle: 1, bonk: .7, wide: .3, heave: .45 };
     const armFlying = new Map(), armBursts = [], liveShots = new Set();
     function releaseBurst(burst) {
@@ -3785,6 +3954,26 @@
       p.text = text; p.color = color; p.x = x; p.y = y; p.z = z;
       p.big = big; p.at = time; p.tilt = (Math.random() - .5) * .5;
       pops.push(p);
+    }
+    // A bar over every pirate hull that has been hit: how much of her is left.
+    function drawHulls(state) {
+      const g = overlay, kinds = speciesInfo();
+      for (const e of state.creatures) {
+        const hurt = e.maxHp && e.hp < e.maxHp && (kinds[e.species]?.hostile || e.enemy);
+        if (e.spent || e.visible === false || e.hp <= 0 || !(hurt || e.poison || e.enemy)) continue;
+        projector.set(e.x, Math.max(46, (e.size || 100) * .55), e.y).project(camera);
+        if (projector.z > 1 || Math.abs(projector.x) > 1.1 || Math.abs(projector.y) > 1.1) continue;
+        const wide = clamp((e.size || 100) * .5, 34, 92), x = (projector.x * .5 + .5) * view.width - wide / 2, y = (-projector.y * .5 + .5) * view.height;
+        g.save();
+        g.fillStyle = 'rgba(8,16,22,.75)'; g.fillRect(x - 2, y - 2, wide + 4, 9);
+        g.fillStyle = '#e8563c'; g.fillRect(x, y, wide * clamp(e.hp / e.maxHp, 0, 1), 5);
+        if (e.poison) {
+          g.font = '700 11px "Century Gothic",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#8dff5a'; g.strokeStyle = 'rgba(8,16,22,.85)'; g.lineWidth = 3;
+          g.strokeText('POISONED', x + wide / 2, y - 6); g.fillText('POISONED', x + wide / 2, y - 6);
+          for (let k = 0; k < 4; k++) { const rise = (time * .8 + k * .25) % 1; g.globalAlpha = 1 - rise; g.beginPath(); g.arc(x + wide * (.15 + .23 * k), y + 18 - rise * 26, 2.5 + k % 2, 0, 6.3); g.fill(); }
+        }
+        g.restore();
+      }
     }
     function drawPops() {
       const g = overlay;
@@ -3907,8 +4096,10 @@
       const hero = crew.hero, worn = state.worn || {}, W = globalThis.HushWorld || {};
       const piece = (slot) => (((W.forge || []).find(item => item.id === worn[slot]) || (W.relics || []).find?.(item => item.id === worn[slot]) || {}).look) || {};
       const r = piece('robe'), m = piece('mask'), h = piece('hat');
-      hero.dress({ hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
-        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: W.rodStyle(state) }, scarf: wear.scarf });
+      const clothes = { hat: { color: wornGold ? '#f0c040' : h.color || wear.hat, accent: h.accent, style: h.style || 1 }, mask: { color: m.color, accent: m.accent || wear.scarf, style: m.style || 1 },
+        robe: { color: r.color || wear.coat, accent: r.accent, style: r.style || 1 }, rod: { rank: W.rodStyle(state) }, scarf: wear.scarf };
+      hero.dress(clothes);
+      globalThis.__heroLook = clothes;   // the corner of the screen shows his face dressed the same way
       if (heroAngle === null) heroAngle = b.angle;
       let swing = b.angle - heroAngle; swing = Math.atan2(Math.sin(swing), Math.cos(swing)); heroAngle = b.angle;
       heroTurn += (swing / Math.max(dt, .001) - heroTurn) * Math.min(1, dt * 8);
@@ -4115,6 +4306,7 @@
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') { shake = 7; if (Number.isFinite(e.x) && Number.isFinite(e.y)) reveal = { at: time - .2, x: e.x, y: e.y, life: 4.6 }; }
+      if (e.type === 'frogcaught' && e.frog) frogCaught(e);
       if (e.type === 'catch' && e.species) {
         // He stands, lifts it over his head and shows it to the sky.
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
@@ -4151,7 +4343,7 @@
     const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
-    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic }) : null;
+    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic, bedAt }) : null;
     if (weather) scene.add(weather.group);
     const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
@@ -5238,7 +5430,7 @@
             if (body) {
               body.group.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.blending !== T.AdditiveBlending) o.castShadow = true; });
               scene.add(body.group);
-              titan = { body, awake: e.asleep ? 0 : 1, hp: e.hp, hurt: 0, heading: e.angle || 0, lastX: e.x, lastY: e.y };
+              titan = { body, awake: e.asleep || e.village ? 0 : 1, hp: e.hp, hurt: 0, heading: e.angle || 0, lastX: e.x, lastY: e.y };
               titans.set(e.id, titan);
             }
           }
@@ -5253,7 +5445,7 @@
             const pace = dt > 0 ? Math.min(400, Math.hypot(e.x - titan.lastX, e.y - titan.lastY) / dt) : 0;
             titan.lastX = e.x; titan.lastY = e.y;
             const g = titan.body.group, ch = Math.cos(titan.heading), sh = Math.sin(titan.heading), frac = e.pet ? 1 : clamp(e.hp / full, 0, 1);
-            g.position.set(e.x, 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
+            g.position.set(e.x, e.z || 0, e.y); g.rotation.y = -titan.heading; g.scale.setScalar(S);
             let attack = null;
             if (e.attack) {
               const ax = (e.attack.x ?? b.x) - e.x, ay = (e.attack.y ?? b.y) - e.y;
@@ -5335,6 +5527,11 @@
             ripple(e.x, e.y, Math.min(90, 14 + long * .4), 1.6, 1);
           }
         }
+        // A pal going for something on or near the boat throws itself out of the water at it.
+        if (e.pounce && e.pounce !== item.pounced) {
+          if (!item.leap) { item.leap = { t: 0, big: false, dur: .6, high: 36, from: item.y, side: 1 }; spray(e.x, e.y, 12, 30, long * .4); ripple(e.x, e.y, 26, 1.2, 1); }
+          item.pounced = e.pounce;
+        }
         if(state.line?.targetId===e.id||state.haul?.id===e.id)item.leap=null;
         if (item.leap) {
           const L = item.leap;
@@ -5404,6 +5601,7 @@
       drawRadiant(state, dt);
       drawEggs(state, dt, bedAt, aquatic);
       drawFrogs(state, dt);
+      drawTags(state);
       if ((softTick = (softTick + 1) % 24) === 0) globalThis.HushStrokes?.soften?.(scene, 5);   // round off the edges of anything new (a few a frame)
       drawDread(state, dt);
       {
@@ -5463,6 +5661,7 @@
         }
       }
       drawEggMarks(state);
+      drawHulls(state);
       drawPops();
       if (line?.phase === 'bite' && !yardOn) {
         // Keep the hook and pull gestures in the same visual language. At the
