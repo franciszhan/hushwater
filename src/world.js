@@ -2993,6 +2993,14 @@
       // The strange places' own ground: the empty island in the middle of the village, the traders' rock in the cove.
       for (const zone of realmsOf(seed)) {
         if (zone.id === "village" && here(zone)) cells.islands.push({ id: "realm/village", x: zone.x, y: zone.y, size: 210, angle: 0.7, radius: 69, variant: 0, feature: null });
+        // Those that have moved into the village, lying round its empty rock.
+        if (zone.id === "village" && here(zone)) ["reedcaiman", "gardenocto", "reedcaiman", "gardenocto", "rootcroc", "mudbaron", "reedcaiman", "gardenocto"].forEach((id, i) => {
+          if (!species[id]) return;
+          const a = i * 2.4 + 0.5, far = 165 + (i % 3) * 55, lead = "realm/village/" + i;
+          const made = entity(lead, id, zone.x + Math.cos(a) * far, zone.y + Math.sin(a) * far, a + 1.6, seed, { age: "adult", group: lead, leader: null });
+          made.basks = true;
+          cells.creatures.push(made);
+        });
         const stall = { x: zone.x + 250, y: zone.y - 120 };
         if (zone.id === "cove" && here(stall)) cells.islands.push({ id: "realm/cove", x: stall.x, y: stall.y, size: 170, angle: 2.4, radius: 170 * 0.33, variant: 0, feature: "trader", port: true });
       }
@@ -3173,6 +3181,8 @@
             const made = entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin);
             // (The cove's own animals lie out of sight until the boat is nearly over them; only their glow gives them away.)
             if (zone && zone.id !== "village") made.lurk = true;
+            // (In the drowned village they lie about in the open, among the roofs.)
+            else if (zone) made.basks = true;
             list.push(made);
           }
           if (data.role === "apex") apex = true;
@@ -4939,7 +4949,7 @@
         const ev = state.event;
         const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
         // (A radiant comes up about every twelve seconds, and is up a little over half the time.)
-        goal = item.lurk && !item.radiant ? clamp((250 - distance(item, state.boat)) / 110, 0, 1) : item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+        goal = item.basks && !item.radiant ? (distance(item, state.boat) < 560 ? 1 : 0) : item.lurk && !item.radiant ? clamp((250 - distance(item, state.boat)) / 110, 0, 1) : item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
       }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
