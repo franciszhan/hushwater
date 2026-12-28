@@ -3908,6 +3908,23 @@ globalThis.HushFrogs = (() => {
   const RECOIL = [[.7, .5, .5], [.55, .83, -.08], [.4, .92, 0]];
   const DRAWN = [[-.55, .12, .83], [.86, .06, -.5], [1, 0, -.2]];
 
+  // ---- swimming, from underwater footage -----------------------------------------------------------------------------
+  // One stroke: the legs, folded up beside the rump with the toes closed, whip out sideways with the webs fanned wide,
+  // sweep back until they meet, and trail dead straight while the frog glides with its arms along its flanks. Then the
+  // slow draw back up, webs shut so as not to brake. A lazy frog kicks one leg after the other; a hurried one, both.
+  const S = (web, hind, fore) => ({ web, hind, fore });
+  const DANGLE = [[.3,-.62,.72], [.6,-.78,.16], [.86,-.46,.22]], SWEPT = [[-.82,-.28,.5], [-.98,-.16,.1], [-1,-.06,.08]];
+  const TUCK   = S(.5,  [[.6,-.16,.78], [-.93,-.1,.34], [.72,-.22,.66], [.35,-.2,.92]], DANGLE);
+  const POWER  = S(1.9, [[-.12,-.2,.97], [-.7,-.14,.7], [-.56,-.2,.8], [.12,-.1,.98]], SWEPT);
+  const SWEEP  = S(1.45,[[-.86,-.1,.5], [-.95,-.06,.3], [-.98,-.06,.18], [-.92,-.06,.38]], SWEPT);
+  const STREAM = S(.35, [[-.97,-.08,.2], [-1,-.05,-.04], [-1,-.05,0], [-1,-.05,.04]], SWEPT);
+  const DRAW   = S(.4,  [[-.2,-.16,.96], [-.99,-.08,.08], [-.3,-.2,.93], [-.6,-.2,.78]], DANGLE);
+  const STROKE = [[0, TUCK], [.11, POWER], [.23, SWEEP], [.33, STREAM], [.55, STREAM], [.78, DRAW], [1, TUCK]];
+  // at rest: hung at the surface with the nose up, legs trailing loose and half bent below
+  const HANG   = S(1.15,[[-.12,-.55,.82], [-.82,-.57,.06], [-.3,-.92,.24], [.34,-.7,.62]], [[.34,-.68,.65], [.66,-.73,.14], [.88,-.4,.25]]);
+  // how fast the body goes at each point of the stroke, as a share of its top speed
+  const surge = c => c < .23 ? .3 + .7 * Math.sin(c / .23 * Math.PI / 2) : c < .55 ? 1 - .55 * (c - .23) / .32 : .45 - .3 * Math.sin((c - .55) / .45 * Math.PI / 2);
+
   function build(T, opts) {
     const rnd = random(opts.seed || 1);
     const id = BREEDS[opts.breed] ? opts.breed : breedOf(opts.seed || 1);
@@ -4254,7 +4271,7 @@ globalThis.HushFrogs = (() => {
     const turnZ = (v, r) => v.set(v.x * Math.cos(r) - v.y * Math.sin(r), v.x * Math.sin(r) + v.y * Math.cos(r), v.z);
 
     const phase = rnd() * 9, scale = opts.size * .34 * B.k;
-    let rootY = .42, stand = 0, turned = null, lastHp = null, lastSpun = null, hit = -9, bonk = -9, landed = -9, was = 'sit';
+    let wet = 0, rootY = .42, stand = 0, turned = null, lastHp = null, lastSpun = null, hit = -9, bonk = -9, landed = -9, was = 'sit';
     const padAt = { x: null, z: null };
 
     function update(dt, frog, time) {
@@ -4272,7 +4289,29 @@ globalThis.HushFrogs = (() => {
       // -- which pose -------------------------------------------------------------------------------------------
       let grounded = 1, quick = 14;
       stand = clamp(stand + ((fighting ? 1 : 0) - stand) * Math.min(1, dt * 10), 0, 1);
-      if (mood === 'crouch') { set(want, SIT, COIL, ease(Math.min(1, k * 1.6))); }
+      const swimming = mood === 'swim';
+      let webs = [1, 1];
+      if (swimming) {
+        grounded = 0; quick = 22;
+        const c = frog.stroke || 0;
+        for (let n = 0; n < 2; n++) {
+          if (frog.still) {
+            const tread = Math.sin(time * 2.4 + phase + n * Math.PI);
+            limbTo(want.hind[n], HANG.hind, TUCK.hind, Math.max(0, tread) * .3);
+            limbTo(want.fore[n], HANG.fore, DANGLE, .5 + tread * .5);
+            webs[n] = HANG.web;
+            continue;
+          }
+          const at_ = frog.haste ? c : (c + n * .5) % 1;
+          let i = 1; while (i < STROKE.length - 1 && STROKE[i][0] < at_) i++;
+          const [t0, p0] = STROKE[i - 1], [t1, p1] = STROKE[i], t = ease(clamp((at_ - t0) / (t1 - t0), 0, 1));
+          limbTo(want.hind[n], p0.hind, p1.hind, t);
+          if (frog.haste) limbTo(want.fore[n], p0.fore, p1.fore, t); else limbTo(want.fore[n], DANGLE, SWEPT, .25);
+          webs[n] = mix(p0.web, p1.web, t);
+        }
+        want.pitch = frog.still ? .42 : frog.haste ? .04 : .2;
+      }
+      else if (mood === 'crouch') { set(want, SIT, COIL, ease(Math.min(1, k * 1.6))); }
       else if (mood === 'leap') {
         quick = 30;
         const keys = [[0, COIL], [.07, DRIVE1], [.13, DRIVE2], [.22, EXTEND], [.44, GLIDE], [.74, REACH], [.92, IMPACT], [1, SIT]];
@@ -4350,6 +4389,7 @@ globalThis.HushFrogs = (() => {
         joint.copy(hips[n]);
         lay(leg.thigh, joint, h[0], s, L.thigh); lay(leg.shin, joint, h[1], s, L.shin); lay(leg.ankle, joint, h[2], s, L.ankle);
         orient(leg.foot, joint, h[3], s);
+        leg.foot.scale.z = webs[n];
       }
       for (let n = 0; n < 2; n++) {
         const arm = fore[n], f = now.fore[n], s = arm.side;
@@ -4432,12 +4472,15 @@ globalThis.HushFrogs = (() => {
       const turnTo = frog.face !== undefined ? -frog.face : idle && !frog.pal ? -Math.PI / 2 + Math.sin(phase * 7) * .8 : -frog.heading;
       if (turned === null) turned = turnTo;
       turned += Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned)) * Math.min(1, dt * 8);
-      group.position.set(frog.x, 2 + frog.z, frog.y);
+      // in the water only the eyes and the top of the head show; a hard kick takes it right under
+      wet += ((swimming ? 1 : 0) - wet) * Math.min(1, dt * 7);
+      const under = frog.still ? .62 + Math.sin(time * 1.7 + phase) * .05 : frog.haste ? .55 + surge(frog.stroke || 0) * .45 : .62;
+      group.position.set(frog.x, (2 + frog.z) * (1 - wet) - under * scale * wet, frog.y);
       group.rotation.y = turned;
       group.scale.setScalar(scale * (mood === 'caught' ? 1 - Math.max(0, k - .6) * .9 : 1));
       const from = mood === 'leap' || mood === 'crouch' ? frog.from : [frog.x, frog.y];
-      if (mood !== 'caught' && !fighting && from) { padAt.x = from[0]; padAt.z = from[1]; }
-      pad.visible = !fighting && !frog.pal;
+      if (mood !== 'caught' && !fighting && !swimming && from) { padAt.x = from[0]; padAt.z = from[1]; }
+      pad.visible = !fighting && !frog.pal && !swimming;
       if (padAt.x !== null) pad.position.set(padAt.x, .9 + Math.sin(time * 1.4 + phase) * .5, padAt.z);
       pad.scale.setScalar(opts.size * .55 * B.k);
       pad.rotation.y = phase;
@@ -4479,12 +4522,12 @@ globalThis.HushFrogs = (() => {
     return faces[breed];
   }
 
-  return { build, missile, portrait, breeds: BREEDS, breedOf };
+  return { build, missile, portrait, breeds: BREEDS, breedOf, surge };
 })();
 </script>
 <script>
 const T = window.THREE, $ = id => document.getElementById(id);
-const MOODS = { sit: 'sitting', crouch: 'crouching', leap: 'leaping', board: 'winding up (chop)', strike: 'striking (chop)', kickboard: 'winding up (kick)', kickstrike: 'kicking', aim: 'taking aim', fire: 'letting fly', lash: 'tongue', caught: 'caught' };
+const MOODS = { sit: 'sitting', crouch: 'crouching', leap: 'leaping', board: 'winding up (chop)', strike: 'striking (chop)', kickboard: 'winding up (kick)', kickstrike: 'kicking', aim: 'taking aim', fire: 'letting fly', lash: 'tongue', caught: 'caught', swim: 'swimming, both legs', paddle: 'paddling, one leg then the other', float: 'floating' };
 for (const [v, n] of Object.entries(MOODS)) $('mood').add(new Option(n, v));
 const ids = Object.keys(HushFrogs.breeds);
 for (const id of ids) $('breed').add(new Option(HushFrogs.breeds[id].name, id));
@@ -4527,9 +4570,10 @@ function make(strip) {
 }
 function state(f, k) {
   const choice = $('mood').value, kick = choice.startsWith('kick'), mood = kick ? choice.slice(4) : choice;
+  const wet = /^(swim|paddle|float)$/.test(choice);
   const heading = { game: Math.PI / 2 - .6, side: 0, front: 0, top: 0 }[$('view').value];
   const arc = mood === 'leap' ? Math.sin(Math.PI * k) * 1.3 : 0;
-  return { x: 0, y: 0, z: arc - 2, mood, t: 1 - k, dur: 1, heading, face: heading, from: [0, 0], hp: 3, maxHp: 3, seat: 1, move: kick ? 'kick' : 'chop', pal: 1 };
+  return { x: 0, y: 0, z: arc - 2, mood, t: 1 - k, dur: 1, heading, face: heading, from: [0, 0], hp: 3, maxHp: 3, seat: 1, move: kick ? 'kick' : 'chop', pal: 1, ...(wet ? { mood: 'swim', stroke: k % 1, haste: choice === 'swim' ? 1 : 0, still: choice === 'float' ? 1 : 0 } : null) };
 }
 let clock = 0, last = performance.now();
 function tick(now) {

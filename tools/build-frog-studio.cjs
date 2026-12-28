@@ -14,7 +14,7 @@ const page = `<!DOCTYPE html>
 <script>${read('src/frogengine.js').replace(/<\/script/gi, '<\\/script')}</script>
 <script>
 const T = window.THREE, $ = id => document.getElementById(id);
-const MOODS = { sit: 'sitting', crouch: 'crouching', leap: 'leaping', board: 'winding up (chop)', strike: 'striking (chop)', kickboard: 'winding up (kick)', kickstrike: 'kicking', aim: 'taking aim', fire: 'letting fly', lash: 'tongue', caught: 'caught' };
+const MOODS = { sit: 'sitting', crouch: 'crouching', leap: 'leaping', board: 'winding up (chop)', strike: 'striking (chop)', kickboard: 'winding up (kick)', kickstrike: 'kicking', aim: 'taking aim', fire: 'letting fly', lash: 'tongue', caught: 'caught', swim: 'swimming, both legs', paddle: 'paddling, one leg then the other', float: 'floating' };
 for (const [v, n] of Object.entries(MOODS)) $('mood').add(new Option(n, v));
 const ids = Object.keys(HushFrogs.breeds);
 for (const id of ids) $('breed').add(new Option(HushFrogs.breeds[id].name, id));
@@ -57,9 +57,10 @@ function make(strip) {
 }
 function state(f, k) {
   const choice = $('mood').value, kick = choice.startsWith('kick'), mood = kick ? choice.slice(4) : choice;
+  const wet = /^(swim|paddle|float)$/.test(choice);
   const heading = { game: Math.PI / 2 - .6, side: 0, front: 0, top: 0 }[$('view').value];
   const arc = mood === 'leap' ? Math.sin(Math.PI * k) * 1.3 : 0;
-  return { x: 0, y: 0, z: arc - 2, mood, t: 1 - k, dur: 1, heading, face: heading, from: [0, 0], hp: 3, maxHp: 3, seat: 1, move: kick ? 'kick' : 'chop', pal: 1 };
+  return { x: 0, y: 0, z: arc - 2, mood, t: 1 - k, dur: 1, heading, face: heading, from: [0, 0], hp: 3, maxHp: 3, seat: 1, move: kick ? 'kick' : 'chop', pal: 1, ...(wet ? { mood: 'swim', stroke: k % 1, haste: choice === 'swim' ? 1 : 0, still: choice === 'float' ? 1 : 0 } : null) };
 }
 let clock = 0, last = performance.now();
 function tick(now) {

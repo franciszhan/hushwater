@@ -3371,6 +3371,13 @@
         scene.add(model.group, model.pad, ring); b = { model, ring }; frogBodies.set(frog.id, b);
       }
       b.model.update(dt, frog, time);
+      // swimming: it rides the swell, and every kick leaves a ring behind it
+      if (frog.mood === 'swim') {
+        b.model.group.position.y += (swellAt(frog.x, frog.y) - .55) * 3.2;
+        const c = frog.still ? time * .5 % 1 : frog.stroke;
+        if (b.stroke !== undefined && c < b.stroke) ripple(frog.x, frog.y, frog.size * (frog.still ? .8 : 1.3), 1.5, frog.still ? .35 : .7);
+        b.stroke = c;
+      }
       const aimed = frog.threat && (frog.mood === 'crouch' || frog.mood === 'leap');
       b.ring.visible = aimed;
       if (aimed) { b.ring.position.set(frog.to[0], 3, frog.to[1]); b.ring.scale.setScalar((frog.size * .45 + 28) * (1 + .06 * Math.sin(time * 16))); b.ring.material.opacity = .45 + .3 * Math.sin(time * 16); }

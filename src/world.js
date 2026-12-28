@@ -6237,6 +6237,36 @@
       frog.from = [frog.x, frog.y]; frog.to = [tx, ty]; frog.threat = threat; frog.arc = arc;
       frog.heading = Math.atan2(ty - frog.y, tx - frog.x);
     }
+    // The push of one stroke: quick on the kick, coasting on the glide, slowest while the legs come back up.
+    const frogSurge = c => c < .23 ? .3 + .7 * Math.sin(c / .23 * Math.PI / 2) : c < .55 ? 1 - .55 * (c - .23) / .32 : .45 - .3 * Math.sin((c - .55) / .45 * Math.PI / 2);
+    // Off through the water. Unhurried it paddles one leg after the other; hurried it kicks with both and dives.
+    function frogSwim(frog, x, y, haste) {
+      frog.mood = "swim"; frog.to = [x, y]; frog.from = [frog.x, frog.y]; frog.stroke = 0; frog.haste = haste ? 1 : 0; frog.still = 0; frog.threat = false; frog.z = 0;
+      frog.t = frog.dur = 9;
+    }
+    // Somewhere to paddle to, away from (or merely near) where it is.
+    function frogWander(frog, near, far, away) {
+      for (let k = 0; k < 6; k++) {
+        const a = away === undefined ? random() * TAU : away + (random() - 0.5) * 1.6, d = near + random() * (far - near), x = frog.x + Math.cos(a) * d, y = frog.y + Math.sin(a) * d;
+        if (frogRoom(x, y)) return [x, y];
+      }
+      return null;
+    }
+    function frogPaddle(frog, dt) {
+      if (frog.still) {
+        if (frog.t <= 0) { frog.still = 0; frog.mood = "leap"; frog.t = frog.dur = 0.55; frog.from = [frog.x, frog.y]; frog.to = [frog.x, frog.y]; frog.arc = 34; }
+        return;
+      }
+      const dx = frog.to[0] - frog.x, dy = frog.to[1] - frog.y, left = Math.hypot(dx, dy);
+      frog.stroke = (frog.stroke + dt / (frog.haste ? 0.72 : 1.25)) % 1;
+      const turn = Math.atan2(dy, dx) - frog.heading;
+      frog.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5);
+      const speed = (frog.haste ? 230 : 75) * frogSurge(frog.stroke);
+      const x = frog.x + Math.cos(frog.heading) * speed * dt, y = frog.y + Math.sin(frog.heading) * speed * dt;
+      // Arrived (or run out of water, or of patience): it hangs there with its eyes out, then climbs onto a pad.
+      if (left < 20 || frog.t <= 0 || solidAt(x, y, 20)) { frog.still = 1; frog.t = frog.dur = 1.2 + random() * 2.4; return; }
+      frog.x = x; frog.y = y;
+    }
     function frogChoose(frog) {
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
       const keen = frog.temper !== "shy" && !state.sinking && state.wrecked <= 0 && FROG_WATERS[eggWater(boat.x, boat.y)];
@@ -6250,12 +6280,15 @@
         if (far >= 430 && far < 700) { const x = frog.x + dx / far * 190, y = frog.y + dy / far * 190; if (frogRoom(x, y)) return frogCrouch(frog, x, y, false, 45 + frog.size * 0.6); }
       }
       if (!gun && far < 430 && keen && !(state.time < frog.cool)) {
+        if (far > 230 && random() < 0.4) { const x = frog.x + dx / far * (far - 190), y = frog.y + dy / far * (far - 190); if (frogRoom(x, y)) return frogSwim(frog, x, y, false); }
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         // Onto the boat, or clean over it to the other side; never onto a shore or out of the lily water.
         const hunts = frog.temper === "hunter", tx = boat.x + (hunts ? boat.vx * 0.6 : dx / far * 150), ty = boat.y + (hunts ? boat.vy * 0.6 : dy / far * 150);
         if (frogRoom(tx, ty)) return frogCrouch(frog, tx, ty, true, (hunts ? 90 : 150) + frog.size);
       }
       const away = far < (gun ? 130 : 330) ? Math.atan2(-dy, -dx) : null;
+      // Half the time it gets about by water rather than hopping; a keen one may paddle closer before it lunges.
+      if (random() < 0.5) { const to = frogWander(frog, 110, 260, away === null ? undefined : away); if (to) return frogSwim(frog, to[0], to[1], away !== null); }
       for (let k = 0; k < 8; k++) {
         const a = away === null ? random() * TAU : away + (random() - 0.5) * (0.8 + k * 0.4), d = 90 + random() * 130;
         const x = frog.x + Math.cos(a) * d, y = frog.y + Math.sin(a) * d;
@@ -6274,7 +6307,13 @@
         signal("notice", "A frog is aboard! Click it off", { x: frog.x, y: frog.y });
         return;
       }
-      frog.t = (frog.threat ? 3.5 : 1.4) + random() * (frog.temper === "shy" ? 3 : 1.8);
+      // Knocked off the boat, or short of it: into the water, and it swims for it.
+      const dunked = frog.threat || state.time - frog.spun < 1.2;
+      if (dunked ) {
+        const to = frogWander(frog, 130, 240, Math.atan2(frog.y - boat.y, frog.x - boat.x));
+        if (to) return frogSwim(frog, to[0], to[1], true);
+      }
+      frog.t = 1.4 + random() * (frog.temper === "shy" ? 3 : 1.8);
       frog.mood = "sit"; frog.threat = false;
     }
     // Standing on the boat, fore or aft, facing whoever is sculling.
@@ -6403,6 +6442,7 @@
           if (frog.t <= 0) { frog.mood = "fire"; frog.t = frog.dur = 0.45; frogShoot(frog, FROG_BREEDS[frog.breed].shot, { x: boat.x + boat.vx * 0.45, y: boat.y + boat.vy * 0.45 }); }
         }
         else if (frog.mood === "fire") { if (frog.t <= 0) { frog.mood = "sit"; frog.t = 0.8; frog.reload = state.time + 3.5 + random() * 3.5; } }
+        else if (frog.mood === "swim") frogPaddle(frog, dt);
         else if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
         else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
         else if (frog.mood === "leap") {
