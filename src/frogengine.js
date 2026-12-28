@@ -574,7 +574,11 @@ globalThis.HushFrogs = (() => {
       } else if (fighting) {
         set(want, SIT, STAND, stand);
         const wind = board ? ease(Math.min(1, k * 2)) : 1, go = strike ? ease(Math.min(1, k * 3.2)) : 0;
-        if (kick) {
+        if (frog.move === 'spin' && strike) {
+          // the big one: arms and legs flung wide while the whole frog whirls
+          for (const n of [0, 1]) { limbTo(want.fore[n], STAND.fore, PALMOUT, go); limbTo(want.hind[n], STAND.hind, KICK, n ? go : go * .6); }
+          want.pitch += .1;
+        } else if (kick) {
           const n = frog.seat > 0 ? 1 : 0;
           if (board) limbTo(want.hind[n], STAND.hind, CHAMBER, wind); else limbTo(want.hind[n], CHAMBER, KICK, go);
           want.pitch += board ? wind * .14 : .14 + go * .3;
@@ -738,6 +742,7 @@ globalThis.HushFrogs = (() => {
       group.position.set(frog.x, (2 + frog.z) * (1 - wet) - under * scale * wet, frog.y);
       group.rotation.y = turned;
       group.rotation.z = swimming && frog.still ? Math.sin(time * 2.2 + phase) * .09 : 0;
+      if (frog.move === 'spin' && strike) { group.rotation.y = turned + ease(k) * Math.PI * 6; group.position.y += Math.sin(Math.PI * k) * scale * 1.6; }
       // the kick throws it forward and the glide carries it: it lurches, it does not slide
       if (swimming && !frog.still) { const lurch = (surge(frog.stroke || 0) - .6) * scale * .55; group.position.x += Math.cos(frog.heading) * lurch; group.position.z += Math.sin(frog.heading) * lurch; }
       if (swimming && frog.still) { group.position.x += Math.sin(time * .9 + phase) * 3.5; group.position.z += Math.cos(time * .7 + phase) * 3; }

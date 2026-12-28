@@ -3412,6 +3412,12 @@
         continue;
       }
       b.dived = false; b.model.group.visible = true;
+      // the ultimate: a ring of water thrown out as it whirls
+      const whirl = frog.pal && frog.move === 'spin' && (frog.mood === 'strike' || frog.mood === 'fire');
+      if (whirl && time > (b.whirlAt || 0)) {
+        b.whirlAt = time + .2;
+        ripple(frog.x, frog.y, 90 + Math.random() * 60, .8, 1); spray(frog.x, frog.y, 24, 120, 40);
+      }
       b.model.update(dt, frog, time);
       // aboard: stood on the deck itself, so it rolls and lifts with the boat instead of hanging in the air
       const onDeck = !state.sinking && (frog.pal ? frog.aboard && frog.mood !== 'leap' && frog.mood !== 'swim' : frog.mood === 'ride' || frog.mood === 'board' || frog.mood === 'strike');
@@ -3907,6 +3913,33 @@
     }
     let armKick = null, armPlain = true, armShot = null, armModelNow = null, heroHeld = 1, landSplash = 0;
     // A catch: seconds fighting it at the surface, seconds in the air, and how long each way of catching it takes.
+    // A frog in the hands: held up, legs going, and a card to say who it is.
+    function frogCaught(e) {
+      if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
+      const frog = globalThis.HushFrogs.build(T, e.frog), group = new T.Group(), holder = new T.Group();
+      const pose = { ...e.frog, x: 0, y: 0, z: 0, mood: 'caught', t: 1, dur: 1, heading: -Math.PI / 2, from: [0, 0], hp: 2, maxHp: 2 };
+      frog.update(.016, pose, time);
+      new T.Box3().setFromObject(frog.group).getSize(deckSize);
+      holder.scale.setScalar(1 / (Math.max(deckSize.x, deckSize.y, deckSize.z) || 1));
+      holder.add(frog.group); group.add(holder); scene.add(group);
+      cheer = { at: time + HOOK + FLY + CATCHES.snatch, kind: 'snatch', extra: CATCHES.snatch, side: 1, from: { x: e.x, y: e.y }, started: time, size: 40, big: false, life: 3.6, long: 34,
+        model: { group, update: (dt) => frog.update(dt, pose, time), dispose: () => frog.dispose() } };
+      shake = Math.max(shake, 3); spray(e.x, e.y, 30, 100, 22); ripple(e.x, e.y, 90, 1.6, 1);
+      document.getElementById('hud-frogcard')?.remove();
+      const card = document.createElement('div');
+      card.id = 'hud-frogcard';
+      const name = String(e.name || 'Frog').replace(/[<>&]/g, '');
+      card.style.cssText = 'position:fixed;left:50%;top:16%;z-index:40;pointer-events:none;text-align:center;padding:18px 34px 16px;border-radius:18px;background:rgba(10,28,24,.93);border:2px solid #7dff96;color:#f4f6e8;font-family:"Century Gothic",Avenir,sans-serif;box-shadow:0 18px 60px rgba(0,0,0,.5);transform:translateX(-50%) scale(.4);opacity:0;transition:transform .45s cubic-bezier(.2,1.6,.35,1),opacity .25s';
+      card.innerHTML = '<div style="letter-spacing:.3em;font-size:13px;color:#7dff96">' + (e.rarity ? 'A GIFT · ' + e.rarity.toUpperCase() : 'CAUGHT!') + '</div>'
+        + '<img alt="" style="width:150px;height:150px;object-fit:contain" src="' + globalThis.HushFrogs.portrait(window.THREE, e.frog.breed) + '">'
+        + '<div style="font-size:24px;letter-spacing:.1em;text-transform:uppercase">' + name + '</div>'
+        + '<div style="opacity:.75;font-size:13px">' + (e.school || '') + (e.frog.fancy ? ' · very fancy' : '') + '</div>'
+        + '<div style="margin-top:9px;font-size:13px">' + (e.joined ? 'Joins your frogs' : 'No room for another pal') + (e.crowns ? ' · +' + e.crowns + ' crowns' : '') + '</div>';
+      document.body.appendChild(card);
+      requestAnimationFrame(() => requestAnimationFrame(() => { card.style.transform = 'translateX(-50%) scale(1)'; card.style.opacity = '1'; }));
+      setTimeout(() => { card.style.opacity = '0'; }, 3400);
+      setTimeout(() => card.remove(), 3900);
+    }
     const HOOK = .5, FLY = .6, CATCHES = { snatch: .16, fumble: .55, juggle: 1, bonk: .7, wide: .3, heave: .45 };
     const armFlying = new Map(), armBursts = [], liveShots = new Set();
     function releaseBurst(burst) {
@@ -4273,6 +4306,7 @@
       if (e.type === 'wreck') flashDark = .34;
       if (e.type === 'adrift') flashDark = 1;
       if (e.type === 'boss') { shake = 7; if (Number.isFinite(e.x) && Number.isFinite(e.y)) reveal = { at: time - .2, x: e.x, y: e.y, life: 4.6 }; }
+      if (e.type === 'frogcaught' && e.frog) frogCaught(e);
       if (e.type === 'catch' && e.species) {
         // He stands, lifts it over his head and shows it to the sky.
         if (cheer?.model) { scene.remove(cheer.model.group); cheer.model.dispose(); }
