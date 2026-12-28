@@ -4353,7 +4353,7 @@
       // The orbit is counted from the moment of docking and wrapped to half a turn either way, so coming in or out of
       // the yard is at most one smooth part-turn however long the game has run.
       if (yardOn && !yardWas) yardAt = time; yardWas = yardOn;
-      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
+      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), beam = yardTurn - b.angle, around = yv * Math.atan2(Math.sin(beam), Math.cos(beam));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
         let want = sailZoom, tx2 = 0, tz2 = 0;
@@ -4398,17 +4398,17 @@
           tx2 = dx * .58; tz2 = dz * .8 + 14;
         }
         // (A long hull is stood further off, so all of it is in the picture.)
-        if (yardOn) want = giant ? 1.45 : clamp(.6 + .38 * (globalThis.HushBoats?.byId[shownBoat(state)]?.look?.long || 1), .96, 1.6);
+        if (yardOn) want = giant ? 1.45 : clamp(.74 + .36 * (globalThis.HushBoats?.byId[shownBoat(state)]?.look?.long || 1), 1.1, 1.75);
         const manual = time < zoomUntil && !yardOn && !leap && !state.haul && !cheer && (!framing || encounterZoom !== null);
         const rate = manual ? 12 : want < zoom ? 3.2 : 2.2;
         const e2 = 1 - Math.exp(-rate * Math.max(dt, .001));
         zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
       }
       const reach = (520 - yv * 290) * zoom, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
-      // In the yard the panel fills the right of the screen, so the boat is held left of centre.
-      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
+      // In the yard the boat is the centre of the screen: its shelves and panels stand round it.
+      const eyeX = anchorX + (b.x - anchorX) * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
       camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
-      camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
+      camera.lookAt(eyeX + jx, yv * (12 + 22 * zoom), eyeZ + jz);   // (the yard looks over the boat, which leaves the top of the screen to its shelves)
       // Behind the opening screen: low and close off the beam, the boat to the right of the words, drifting a little.
       if (titleOn) {
         // The opening: the same sea from twenty-five degrees up, him a third in from the right, islands going back behind.
@@ -5499,6 +5499,14 @@
     return { ready, resize, draw, point, event, view, touchesIsland, adjustZoom,
       title: on => { titleOn = Boolean(on); },
       yard: on => { yardOn = Boolean(on); },
+      // Where points of the boat fall on the screen, as fractions of it, for the yard's rings.
+      yardPins: spots => Object.fromEntries(Object.entries(spots).map(([id, [x, y, z]]) => {
+        // (A longer, broader hull carries its points out with it; the gun's ring sits on the gun itself.)
+        if (id === 'gun') projector.set(launcher.position.x + 3, launcher.position.y + 4, 0);
+        else projector.set(x * boatLong, y, z * boatBeam);
+        skiff.group.localToWorld(projector).project(camera);
+        return [id, [projector.x * .5 + .5, .5 - projector.y * .5]];
+      })),
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };
   }

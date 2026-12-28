@@ -646,7 +646,7 @@
     placeBubble(dt);
     hud.update(dt);
     globalThis.HushRadar?.update(world, hud, dt, chart.waypoint());
-    globalThis.HushPlay?.update(world, hud);
+    globalThis.HushPlay?.update(world, hud); globalThis.HushYard?.update(renderer);
     globalThis.HushStage?.update(world, hud, dt);
     // After a few quiet seconds under way the corner furniture steps back; anything that needs it brings it forward.
     const s_ = world.state, under = Math.hypot(s_.boat.vx, s_.boat.vy) > 45 && !s_.foe && !s_.reel && !s_.haul && !s_.boss && s_.boat.hull > s_.boat.maxHull * .5;

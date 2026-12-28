@@ -901,29 +901,56 @@ body:has(#hud-chapter.on) :is(#hud-coach,#hud-track,#hud-goal,#hud-hint){visibil
   padding: 10px 16px !important; border-radius: 10px !important; background: var(--w-smoke) !important; }
 #hush-hud .hud-round { background: #06181d99; border: 1px solid var(--w-line); border-radius: 50%; }
 
-/* ---- the yard: the boat and the man in the middle, the whole screen theirs -------------------------------------- */
-#hud-yard[open] { grid-template-columns: clamp(250px, 23vw, 340px) minmax(0, 1fr) clamp(250px, 23vw, 340px); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 12px 22px; padding: 18px 26px;
-  background: radial-gradient(ellipse 58% 62% at 50% 56%, #00000000 55%, #04141999 100%), linear-gradient(180deg, #041419cc, #04141900 26%, #04141900 74%, #041419cc); }
-#hud-yard .hud-yard-head { grid-column: 1 / -1; grid-row: 1; justify-content: space-between; }
-#hud-yard .hud-yard-name { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); text-align: center; }
-#hud-yard .hud-yard-head h1 { font-size: clamp(20px, 2vw, 30px); letter-spacing: .34em !important; }
-#hud-yard .hud-wallet { margin-right: auto; background: none; border: 0; }
-#hud-yard #hud-yard-leave { background: var(--w-smoke); border: 1px solid var(--w-line); border-radius: 99px; color: var(--w-ink); letter-spacing: .2em; text-transform: uppercase; }
-/* services: a row of rings under the name */
-#hud-yard .hud-rail { grid-column: 1 / -1; grid-row: 2; justify-self: center; align-self: start; display: flex; gap: 10px; margin-top: 10px; }
-#hud-yard .hud-rail .hud-tab { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--w-line); background: #06181dcc; }
-#hud-yard .hud-rail .hud-tab:hover { transform: translateY(-2px); }
-#hud-yard .hud-rail .hud-tab[aria-pressed="true"] { transform: none; background: #f4f1e4; color: #0b2a2e; border-color: #f4f1e4; }
-/* the panel's two halves are split apart: what there is down the left, the chosen one down the right */
+/* ---- the yard, after the ship design screens: the boat large in the middle with its points marked, shelves across the
+   top, the chosen thing down the left, the ship's figures down the right ------------------------------------------- */
+#hud-yard[open] { grid-template-columns: clamp(250px, 21vw, 330px) minmax(0, 1fr) clamp(220px, 18vw, 290px); grid-template-rows: 54px auto auto minmax(0, 1fr) auto; gap: 8px 20px; padding: 14px 24px 18px;
+  background: linear-gradient(180deg, #0a2730f0 0%, #0a2730c4 34%, #0a273000 54%, #0a273000 82%, #05161bd9 100%); }
+#hud-yard .hud-yard-head { display: contents; }
+#hud-yard .hud-yard-name { grid-column: 1 / -1; grid-row: 1; justify-self: center; display: flex; align-items: baseline; gap: 14px; text-align: center; }
+#hud-yard .hud-yard-head h1 { margin: 0; font-size: clamp(18px, 1.8vw, 27px); letter-spacing: .28em !important; }
+#hud-yard .hud-wallet { grid-column: 3; grid-row: 5; justify-self: end; align-self: center; margin: 0; background: none; border: 0; }
+#hud-yard #hud-yard-leave { grid-column: 1; grid-row: 5; justify-self: start; align-self: center; background: var(--w-smoke); border: 1px solid var(--w-ink); border-radius: 99px; padding: 12px 24px; color: var(--w-ink); letter-spacing: .2em; text-transform: uppercase; }
+/* the services, named in words, over their shelf */
+#hud-yard .hud-rail { grid-column: 2; grid-row: 2; justify-self: stretch; align-self: start; display: flex; flex-flow: row wrap; justify-content: center; gap: 2px 4px; margin: 0; padding: 0 0 6px; background: none; border: 0; border-bottom: 1px solid var(--w-line); }
+#hud-yard .hud-rail .hud-tab { display: flex; align-items: center; gap: 6px; width: auto; height: 32px; padding: 0 9px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--w-dim); }
+#hud-yard .hud-rail .hud-tab svg { width: 17px; height: 17px; }
+#hud-yard .hud-rail .hud-tab span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+#hud-yard .hud-rail .hud-tab:hover { color: var(--w-ink); }
+#hud-yard .hud-rail .hud-tab[aria-pressed="true"] { background: none; color: var(--w-gold); border-bottom-color: var(--w-gold); }
 #hud-yard .hud-yard-panel { display: contents; }
-#hud-yard .hud-yard-panel > h2 { grid-column: 1; grid-row: 3; align-self: start; margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--w-line); font-size: 14px; letter-spacing: .3em !important; color: var(--w-ink); }
-#hud-yard #hud-yard-main { grid-column: 1; grid-row: 3; margin-top: 34px; min-height: 0; overflow: auto; padding: 10px; border: 1px solid #f4f1e42e; border-radius: 4px; background: #06181d8c; }
-#hud-yard #hud-yard-detail { grid-column: 3; grid-row: 3; align-self: start; max-height: 100%; overflow: auto; padding: 14px; border: 1px solid #f4f1e42e; border-radius: 4px; background: #06181dbf; }
+#hud-yard .hud-yard-panel > h2 { display: none; }
+#hud-yard #hud-yard-main { grid-column: 2; grid-row: 3; max-height: 34vh; min-height: 0; margin: 0; overflow: auto; padding: 8px 10px; border: 0; background: #06181d73; }
+#hud-yard #hud-yard-main .hud-grid { justify-content: center; }
+#hud-yard #hud-yard-detail { grid-column: 1; grid-row: 2 / 5; align-self: start; max-height: 100%; min-height: 0; overflow: auto; padding: 16px; border: 1px solid var(--w-line); border-radius: 3px; background: #06181dd9; }
 #hud-yard #hud-yard-detail .hud-card-art { display: none; }
-#hud-yard .hud-stats { grid-column: 1 / -1; grid-row: 4; background: none; border: 0; border-top: 1px solid var(--w-line); border-radius: 0; }
-#hud-yard .hud-tile { border-radius: 3px; background: #0b2a2e99; border: 1px solid #f4f1e433; }
+#hud-yard .hud-stats { grid-column: 3; grid-row: 2 / 4; align-self: start; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--w-line); border-radius: 3px; background: #06181dd9; }
+#hud-yard .hud-stats::before { content: "Ship statistics"; padding-bottom: 8px; border-bottom: 1px solid var(--w-line); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--w-ink); }
+#hud-yard .hud-stat { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+#hud-yard .hud-stat > span { display: block; }
+#hud-yard .hud-stat .hud-meter { grid-column: 1 / -1; grid-row: 2; width: auto; height: 3px; }
+#hud-yard .hud-stat output { grid-column: 3; grid-row: 1; }
+#hud-yard .hud-tile { border-radius: 2px; background: #0b2a2e99; border: 1px solid #f4f1e433; }
 #hud-yard .hud-tile[aria-pressed="true"] { border-color: var(--w-gold); box-shadow: inset 0 0 0 1px var(--w-gold); }
-#hud-yard .hud-yard-notice { grid-column: 2; grid-row: 3; align-self: end; }
+#hud-yard .hud-yard-notice { grid-column: 2; grid-row: 4; align-self: end; justify-self: center; }
+#hud-yard #hud-yard-main .hud-tile { min-width: 56px; min-height: 56px; }
+#hud-iron { bottom: 20px !important; }
+/* the ladders lie on their sides here, a row each, so a whole shelf is seen at once */
+#hud-yard .hud-forge, #hud-yard .hud-arms { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: none; }
+#hud-yard .hud-ladder, #hud-yard .hud-arms-line { display: flex; align-items: center; justify-items: initial; gap: 8px; }
+#hud-yard .hud-ladder h3 { order: 0; margin: 0 6px 0 0; }
+#hud-yard .hud-rungs { flex-direction: row; width: auto; gap: 6px; }
+#hud-yard .hud-rungs::before, #hud-yard .hud-rungs::after, #hud-yard .hud-arms-line .hud-tile + .hud-tile::before { display: none; }
+#hud-yard .hud-arms-line h4 { width: 110px; min-height: 0; text-align: right; }
+#hud-yard .hud-rungs .hud-tile, #hud-yard .hud-arms-line .hud-tile { width: 56px; height: 56px; flex: 0 0 56px; }
+#hud-yard .hud-look, #hud-yard .hud-repair { max-width: 520px; margin: 0 auto; }
+/* the points on the boat */
+#yard-pins { position: fixed; inset: 0; pointer-events: none; }
+#yard-pins .yard-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; color: var(--w-ink); }
+#yard-pins .yard-pin i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--w-ink); background: #06181dd9; box-shadow: 0 2px 10px #0009; }
+#yard-pins .yard-pin svg { width: 23px; height: 23px; }
+#yard-pins .yard-pin span { position: absolute; top: 27px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+#yard-pins .yard-pin:hover i { background: #0d3a40; }
+#yard-pins .yard-pin[aria-pressed="true"] i { background: #f4f1e4; border-color: var(--w-gold); color: #0b2a2e; }
 
 /* ---- the field book: a full sheet of dark water, hairlines, no boxes ------------------------------------------ */
 #hud-dialog .hud-dialog-frame { background: linear-gradient(160deg, #0a2a31f2, #061a20fa); border: 1px solid #f4f1e42e; border-radius: 4px; box-shadow: 0 30px 90px #000c; }
@@ -39737,7 +39764,7 @@ globalThis.HushFrogs = (() => {
       // The orbit is counted from the moment of docking and wrapped to half a turn either way, so coming in or out of
       // the yard is at most one smooth part-turn however long the game has run.
       if (yardOn && !yardWas) yardAt = time; yardWas = yardOn;
-      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), around = yv * Math.atan2(Math.sin(yardTurn), Math.cos(yardTurn));
+      const yardTurn = .6 + Math.sin((time - yardAt) * .09) * .1, yv = yardView * yardView * (3 - 2 * yardView), beam = yardTurn - b.angle, around = yv * Math.atan2(Math.sin(beam), Math.cos(beam));
       // The camera breathes: in close to show a catch, out for a giant held overhead, far out for the first sight of a lair.
       {
         let want = sailZoom, tx2 = 0, tz2 = 0;
@@ -39782,17 +39809,17 @@ globalThis.HushFrogs = (() => {
           tx2 = dx * .58; tz2 = dz * .8 + 14;
         }
         // (A long hull is stood further off, so all of it is in the picture.)
-        if (yardOn) want = giant ? 1.45 : clamp(.6 + .38 * (globalThis.HushBoats?.byId[shownBoat(state)]?.look?.long || 1), .96, 1.6);
+        if (yardOn) want = giant ? 1.45 : clamp(.74 + .36 * (globalThis.HushBoats?.byId[shownBoat(state)]?.look?.long || 1), 1.1, 1.75);
         const manual = time < zoomUntil && !yardOn && !leap && !state.haul && !cheer && (!framing || encounterZoom !== null);
         const rate = manual ? 12 : want < zoom ? 3.2 : 2.2;
         const e2 = 1 - Math.exp(-rate * Math.max(dt, .001));
         zoom += (want - zoom) * e2; lookX += (tx2 - lookX) * e2; lookZ += (tz2 - lookZ) * e2;
       }
       const reach = (520 - yv * 290) * zoom, pitch = .93 - yv * .42, flatReach = Math.cos(pitch) * reach;
-      // In the yard the panel fills the right of the screen, so the boat is held left of centre.
-      const eyeX = anchorX + (b.x - anchorX) * yv + Math.cos(around) * 36 * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv - Math.sin(around) * 36 * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
+      // In the yard the boat is the centre of the screen: its shelves and panels stand round it.
+      const eyeX = anchorX + (b.x - anchorX) * yv + lookX, eyeZ = anchorZ + (b.y - anchorZ) * yv + lookZ + (zoom < 1 ? (1 - zoom) * 30 : 0);
       camera.position.set(eyeX + Math.sin(around) * flatReach + jx, Math.sin(pitch) * reach, eyeZ + Math.cos(around) * flatReach + jz);
-      camera.lookAt(eyeX + jx, yv * 12, eyeZ + jz);
+      camera.lookAt(eyeX + jx, yv * (12 + 22 * zoom), eyeZ + jz);   // (the yard looks over the boat, which leaves the top of the screen to its shelves)
       // Behind the opening screen: low and close off the beam, the boat to the right of the words, drifting a little.
       if (titleOn) {
         // The opening: the same sea from twenty-five degrees up, him a third in from the right, islands going back behind.
@@ -40883,6 +40910,14 @@ globalThis.HushFrogs = (() => {
     return { ready, resize, draw, point, event, view, touchesIsland, adjustZoom,
       title: on => { titleOn = Boolean(on); },
       yard: on => { yardOn = Boolean(on); },
+      // Where points of the boat fall on the screen, as fractions of it, for the yard's rings.
+      yardPins: spots => Object.fromEntries(Object.entries(spots).map(([id, [x, y, z]]) => {
+        // (A longer, broader hull carries its points out with it; the gun's ring sits on the gun itself.)
+        if (id === 'gun') projector.set(launcher.position.x + 3, launcher.position.y + 4, 0);
+        else projector.set(x * boatLong, y, z * boatBeam);
+        skiff.group.localToWorld(projector).project(camera);
+        return [id, [projector.x * .5 + .5, .5 - projector.y * .5]];
+      })),
       style: () => {}, portrait,
       hover: position => { hover = position; }, scene };
   }
@@ -43161,7 +43196,7 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
       el("hud-yard-kicker").textContent = { home: "Home mooring", island: "Trader's landing", ship: "Trading ship" }[s.dockAt?.kind] || "Docked";
       el("hud-yard-title").textContent = s.dockAt?.name || s.port?.name || "The yard";
       el("hud-yard-tabs").innerHTML = openTabs(s).map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="yardTab" data-hud-id="' + id + '" aria-pressed="' + (id === dockside.tab) +
-        '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '</button>').join("");
+        '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '<span>' + name + '</span></button>').join("");
       el("hud-yard-heading").textContent = yardTabs.find(([id]) => id === dockside.tab)[2];
       el("hud-yard-wallet").innerHTML = wallet(s);
       yard.dataset.tab = dockside.tab;
@@ -44721,6 +44756,51 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
 
   globalThis.HushPlay = { update };
 }());
+
+// The yard's points on the boat: one ring per service, pinned to the part of the boat it changes.
+(() => {
+  'use strict';
+  // Where each service sits on the hull, in the boat's own space (x forward, y up, z to starboard).
+  const SPOTS = {
+    hull: [-8, 6, 17], gun: [30, 16, 0], rig: [6, 52, 0], deco: [-37, 16, 0], look: [-10, 40, 0],
+    rod: [-4, 20, -16], arms: [14, 24, 12], repair: [24, 1, 14], brew: [-28, 6, 15]
+  };
+  let layer = null, sig = '';
+  function update(renderer) {
+    const yard = document.getElementById('hud-yard');
+    if (!yard?.open || !renderer?.yardPins) { if (layer) layer.hidden = true; return; }
+    if (!layer) { layer = document.createElement('div'); layer.id = 'yard-pins'; yard.append(layer); }
+    layer.hidden = false;
+    // The harpoon's forging line is drawn by the stage; inside the yard's own dialog it is lit and can be seen.
+    const iron = document.getElementById('hud-iron');
+    if (iron && iron.parentElement !== yard) yard.append(iron);
+    const tabs = [...yard.querySelectorAll('#hud-yard-tabs .hud-tab')].filter(t => SPOTS[t.dataset.hudId]);
+    const now = tabs.map(t => t.dataset.hudId).join();
+    if (now !== sig) {
+      sig = now;
+      layer.innerHTML = tabs.map(t => '<button type="button" class="yard-pin" data-hud-action="yardTab" data-hud-id="' + t.dataset.hudId + '">' +
+        '<i>' + t.querySelector('svg').outerHTML + '</i><span>' + t.title + '</span></button>').join('');
+    }
+    const at = renderer.yardPins(SPOTS), W = innerWidth, H = innerHeight;
+    const pins = [...layer.children].map(el => ({ el, x: at[el.dataset.hudId][0] * W, y: at[el.dataset.hudId][1] * H }));
+    // None goes up under the shelf or off the foot of the screen.
+    const top = document.getElementById('hud-yard-main').getBoundingClientRect().bottom + 30;
+    for (const p of pins) p.y = Math.min(H - 100, Math.max(top, p.y));
+    // Rings that would sit on one another are eased apart, the same way every frame, so they do not jitter.
+    for (let pass = 0; pass < 8; pass++) for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+      const a = pins[i], b = pins[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      if (d >= 84) continue;
+      const push = (84 - d) / 2 / d;
+      a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
+    }
+    const chosen = yard.dataset.tab;
+    for (const p of pins) {
+      p.el.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)';
+      p.el.setAttribute('aria-pressed', String(p.el.dataset.hudId === chosen));
+    }
+  }
+  globalThis.HushYard = { update };
+})();
 
 // PROTOTYPE - NOT FOR PRODUCTION
 // The playlist. Nothing is recorded: each piece is a key, a tempo, four chords and a way of playing them, and the
@@ -47231,7 +47311,7 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
     placeBubble(dt);
     hud.update(dt);
     globalThis.HushRadar?.update(world, hud, dt, chart.waypoint());
-    globalThis.HushPlay?.update(world, hud);
+    globalThis.HushPlay?.update(world, hud); globalThis.HushYard?.update(renderer);
     globalThis.HushStage?.update(world, hud, dt);
     // After a few quiet seconds under way the corner furniture steps back; anything that needs it brings it forward.
     const s_ = world.state, under = Math.hypot(s_.boat.vx, s_.boat.vy) > 45 && !s_.foe && !s_.reel && !s_.haul && !s_.boss && s_.boat.hull > s_.boat.maxHull * .5;

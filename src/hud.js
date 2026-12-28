@@ -1585,7 +1585,7 @@
       el("hud-yard-kicker").textContent = { home: "Home mooring", island: "Trader's landing", ship: "Trading ship" }[s.dockAt?.kind] || "Docked";
       el("hud-yard-title").textContent = s.dockAt?.name || s.port?.name || "The yard";
       el("hud-yard-tabs").innerHTML = openTabs(s).map(([id, icon, name]) => '<button type="button" class="hud-tab" data-hud-action="yardTab" data-hud-id="' + id + '" aria-pressed="' + (id === dockside.tab) +
-        '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '</button>').join("");
+        '" title="' + name + '" aria-label="' + name + '">' + icons(icon) + '<span>' + name + '</span></button>').join("");
       el("hud-yard-heading").textContent = yardTabs.find(([id]) => id === dockside.tab)[2];
       el("hud-yard-wallet").innerHTML = wallet(s);
       yard.dataset.tab = dockside.tab;
