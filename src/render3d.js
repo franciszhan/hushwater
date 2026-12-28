@@ -2767,15 +2767,16 @@
     function drawDread(state, dt) {
       if (!globalThis.HushDread) return;
       const b = state.boat, gaze = state.gaze;
-      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; } }
+      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; realmFx?.adoptEye(deep.eye); } }
       if (deep.eye) {
         const eye = deep.eye, want = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
         eye.open += (want - eye.open) * Math.min(1, dt * 1.4);
         eye.group.visible = eye.open > .01 || Boolean(gaze);
         if (gaze) {
           const size = gaze.size || 420;
-          eye.group.position.set(gaze.x, -34 - size * .05, gaze.y);
-          eye.group.scale.setScalar(size);
+          // A little to one side, so the skiff rides over the rim of it and both are seen.
+          eye.group.position.set(gaze.x - size * .2, -34 - size * .05, gaze.y - size * .1);
+          eye.group.scale.setScalar(size * .7);
           eye.look = gaze.look || [0, 0];
           if (want > .5 && eye.open < .5 && time - deep.seen > 20) { deep.seen = time; shake = Math.max(shake, 1.6); }
         }

@@ -35721,54 +35721,65 @@ globalThis.HushRealmFx = (() => {
 
     // ---- the moon on the water, and something vast going by underneath ------------------------------------------
     const hull = { bow: { value: new T.Vector2() }, stern: { value: new T.Vector2() } };
-    const moon = new T.Mesh(new T.PlaneGeometry(150, 250).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: shared.uTime, uAmount: { value: 0 }, uBow: hull.bow, uStern: hull.stern },
-      vertexShader: 'varying vec2 vUv; varying vec2 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `uniform float uTime, uAmount; uniform vec2 uBow, uStern; varying vec2 vUv, vAt;
-        void main(){ vec2 p = vec2((vUv.x-.5)*150., (1.-vUv.y)*250.);   // p.y runs from the moon towards the eye
-          float wob = sin(p.y*.22 + uTime*1.7)*1.1 + sin(p.y*.09 - uTime)*1.6;
-          float d = length(vec2(p.x + wob*smoothstep(30.,60.,p.y), p.y - 34.));
-          float disc = smoothstep(22.,14.,d)*(.9 + .1*sin(p.y*.5 + uTime*2.)); float halo = exp(-d*d/1100.)*.3*smoothstep(1.,.55,abs(vUv.x-.5)*2.)*smoothstep(0.,26.,p.y);
-          float along = smoothstep(52.,70.,p.y)*(1.-smoothstep(120.,250.,p.y)); float wide = 7. + (p.y-52.)*.2;
-          float band = smoothstep(.45,.95, sin(p.y*.55 - uTime*2.1 + sin(p.x*.11 + p.y*.07)*2.4));
-          float road = along*band*exp(-pow((p.x + wob*3.)/wide,2.))*(.55+.45*sin(p.x*.5 + uTime*3. + p.y));
-          vec2 ab = uBow-uStern; float t = clamp(dot(vAt-uStern,ab)/max(1.,dot(ab,ab)),0.,1.); float off = smoothstep(14.,30., distance(vAt, uStern+ab*t));
-          gl_FragColor = vec4(vec3(.72,.82,1.)*(disc*.85 + halo + road*.5*smoothstep(1.,.6,abs(vUv.x-.5)*2.))*uAmount*off, 1.); }` }));
+    // No disc: a patch of the sea's own waves, each face lit only when its slope throws the moon into the eye, so the
+    // light lies on the water, breaks with it and stretches towards the boat.
+    const moon = new T.Mesh(new T.PlaneGeometry(760, 760).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
+      uniforms: { uTime: shared.uTime, uAmount: { value: 0 }, uMoon: { value: new T.Vector3(0, 1, 0) }, uAt: { value: new T.Vector2() }, uBow: hull.bow, uStern: hull.stern },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: `uniform float uTime, uAmount; uniform vec3 uMoon; uniform vec2 uAt, uBow, uStern; varying vec3 vW;
+        vec2 wave(vec2 p, vec2 d, float len, float steep, float speed){ d = normalize(d); return d * steep * cos(dot(p, d) * 6.2832/len + uTime*speed); }
+        void main(){
+          vec2 p = vW.xz;
+          p += 7.*vec2(sin(p.y*.031 + uTime*.4), sin(p.x*.027 - uTime*.3));
+          vec2 g = wave(p, vec2(.1,1.), 71., .07, 1.1) + wave(p, vec2(-.25,1.), 37., .065, 1.6) + wave(p, vec2(.35,1.), 21., .06, 2.1)
+                 + wave(p, vec2(-.1,1.), 12., .055, 2.9) + wave(p, vec2(.8,.6), 7.5, .035, 3.7) + wave(p, vec2(-.9,.4), 5., .025, 4.6);
+          vec3 n = normalize(vec3(-g.x, 1., -g.y)), r = reflect(normalize(vW - cameraPosition), n);
+          float m = max(0., dot(r, uMoon));
+          float glint = smoothstep(.9986, .9999, m), sheen = pow(m, 260.)*.2 + pow(m, 40.)*.035;
+          float reach = 1. - smoothstep(170., 370., distance(vW.xz, uAt));
+          vec2 ab = uBow-uStern; float t = clamp(dot(vW.xz-uStern,ab)/max(1.,dot(ab,ab)),0.,1.); float off = smoothstep(16.,34., distance(vW.xz, uStern+ab*t));
+          gl_FragColor = vec4((vec3(.66,.79,1.)*glint*.55 + vec3(.22,.36,.72)*sheen) * reach * off * uAmount, 1.);
+        }` }));
     moon.frustumCulled = false; moon.visible = false; glowScene.add(moon);
     // What swims below: real bodies at their own depths (deep3d.js).
     const deep = globalThis.HushDeep?.create(T, { scene: glowScene, cloud, shared, hull });
 
     // ---- the great eye --------------------------------------------------------------------------------------------
-    function painted(draw) {
-      const c = document.createElement('canvas'); c.width = c.height = 512;
-      draw(c.getContext('2d'));
-      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+    // It is a sculpted thing in the world (dread3d). Here it is only shown through the dark, lit by its own iris.
+    let gazer = null;
+    function adoptEye(model) {
+      const meshes = model.group.children.filter(o => o.isMesh);
+      if (meshes.length < 3) return;
+      const uniforms = { uAmount: { value: 0 }, uBall: { value: new T.Vector3() }, uLamp: { value: new T.Vector3() }, uSize: { value: 300 }, uBow: hull.bow, uStern: hull.stern, uTime: shared.uTime };
+      const stone = iris => new T.ShaderMaterial({ transparent: true, depthTest: true, depthWrite: true, side: T.DoubleSide, vertexColors: true,
+        uniforms: { ...uniforms, uIris: { value: iris } },
+        vertexShader: 'varying vec3 vC; varying vec3 vW; void main(){ vC = color; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+        fragmentShader: `uniform float uAmount, uSize, uIris, uTime; uniform vec3 uLamp, uBall; uniform vec2 uBow, uStern; varying vec3 vC, vW;
+          void main(){
+            vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), eye = normalize(cameraPosition - vW);
+            if (dot(n, eye) < 0.) n = -n;
+            vec3 to = uLamp - vW; float far = length(to);
+            float lamp = max(0., dot(n, to/far))*.7 + .3, fall = exp(-far*far/(uSize*uSize*.11));
+            float up = max(0., dot(n, normalize(vec3(-.35, 1., -.25)))), rim = pow(1. - abs(dot(n, eye)), 2.);
+            vec3 c = vC*(vec3(.05,.09,.17)*(.25 + up*1.6) + vec3(.85,.52,.14)*lamp*fall*.55) + vec3(.02,.11,.2)*rim*.22 + vec3(.002,.008,.018);
+            float lit = uIris * smoothstep(.09, .26, max(vC.r, vC.g) - vC.b) * (1. - smoothstep(uSize*.2, uSize*.26, length(vW.xz - uLamp.xz)));
+            // a wet ball, not a disc: bright where it faces up, falling away round its curve, with a fine grain of fibres
+            vec3 ball = normalize(vW - uBall); vec2 q = vW.xz - uLamp.xz; float out1 = length(q)/(uSize*.21), turn = atan(q.y, q.x);
+            float grain = .78 + .22*sin(turn*67. + sin(turn*13.)*3. + out1*9.), round1 = pow(max(0., dot(ball, eye)), 9.);
+            vec3 wet = vec3(.75,.85,1.)*pow(max(0., dot(reflect(-eye, ball), normalize(vec3(-.3,1.,-.35)))), 60.)*.5;
+            c = mix(c, vC*grain*mix(.16, 1.05, round1)*(1. - smoothstep(.55, 1.05, out1)*.6) + wet, lit);
+            vec2 at = cameraPosition.xz + (vW.xz - cameraPosition.xz) * cameraPosition.y / max(1., cameraPosition.y - vW.y);
+            vec2 ab = uBow - uStern; float t = clamp(dot(at - uStern, ab)/max(1., dot(ab,ab)), 0., 1.);
+            gl_FragColor = vec4(c, uAmount*smoothstep(18., 46., distance(at, uStern + ab*t)));
+            #include <colorspace_fragment>
+          }` });
+      const shine2 = meshes[2].material.clone(); shine2.transparent = true; shine2.opacity = .35;
+      const ghosts = [stone(0), stone(1), shine2].map((material, i) => {
+        const g = new T.Mesh(meshes[i].geometry, material);
+        g.matrixAutoUpdate = false; g.frustumCulled = false; g.visible = false; g.renderOrder = i === 2 ? -.5 : -1; glowScene.add(g); return g;
+      });
+      gazer = { model, meshes, ghosts, uniforms };
     }
-    const irisMap = painted(g => {
-      const r = rng(5);
-      g.filter = 'blur(2px)';
-      const ring = g.createRadialGradient(256, 256, 40, 256, 256, 250);
-      ring.addColorStop(0, '#2a1800'); ring.addColorStop(.3, '#e8b02a'); ring.addColorStop(.46, '#b8560e'); ring.addColorStop(.66, '#46200a'); ring.addColorStop(.8, '#0d2a20'); ring.addColorStop(1, '#000000');
-      g.fillStyle = ring; g.beginPath(); g.arc(256, 256, 250, 0, TAU); g.fill();
-      for (let i = 0; i < 520; i++) {
-        const a = r() * TAU, from = 55 + r() * 50, to = from + 20 + r() * 90;
-        g.strokeStyle = r() < .5 ? 'rgba(255,214,90,' + (.1 + r() * .4) + ')' : 'rgba(40,10,0,' + (.2 + r() * .5) + ')';
-        g.lineWidth = 1 + r() * 5; g.beginPath(); g.moveTo(256 + Math.cos(a) * from, 256 + Math.sin(a) * from); g.lineTo(256 + Math.cos(a + (r() - .5) * .14) * to, 256 + Math.sin(a + (r() - .5) * .14) * to); g.stroke();
-      }
-    });
-    const pupilMap = painted(g => {
-      g.filter = 'blur(5px)'; g.fillStyle = '#000';
-      g.beginPath(); g.moveTo(256, 62); g.bezierCurveTo(318, 160, 318, 352, 256, 450); g.bezierCurveTo(194, 352, 194, 160, 256, 62); g.fill();
-      g.filter = 'none'; g.filter = 'blur(3px)'; g.fillStyle = 'rgba(190,230,255,.55)'; g.beginPath(); g.ellipse(222, 190, 6, 10, .5, 0, TAU); g.fill(); g.filter = 'none';
-    });
-    const flat = (map, blending, order) => {
-      // (It lies under the boat, so it is cut away where the hull is.)
-      const material = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending, uniforms: { tMap: { value: map }, uAmount: { value: 0 }, uBow: hull.bow, uStern: hull.stern },
-        vertexShader: 'varying vec2 vUv; varying vec2 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }',
-        fragmentShader: 'uniform sampler2D tMap; uniform float uAmount; uniform vec2 uBow, uStern; varying vec2 vUv, vAt; void main(){ vec4 c = texture2D(tMap, vUv); vec2 ab = uBow - uStern; float t = clamp(dot(vAt - uStern, ab)/max(1., dot(ab,ab)), 0., 1.); float off = distance(vAt, uStern + ab*t); gl_FragColor = vec4(c.rgb, c.a*uAmount*smoothstep(15., 34., off));\n#include <colorspace_fragment>\n }' });
-      const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
-      m.renderOrder = order; m.visible = false; glowScene.add(m); return m;
-    };
-    const iris = flat(irisMap, T.AdditiveBlending, 2), pupil = flat(pupilMap, T.NormalBlending, 3);
 
     // ---- scenery ----------------------------------------------------------------------------------------------------
     const built = new Map();
@@ -35963,22 +35974,14 @@ globalThis.HushRealmFx = (() => {
       const hc = Math.cos(b.angle), hs = Math.sin(b.angle);
       hull.bow.value.set(b.x + hc * 34, b.y + hs * 34); hull.stern.value.set(b.x - hc * 40, b.y - hs * 40);
       moon.visible = night > .02;
-      moon.position.set(b.x - 185, .4, b.y + 30);
+      moon.position.set(b.x - 175, .3, b.y + 25);
+      moon.material.uniforms.uAt.value.set(b.x - 175, b.y + 25);
+      // The moon stands wherever it must for its light to lie just there.
+      moon.material.uniforms.uMoon.value.set(moon.position.x - camera.position.x, camera.position.y - .3, moon.position.z - camera.position.z).normalize();
       moon.material.uniforms.uAmount.value = night * (1 - (state.gaze ? clamp(state.gaze.open ?? 1, 0, 1) : 0));
       // The eye. While it is open everything else is hushed.
       const gaze = state.gaze, open = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
       shared.uHush.value = 1 - open * .93;
-      iris.visible = pupil.visible = open > .01;
-      if (gaze && open > .01) {
-        const s = (gaze.size || 420) * .66, lid = clamp(open * 1.15, .02, 1), breathe = 1 + Math.sin(time * .9) * .025;
-        // It lies a little off to one side, so the skiff rides over the rim of the pupil and both are seen.
-        const ex = gaze.x - s * .2, ez = gaze.y + s * .13;
-        iris.position.set(ex, -8, ez); iris.scale.set(s * breathe, 1, s * .76 * lid * breathe);
-        iris.material.uniforms.uAmount.value = clamp(open * 1.4, 0, 1) * (.52 + Math.sin(time * .9) * .05);
-        const toBoat = Math.max(1, Math.hypot(b.x - ex, b.y - ez));
-        pupil.position.set(ex + (b.x - ex) / toBoat * s * .07, -8, ez + (b.y - ez) / toBoat * s * .06);
-        pupil.scale.set(s * .56 * (1 - open * .15), 1, s * .56 * lid); pupil.material.uniforms.uAmount.value = clamp(open * 1.4, 0, 1);
-      }
       // What the hull stirs: a new mark every eighth of a second while it moves, each burning out over some seconds.
       const speed = Math.hypot(b.vx || 0, b.vy || 0);
       for (const w of wake) w.z = Math.max(0, w.z - dt * .16);
@@ -36040,7 +36043,15 @@ globalThis.HushRealmFx = (() => {
         if (g.ghost.visible) { g.ghost.matrix.copy(g.own.matrixWorld); g.ghost.matrixWorldNeedsUpdate = true; lent = true; }
       }
       shine.opacity = .8 * shared.uHush.value;
-      const on = lent || shared.uNight.value > .01 || beasts.points.geometry.drawRange.count > 0 || lamps.points.geometry.drawRange.count > 0 || iris.visible;
+      let seen = false;
+      if (gazer) {
+        const { model, meshes, ghosts: copies, uniforms } = gazer;
+        seen = model.group.visible && model.open > .01;
+        for (let i = 0; i < copies.length; i++) { copies[i].visible = seen && meshes[i].visible; if (copies[i].visible) { copies[i].matrix.copy(meshes[i].matrixWorld); copies[i].matrixWorldNeedsUpdate = true; } }
+        if (seen) { copies[2].material.color.copy(meshes[2].material.color);
+          const size = model.group.scale.x; uniforms.uBall.value.copy(model.group.position); uniforms.uBall.value.y -= size * .38; uniforms.uAmount.value = clamp(model.open * 2.2, 0, 1) * .97; uniforms.uSize.value = size; uniforms.uLamp.value.copy(model.group.position); uniforms.uLamp.value.y += size * .16; }
+      }
+      const on = lent || shared.uNight.value > .01 || beasts.points.geometry.drawRange.count > 0 || lamps.points.geometry.drawRange.count > 0 || seen;
       if (!on) return;
       stars.points.visible = algae.points.visible = blooms.points.visible = shared.uNight.value > .01;
       const was = renderer.autoClear;
@@ -36050,7 +36061,7 @@ globalThis.HushRealmFx = (() => {
       renderer.autoClear = was;
     }
 
-    return { update, glow, mood, adopt };
+    return { update, glow, mood, adopt, adoptEye };
   }
 
   return { create };
@@ -39379,15 +39390,16 @@ globalThis.HushRealmFx = (() => {
     function drawDread(state, dt) {
       if (!globalThis.HushDread) return;
       const b = state.boat, gaze = state.gaze;
-      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; } }
+      if (gaze && !deep.eye) { deep.eye = deepMake('eye', 7); if (deep.eye) { scene.add(deep.eye.group); deep.eye.open = 0; realmFx?.adoptEye(deep.eye); } }
       if (deep.eye) {
         const eye = deep.eye, want = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
         eye.open += (want - eye.open) * Math.min(1, dt * 1.4);
         eye.group.visible = eye.open > .01 || Boolean(gaze);
         if (gaze) {
           const size = gaze.size || 420;
-          eye.group.position.set(gaze.x, -34 - size * .05, gaze.y);
-          eye.group.scale.setScalar(size);
+          // A little to one side, so the skiff rides over the rim of it and both are seen.
+          eye.group.position.set(gaze.x - size * .2, -34 - size * .05, gaze.y - size * .1);
+          eye.group.scale.setScalar(size * .7);
           eye.look = gaze.look || [0, 0];
           if (want > .5 && eye.open < .5 && time - deep.seen > 20) { deep.seen = time; shake = Math.max(shake, 1.6); }
         }
