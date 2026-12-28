@@ -6650,6 +6650,7 @@ three/build/three.module.js:
   // wheel. `stats` are added to the boat's perks while the buff lasts. `level` is the player level it can be brewed at.
   const ITEM_LIST = [
     { id: "tar", name: "Hull Tar", kind: "heal", glyph: "tar", tint: "#4a382c", max: 5, level: 1, recipe: { fiber: 2, scale: 2 }, seconds: 6, heal: 0.35, text: "Mends 35% of the hull over six seconds." },
+    { id: "kit", name: "Repair Kit", kind: "heal", glyph: "kit", tint: "#5aa878", max: 3, level: 1, recipe: null, price: 90, text: "Makes the whole hull good at once. Sold at any port. Press H at sea." },
     { id: "tea", name: "Kettle Tea", kind: "buff", glyph: "tea", tint: "#c98a3a", max: 5, level: 2, recipe: { fiber: 2 }, seconds: 45, stats: { speed: 0.2 }, text: "+20% speed for 45 seconds." },
     { id: "tonic", name: "Ginger Fizz", kind: "buff", glyph: "flask", tint: "#f0a23c", max: 5, level: 2, recipe: { fiber: 1, scale: 1 }, seconds: 40, energy: 0.5, drain: 0.5, gain: 2, text: "Half the breath back at once. For 40 seconds sprinting costs half, rest gives double." },
     { id: "baitoil", name: "Bait Oil", kind: "buff", glyph: "oil", tint: "#e8c85a", max: 5, level: 3, recipe: { scale: 3 }, seconds: 90, stats: { luck: 0.15 }, text: "Hooks hold better for 90 seconds." },
@@ -9211,7 +9212,7 @@ three/build/three.module.js:
       // What is carried ({ id: count }; a save from before there were items starts with two hull tar), what is at work
       // ([{ id, t, max }]: seconds left and length), the quick wheel (QUICK_SLOTS ids or null), and the wait between
       // uses ({ cool, max, horn }: `horn` is the Storm Horn's own wait).
-      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max + (save.allies?.length ? ALLY_SKILLS.carry.stack : 0)) : row.id === "tar" ? 2 : row.id === "tonic" ? 1 : 0])),
+      items: Object.fromEntries(ITEM_LIST.filter((row) => row.kind !== "bait").map((row) => [row.id, save?.items && typeof save.items === "object" ? clamp(Math.floor(Number(save.items[row.id]) || 0), 0, row.max + (save.allies?.length ? ALLY_SKILLS.carry.stack : 0)) : row.id === "tar" ? 2 : row.id === "tonic" || row.id === "kit" ? 1 : 0])),
       buffs: (Array.isArray(save?.buffs) ? save.buffs : []).filter((one, i, list) => one && itemById[one.id]?.seconds && one.t > 0 && list.findIndex((other) => other && other.id === one.id) === i)
         .map((one) => ({ id: one.id, t: Math.min(Number(one.t), itemById[one.id].seconds), max: itemById[one.id].seconds })),
       quick: Array.from({ length: QUICK_SLOTS }, (_, k) => (Array.isArray(save?.quick) && itemById[save.quick[k]] && save.quick.indexOf(save.quick[k]) === k ? save.quick[k] : null)),
@@ -9602,6 +9603,10 @@ three/build/three.module.js:
           made.basks = true;
           cells.creatures.push(made);
         });
+        // Old bones lie on the bed of the unlit sea.
+        if (zone.id === "night") [[330, 210, 0.6, 1.3], [-470, -300, 2.5, 1.1]].forEach(([dx, dy, angle, scale], i) => {
+          if (here({ x: zone.x + dx, y: zone.y + dy })) cells.landmarks.push({ id: "realm/night/bones" + i, kind: "bones", x: zone.x + dx, y: zone.y + dy, angle, scale });
+        });
         const stall = { x: zone.x + 250, y: zone.y - 120 };
         if (zone.id === "cove" && here(stall)) cells.islands.push({ id: "realm/cove", x: stall.x, y: stall.y, size: 170, angle: 2.4, radius: 170 * 0.33, variant: 0, feature: "trader", port: true });
       }
@@ -9756,6 +9761,8 @@ three/build/three.module.js:
             !cells.creatures.some((fish) => distance(fish, { x, y }) < 170);
           if (!clear) continue;
           const zone = realmIn(seed, x, y);
+          // The unlit sea is nearly empty: what little there is should be met one at a time.
+          if (zone?.id === "night" && room(index, 4441) > 0.22) break;
           const here = zone ? { species: REALM_FAUNA[zone.id].filter(([id]) => species[id]).map(([id, weight]) => ({ id, weight, role: "own" })) } : ecologyOf(biomeAt(x, y), x, y);
           const allowed = here.species.filter((entry) => entry.role !== "apex" || (apexHere && !apex));
           // (`ecologyOf` has already taken the hunters out of any water with nothing in it for them to eat.)
@@ -12779,7 +12786,7 @@ three/build/three.module.js:
     const frogRoom = (x, y) => FROG_WATERS[eggWater(x, y)] && !solidAt(x, y, 40) && !state.islands.some((i) => Math.hypot(i.x - x, i.y - y) < i.size * 0.5 + 50);
     function frogSpawn(x, y) {
       const seed = Math.floor(random() * 4294967296), size = Math.round(24 + random() * random() * 20), fancy = random() < 0.18;
-      const r = random(), temper = r < 0.3 ? "shy" : r < 0.62 ? "hopper" : "hunter";
+      const r = random(), temper = r < 0.12 ? "shy" : r < 0.3 ? "hopper" : "hunter";
       const maxHp = size > 36 ? 3 : 2;
       const frog = { id: "frog" + ++frogId, seed, size, fancy, temper, hp: maxHp, maxHp, x, y, z: 0, heading: random() * TAU, mood: "sit", t: 1.5 + random() * 2, dur: 1, from: [x, y], to: [x, y], arc: 0, threat: false, struck: 0 };
       state.frogs.push(frog);
@@ -12793,7 +12800,7 @@ three/build/three.module.js:
     }
     function frogChoose(frog) {
       const boat = state.boat, dx = boat.x - frog.x, dy = boat.y - frog.y, far = Math.hypot(dx, dy) || 1;
-      if (far < 430 && frog.temper !== "shy" && !state.sinking && FROG_WATERS[eggWater(boat.x, boat.y)]) {
+      if (far < 430 && frog.temper !== "shy" && !(state.time < frog.cool) && !state.sinking && FROG_WATERS[eggWater(boat.x, boat.y)]) {
         if (far < 160 && random() < 0.4) { frog.mood = "gape"; frog.t = frog.dur = 0.7; frog.heading = Math.atan2(dy, dx); frog.threat = true; return; }
         // Onto the boat, or clean over it to the other side; never onto a shore or out of the lily water.
         const hunts = frog.temper === "hunter", tx = boat.x + (hunts ? boat.vx * 0.6 : dx / far * 150), ty = boat.y + (hunts ? boat.vy * 0.6 : dy / far * 150);
@@ -12810,15 +12817,38 @@ three/build/three.module.js:
     function frogLand(frog) {
       const boat = state.boat;
       signal("frog", "", { stage: "land", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
-      if (frog.threat && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 28) {
-        // A nuisance, not a killer: it never takes a hull under a third.
-        const bump = Math.min(Math.round(boat.maxHull * 0.025) + 1, Math.floor(boat.hull - boat.maxHull / 3));
-        if (bump > 0) damage(bump, null, "A frog came down on the boat", "ram");
-        const off = Math.atan2(boat.y - frog.y, boat.x - frog.x);
-        boat.vx += Math.cos(off) * 150; boat.vy += Math.sin(off) * 150;
+      if (frog.threat && !state.sinking && state.wrecked <= 0 && Math.hypot(boat.x - frog.x, boat.y - frog.y) < frog.size * 0.45 + 34 && !state.frogs.some((o) => o !== frog && (o.mood === "board" || o.mood === "strike"))) {
+        // It is aboard, and squaring up.
+        frog.mood = "board"; frog.t = frog.dur = 1.25; frog.move = random() < 0.5 ? "chop" : "kick"; frog.seat = random() < 0.65 ? 1 : -1;
+        frogRide(frog);
+        signal("frog", "", { stage: "board", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+        signal("notice", "A frog is aboard! Click it off", { x: frog.x, y: frog.y });
+        return;
       }
       frog.t = (frog.threat ? 3.5 : 1.4) + random() * (frog.temper === "shy" ? 3 : 1.8);
       frog.mood = "sit"; frog.threat = false;
+    }
+    // Standing on the boat, fore or aft, facing whoever is sculling.
+    function frogRide(frog) {
+      const boat = state.boat, along = frog.seat > 0 ? 24 : -26;
+      frog.x = boat.x + Math.cos(boat.angle) * along; frog.y = boat.y + Math.sin(boat.angle) * along; frog.z = 17;
+      frog.heading = boat.angle + (frog.seat > 0 ? Math.PI : 0);
+    }
+    // Knocked, thrown or bitten off the deck: it tumbles back into the water and sulks a while.
+    function frogShoo(frog, by) {
+      const boat = state.boat, away = Math.atan2(frog.y - boat.y, frog.x - boat.x) + (random() - 0.5);
+      let to = [frog.x, frog.y];
+      for (let k = 0; k < 8; k++) { const a = away + k * 0.8, x = boat.x + Math.cos(a) * 150, y = boat.y + Math.sin(a) * 150; if (frogRoom(x, y)) { to = [x, y]; break; } }
+      frog.mood = "leap"; frog.t = frog.dur = 0.8; frog.from = [frog.x, frog.y]; frog.to = to; frog.arc = 80; frog.threat = false; frog.spun = state.time; frog.cool = state.time + 9;
+      signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
+      if (by === "you") signal("notice", "Off you go!", { x: frog.x, y: frog.y });
+    }
+    // Any click near a frog on the deck is a swat at it, whatever is in hand.
+    function shooBoarder(x, y) {
+      const frog = state.frogs.find((one) => (one.mood === "board" || one.mood === "strike") && Math.hypot(one.x - x, one.y - y) < 70);
+      if (!frog) return false;
+      frogShoo(frog, "you");
+      return true;
     }
     function frogCatch(frog, how) {
       frog.mood = "caught"; frog.t = frog.dur = 1.5; frog.from = [frog.x, frog.y]; frog.threat = false; frog.how = how;
@@ -12854,7 +12884,7 @@ three/build/three.module.js:
       const boat = state.boat;
       frogAt_ -= dt;
       if (frogAt_ <= 0) {
-        frogAt_ = 22 + random() * 24;
+        frogAt_ = 15 + random() * 18;
         if (state.level >= NET_LEVEL && state.frogs.length < 3 && !state.boss && !state.haul && !state.sinking && distance(boat, state.port) > 420) {
           for (let k = 0; k < 8; k++) {
             const a = random() * TAU, r = 340 + random() * 260, x = boat.x + Math.cos(a) * r, y = boat.y + Math.sin(a) * r;
@@ -12875,7 +12905,21 @@ three/build/three.module.js:
           signal("frog", "", { stage: "bonk", id: frog.id, x: frog.x, y: frog.y, size: frog.size });
         }
         if (frog.hp < frog.maxHp && frog.mood !== "caught" && state.time - frog.struck > 14) { frog.hp = frog.maxHp; signal("notice", "It shook the irons out", { x: frog.x, y: frog.y }); }
-        if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
+        if (frog.mood === "board" || frog.mood === "strike") {
+          if (state.sinking || state.wrecked > 0) frogShoo(frog);
+          else {
+            frogRide(frog);
+            if (frog.t <= 0 && frog.mood === "board") {
+              frog.mood = "strike"; frog.t = frog.dur = 0.5;
+              // A nuisance, not a killer: it never takes a hull under a third.
+              const bump = Math.min(Math.round(boat.maxHull * 0.04) + 2, Math.floor(boat.hull - boat.maxHull / 3));
+              if (bump > 0) damage(bump, null, frog.move === "kick" ? "Kung fu kick!" : "Karate chop!", "ram");
+              boat.vx -= Math.cos(boat.angle) * frog.seat * 90; boat.vy -= Math.sin(boat.angle) * frog.seat * 90;
+              signal("frog", "", { stage: "strike", id: frog.id, x: frog.x, y: frog.y, size: frog.size, move: frog.move });
+            } else if (frog.t <= 0) frogShoo(frog);
+          }
+        }
+        else if (frog.mood === "sit") { if (frog.t <= 0) frogChoose(frog); }
         else if (frog.mood === "crouch") { if (frog.t <= 0) { frog.mood = "leap"; frog.t = frog.dur = 0.7 + Math.hypot(frog.to[0] - frog.x, frog.to[1] - frog.y) / 650; signal("frog", "", { stage: "leap", id: frog.id, x: frog.x, y: frog.y, size: frog.size }); } }
         else if (frog.mood === "leap") {
           const k = clamp(1 - frog.t / frog.dur, 0, 1);
@@ -12902,6 +12946,7 @@ three/build/three.module.js:
 
     // The harpoon: thrown at what has come up, for the animals a line cannot lift.
     function harpoon(x, y) {
+      if (shooBoarder(x, y)) return true;
       // With something already on the iron, another throw is another iron in it.
       if (state.haul) return strike();
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
@@ -13332,6 +13377,16 @@ three/build/three.module.js:
           if (!item.visible || item.spent || !((item.stalker && item.stalker.phase !== "lurk") || item.ram)) continue;
           const off = distance(item, boat);
           if (off < nearest) { threat = item; nearest = off; }
+        }
+      }
+      // A frog on the deck counts too. The pal needs a breather between frogs, so some still get a blow in.
+      if (!threat && !fight && !shy && state.order !== "stay" && state.wrecked <= 0 && state.time >= (mate.frogAt || 0)) {
+        const frog = state.frogs.find((one) => one.mood === "board" && one.t < one.dur - 0.35);
+        if (frog) {
+          mate.frogAt = state.time + (tight ? 4 : 7);
+          frogShoo(frog, "pal");
+          signal("assist", "", { species: id, pet: pet?.id, x: frog.x, y: frog.y, damage: 0, target: "frog" });
+          signal("notice", (pet ? pet.name : data.name) + " knocks the frog off!", { x: frog.x, y: frog.y });
         }
       }
       mate.biting = false;
@@ -14052,6 +14107,7 @@ three/build/three.module.js:
     }
 
     function cast(x, y, charge = 0) {
+      if (shooBoarder(x, y)) return true;
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
       if (state.line) return fish();
@@ -14381,6 +14437,14 @@ three/build/three.module.js:
       }
       if (!(state.items[id] > 0) || state.use.cool > 0 || state.wrecked > 0 || state.sinking || state.spoils) return false;
       if (id === "tar" && boat.hull >= boat.maxHull) return refuse("The hull is whole. The tar can wait.", { id });
+      if (id === "kit") {
+        if (boat.hull >= boat.maxHull) return refuse("The hull is whole. Keep the kit.", { id });
+        boat.hull = boat.maxHull;
+        state.items.kit--; state.use.cool = USE_COOL;
+        signal("use", row.name, { id, name: row.name, kind: row.kind, left: state.items.kit, x: boat.x, y: boat.y });
+        signal("notice", "Hull made good", { x: boat.x, y: boat.y });
+        return true;
+      }
       if (id === "treat" && !state.companion) return refuse("There is no one swimming with you to give it to.", { id });
       if (id === "horn") {
         if (state.time < hornAt) return refuse("The horn has not got its breath back.", { id, left: hornAt - state.time });
@@ -14517,6 +14581,26 @@ three/build/three.module.js:
       switch (action) {
         case "cancelLine":
           return endLine("Line reeled in", "reeled");
+        case "reelIn": {
+          // Nothing biting: wind it in and try another spot. The bait comes back, and nothing is frightened.
+          const line = state.line;
+          if (!line || state.reel || line.phase === "towing") return false;
+          if (line.phase === "waiting" && line.bait !== "none") state.bait[line.bait]++;
+          state.line = null;
+          signal("notice", "Line reeled in", { x: line.x, y: line.y });
+          return true;
+        }
+        case "buyItem": {
+          const row = itemById[id];
+          if (!row?.price) return false;
+          if (!atPort()) return refuse("That is sold at a port.", { id });
+          if (state.items[id] >= stackMost(row)) return refuse("You have all the " + row.name + "s the boat will carry.", { id });
+          if (state.credits < row.price) return refuse(row.name + " costs " + row.price + " crowns.", { id });
+          state.credits -= row.price;
+          giveItem(id, 1);
+          signal("notice", row.name + " aboard", { x: state.boat.x, y: state.boat.y });
+          return true;
+        }
         case "identify":
           return identify(id);
         case "selectBait":
@@ -35448,9 +35532,8 @@ globalThis.HushFrogs = (() => {
   globalThis.HushOdd = { ids: Object.keys(MODELS), has: id => Object.prototype.hasOwnProperty.call(MODELS, id), glow: GLOW, build };
 })();
 
-// What lives under the Unlit Sea. Real bodies from the creature lab, swimming at their own depths and drawn over the
-// finished painting: dark, edged in a little light so their shape reads, with their lamps riding on their skin. The
-// deeper one is, the bluer, fainter and softer. Between them hang specks of living light from the surface down.
+// What lives under the Unlit Sea: a few great bodies far down in the water itself, so that the water dims and blues them by
+// their depth like anything else sunk there. Only a few lamps on their skin are drawn over the top.
 globalThis.HushDeep = (() => {
   'use strict';
   const TAU = Math.PI * 2;
@@ -35458,72 +35541,30 @@ globalThis.HushDeep = (() => {
 
   // kind, preset, body length, depth, pace, colour of its light, lamps sown on the skin, how it goes
   const CAST = [
-    ['shark', 'Lantern prowler', 190, 46, 58, '#56f0d8', 44, 'circle'],
-    ['shark', 'Lantern prowler', 120, 96, 44, '#6ab8ff', 26, 'roam'],
-    ['shark', 'Goblin shark', 270, 170, 30, '#8a7aff', 40, 'circle'],
-    ['ray', 'Bluespot ribbontail', 190, 100, 34, '#4ab8ff', 52, 'roam'],
-    ['serpent', 'Abyss wyrm', 430, 150, 46, '#3df0e0', 54, 'roam'],
-    ['whale', 'Sperm whale', 620, 290, 22, '#3a78ff', 90, 'roam'],
-    ['cephalopod', 'Firefly squid', 130, 60, 34, '#7a9aff', 40, 'roam'],
-    ['cephalopod', 'Giant squid', 260, 130, 40, '#9affc8', 34, 'circle'],
-    ['jelly', 'Deep crown', 62, 20, 9, '#56e6e0', 0, 'drift'],
-    ['jelly', 'Ember lantern', 46, 30, 8, '#ffb048', 0, 'drift'],
-    ['jelly', 'Deep crown', 90, 110, 7, '#7a8aff', 0, 'drift'],
-    ...Array.from({ length: 7 }, (_, i) => ['fish', 'Fang lantern', 24 + (i % 3) * 5, 12 + (i % 4) * 4, 62, '#8affe0', 0, 'school']),
+    ['shark', 'Lantern prowler', 180, 48, 46, '#56f0d8', 28, 'circle'],
+    ['shark', 'Goblin shark', 250, 120, 28, '#7a8aff', 16, 'roam'],
+    ['whale', 'Sperm whale', 520, 210, 18, '#3a78ff', 22, 'roam'],
+    ['jelly', 'Deep crown', 60, 30, 8, '#56e6e0', 0, 'drift'],
   ];
 
-  function create(T, { scene, cloud, shared, hull }) {
-    const near = 620, list = [];
-    let built = 0, school = { x: 0, z: 0, a: 0 };
+  function create(T, { scene, aquatic, cloud, shared, hull, bedAt }) {
+    const near = 900, list = [];
+    let built = 0;
 
-    // Specks hanging at every depth: what gives the black water a floor far below.
-    const motes = cloud(2400, { box: 1300 });
-    const lamps = cloud(1100, { dynamic: true }), halos = cloud(40, { dynamic: true });
-    {
-      let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < motes.n; i++) {
-        const k = Math.pow(r(), .8), top = i % 16 === 0;
-        motes.set(i, r() * 1300, top ? -3 - r() * 10 : -12 - k * 300, r() * 1300,
-          top ? '#b8fff0' : k < .3 ? '#2fd8d0' : k < .65 ? '#2a78e8' : '#3a34b0', top ? 4 + r() * 5 : 1.4 + r() * 3.6, top ? .9 : .8 - k * .4);
-      }
-      motes.flush();
-      motes.points.renderOrder = -2;
-    }
+    const lamps = cloud(120, { dynamic: true });
 
-    function skin({ map, glowMap, color, glow }, tint, depth) {
-      return new T.ShaderMaterial({ transparent: true, depthTest: true, depthWrite: true, side: T.DoubleSide,
-        uniforms: { tMap: { value: map || null }, tGlow: { value: glowMap || null }, uHas: { value: new T.Vector2(map ? 1 : 0, glowMap ? 1 : 0) },
-          uColor: { value: new T.Color(color || '#ffffff') }, uTint: { value: new T.Color(tint) }, uDeep: { value: clamp(depth / 260, 0, 1) },
-          uGlow: { value: .5 + (glow || 0) }, uAmount: { value: 0 }, uTime: shared.uTime, uBow: hull.bow, uStern: hull.stern },
-        // (the water above it bends it as it moves)
-        vertexShader: `uniform float uTime, uDeep; varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.);
-          w.xz += vec2(sin(w.z*.045 + uTime*1.7) + sin(w.x*.02 - uTime), cos(w.x*.04 + uTime*1.3)) * (2. + uDeep*5.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-        fragmentShader: `uniform sampler2D tMap, tGlow; uniform vec2 uHas, uBow, uStern; uniform vec3 uColor, uTint; uniform float uDeep, uGlow, uAmount, uTime; varying vec2 vUv; varying vec3 vW;
-          void main(){
-            vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), eye = normalize(cameraPosition - vW);
-            if (dot(n, eye) < 0.) n = -n;
-            vec3 base = uColor * mix(vec3(1.), texture2D(tMap, vUv).rgb, uHas.x);
-            base = mix(vec3(dot(base, vec3(.3,.55,.15))), base, .35);
-            float up = max(0., dot(n, normalize(vec3(-.35, 1., -.25))));
-            float rim = pow(1. - abs(dot(n, eye)), 2.2);
-            vec3 c = base*vec3(.045,.10,.21)*(.2 + up*1.4) + vec3(.003,.012,.026) + mix(vec3(.02,.2,.42), uTint, .45)*(rim*.3 + up*up*.035);
-            c += texture2D(tGlow, vUv).rgb*uHas.y*uGlow*(1.5 + .5*sin(uTime*2. + vUv.x*17.));
-            c *= mix(vec3(1.), vec3(.3,.55,.95), uDeep) * (1. - uDeep*.45);
-            // cut away where the hull lies over it, as seen from the eye
-            vec2 at = cameraPosition.xz + (vW.xz - cameraPosition.xz) * cameraPosition.y / max(1., cameraPosition.y - vW.y);
-            vec2 ab = uBow - uStern; float along = clamp(dot(at - uStern, ab)/max(1., dot(ab,ab)), 0., 1.);
-            float off = smoothstep(20., 52., distance(at, uStern + ab*along));
-            gl_FragColor = vec4(c, uAmount*off*mix(.86, .5, uDeep));
-            #include <colorspace_fragment>
-          }` });
+    // The animal's own paint and lights, in a material the water can tint.
+    function skin({ map, glowMap, color }) {
+      return aquatic(new T.MeshLambertMaterial({ map: map || null, color: new T.Color(color || '#ffffff').multiplyScalar(.8), flatShading: true, side: T.DoubleSide,
+        emissive: new T.Color(glowMap ? '#ffffff' : '#000000'), emissiveMap: glowMap || null, emissiveIntensity: .7 }));
     }
 
     function make([kind, preset, long, depth, pace, tint, sown, way], index) {
       const lab = globalThis.HushLab, genes = lab?.kinds?.[kind]?.presets?.[preset];
       if (!genes) return null;
       const skins = [];
-      const body = lab.build(T, genes, { material: (part, p) => { const m = skin(p, tint, depth); skins.push(m); return m; } });
-      body.group.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!skins.includes(o.material)) { const m = skin({ map: o.material.map, color: o.material.color }, tint, depth); skins.push(m); o.material = m; } } });
+      const body = lab.build(T, genes, { material: (part, p) => { const m = skin(p); skins.push(m); return m; } });
+      body.group.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!skins.includes(o.material)) { const m = skin({ map: o.material.map, color: o.material.color }); skins.push(m); o.material = m; } } });
       const wrap = new T.Group(), tilt = new T.Group();
       body.group.scale.setScalar(kind === 'serpent' ? 1.05 / body.genes.length : 1);
       tilt.add(body.group); wrap.add(tilt); wrap.scale.setScalar(long);
@@ -35560,25 +35601,17 @@ globalThis.HushDeep = (() => {
     const point = new T.Vector3();
     function update(dt, { boat: b, camera, time, amount }) {
       const on = amount > .02;
-      motes.points.visible = lamps.points.visible = halos.points.visible = on;
+      lamps.points.visible = on;
       if (!on) { for (const e of list) { e.wrap.visible = false; e.placed = false; } return; }
       // One body a frame, so that arriving does not stall.
       if (built < CAST.length) { const e = make(CAST[built], built); built++; if (e) list.push(e); }
-      let n = 0, h = 0;
+      let n = 0;
       const cam = camera.position;
       // How far a point under water stands from the hull, as the eye sees it.
       const clear = p => { const k = cam.y / Math.max(1, cam.y - p.y), x = cam.x + (p.x - cam.x) * k - hull.stern.value.x, z = cam.z + (p.z - cam.z) * k - hull.stern.value.y,
         ax = hull.bow.value.x - hull.stern.value.x, az = hull.bow.value.y - hull.stern.value.y, t = clamp((x * ax + z * az) / Math.max(1, ax * ax + az * az), 0, 1); return Math.hypot(x - ax * t, z - az * t) > 34; };
-      school.a += Math.sin(time * .23) * dt * .5 + .12 * dt;
-      school.x += Math.cos(school.a) * 62 * dt; school.z += Math.sin(school.a) * 62 * dt;
-      if (Math.hypot(school.x - b.x, school.z - b.y) > near * .7) { school.x = b.x - Math.cos(school.a) * near * .55; school.z = b.y - Math.sin(school.a) * near * .55; for (const e of list) if (e.way === 'school') e.placed = false; }
-      let k = 0;
       for (const e of list) {
-        if (e.way === 'school') {
-          const sx = school.x + Math.cos(k * 2.4) * (18 + k * 11), sz = school.z + Math.sin(k * 2.4) * (18 + k * 11); k++;
-          if (!e.placed) { e.x = sx; e.z = sz; e.a = school.a; e.placed = true; }
-          e.turn = Math.atan2(Math.sin(Math.atan2(sz + Math.sin(school.a) * 60 - e.z, sx + Math.cos(school.a) * 60 - e.x) - e.a), Math.cos(Math.atan2(sz + Math.sin(school.a) * 60 - e.z, sx + Math.cos(school.a) * 60 - e.x) - e.a)) * 2.4;
-        } else {
+        {
           if (!e.placed) place(e, b, true);
           const dx = e.x - b.x, dz = e.z - b.y, far = Math.hypot(dx, dz);
           if (far > near) place(e, b, false);
@@ -35591,28 +35624,26 @@ globalThis.HushDeep = (() => {
         e.a += e.turn * dt;
         const pace = e.pace * (e.way === 'drift' ? .6 + .4 * Math.sin(time * 1.1 + e.phase) : 1);
         e.x += Math.cos(e.a) * pace * dt; e.z += Math.sin(e.a) * pace * dt;
-        const y = -e.depth + Math.sin(time * .31 + e.phase) * Math.min(14, e.depth * .2);
+        // (never through the bottom)
+        const y = -Math.min(e.depth, Math.max(14, bedAt(e.x, e.z) - 24)) + Math.sin(time * .31 + e.phase) * Math.min(10, e.depth * .2);
         e.wrap.visible = true;
         e.wrap.position.set(e.x, y, e.z);
         e.wrap.rotation.y = -e.a;
-        for (const m of e.skins) m.uniforms.uAmount.value = amount;
         e.body.update(dt, { walk: clamp(pace / e.long * 1.4, .15, 1), time, turn: e.turn * 3, pace, size: e.long, hooked: false, buried: 0, up: 1, depth: e.depth / e.long });
         const deep = clamp(e.depth / 260, 0, 1);
-        point.set(e.x, y - 4, e.z);
-        if (h < halos.n && clear(point)) halos.set(h++, point.x, point.y, point.z, e.tint, e.long * (e.way === 'school' ? 2.2 : .75 + deep * .5), amount * (e.way === 'drift' ? .24 : .07 + deep * .05));
         if (!e.spots.length) continue;
         e.wrap.updateMatrixWorld(true);
-        const fade = amount * (1 - deep * .25);
+        const fade = amount * (.7 - deep * .45);
         for (let i = 0; i < e.spots.length && n < lamps.n; i++) {
           const [mesh, v] = e.spots[i];
           point.fromBufferAttribute(mesh.geometry.attributes.position, v).applyMatrix4(mesh.matrixWorld);
           if (!clear(point)) continue;
           // A slow ripple of light runs from head to tail.
           const wave = .55 + .45 * Math.sin(time * 2.2 - i * .45 + e.phase), big = i % 9 === 0;
-          lamps.set(n++, point.x, point.y + 1, point.z, e.tint, (big ? 17 : 7) * (1 + deep * .8) + e.long * .006, fade * wave);
+          lamps.set(n++, point.x, point.y + 1, point.z, e.tint, (big ? 10 : 5) * (1 + deep * .9), fade * wave);
         }
       }
-      lamps.flush(n); halos.flush(h);
+      lamps.flush(n);
     }
 
     return { update };
@@ -35623,7 +35654,7 @@ globalThis.HushDeep = (() => {
 
 // The three strange places (world.realms): the Sunken Village, Wreckers' Cove and the Unlit Sea. Their scenery, what they
 // do to the light (`mood`), and a layer of small lights drawn over the finished painting (`glow`), so that they still
-// shine when everything else has gone dark: stars lying on the water, waking algae, the glow of things under the hull,
+// shine when everything else has gone dark: waking algae, the glow of things under the hull,
 // and the great eye.
 globalThis.HushRealmFx = (() => {
   'use strict';
@@ -35660,7 +35691,7 @@ globalThis.HushRealmFx = (() => {
               // Still water keeps them nearly dark. What the hull has just stirred burns, and fades behind it.
               float woke = 0.;
               for (int i = 0; i < 14; i++) { float d = distance(p.xz, uWake[i].xy); woke = max(woke, uWake[i].z*exp(-d*d/(52.*52.))); }
-              a *= uNight*(.18 + .2*twinkle + woke*1.9) * smoothstep(20., 44., distance(p.xz, uBoat));
+              a *= uNight*woke*(.7 + .5*twinkle) * smoothstep(20., 44., distance(p.xz, uBoat));
               big *= 1. + woke*1.2;
             } else if (uBox > 0.) a *= uNight*twinkle;
             vec4 mv = modelViewMatrix*vec4(p,1.);
@@ -35682,67 +35713,19 @@ globalThis.HushRealmFx = (() => {
         flush(count = n) { pos.needsUpdate = col.needsUpdate = size.needsUpdate = alpha.needsUpdate = seed.needsUpdate = true; geo.setDrawRange(0, count); } };
     }
 
-    // Stars lying on the black water, and a broken road of moonlight.
-    const stars = cloud(1500, { box: 1500, hard: 1 });
-    {
-      const r = rng(11);
-      for (let i = 0; i < stars.n; i++) {
-        const bright = r() < .035;
-        stars.set(i, r() * 1500, .5, r() * 1500, bright ? '#fff6e0' : r() < .5 ? '#bcd4ff' : '#e8f0ff', bright ? 7 + r() * 5 : 1.6 + r() * 2.6, bright ? .95 : .25 + r() * .5);
-      }
-      stars.flush();
-    }
-    // Living light in the water: long curling threads of it, with loose specks between.
-    const algae = cloud(5200, { box: 1100, algae: true });
+    // Living light stirred up by the hull, and nothing where the water is still.
+    const algae = cloud(1200, { box: 700, algae: true });
     {
       const r = rng(23);
-      let i = 0;
-      while (i < 3800) {
-        let x = r() * 1100, z = r() * 1100, a = r() * TAU;
-        const len = 40 + Math.floor(r() * 70), tone = r() < .7 ? '#1f7dff' : r() < .6 ? '#21e6d0' : '#6a5cff';
-        for (let k = 0; k < len && i < 3800; k++, i++) {
-          a += (r() - .5) * .5 + Math.sin(k * .13) * .09; x += Math.cos(a) * 4.2; z += Math.sin(a) * 4.2;
-          algae.set(i, x + (r() - .5) * 16, -3, z + (r() - .5) * 16, tone, 4 + r() * 9, .25 + r() * .55);
-        }
-      }
-      for (; i < algae.n; i++) algae.set(i, r() * 1100, -3, r() * 1100, r() < .8 ? '#3aa0ff' : '#8affe0', 2 + r() * 4, .3 + r() * .6);
+      for (let i = 0; i < algae.n; i++) algae.set(i, r() * 700, -6, r() * 700, r() < .7 ? '#2f8cff' : '#35d8c8', 2 + r() * 4, .2 + r() * .4);
       algae.flush();
-    }
-    // Great slow blooms of it, far down.
-    const blooms = cloud(70, { box: 1500 });
-    {
-      const r = rng(31);
-      for (let i = 0; i < blooms.n; i++) blooms.set(i, r() * 1500, -40, r() * 1500, r() < .75 ? '#0a3cae' : '#06726e', 90 + r() * 190, .12 + r() * .16);
-      blooms.flush();
     }
     const beasts = cloud(420, { dynamic: true });
     const lamps = cloud(120, { dynamic: true });
-    const fliers = cloud(260, { dynamic: true });
 
-    // ---- the moon on the water, and something vast going by underneath ------------------------------------------
+    // What swims below: a few real bodies, far down in the water itself (deep3d.js).
     const hull = { bow: { value: new T.Vector2() }, stern: { value: new T.Vector2() } };
-    // No disc: a patch of the sea's own waves, each face lit only when its slope throws the moon into the eye, so the
-    // light lies on the water, breaks with it and stretches towards the boat.
-    const moon = new T.Mesh(new T.PlaneGeometry(760, 760).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
-      uniforms: { uTime: shared.uTime, uAmount: { value: 0 }, uMoon: { value: new T.Vector3(0, 1, 0) }, uAt: { value: new T.Vector2() }, uBow: hull.bow, uStern: hull.stern },
-      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `uniform float uTime, uAmount; uniform vec3 uMoon; uniform vec2 uAt, uBow, uStern; varying vec3 vW;
-        vec2 wave(vec2 p, vec2 d, float len, float steep, float speed){ d = normalize(d); return d * steep * cos(dot(p, d) * 6.2832/len + uTime*speed); }
-        void main(){
-          vec2 p = vW.xz;
-          p += 7.*vec2(sin(p.y*.031 + uTime*.4), sin(p.x*.027 - uTime*.3));
-          vec2 g = wave(p, vec2(.1,1.), 71., .07, 1.1) + wave(p, vec2(-.25,1.), 37., .065, 1.6) + wave(p, vec2(.35,1.), 21., .06, 2.1)
-                 + wave(p, vec2(-.1,1.), 12., .055, 2.9) + wave(p, vec2(.8,.6), 7.5, .035, 3.7) + wave(p, vec2(-.9,.4), 5., .025, 4.6);
-          vec3 n = normalize(vec3(-g.x, 1., -g.y)), r = reflect(normalize(vW - cameraPosition), n);
-          float m = max(0., dot(r, uMoon));
-          float glint = smoothstep(.9986, .9999, m), sheen = pow(m, 260.)*.2 + pow(m, 40.)*.035;
-          float reach = 1. - smoothstep(170., 370., distance(vW.xz, uAt));
-          vec2 ab = uBow-uStern; float t = clamp(dot(vW.xz-uStern,ab)/max(1.,dot(ab,ab)),0.,1.); float off = smoothstep(16.,34., distance(vW.xz, uStern+ab*t));
-          gl_FragColor = vec4((vec3(.66,.79,1.)*glint*.55 + vec3(.22,.36,.72)*sheen) * reach * off * uAmount, 1.);
-        }` }));
-    moon.frustumCulled = false; moon.visible = false; glowScene.add(moon);
-    // What swims below: real bodies at their own depths (deep3d.js).
-    const deep = globalThis.HushDeep?.create(T, { scene: glowScene, cloud, shared, hull });
+    const deep = globalThis.HushDeep?.create(T, { scene, aquatic, cloud, shared, hull, bedAt: kit.bedAt });
 
     // ---- the great eye --------------------------------------------------------------------------------------------
     // It is a sculpted thing in the world (dread3d). Here it is only shown through the dark, lit by its own iris.
@@ -35770,11 +35753,14 @@ globalThis.HushRealmFx = (() => {
             c = mix(c, vC*grain*mix(.16, 1.05, round1)*(1. - smoothstep(.55, 1.05, out1)*.6) + wet, lit);
             vec2 at = cameraPosition.xz + (vW.xz - cameraPosition.xz) * cameraPosition.y / max(1., cameraPosition.y - vW.y);
             vec2 ab = uBow - uStern; float t = clamp(dot(at - uStern, ab)/max(1., dot(ab,ab)), 0., 1.);
-            gl_FragColor = vec4(c, uAmount*smoothstep(18., 46., distance(at, uStern + ab*t)));
+            // Only the iris shines up through the water; the socket stays down there with the rest of it.
+            if (lit < .05) discard;
+            gl_FragColor = vec4(c, uAmount*lit*.5*smoothstep(18., 46., distance(at, uStern + ab*t)));
             #include <colorspace_fragment>
           }` });
       const shine2 = meshes[2].material.clone(); shine2.transparent = true; shine2.opacity = .35;
       const ghosts = [stone(0), stone(1), shine2].map((material, i) => {
+        if (i !== 1) material.visible = false;
         const g = new T.Mesh(meshes[i].geometry, material);
         g.matrixAutoUpdate = false; g.frustumCulled = false; g.visible = false; g.renderOrder = i === 2 ? -.5 : -1; glowScene.add(g); return g;
       });
@@ -35919,8 +35905,8 @@ globalThis.HushRealmFx = (() => {
     }
 
     // ---- per frame ------------------------------------------------------------------------------------------------
-    let card = null, shown = '', wakeAt = 0, wakeNext = 0, jumpIn = 3, jumped = false;
-    const wake = shared.uWake.value, leaps = [];
+    let card = null, shown = '', wakeAt = 0, wakeNext = 0, jumped = false;
+    const wake = shared.uWake.value;
     function announce(realm) {
       const id = realm && realm.k > .55 ? realm.id : '';
       if (id === shown) return;
@@ -35973,12 +35959,6 @@ globalThis.HushRealmFx = (() => {
       }
       const hc = Math.cos(b.angle), hs = Math.sin(b.angle);
       hull.bow.value.set(b.x + hc * 34, b.y + hs * 34); hull.stern.value.set(b.x - hc * 40, b.y - hs * 40);
-      moon.visible = night > .02;
-      moon.position.set(b.x - 175, .3, b.y + 25);
-      moon.material.uniforms.uAt.value.set(b.x - 175, b.y + 25);
-      // The moon stands wherever it must for its light to lie just there.
-      moon.material.uniforms.uMoon.value.set(moon.position.x - camera.position.x, camera.position.y - .3, moon.position.z - camera.position.z).normalize();
-      moon.material.uniforms.uAmount.value = night * (1 - (state.gaze ? clamp(state.gaze.open ?? 1, 0, 1) : 0));
       // The eye. While it is open everything else is hushed.
       const gaze = state.gaze, open = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
       shared.uHush.value = 1 - open * .93;
@@ -35998,7 +35978,7 @@ globalThis.HushRealmFx = (() => {
         const size = e.size || 90, up = clamp(e.shown ?? 0, 0, 1), far = clamp((760 - d) / 260, 0, 1), pulse = .72 + .28 * Math.sin(time * 1.4 + (e.phase || 0) * 9);
         const c = Math.cos(e.angle || 0), s = Math.sin(e.angle || 0), a = far * pulse * (.3 + m.k * .7);
         // In the dark the bodies speak for themselves; only a faint stain goes before them.
-        if (m.id === 'night') { beasts.set(n++, e.x, -14, e.y, colour, size * 1.4, a * (.3 - up * .15)); continue; }
+        if (m.id === 'night') continue;
         beasts.set(n++, e.x, -14, e.y, colour, size * 1.7, a * (.62 - up * .3));
         beasts.set(n++, e.x - c * size * .2, -12, e.y - s * size * .2, colour, size * .7, a * (.55 - up * .28));
         for (const side of [-1, 1]) beasts.set(n++, e.x + c * size * .36 - s * size * .09 * side, -8, e.y + s * size * .36 + c * size * .09 * side, colour, 10 + size * .045, a * (up > .7 ? .5 : .95));
@@ -36011,27 +35991,6 @@ globalThis.HushRealmFx = (() => {
       lamps.flush(l);
       deep?.update(dt, { boat: b, camera, time, amount: night > .35 ? clamp((night - .35) / .5, 0, 1) * shared.uHush.value : 0 });
 
-      // Fish that leave the black water in a streak of their own light.
-      let f = 0;
-      if (night > .5 && open < .1) {
-        jumpIn -= dt;
-        if (jumpIn <= 0 && leaps.length < 4) {
-          jumpIn = 1.5 + Math.random() * 5;
-          const a = Math.random() * TAU, far = 90 + Math.random() * 280, heading = Math.random() * TAU;
-          leaps.push({ x: b.x + Math.cos(a) * far, z: b.y + Math.sin(a) * far, vx: Math.cos(heading) * (60 + Math.random() * 60), vz: Math.sin(heading) * (60 + Math.random() * 60), t: 0, life: .9 + Math.random() * .7, high: 26 + Math.random() * 46 });
-        }
-      }
-      for (let i = leaps.length - 1; i >= 0; i--) {
-        const p = leaps[i]; p.t += dt;
-        if (p.t > p.life + .7) { leaps.splice(i, 1); continue; }
-        for (let k = 0; k < 46 && f < fliers.n; k++) {
-          const t = p.t - k * .014;
-          if (t < 0 || t > p.life) continue;
-          const u = t / p.life;
-          fliers.set(f++, p.x + p.vx * t, 4 * p.high * u * (1 - u), p.z + p.vz * t, k < 6 ? '#c8fff4' : '#1fd8d0', 13 - k * .22, (1 - k / 46) * .8);
-        }
-      }
-      fliers.flush(f);
       return m;
     }
 
@@ -36053,7 +36012,7 @@ globalThis.HushRealmFx = (() => {
       }
       const on = lent || shared.uNight.value > .01 || beasts.points.geometry.drawRange.count > 0 || lamps.points.geometry.drawRange.count > 0 || seen;
       if (!on) return;
-      stars.points.visible = algae.points.visible = blooms.points.visible = shared.uNight.value > .01;
+      algae.points.visible = shared.uNight.value > .01;
       const was = renderer.autoClear;
       renderer.autoClear = false;
       renderer.clearDepth();
@@ -39060,7 +39019,7 @@ globalThis.HushRealmFx = (() => {
             dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
             color = mix(color, dark, uNight);
             // The unlit sea: nothing is left but what gives its own light, and a small warm ring under the lantern.
-            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*34.); vec3 black = color*vec3(.020,.040,.095) + vec3(.0016,.0042,.011) + color*vec3(.72,.55,.34)*lamp; color = mix(color, black, uAbyss); }
+            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*20.); vec3 black = color*vec3(.23,.33,.52) + vec3(.0012,.0035,.009) + color*vec3(.70,.50,.30)*lamp; color = mix(color, black, uAbyss); }
           }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
@@ -40775,7 +40734,7 @@ globalThis.HushRealmFx = (() => {
     const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
-    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic }) : null;
+    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic, bedAt }) : null;
     if (weather) scene.add(weather.group);
     const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
@@ -44139,6 +44098,7 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
         const quick = Array.isArray(s.quick) ? s.quick : [], at = quick.indexOf(id), free = quick.indexOf(null);
         return card(itemArt(it), "", "×" + count + " / " + it.max, it.name,
           it.recipe ? '<div class="hud-chips">' + (locked ? lv(it.level, true) : '') + Object.entries(it.recipe).map(([m, n]) => chip(m, n, { short: have(s, m) < n, have: have(s, m) })).join("") + '</div>' : "",
+          (docked && id === "kit" ? button(full ? "Full" : "Buy · 90 crowns", "buyItem", id, { primary: true, disabled: full || s.credits < 90 }) : "") +
           (docked && it.recipe ? button(full ? "Full" : "Brew", "brew", id, { primary: true, disabled: locked || full || short }) : "") +
           (at >= 0 ? button("On the wheel", "quick", at + "=", {}) : free >= 0 ? button("Add to wheel", "quick", free + "=" + id) : ""),
           (it.text || "") + " Q opens the item wheel at sea.", "hud-art-icon");
@@ -44405,7 +44365,8 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
         const s = w.state, cost = w.getRepairCost?.() ?? 0, damaged = s.boat.hull < s.boat.maxHull;
         return '<div class="hud-repair">' + icons("hull") + meter(s.boat.hull / Math.max(1, s.boat.maxHull), s.boat.hull < s.boat.maxHull * 0.4 ? "hud-low" : "") +
           '<output>' + Math.ceil(s.boat.hull) + ' / ' + s.boat.maxHull + '</output>' + (damaged ? '<div class="hud-chips">' + chip("crowns", cost, { short: cost > s.credits, have: s.credits }) + '</div>' : '') +
-          '<div class="hud-card-actions">' + button(damaged ? "Repair" : "Hull intact", "repair", "", { primary: damaged, disabled: !damaged || cost > s.credits }) + '</div></div>';
+          '<div class="hud-card-actions">' + button(damaged ? "Repair" : "Hull intact", "repair", "", { primary: damaged, disabled: !damaged || cost > s.credits }) +
+          button("Repair Kit ×" + (s.items?.kit || 0) + " · buy 90", "buyItem", "kit", { disabled: (s.items?.kit || 0) >= 3 || s.credits < 90 }) + '</div></div>';
       }
     };
 
@@ -44639,6 +44600,7 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
     // Small drawn pictures for what is carried in the item wheel, one per kind of thing, tinted by the item.
     const ITEM_GLYPHS = {
       flask: '<path fill="@" d="M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3z"/><path d="M9 3h6"/><path d="M8 15h8" stroke="#ffffff90"/>',
+      kit: '<rect fill="@" x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5h6v3"/><path d="M12 11v6M9 14h6" stroke="#ffffff"/>',
       tar: '<path fill="@" d="M5 9h14l-1.6 11H6.6z"/><path d="M5 9c0-6 14-6 14 0"/><path d="M8 13v4" stroke="#ffffff70"/>',
       tea: '<path fill="@" d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 12h2a2 2 0 0 1 0 5h-2M8 8c0-2 2-2 2-4M12 8c0-2 2-2 2-4"/>',
       powder: '<path fill="@" d="M7 5h10c2 4 2 10 0 14H7C5 15 5 9 7 5z"/><path d="M6 9h12M6 15h12M12 5V2"/>',
@@ -47897,6 +47859,64 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
   globalThis.HushTitle = { create };
 }());
 
+// Two things asked for at the moment they matter: winding an empty cast back in, and what to do when the hull is failing.
+globalThis.HushHelm = (() => {
+  'use strict';
+  const LOW = .35;
+  function create(getWorld, getHud) {
+    const style = document.createElement('style');
+    style.textContent = `
+      #helm { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; font: 13px/1.35 "Palatino Linotype", serif; color: #eef2ea; }
+      #helm [hidden] { display: none !important; }
+      #helm button { pointer-events: auto; font: inherit; letter-spacing: .08em; color: #eef2ea; background: #0d1f26e6; border: 1px solid #ffffff55; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+      #helm button:hover { border-color: #fff; }
+      #helm kbd { font: inherit; border: 1px solid #ffffff66; border-radius: 4px; padding: 0 6px; margin-left: 8px; }
+      #helm .low { display: flex; gap: 16px; align-items: center; background: #2a0f10ee; border: 1px solid #e8604c; border-radius: 12px; padding: 10px 16px; }
+      #helm .low b { display: block; letter-spacing: .14em; text-transform: uppercase; color: #ffb0a0; }
+      #helm .arrow { display: inline-block; font-size: 18px; }`;
+    document.head.append(style);
+    const box = document.createElement('div');
+    box.id = 'helm';
+    box.innerHTML = '<div class="low" hidden><div><b>Hull failing</b><span class="where"></span></div><button type="button" class="mend"></button></div><button type="button" class="reel" hidden>Reel in<kbd>R</kbd></button>';
+    document.body.append(box);
+    const low = box.querySelector('.low'), where = box.querySelector('.where'), mend = box.querySelector('.mend'), reel = box.querySelector('.reel');
+    // Clicks here must not fall through to the sea.
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) box.addEventListener(type, e => e.stopPropagation());
+    reel.addEventListener('click', () => { getWorld().interact('reelIn'); reel.blur(); });
+    mend.addEventListener('click', () => { getWorld().interact('use', 'kit'); mend.blur(); });
+
+    // The nearest place that will mend her: home, a trader's landing, or the shell town.
+    function port(world) {
+      const s = world.state, b = s.boat, places = [{ x: s.port.x, y: s.port.y, name: s.port.name }];
+      for (const i of s.islands || []) if (i.feature === 'trader') places.push({ x: i.x, y: i.y, name: "Trader's Landing" });
+      for (const c of s.creatures || []) if (c.species === 'merchant' && c.visible) places.push({ x: c.x, y: c.y, name: 'The Shell Town' });
+      let best = null;
+      for (const p of places) { p.far = Math.hypot(p.x - b.x, p.y - b.y); if (!best || p.far < best.far) best = p; }
+      return best;
+    }
+    function tick() {
+      requestAnimationFrame(tick);
+      const world = getWorld(), hud = getHud();
+      if (!world || !hud) return;
+      const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.() || document.querySelector('#hud-yard:not([hidden])');
+      const waiting = !away && s.line && !s.reel && s.line.phase !== 'towing';
+      reel.hidden = !waiting;
+      const failing = !away && !s.sinking && b.hull > 0 && b.hull < b.maxHull * LOW;
+      low.hidden = !failing;
+      if (!failing) return;
+      const p = port(world), kits = s.items?.kit || 0, angle = Math.atan2(p.y - b.y, p.x - b.x);
+      const text = 'Nearest port: ' + p.name + ' · ' + Math.round(p.far) + ' ';
+      if (where.dataset.text !== text) { where.dataset.text = text; where.innerHTML = ''; const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '➤'; where.append(text, arrow); }
+      where.querySelector('.arrow').style.transform = 'rotate(' + angle + 'rad)';
+      const label = kits ? 'Use Repair Kit ×' + kits + '  (H)' : 'No kit · buy one at port';
+      if (mend.textContent !== label) mend.textContent = label;
+      mend.disabled = !kits;
+    }
+    requestAnimationFrame(tick);
+  }
+  return { create };
+})();
+
 // PROTOTYPE - NOT FOR PRODUCTION
 // Question: Can a luminous world and unreachable creatures make quiet fishing enticing?
 // Date: 2026-12-07
@@ -48195,6 +48215,8 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
   function act(at, key) {
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
+    // A frog on the deck: any click on it swats it off.
+    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
@@ -48239,6 +48261,7 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
     else save();
   }
 
+  globalThis.HushHelm?.create(() => world, () => hud);
   hud = globalThis.HushHUD.create({world: () => world, onTitle: () => { save(); openTitle(); }, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   const chart=HushChart({
@@ -48348,6 +48371,8 @@ function unsafe(s){return s.line||s.boss||s.foe||s.haul||s.sinking||s.wrecked||s
       world.interact('hail', event.code === 'KeyN' ? 'no' : undefined);
       return;
     }
+    if (event.code === 'KeyR' && !event.repeat && world.state.line && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('reelIn'); return; }
+    if (event.code === 'KeyH' && !event.repeat && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('use', 'kit'); return; }
     if (event.code === 'KeyE') {
       event.preventDefault();
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }

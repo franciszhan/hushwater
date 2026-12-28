@@ -1,6 +1,6 @@
 // The three strange places (world.realms): the Sunken Village, Wreckers' Cove and the Unlit Sea. Their scenery, what they
 // do to the light (`mood`), and a layer of small lights drawn over the finished painting (`glow`), so that they still
-// shine when everything else has gone dark: stars lying on the water, waking algae, the glow of things under the hull,
+// shine when everything else has gone dark: waking algae, the glow of things under the hull,
 // and the great eye.
 globalThis.HushRealmFx = (() => {
   'use strict';
@@ -37,7 +37,7 @@ globalThis.HushRealmFx = (() => {
               // Still water keeps them nearly dark. What the hull has just stirred burns, and fades behind it.
               float woke = 0.;
               for (int i = 0; i < 14; i++) { float d = distance(p.xz, uWake[i].xy); woke = max(woke, uWake[i].z*exp(-d*d/(52.*52.))); }
-              a *= uNight*(.18 + .2*twinkle + woke*1.9) * smoothstep(20., 44., distance(p.xz, uBoat));
+              a *= uNight*woke*(.7 + .5*twinkle) * smoothstep(20., 44., distance(p.xz, uBoat));
               big *= 1. + woke*1.2;
             } else if (uBox > 0.) a *= uNight*twinkle;
             vec4 mv = modelViewMatrix*vec4(p,1.);
@@ -59,67 +59,19 @@ globalThis.HushRealmFx = (() => {
         flush(count = n) { pos.needsUpdate = col.needsUpdate = size.needsUpdate = alpha.needsUpdate = seed.needsUpdate = true; geo.setDrawRange(0, count); } };
     }
 
-    // Stars lying on the black water, and a broken road of moonlight.
-    const stars = cloud(1500, { box: 1500, hard: 1 });
-    {
-      const r = rng(11);
-      for (let i = 0; i < stars.n; i++) {
-        const bright = r() < .035;
-        stars.set(i, r() * 1500, .5, r() * 1500, bright ? '#fff6e0' : r() < .5 ? '#bcd4ff' : '#e8f0ff', bright ? 7 + r() * 5 : 1.6 + r() * 2.6, bright ? .95 : .25 + r() * .5);
-      }
-      stars.flush();
-    }
-    // Living light in the water: long curling threads of it, with loose specks between.
-    const algae = cloud(5200, { box: 1100, algae: true });
+    // Living light stirred up by the hull, and nothing where the water is still.
+    const algae = cloud(1200, { box: 700, algae: true });
     {
       const r = rng(23);
-      let i = 0;
-      while (i < 3800) {
-        let x = r() * 1100, z = r() * 1100, a = r() * TAU;
-        const len = 40 + Math.floor(r() * 70), tone = r() < .7 ? '#1f7dff' : r() < .6 ? '#21e6d0' : '#6a5cff';
-        for (let k = 0; k < len && i < 3800; k++, i++) {
-          a += (r() - .5) * .5 + Math.sin(k * .13) * .09; x += Math.cos(a) * 4.2; z += Math.sin(a) * 4.2;
-          algae.set(i, x + (r() - .5) * 16, -3, z + (r() - .5) * 16, tone, 4 + r() * 9, .25 + r() * .55);
-        }
-      }
-      for (; i < algae.n; i++) algae.set(i, r() * 1100, -3, r() * 1100, r() < .8 ? '#3aa0ff' : '#8affe0', 2 + r() * 4, .3 + r() * .6);
+      for (let i = 0; i < algae.n; i++) algae.set(i, r() * 700, -6, r() * 700, r() < .7 ? '#2f8cff' : '#35d8c8', 2 + r() * 4, .2 + r() * .4);
       algae.flush();
-    }
-    // Great slow blooms of it, far down.
-    const blooms = cloud(70, { box: 1500 });
-    {
-      const r = rng(31);
-      for (let i = 0; i < blooms.n; i++) blooms.set(i, r() * 1500, -40, r() * 1500, r() < .75 ? '#0a3cae' : '#06726e', 90 + r() * 190, .12 + r() * .16);
-      blooms.flush();
     }
     const beasts = cloud(420, { dynamic: true });
     const lamps = cloud(120, { dynamic: true });
-    const fliers = cloud(260, { dynamic: true });
 
-    // ---- the moon on the water, and something vast going by underneath ------------------------------------------
+    // What swims below: a few real bodies, far down in the water itself (deep3d.js).
     const hull = { bow: { value: new T.Vector2() }, stern: { value: new T.Vector2() } };
-    // No disc: a patch of the sea's own waves, each face lit only when its slope throws the moon into the eye, so the
-    // light lies on the water, breaks with it and stretches towards the boat.
-    const moon = new T.Mesh(new T.PlaneGeometry(760, 760).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
-      uniforms: { uTime: shared.uTime, uAmount: { value: 0 }, uMoon: { value: new T.Vector3(0, 1, 0) }, uAt: { value: new T.Vector2() }, uBow: hull.bow, uStern: hull.stern },
-      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `uniform float uTime, uAmount; uniform vec3 uMoon; uniform vec2 uAt, uBow, uStern; varying vec3 vW;
-        vec2 wave(vec2 p, vec2 d, float len, float steep, float speed){ d = normalize(d); return d * steep * cos(dot(p, d) * 6.2832/len + uTime*speed); }
-        void main(){
-          vec2 p = vW.xz;
-          p += 7.*vec2(sin(p.y*.031 + uTime*.4), sin(p.x*.027 - uTime*.3));
-          vec2 g = wave(p, vec2(.1,1.), 71., .07, 1.1) + wave(p, vec2(-.25,1.), 37., .065, 1.6) + wave(p, vec2(.35,1.), 21., .06, 2.1)
-                 + wave(p, vec2(-.1,1.), 12., .055, 2.9) + wave(p, vec2(.8,.6), 7.5, .035, 3.7) + wave(p, vec2(-.9,.4), 5., .025, 4.6);
-          vec3 n = normalize(vec3(-g.x, 1., -g.y)), r = reflect(normalize(vW - cameraPosition), n);
-          float m = max(0., dot(r, uMoon));
-          float glint = smoothstep(.9986, .9999, m), sheen = pow(m, 260.)*.2 + pow(m, 40.)*.035;
-          float reach = 1. - smoothstep(170., 370., distance(vW.xz, uAt));
-          vec2 ab = uBow-uStern; float t = clamp(dot(vW.xz-uStern,ab)/max(1.,dot(ab,ab)),0.,1.); float off = smoothstep(16.,34., distance(vW.xz, uStern+ab*t));
-          gl_FragColor = vec4((vec3(.66,.79,1.)*glint*.55 + vec3(.22,.36,.72)*sheen) * reach * off * uAmount, 1.);
-        }` }));
-    moon.frustumCulled = false; moon.visible = false; glowScene.add(moon);
-    // What swims below: real bodies at their own depths (deep3d.js).
-    const deep = globalThis.HushDeep?.create(T, { scene: glowScene, cloud, shared, hull });
+    const deep = globalThis.HushDeep?.create(T, { scene, aquatic, cloud, shared, hull, bedAt: kit.bedAt });
 
     // ---- the great eye --------------------------------------------------------------------------------------------
     // It is a sculpted thing in the world (dread3d). Here it is only shown through the dark, lit by its own iris.
@@ -147,11 +99,14 @@ globalThis.HushRealmFx = (() => {
             c = mix(c, vC*grain*mix(.16, 1.05, round1)*(1. - smoothstep(.55, 1.05, out1)*.6) + wet, lit);
             vec2 at = cameraPosition.xz + (vW.xz - cameraPosition.xz) * cameraPosition.y / max(1., cameraPosition.y - vW.y);
             vec2 ab = uBow - uStern; float t = clamp(dot(at - uStern, ab)/max(1., dot(ab,ab)), 0., 1.);
-            gl_FragColor = vec4(c, uAmount*smoothstep(18., 46., distance(at, uStern + ab*t)));
+            // Only the iris shines up through the water; the socket stays down there with the rest of it.
+            if (lit < .05) discard;
+            gl_FragColor = vec4(c, uAmount*lit*.5*smoothstep(18., 46., distance(at, uStern + ab*t)));
             #include <colorspace_fragment>
           }` });
       const shine2 = meshes[2].material.clone(); shine2.transparent = true; shine2.opacity = .35;
       const ghosts = [stone(0), stone(1), shine2].map((material, i) => {
+        if (i !== 1) material.visible = false;
         const g = new T.Mesh(meshes[i].geometry, material);
         g.matrixAutoUpdate = false; g.frustumCulled = false; g.visible = false; g.renderOrder = i === 2 ? -.5 : -1; glowScene.add(g); return g;
       });
@@ -296,8 +251,8 @@ globalThis.HushRealmFx = (() => {
     }
 
     // ---- per frame ------------------------------------------------------------------------------------------------
-    let card = null, shown = '', wakeAt = 0, wakeNext = 0, jumpIn = 3, jumped = false;
-    const wake = shared.uWake.value, leaps = [];
+    let card = null, shown = '', wakeAt = 0, wakeNext = 0, jumped = false;
+    const wake = shared.uWake.value;
     function announce(realm) {
       const id = realm && realm.k > .55 ? realm.id : '';
       if (id === shown) return;
@@ -350,12 +305,6 @@ globalThis.HushRealmFx = (() => {
       }
       const hc = Math.cos(b.angle), hs = Math.sin(b.angle);
       hull.bow.value.set(b.x + hc * 34, b.y + hs * 34); hull.stern.value.set(b.x - hc * 40, b.y - hs * 40);
-      moon.visible = night > .02;
-      moon.position.set(b.x - 175, .3, b.y + 25);
-      moon.material.uniforms.uAt.value.set(b.x - 175, b.y + 25);
-      // The moon stands wherever it must for its light to lie just there.
-      moon.material.uniforms.uMoon.value.set(moon.position.x - camera.position.x, camera.position.y - .3, moon.position.z - camera.position.z).normalize();
-      moon.material.uniforms.uAmount.value = night * (1 - (state.gaze ? clamp(state.gaze.open ?? 1, 0, 1) : 0));
       // The eye. While it is open everything else is hushed.
       const gaze = state.gaze, open = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
       shared.uHush.value = 1 - open * .93;
@@ -375,7 +324,7 @@ globalThis.HushRealmFx = (() => {
         const size = e.size || 90, up = clamp(e.shown ?? 0, 0, 1), far = clamp((760 - d) / 260, 0, 1), pulse = .72 + .28 * Math.sin(time * 1.4 + (e.phase || 0) * 9);
         const c = Math.cos(e.angle || 0), s = Math.sin(e.angle || 0), a = far * pulse * (.3 + m.k * .7);
         // In the dark the bodies speak for themselves; only a faint stain goes before them.
-        if (m.id === 'night') { beasts.set(n++, e.x, -14, e.y, colour, size * 1.4, a * (.3 - up * .15)); continue; }
+        if (m.id === 'night') continue;
         beasts.set(n++, e.x, -14, e.y, colour, size * 1.7, a * (.62 - up * .3));
         beasts.set(n++, e.x - c * size * .2, -12, e.y - s * size * .2, colour, size * .7, a * (.55 - up * .28));
         for (const side of [-1, 1]) beasts.set(n++, e.x + c * size * .36 - s * size * .09 * side, -8, e.y + s * size * .36 + c * size * .09 * side, colour, 10 + size * .045, a * (up > .7 ? .5 : .95));
@@ -388,27 +337,6 @@ globalThis.HushRealmFx = (() => {
       lamps.flush(l);
       deep?.update(dt, { boat: b, camera, time, amount: night > .35 ? clamp((night - .35) / .5, 0, 1) * shared.uHush.value : 0 });
 
-      // Fish that leave the black water in a streak of their own light.
-      let f = 0;
-      if (night > .5 && open < .1) {
-        jumpIn -= dt;
-        if (jumpIn <= 0 && leaps.length < 4) {
-          jumpIn = 1.5 + Math.random() * 5;
-          const a = Math.random() * TAU, far = 90 + Math.random() * 280, heading = Math.random() * TAU;
-          leaps.push({ x: b.x + Math.cos(a) * far, z: b.y + Math.sin(a) * far, vx: Math.cos(heading) * (60 + Math.random() * 60), vz: Math.sin(heading) * (60 + Math.random() * 60), t: 0, life: .9 + Math.random() * .7, high: 26 + Math.random() * 46 });
-        }
-      }
-      for (let i = leaps.length - 1; i >= 0; i--) {
-        const p = leaps[i]; p.t += dt;
-        if (p.t > p.life + .7) { leaps.splice(i, 1); continue; }
-        for (let k = 0; k < 46 && f < fliers.n; k++) {
-          const t = p.t - k * .014;
-          if (t < 0 || t > p.life) continue;
-          const u = t / p.life;
-          fliers.set(f++, p.x + p.vx * t, 4 * p.high * u * (1 - u), p.z + p.vz * t, k < 6 ? '#c8fff4' : '#1fd8d0', 13 - k * .22, (1 - k / 46) * .8);
-        }
-      }
-      fliers.flush(f);
       return m;
     }
 
@@ -430,7 +358,7 @@ globalThis.HushRealmFx = (() => {
       }
       const on = lent || shared.uNight.value > .01 || beasts.points.geometry.drawRange.count > 0 || lamps.points.geometry.drawRange.count > 0 || seen;
       if (!on) return;
-      stars.points.visible = algae.points.visible = blooms.points.visible = shared.uNight.value > .01;
+      algae.points.visible = shared.uNight.value > .01;
       const was = renderer.autoClear;
       renderer.autoClear = false;
       renderer.clearDepth();

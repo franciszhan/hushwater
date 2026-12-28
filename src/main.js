@@ -296,6 +296,8 @@
   function act(at, key) {
     // Breach owns the click until the rod catch resolves.
     if (world.state.reel) { world.reel(); return; }
+    // A frog on the deck: any click on it swats it off.
+    if ((world.state.frogs || []).some(f => (f.mood === 'board' || f.mood === 'strike') && Math.hypot(f.x - at.x, f.y - at.y) < 70)) { world.cast(at.x, at.y); return; }
     if (world.state.tool === 'gun') world.fire(at.x, at.y);
     else if (world.state.tool === 'harpoon') world.harpoon?.(at.x, at.y);
     else if (world.state.line) world.fish();
@@ -340,6 +342,7 @@
     else save();
   }
 
+  globalThis.HushHelm?.create(() => world, () => hud);
   hud = globalThis.HushHUD.create({world: () => world, onTitle: () => { save(); openTitle(); }, onNewVoyage: newVoyage, art:assets, onAudio:changeAudio, audio, onDock, onTool:takeTool});
 
   const chart=HushChart({
@@ -449,6 +452,8 @@
       world.interact('hail', event.code === 'KeyN' ? 'no' : undefined);
       return;
     }
+    if (event.code === 'KeyR' && !event.repeat && world.state.line && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('reelIn'); return; }
+    if (event.code === 'KeyH' && !event.repeat && !hud.isPaused?.() && !hud.isDocked?.()) { event.preventDefault(); world.interact('use', 'kit'); return; }
     if (event.code === 'KeyE') {
       event.preventDefault();
       if (!event.repeat && !winching && !world.state.digging && hud.canDock()) { hud.dock(); return; }

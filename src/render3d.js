@@ -2437,7 +2437,7 @@
             dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
             color = mix(color, dark, uNight);
             // The unlit sea: nothing is left but what gives its own light, and a small warm ring under the lantern.
-            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*34.); vec3 black = color*vec3(.020,.040,.095) + vec3(.0016,.0042,.011) + color*vec3(.72,.55,.34)*lamp; color = mix(color, black, uAbyss); }
+            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*20.); vec3 black = color*vec3(.23,.33,.52) + vec3(.0012,.0035,.009) + color*vec3(.70,.50,.30)*lamp; color = mix(color, black, uAbyss); }
           }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
@@ -4152,7 +4152,7 @@
     const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
-    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic }) : null;
+    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic, bedAt }) : null;
     if (weather) scene.add(weather.group);
     const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
