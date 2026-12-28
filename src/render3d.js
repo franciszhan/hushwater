@@ -1571,7 +1571,11 @@
         own.push(beach, foamLine);
         group.add(sand, foam);
       }
+      const rocks = [];
+      // How high the island's stone stands at a spot, so that whatever grows there grows on top of it.
+      const groundAt = (x, z) => rocks.reduce((high, o) => { const q = 1 - ((x - o.x) / o.sx) ** 2 - ((z - o.z) / o.sz) ** 2; return q > 0 ? Math.max(high, o.y + o.sy * Math.sqrt(q) * .92) : high; }, 1.5);
       const stone = (shape, x, y, z, sx, sy, sz, turn, material) => {
+        if (material === islandRock) rocks.push({ x, y, z, sx, sy, sz });
         const mesh = new T.Mesh((material === islandMoss ? mossShapes : islandShapes)[shape % 3], material);
         mesh.position.set(x, y, z);
         mesh.scale.set(sx, sy, sz);
@@ -1589,22 +1593,36 @@
         stone(k, x, tall * .1, z, size * 1.1, tall, size, r1 * TAU, islandRock);
         if (r2 > .3 || !k) for (let j = 0; j < 3; j++) {
           const b = r1 * TAU + j * 2.2, off = j ? size * .42 : 0, s = size * (j ? .34 : .52);
-          stone(k + j, x + Math.cos(b) * off, tall * (j ? .50 : .62), z + Math.sin(b) * off, s, s * .52, s * .9, r2 * TAU + j, islandMoss);
+          // lying on the rock as a mat, not standing on it as a bush
+          stone(k + j, x + Math.cos(b) * off, tall * (j ? .90 : 1.0), z + Math.sin(b) * off, s, s * .3, s * .9, r2 * TAU + j, islandMoss);
         }
       }
       // A grove on anything big enough to hold soil: dark crowns underneath, lit crowns on the sunward side.
       if (island.size > 96) {
         const trees = 2 + Math.floor(island.size / 40);
+        // All the wood on the island is one instanced mesh: roots that grip, a bent trunk, a limb up into every clump.
+        const wood = new T.InstancedMesh(trunkShape, islandTrunk, trees * 14);
+        const from = new T.Vector3(), to = new T.Vector3(), way = new T.Vector3(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), girth = new T.Vector3(), place = new T.Matrix4();
+        let limbs = 0;
+        const limb = (a, b, r) => {
+          from.fromArray(a); to.fromArray(b); way.subVectors(to, from);
+          const long = way.length() || 1;
+          turn.setFromUnitVectors(up, way.divideScalar(long));
+          wood.setMatrixAt(limbs++, place.compose(from, turn, girth.set(r, long, r)));
+        };
         for (let k = 0; k < trees; k++) {
           const r1 = randomAt(island.x - k * 11, island.y + k * 5), r2 = randomAt(island.y - k * 3, island.x + k * 13);
           const a = r1 * TAU * 3, d = reach * (.06 + r2 * .5);
           const x = Math.cos(a) * d, z = Math.sin(a) * d;
-          const crown = 8 + r1 * 8 + reach * .07, tall = 12 + reach * .5 * (1 - d / reach) + r2 * 10;
-          const trunk = new T.Mesh(trunkShape, islandTrunk);
-          trunk.position.set(x, 0, z);
-          trunk.scale.set(1.5 + crown * .08, tall, 1.5 + crown * .08);
-          trunk.castShadow = true;
-          group.add(trunk);
+          const crown = 7 + r1 * 5 + reach * .05, ground = groundAt(x, z), tall = ground + crown * 1.7 + r2 * 9;
+          const thick = 1.8 + crown * .13, bx = x + (r2 - .5) * crown * .5, bz = z + (r1 - .5) * crown * .5, fork = [x, tall * .7, z];
+          limb([x, ground - 4, z], [bx, ground + (tall * .7 - ground) * .55, bz], thick);
+          limb([bx, ground + (tall * .7 - ground) * .52, bz], fork, thick * .72);
+          for (let j = 0; j < 5; j++) {
+            const b = r1 * TAU + j * TAU / 5, far = thick * (2.6 + randomAt(k + j, island.x) * 1.8);
+            const rx = x + Math.cos(b) * far, rz = z + Math.sin(b) * far;
+            limb([x, ground + crown * .35, z], [rx, groundAt(rx, rz) - 1.5, rz], thick * .42);
+          }
           [[0, 0, 0, 1, 0], [.34, .30, -.26, .74, 1], [.52, .54, -.42, .46, 2]].forEach(([ox, oy, oz, s, tone], j) => {
             const leaf = new T.Mesh(mossShapes[(k + j) % 3], canopy[tone]);
             leaf.position.set(x + ox * crown, tall + oy * crown - crown * .2, z + oz * crown);
@@ -1612,8 +1630,15 @@
             leaf.rotation.y = r2 * TAU + j;
             leaf.castShadow = leaf.receiveShadow = true;
             group.add(leaf);
+            // the limb that holds it, and a twig off that limb
+            const end = leaf.position.toArray(), half = [(fork[0] + end[0]) / 2, (fork[1] + end[1]) / 2 - crown * .06, (fork[2] + end[2]) / 2];
+            limb(fork, half, thick * .46);
+            limb(half, end, thick * .3);
+            limb(half, [half[0] + (end[2] - fork[2]) * .5 + crown * .2, half[1] + crown * .22, half[2] - (end[0] - fork[0]) * .5], thick * .2);
           });
         }
+        wood.count = limbs; wood.castShadow = true; wood.frustumCulled = false;
+        own.push(wood); group.add(wood);
       }
       // Stones that have rolled down to the waterline break up the shore.
       for (let k = 0; k < 9; k++) {
@@ -5335,6 +5360,11 @@
             spray(e.x, e.y, big ? 50 : 7, big ? 58 : 24, long * .3, [ch * pace * .3, sh * pace * .3]);
             ripple(e.x, e.y, Math.min(90, 14 + long * .4), 1.6, 1);
           }
+        }
+        // A pal going for something on or near the boat throws itself out of the water at it.
+        if (e.pounce && e.pounce !== item.pounced) {
+          if (!item.leap) { item.leap = { t: 0, big: false, dur: .6, high: 36, from: item.y, side: 1 }; spray(e.x, e.y, 12, 30, long * .4); ripple(e.x, e.y, 26, 1.2, 1); }
+          item.pounced = e.pounce;
         }
         if(state.line?.targetId===e.id||state.haul?.id===e.id)item.leap=null;
         if (item.leap) {

@@ -16,7 +16,7 @@ globalThis.HushHelm = (() => {
     document.head.append(style);
     const box = document.createElement('div');
     box.id = 'helm';
-    box.innerHTML = '<div class="low" hidden><div><b>Hull failing</b><span class="where"></span></div><button type="button" class="mend"></button></div><button type="button" class="reel" hidden>Reel in<kbd>R</kbd></button>';
+    box.innerHTML = '<div class="low" hidden><div><b>Hull failing</b><span class="where"></span></div><button type="button" class="mend"></button></div><button type="button" class="reel" hidden>Pull the line back<kbd>R</kbd></button>';
     document.body.append(box);
     const low = box.querySelector('.low'), where = box.querySelector('.where'), mend = box.querySelector('.mend'), reel = box.querySelector('.reel');
     // Clicks here must not fall through to the sea.
@@ -38,7 +38,7 @@ globalThis.HushHelm = (() => {
       const world = getWorld(), hud = getHud();
       if (!world || !hud) return;
       const s = world.state, b = s.boat, away = hud.isPaused?.() || hud.isDocked?.();
-      const waiting = !away && s.line && !s.reel && s.line.phase !== 'towing';
+      const waiting = !away && s.line && !s.reel && s.line.phase !== 'towing' && s.line.phase !== 'winding';
       reel.hidden = !waiting;
       const failing = !away && !s.sinking && b.hull > 0 && b.hull < b.maxHull * LOW;
       low.hidden = !failing;

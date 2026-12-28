@@ -1290,7 +1290,7 @@ globalThis.HushPuffMap ||= (() => {
     const CELL = 120, SPAN = 6;
     const sown = {
       floes: new T.InstancedMesh(unit.rocks[0], new T.MeshLambertMaterial({ color: '#f6fcff', emissive: '#5d7f8c' }), 260),
-      stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 900),
+      stilts: new T.InstancedMesh(unit.column, dry('#5c4630'), 2600),
       crowns: new T.InstancedMesh(unit.tufts[0], dry('#ffffff'), 560),
       heads: new T.InstancedMesh(unit.tufts[1], aquatic(lambert('#ffffff')), 1000),
       stag: new T.InstancedMesh(kit.stag(3), aquatic(new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })), 300),
@@ -1394,6 +1394,19 @@ globalThis.HushPuffMap ||= (() => {
         if (color) mesh.setColorAt(n[name], color);
         n[name]++;
       };
+      // A length of wood from one point to another.
+      const up = new T.Vector3(0, 1, 0), way = new T.Vector3(), base = new T.Vector3();
+      const beam = (name, x0, y0, z0, x1, y1, z1, wide) => {
+        const mesh = sown[name];
+        if (n[name] >= mesh.instanceMatrix.count) return;
+        way.set(x1 - x0, y1 - y0, z1 - z0);
+        const long = way.length() || 1;
+        pose.position.copy(base.set(x0, y0, z0));
+        pose.quaternion.setFromUnitVectors(up, way.divideScalar(long));
+        pose.scale.set(wide, long, wide);
+        pose.updateMatrix();
+        mesh.setMatrixAt(n[name]++, pose.matrix);
+      };
       for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
         const x0 = (cx + i) * CELL, z0 = (cz + j) * CELL, r = seeded(x0 * 3 + 1, z0 * 5 - 7);
         const x = x0 + (r() - .5) * CELL * .8, z = z0 + (r() - .5) * CELL * .8, pick = r();
@@ -1493,15 +1506,23 @@ globalThis.HushPuffMap ||= (() => {
         } else if (water === 'mangrove' && pick < .5) {
           // A mangrove: a short trunk held clear of the water on arching prop roots, under a low wide crown.
           const tall = 20 + r() * 12;
-          set('stilts', x, tall * .45, z, 3.4, tall * .6, 3.4);
+          // Prop roots arch out of the trunk and stride down into the mud; above, a limb runs up into every clump.
           solid(x, z, 8);
+          const waist = tall * .45, forkY = tall * .92;
+          beam('stilts', x, waist - 8, z, x, forkY, z, 5.2);
           const roots = 5 + Math.floor(r() * 4);
           for (let k = 0; k < roots; k++) {
-            const a = k / roots * TAU + r(), out = 9 + r() * 9;
-            set('stilts', x + Math.cos(a) * out, -14, z + Math.sin(a) * out, 1.5, tall * .55 + 16, 1.5, -a, .0, 0);
-            set('stilts', x + Math.cos(a) * out * .5, tall * .32, z + Math.sin(a) * out * .5, 1.3, out * 1.25, 1.3, -a, Math.PI / 2 - .5);
+            const a = k / roots * TAU + r(), out = 12 + r() * 11, c = Math.cos(a), d = Math.sin(a), high = waist + r() * tall * .3;
+            const kx = x + c * out * .62, kz = z + d * out * .62, ky = high * .78;
+            beam('stilts', x, high, z, kx, ky, kz, 2.4);
+            beam('stilts', kx, ky, kz, x + c * out, -16, z + d * out, 1.9);
           }
-          for (let k = 0; k < 3; k++) set('crowns', x + (r() - .5) * 20, tall + 2 + k * 3, z + (r() - .5) * 20, 17 + r() * 9, 9 + r() * 4, 17 + r() * 9, r() * TAU, 0, 0, leafy[Math.floor(r() * 4)]);
+          for (let k = 0; k < 3; k++) {
+            const lx = x + (r() - .5) * 24, ly = tall + 4 + k * 4, lz = z + (r() - .5) * 24;
+            beam('stilts', x, forkY - 2, z, (x + lx) / 2, (forkY + ly) / 2 - 1, (z + lz) / 2, 3.2);
+            beam('stilts', (x + lx) / 2, (forkY + ly) / 2 - 1, (z + lz) / 2, lx, ly, lz, 2.2);
+            set('crowns', lx, ly + 2, lz, 17 + r() * 9, 9 + r() * 4, 17 + r() * 9, r() * TAU, 0, 0, leafy[Math.floor(r() * 4)]);
+          }
         } else if (water === 'reef' && pick < .8) {
           if (bedAt(x, z) > 80) continue;
           // A coral garden is planted like a painting: each stretch of reef keeps to one family of colour, and each stand

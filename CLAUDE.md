@@ -590,3 +590,5 @@ no star field, very few animals). `src/deep3d.js` puts a few bodies in the main 
 Frog Village is a fourth realm (`frogs`; `?verify&realm=frogs`; `frogVillage` in `realms3d.js`). Frogs are martial-arts frogs
 (`src/frogs3d.js`; original designs, smug and punchable, faces tipped up to the camera). They board the boat and chop or kick
 (`board` / `strike` moods), a click or a pal knocks them off. `R` reels in, `T` uses a Repair Kit (`src/helm.js`).
+
+- Frogs are now cel-drawn toads (one bell-shaped body, `PROFILE` in `frogs3d.js`), small (size x .36). Pals pounce on frogs and raiders. A waiting line is pulled back with R, the button, or a click far from the float (`line.phase = 'winding'`). Island and mangrove trees have roots, trunks and limbs. The deep eye stays where it opens.

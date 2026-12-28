@@ -5751,9 +5751,7 @@
         }
         gaze.closing = false;
         gaze.open = Math.min(1, gaze.open + dt / GAZE_OPEN);
-        const k = 1 - Math.exp(-dt * GAZE_FOLLOW);
-        gaze.x += (boat.x - gaze.x) * k;
-        gaze.y += (boat.y - gaze.y) * k;
+        // It lies where it opened: the boat sails over it and away. Only the pupil turns.
       } else if (gaze) {
         if (!gaze.closing) { gaze.closing = true; signal("gaze", "", { open: false, id: gaze.id, x: gaze.x, y: gaze.y, size: gaze.size }); }
         gaze.open -= dt / GAZE_SHUT;
@@ -6794,23 +6792,27 @@
       if (!fight && !shy && state.order !== "stay" && state.wrecked <= 0) {
         let nearest = PAL_SEES;
         for (const item of state.creatures) {
-          if (!item.visible || item.spent || !((item.stalker && item.stalker.phase !== "lurk") || item.ram)) continue;
+          const raiding = species[item.species].hostile && item.alert && !item.sealed && item.size < 200 && item.hp > 0;
+          if (!item.visible || item.spent || !((item.stalker && item.stalker.phase !== "lurk") || item.ram || raiding)) continue;
           const off = distance(item, boat);
           if (off < nearest) { threat = item; nearest = off; }
         }
       }
-      // A frog on the deck counts too. The pal needs a breather between frogs, so some still get a blow in.
-      if (!threat && !fight && !shy && state.order !== "stay" && state.wrecked <= 0 && state.time >= (mate.frogAt || 0)) {
-        const frog = state.frogs.find((one) => one.mood === "board" && one.t < one.dur - 0.35);
-        if (frog) {
-          mate.frogAt = state.time + (tight ? 4 : 7);
+      // A frog coming at the boat, or standing on it, comes before anything else: the pal leaps at it.
+      const frog = fight || state.order === "stay" || state.wrecked > 0 || state.time < (mate.frogAt || 0) ? null :
+        state.frogs.find((one) => (one.mood === "board" && one.t < one.dur - 0.25) || (one.mood === "leap" && one.threat && distance(one, boat) < 230));
+      mate.biting = false;
+      if (frog) {
+        ranging = true; state.hunt = null; mate.biting = true;
+        x = frog.x; y = frog.y;
+        if (!mate.lunge || mate.lunge.id !== frog.id) { mate.lunge = { id: frog.id, at: state.time }; mate.pounce = state.time; }
+        if (distance(mate, frog) < 42 || state.time - mate.lunge.at > 0.55) {
+          mate.lunge = null; mate.frogAt = state.time + 0.9; mate.x = frog.x; mate.y = frog.y; mate.pounce = state.time + 0.001;
           frogShoo(frog, "pal");
           signal("assist", "", { species: id, pet: pet?.id, x: frog.x, y: frog.y, damage: 0, target: "frog" });
-          signal("notice", (pet ? pet.name : data.name) + " knocks the frog off!", { x: frog.x, y: frog.y });
+          signal("notice", (pet ? pet.name : data.name) + " knocks the frog away!", { x: frog.x, y: frog.y });
         }
-      }
-      mate.biting = false;
-      if (threat) {
+      } else if (threat) {
         const off = distance(threat, boat) || 1;
         ranging = true;
         state.hunt = null;
@@ -6825,6 +6827,11 @@
               signal("assist", "", { species: id, pet: pet?.id, x: threat.x, y: threat.y, damage: harm, target: threat.species });
               wound(threat, species[threat.species], harm, "assist");
               if (threat.hp > 0 && hunter.bites >= PAL_DRIVES) removeStalker(threat, (pet ? pet.name : data.name) + " drives the " + species[threat.species].name + " off");
+            } else if (species[threat.species].hostile) {
+              const harm = Math.max(1, Math.round(threat.maxHp * 0.07));
+              mate.pounce = state.time;
+              signal("assist", "", { species: id, pet: pet?.id, x: threat.x, y: threat.y, damage: harm, target: threat.species });
+              wound(threat, species[threat.species], harm, "assist");
             } else {
               threat.ram = false;
               threat.alarm = 2.5;
@@ -7530,7 +7537,8 @@
       if (shooBoarder(x, y)) return true;
       if (state.haul) return false;
       if (state.reel || state.wrecked > 0 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-      if (state.line) return fish();
+      // With the float out and nothing biting, a click well away from it winds it back in.
+      if (state.line) return state.line.phase === "waiting" && state.line.elapsed > 0.5 && Math.hypot(x - state.line.x, y - state.line.y) > 90 ? interact("reelIn") : fish();
       if (state.salvage) { const egg = state.salvage.egg && state.eggSites.find((one) => one.id === state.salvage.id); if (egg) egg.rise = 0; state.salvage = null; return true; }
       if (wormStruck(x, y)) { signal("cast", "", { x, y, species: "abyssworm" }); return true; }
       if (hookEgg(x, y, 40)) return true;
@@ -7589,6 +7597,13 @@
     function maintainLine(dt) {
       const line = state.line;
       if (!line) return;
+      if (line.phase === "winding") {
+        const off = distance(line, state.boat), step = Math.max(260, off * 3) * dt;
+        if (off <= step + 24) { state.line = null; return; }
+        line.x += (state.boat.x - line.x) / off * step;
+        line.y += (state.boat.y - line.y) / off * step;
+        return;
+      }
       const target = line.water ? line : entities.get(line.targetId);
       if (!line.water && !visible(target)) return endLine("The shadow disappeared", "gone");
       line.elapsed += dt;
@@ -8004,9 +8019,10 @@
         case "reelIn": {
           // Nothing biting: wind it in and try another spot. The bait comes back, and nothing is frightened.
           const line = state.line;
-          if (!line || state.reel || line.phase === "towing") return false;
+          if (!line || state.reel || line.phase === "towing" || line.phase === "winding") return false;
           if (line.phase === "waiting" && line.bait !== "none") state.bait[line.bait]++;
-          state.line = null;
+          // The float is wound back to the boat where it can be seen coming.
+          line.phase = "winding";
           signal("notice", "Line reeled in", { x: line.x, y: line.y });
           return true;
         }
