@@ -5867,7 +5867,15 @@ three/build/three.module.js:
     ['sleepershark', 'Sleeper Shark', 'shark', 'ice', 462, 'R', 'hide', 5, 150, ['#6a6a62', '#34342e', '#a8a89c', '#2a2a24'], { half: 50, fierce: 3, eye: '#c8d8d0' }, 'Four hundred years old and half blind. It is in no hurry, because nothing gets away.'],
     ['frostkrill', 'Frost Krill', 'shrimp', 'ice', 16, 'C', 'frost', 1, 6, ['#f09a8a', '#b85a4a', '#ffd8c8', '#ffffff'], { shoal: ['#f09a8a', '#ffd8c8', '#f09a8a', '#ffffff'] }, 'Too small to matter and too many to count. Everything here eats them, or eats what does.'],
     ['lanterncomb', 'Lantern Comb', 'jelly', 'ice', 72, 'U', 'ink', 2, 26, ['#b8e0f0', '#5a9ab8', '#ffffff', '#f6f0ff'], { glow: '#ff7ad8' }, 'Rows of tiny paddles beat along its sides and break the light into colours.'],
+    // The wreckers' cove: things that glow. They keep to it (no water of their own), so their last column is empty.
+    ['bellmoss', 'Bellmoss Newt', 'frog', 'mangrove', 96, 'U', 'fiber', 2, 46, ['#2f4a52', '#142428', '#b8a878', '#7affc8'], { glow: '#7affc8' }, 'It grows lamps on its back and seems not to know.'],
+    ['sumpmaw', 'Sumpmaw', 'frog', 'mangrove', 168, 'R', 'hide', 3, 92, ['#6a2e1e', '#2e140c', '#b07a4a', '#c8f0d0'], { glow: '#c8f0d0' }, 'Wider than it is long. It waits with its chin in the mud.'],
+    ['mirehulk', 'Mirehulk', 'turtle', 'mangrove', 196, 'R', 'plate', 3, 104, ['#4a4a30', '#22221a', '#8a8458', '#6af0ff'], { glow: '#6af0ff', moss: true }, 'A hill of hanging weed with one eye, and the eye is patient.'],
+    ['reedgrub', 'Reedgrub', 'slug', 'mangrove', 80, 'C', 'fiber', 1, 30, ['#c8ccb0', '#5a6a5a', '#f0f0dc', '#d8ff8a'], { glow: '#d8ff8a' }, 'Pale bristles and tall reeds. Motes follow it about.'],
+    ['rootstalker', 'Rootstalker', 'croc', 'mangrove', 142, 'U', 'hide', 2, 58, ['#3a3430', '#1a1614', '#8a5a40', '#ff6a4a'], { glow: '#ff6a4a' }, 'Its tail divides like a root, and divides again.'],
+    ['slateeater', 'Slate Eater', 'crab', 'mangrove', 110, 'U', 'chitin', 2, 52, ['#3a3a46', '#1c1c24', '#a89088', '#a8b8ff'], { glow: '#a8b8ff' }, 'It carries a quarry on its back and looks out from under it with too many eyes.'],
   ];
+  const COVE = new Set(['bellmoss', 'sumpmaw', 'mirehulk', 'reedgrub', 'rootstalker', 'slateeater']);
 
   const catalog = {};
   const paint = (id, draw, seed) => {
@@ -5883,6 +5891,7 @@ three/build/three.module.js:
       tug: size > 90 ? 2.2 + rod * .6 : undefined, motion: motions[plan], plan, fierce: o.fierce || 0, shoal: o.shoal,
       palette, look: o,
     };
+    if (COVE.has(id)) Object.assign(catalog[id], { water: [], habitat: "Wreckers' Cove" });
     paint(id, c => plans[plan](c, palette, o), 40 + index);
   });
 
@@ -8019,6 +8028,32 @@ three/build/three.module.js:
   // waters it lives in, a depth band and a group size; every place has a danger level; and what is dealt into a
   // chunk is drawn from the species of that water whose band is near that level, in a pyramid of numbers.
   const ROLES = ["shoaler", "grazer", "forager", "bottom", "drifter", "ambusher", "hunter", "apex"];
+  // ---- the three strange places ---------------------------------------------------------------------------------
+  // One of each to a sea: the sunken village near enough to find early, the wreckers' cove past it, and the unlit sea
+  // far out, which few will ever reach. `r` is the heart of the place; the light and water turn over `blend` more.
+  const REALMS = [
+    { id: "village", name: "The Sunken Village", dist: 1550, turn: 0, r: 620, blend: 420, biome: "shoal" },
+    { id: "cove", name: "Wreckers' Cove", dist: 2600, turn: 2.3, r: 600, blend: 450, biome: "marsh" },
+    { id: "night", name: "The Unlit Sea", dist: 4600, turn: 4.2, r: 1100, blend: 1000, biome: "trench" },
+  ];
+  // What lives in each, by weight.
+  const REALM_FAUNA = {
+    village: [["gardenocto", 4], ["reedcaiman", 3], ["rootcroc", 1], ["pancake", 2], ["mudbaron", 2], ["lanternfrog", 3], ["mudskip", 2]],
+    cove: [["bellmoss", 3], ["sumpmaw", 2], ["mirehulk", 1], ["reedgrub", 3], ["rootstalker", 2], ["slateeater", 2]],
+    night: [["glowshark", 2], ["luremother", 1], ["gulper", 1], ["cloaksquid", 2], ["lanterncomb", 3], ["moonsaucer", 3]],
+  };
+  const realmCache = new Map();
+  function realmsOf(seed) {
+    let list = realmCache.get(seed);
+    if (list) return list;
+    const spin = hash(29, 31, seed ^ 0x5ea1) * TAU;
+    list = REALMS.map((z) => ({ ...z, x: Math.round(PORT.x + Math.cos(spin + z.turn) * z.dist), y: Math.round(PORT.y + Math.sin(spin + z.turn) * z.dist) }));
+    if (realmCache.size >= 6) realmCache.delete(realmCache.keys().next().value);
+    realmCache.set(seed, list);
+    return list;
+  }
+  const realmIn = (seed, x, y) => realmsOf(seed).find((z) => Math.hypot(z.x - x, z.y - y) < z.r) || null;
+
   const PREY = new Set(["shoaler", "grazer", "forager", "bottom", "drifter"]);
   // Animals of the old waters that also live in the new ones.
   const settlers = {
@@ -8202,6 +8237,7 @@ three/build/three.module.js:
     function biomeAt(x, y) {
       const r2 = x * x + y * y;
       if (r2 < 350 * 350) return "shelf";
+      for (const zone of realmsOf(seed)) if (Math.hypot(x - zone.x, y - zone.y) < zone.r + zone.blend * 0.35) return zone.biome;
       const detail = noise(x / 310, y / 310, seed ^ 6703);
       let outletBiome = "shelf";
       let strongest = 0;
@@ -9553,7 +9589,14 @@ three/build/three.module.js:
       const here = (spot) => Math.floor(spot.x / CHUNK) === cx && Math.floor(spot.y / CHUNK) === cy;
       const crowds = (x, y, pad = 0) => fixed.lairs.some((lair) => Math.hypot(lair.x - x, lair.y - y) < (lair.kind === "metropolis" ? 780 : LAIR_CLEAR) + pad) ||
         fixed.ports.some((port) => port.kind !== "home" && Math.hypot(port.x - x, port.y - y) < 330 + pad) ||
-        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad) || gravesNear(x, y, GRAVE_R + 80 + pad).length > 0;
+        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad) || gravesNear(x, y, GRAVE_R + 80 + pad).length > 0 ||
+        realmsOf(seed).some((z) => Math.hypot(z.x - x, z.y - y) < z.r + pad);
+      // The strange places' own ground: the empty island in the middle of the village, the traders' rock in the cove.
+      for (const zone of realmsOf(seed)) {
+        if (zone.id === "village" && here(zone)) cells.islands.push({ id: "realm/village", x: zone.x, y: zone.y, size: 210, angle: 0.7, radius: 69, variant: 0, feature: null });
+        const stall = { x: zone.x + 250, y: zone.y - 120 };
+        if (zone.id === "cove" && here(stall)) cells.islands.push({ id: "realm/cove", x: stall.x, y: stall.y, size: 170, angle: 2.4, radius: 170 * 0.33, variant: 0, feature: "trader", port: true });
+      }
       for (const port of fixed.ports) {
         if (!here(port) || port.kind === "home") continue;
         if (port.kind === "island") cells.islands.push({ id: port.id, x: port.x, y: port.y, size: 176, angle: port.angle, radius: 176 * 0.33, variant: 0, feature: "trader", port: true });
@@ -9588,13 +9631,15 @@ three/build/three.module.js:
           cells.creatures.push(chief);
         });
       }
-      for (const chief of fixed.chiefs) if (here(chief)) cells.creatures.push(makeChief(chief));
+      // (No pirate and no sea chief keeps to the strange places or their edges.)
+      const haunted = (spot, pad = 500) => realmsOf(seed).some((z) => Math.hypot(z.x - spot.x, z.y - spot.y) < z.r + pad);
+      for (const chief of fixed.chiefs) if (here(chief) && !haunted(chief)) cells.creatures.push(makeChief(chief));
       for (const npc of fixed.npcs) if (here(npc)) cells.creatures.push(Object.assign(entity(npc.id, npc.species, npc.x, npc.y, npc.angle, seed), { npc: npc.npc, name: npc.name }));
       // Pirates live only in pirate water (`PIRATE_SEAS`): one patrol on its beat, and now and then a fort on a rock of its own.
       // Each pirate sea has one crew (`crewOf`): its base, a fort on a rock, and its patrol, which sails out from the
       // base and round by its beat and back. A crew whose base has been broken is gone for the voyage.
       for (const fort of fixed.forts) {
-        if (!here(fort) || crewBroken(fort.crew)) continue;
+        if (!here(fort) || crewBroken(fort.crew) || haunted(fort, 700)) continue;
         cells.islands.push({ id: fort.id, x: fort.x, y: fort.y, size: fort.size, angle: fort.angle, radius: fort.size * 0.33, variant: 1, feature: "fort", crew: fort.crew.id, name: fort.crew.baseName });
         const guns = flyColours(entity(fort.id + "/fort", "fort", fort.x, fort.y, fort.angle, seed), fort.crew);
         guns.size = fort.size * 0.8;
@@ -9606,7 +9651,7 @@ three/build/three.module.js:
         cells.creatures.push(guns);
       }
       for (const patrol of fixed.patrols) {
-        if (!here(patrol) || crewBroken(patrol.crew)) continue;
+        if (!here(patrol) || crewBroken(patrol.crew) || haunted(patrol, 1100) || haunted(patrol.crew.base, 700)) continue;
         // The beat is a round that touches the base at one end and the patrol's station at the other.
         const home = patrol.crew.base, span = Math.hypot(patrol.x - home.x, patrol.y - home.y);
         const beat = { x: (patrol.x + home.x) / 2, y: (patrol.y + home.y) / 2, r: Math.max(PATROL_BEAT, span / 2 - 110) };
@@ -9689,7 +9734,7 @@ three/build/three.module.js:
       const mx = (cx + 0.5) * CHUNK, my = (cy + 0.5) * CHUNK;
       // Groups are bigger than single animals were, so there are fewer of them; and some water is simply quiet.
       const density = (WATER_DENSITY[biomeAt(mx, my)] ?? 2.4) * GROUPS_PER_SLOT * livelyAt(mx, my);
-      const slots = Math.floor(density) + (room(7, 4569) < density % 1 ? 1 : 0);
+      const slots = realmIn(seed, mx, my) ? 3 : Math.floor(density) + (room(7, 4569) < density % 1 ? 1 : 0);
       const apexHere = room(71, 2203) < 0.25;
       let apex = false;
       for (let slot = 0; slot < slots; slot++) {
@@ -9702,7 +9747,8 @@ three/build/three.module.js:
             !cells.schools.some((fish) => distance(fish, { x, y }) < 150) &&
             !cells.creatures.some((fish) => distance(fish, { x, y }) < 170);
           if (!clear) continue;
-          const here = ecologyOf(biomeAt(x, y), x, y);
+          const zone = realmIn(seed, x, y);
+          const here = zone ? { species: REALM_FAUNA[zone.id].filter(([id]) => species[id]).map(([id, weight]) => ({ id, weight, role: "own" })) } : ecologyOf(biomeAt(x, y), x, y);
           const allowed = here.species.filter((entry) => entry.role !== "apex" || (apexHere && !apex));
           // (`ecologyOf` has already taken the hunters out of any water with nothing in it for them to eat.)
           // An apex animal has one chunk in four to itself, so there its share is four times what the pyramid says.
@@ -9717,15 +9763,18 @@ three/build/three.module.js:
           const heading = room(index, 1447) * TAU;
           const lead = cx + "/" + cy + "/e" + slot;
           // The one in front: an alpha one group in twelve, one herd in three.
-          const alpha = !data.legend && room(index, 2711) < (habit === "herd" ? 1 / 3 : ALPHA_CHANCE);
+          const alpha = !zone && !data.legend && room(index, 2711) < (habit === "herd" ? 1 / 3 : ALPHA_CHANCE);
           const young = habit === "family" ? count - 1 : habit === "herd" ? 1 + Math.floor(room(index, 3301) * 2) : 0;
           const grown = habit === "school" ? 0.85 + room(index, 4703) * 0.3 : undefined;
-          const list = data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools;
+          const list = zone || data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools;
           for (let k = 0; k < count; k++) {
             // The rest are dealt round the first, a body length or two away, and follow it from then on.
             const a = heading + k * 2.4, r = k ? 30 + data.size * 0.35 + room(index + k, 313) * 34 : 0;
             const kin = { age: k === 0 ? (alpha ? "alpha" : "adult") : k >= count - young ? "baby" : "adult", group: lead, leader: k ? lead : null, grown: k === 0 && alpha ? undefined : grown };
-            list.push(entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin));
+            const made = entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin);
+            // (The cove's own animals lie out of sight until the boat is nearly over them; only their glow gives them away.)
+            if (zone && zone.id !== "village") made.lurk = true;
+            list.push(made);
           }
           if (data.role === "apex") apex = true;
           break;
@@ -11491,7 +11540,7 @@ three/build/three.module.js:
         const ev = state.event;
         const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
         // (A radiant comes up about every twelve seconds, and is up a little over half the time.)
-        goal = item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+        goal = item.lurk && !item.radiant ? clamp((250 - distance(item, state.boat)) / 110, 0, 1) : item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
       }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
@@ -12079,18 +12128,15 @@ three/build/three.module.js:
     // lair, a port or a pirate base.
     function graveFirst() {
       if (graveOne) return graveOne;
-      const turn0 = hash(11, 23, seed ^ 0x6a7e) * TAU;
-      for (let k = 0; k < 16; k++) {
-        const a = turn0 + k * 0.4, x = Math.round(PORT.x + Math.cos(a) * GRAVE_FIRST), y = Math.round(PORT.y + Math.sin(a) * GRAVE_FIRST);
-        if (k === 15 || graveClear(x, y)) return (graveOne = graveMake("grave:first", x, y, 0));
-      }
-      return graveOne;
+      const night = realmsOf(seed).find((z) => z.id === "night");
+      return (graveOne = graveMake("grave:first", night.x, night.y, 0));
     }
     function graveIn(i, j) {
       const key = i + "," + j;
       if (graveCells.has(key)) return graveCells.get(key);
       let made = null;
-      if (hash(i * 31 + 7, j * 17 - 3, seed ^ 0x6a7e) < GRAVE_RATE) {
+      // (There is one graveyard and one worm, in the unlit sea.)
+      if (GRAVE_RATE < 0) {
         const x = Math.round((i + 0.25 + 0.5 * hash(i, j, seed ^ 0x1f3d)) * GRAVE_CELL), y = Math.round((j + 0.25 + 0.5 * hash(j, i, seed ^ 0x2c5b)) * GRAVE_CELL), first = graveFirst();
         if (Math.hypot(x - PORT.x, y - PORT.y) > GRAVE_FAR && Math.hypot(x - first.x, y - first.y) > GRAVE_R * 2 + 600 && graveClear(x, y)) made = graveMake("grave:" + key, x, y, Math.abs(i * 131 + j * 17) + 1);
       }
@@ -12255,6 +12301,18 @@ three/build/three.module.js:
         setSolids("worm", hard.map((hump) => ({ x: hump.x, y: hump.y, r: hump.r * HUMP_SOLID })));
       }
     }
+    // `state.realm` = { id, name, k (0 at its far edge to 1 in its heart) } while the boat is in or near a strange
+    // place, else null. The light, the air and the glow are turned by `k`.
+    function maintainRealm() {
+      const boat = state.boat;
+      let near = null;
+      for (const zone of realmsOf(seed)) {
+        const k = clamp((zone.r + zone.blend - distance(zone, boat)) / zone.blend, 0, 1);
+        if (k > 0 && (!near || k > near.k)) near = { id: zone.id, name: zone.name, k };
+      }
+      state.realm = near;
+    }
+
     // Only the graveyard worm opens the great eye under the skiff.
     function maintainGaze(dt) {
       const boat = state.boat, worm = state.worm;
@@ -12616,6 +12674,7 @@ three/build/three.module.js:
       maintainEncounters(dt);
       maintainAllies(dt);
       maintainWorm(dt);
+      maintainRealm();
       maintainGaze(dt);
       settleSolids(dt);
       maintainHazards(dt);
@@ -14861,7 +14920,7 @@ three/build/three.module.js:
       return true;
     }
     while (state.quests.length < 3) state.quests.push(newQuest());
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { realms: realmsOf(seed), travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }
@@ -34855,6 +34914,924 @@ globalThis.HushFrogs = (() => {
   globalThis.HushAmbush = { build, kinds };
 })();
 
+// HushOdd: six swamp creatures with their own bodies. Each is one faceted, vertex-coloured geometry (lit) and one unlit
+// geometry for what glows, so two draw calls. Parts (legs, jaw, stalks, weed, motes) are moved on the CPU: every vertex
+// knows its part and how strongly it follows it, then the whole body takes a tail wave and a breath.
+// Bodies are one unit long, face +x, y up, feet or belly at about -0.12.
+(() => {
+  const TAU = Math.PI * 2;
+  const GLOW = { bellmoss: '#ffc45c', sumpmaw: '#72f2d4', mirehulk: '#8fd6b4', reedgrub: '#d6ffa0', rootstalker: '#ff8a52', slateeater: '#a8ccff' };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rng = seed => {
+    let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+    return () => (s = (s * 48271) % 2147483647) / 2147483647;
+  };
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const sub = (a, b) => add(a, b, -1);
+  const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+  // ---- geometry kit -------------------------------------------------------------------------------------------------
+  function kit(T, seed) {
+    const R = rng(seed), lit = bucket(), glow = bucket();
+    const parts = [{ kind: 'still', pivot: [0, 0, 0] }];
+    const tint = new T.Color();
+    function bucket() { return { pos: [], col: [], part: [], weight: [] }; }
+    function part(kind, pivot, more = {}) { parts.push({ kind, pivot, phase: R() * TAU, amp: 1, ...more }); return parts.length - 1; }
+    // One flat triangle. `w` is a weight for all three corners or one each.
+    function tri(b, a, c, d, color, part = 0, w = 1) {
+      [a, c, d].forEach((p, i) => {
+        b.pos.push(p[0], p[1], p[2]); b.col.push(color.r, color.g, color.b); b.part.push(part); b.weight.push(Array.isArray(w) ? w[i] : w);
+      });
+    }
+    // A painted stroke of a colour: each face a little lighter, darker or warmer than the last.
+    function dab(hex, spread = .09) {
+      tint.set(hex);
+      const k = 1 + (R() - .5) * spread * 4;
+      return { r: tint.r * k * (1 + (R() - .5) * spread), g: tint.g * k, b: tint.b * k * (1 + (R() - .5) * spread) };
+    }
+    const flat = (hex, k = 1) => { tint.set(hex); return { r: tint.r * k, g: tint.g * k, b: tint.b * k }; };
+    function quad(b, a, c, d, e, color, part, w) {
+      const ws = Array.isArray(w) ? w : [w, w, w, w];
+      tri(b, a, c, d, color, part, [ws[0], ws[1], ws[2]]); tri(b, a, d, e, color, part, [ws[0], ws[2], ws[3]]);
+    }
+    // Body loft. sections: [x, halfWidth, bottom, top, zShift]. `paint(up, x)` gives the hex of a face (up is -1..1).
+    function loft(sections, sides, paint, { part = 0, jitter = .08, b = lit } = {}) {
+      const rings = sections.map(([x, hw, lo, hi, z = 0]) => {
+        const mid = (lo + hi) / 2, hh = (hi - lo) / 2;
+        return Array.from({ length: sides }, (_, i) => {
+          const a = (i + .5) / sides * TAU, c = Math.cos(a), s = Math.sin(a), k = 1 + (R() - .5) * jitter * 2;
+          // Squarish cross sections read as chunky planes.
+          return [x + (R() - .5) * jitter * .15, mid + Math.sign(s) * Math.pow(Math.abs(s), .8) * hh * k, z + Math.sign(c) * Math.pow(Math.abs(c), .8) * hw * k];
+        });
+      });
+      for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides, up = Math.sin((i + 1) / sides * TAU);
+        quad(b, rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i], dab(paint(up, sections[r][0])), part, 1);
+      }
+      for (const [ring, s] of [[rings[0], sections[0]], [rings[rings.length - 1], sections[sections.length - 1]]]) {
+        const centre = [s[0], (s[2] + s[3]) / 2, s[4] || 0];
+        for (let i = 0; i < sides; i++) tri(b, centre, ring[i], ring[(i + 1) % sides], dab(paint(0, s[0])), part, 1);
+      }
+    }
+    // Tapered prism from a to c.
+    function rod(a, c, ra, rc, hex, { sides = 5, part = 0, w = 1, b = lit, spread } = {}) {
+      const dir = unit(sub(c, a)), u = unit(cross(dir, Math.abs(dir[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), v = cross(dir, u);
+      const ring = (p, r) => Array.from({ length: sides }, (_, i) => { const t = i / sides * TAU; return add(add(p, u, Math.cos(t) * r), v, Math.sin(t) * r); });
+      const A = ring(a, ra), C = ring(c, rc), wa = Array.isArray(w) ? w[0] : w, wc = Array.isArray(w) ? w[1] : w;
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        quad(b, A[i], A[j], C[j], C[i], dab(hex, spread), part, [wa, wa, wc, wc]);
+        if (rc > .004) tri(b, c, C[i], C[j], dab(hex, spread), part, wc);
+      }
+    }
+    // A lumpy octahedron-like stone, squashed by `s`.
+    function lump(p, s, hex, { part = 0, b = lit, jitter = .28, w = 1, spread } = {}) {
+      const k = () => 1 + (R() - .5) * jitter * 2;
+      const ring = Array.from({ length: 6 }, (_, i) => { const t = i / 6 * TAU; return [p[0] + Math.cos(t) * s[0] * k(), p[1] + (R() - .5) * s[1] * jitter, p[2] + Math.sin(t) * s[2] * k()]; });
+      const top = [p[0] + (R() - .5) * s[0] * jitter, p[1] + s[1] * k(), p[2] + (R() - .5) * s[2] * jitter];
+      const low = [p[0], p[1] - s[1] * k(), p[2]];
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6;
+        tri(b, top, ring[i], ring[j], dab(hex, spread), part, w); tri(b, low, ring[j], ring[i], dab(hex, spread), part, w);
+      }
+    }
+    // A thin blade (weed, fin, leaf): base edge a-c, tip d.
+    const blade = (a, c, d, hex, { part = 0, b = lit, w = [0, 0, 1] } = {}) => tri(b, a, c, d, dab(hex), part, w);
+    // Flat ring lying in the plane across `n`.
+    function ring(p, n, r0, r1, hex, { part = 0, b = glow, sides = 7 } = {}) {
+      const u = unit(cross(n, Math.abs(n[0]) > .9 ? [0, 0, 1] : [1, 0, 0])), v = unit(cross(n, u));
+      const at = (i, r) => { const t = i / sides * TAU; return add(add(p, u, Math.cos(t) * r), v, Math.sin(t) * r); };
+      for (let i = 0; i < sides; i++) quad(b, at(i, r0), at(i, r1), at(i + 1, r1), at(i + 1, r0), flat(hex, .85 + R() * .3), part, 1);
+    }
+    return { R, lit, glow, parts, part, tri, quad, dab, flat, loft, rod, lump, blade, ring };
+  }
+
+  // A leg: hip, knee, foot, with a few toes. Returns its part.
+  function leg(K, hip, knee, foot, r, hex, { phase = 0, toes = 3, toeHex = hex, amp = 1, toe = .06 } = {}) {
+    const id = K.part('leg', hip, { phase, amp });
+    K.rod(hip, knee, r, r * .75, hex, { part: id, w: [.15, .8] });
+    K.rod(knee, foot, r * .75, r * .5, hex, { part: id, w: [.8, 1] });
+    const out = Math.sign(foot[2]) || 1;
+    for (let i = 0; i < toes; i++) {
+      const a = (i - (toes - 1) / 2) * .7;
+      K.rod(foot, [foot[0] + Math.cos(a) * toe, foot[1] - .008, foot[2] + Math.sin(a) * toe * out], r * .4, .002, toeHex, { part: id, sides: 4 });
+    }
+    return id;
+  }
+  // A glossy glowing eye: lit socket, glowing ball, dark pupil, white spark, looking along `look`.
+  function eye(K, p, r, hex, look, { slit = false, part = 0, socket = '#14201e', dim = 1 } = {}) {
+    const d = unit(look);
+    K.lump(add(p, d, -r * .35), [r * 1.35, r * 1.25, r * 1.35], socket, { part, jitter: .1 });
+    K.lump(p, [r, r, r], hex, { part, b: K.glow, jitter: .06, spread: .03 * dim });
+    K.lump(add(p, d, r * .85), slit ? [r * .2, r * .72, r * .3] : [r * .42, r * .42, r * .42], '#061012', { part, jitter: .04 });
+    K.lump(add(add(p, d, r * 1.12), [0, r * .42, 0]), [r * .15, r * .15, r * .15], '#ffffff', { part, b: K.glow, jitter: 0 });
+  }
+
+  // ---- the six --------------------------------------------------------------------------------------------------------
+  const MODELS = {
+    // A newt under a cluster of bell fungus, each cup lit from within.
+    bellmoss(K, hex) {
+      const R = K.R, skin = '#1d4a50', dark = '#132f38', belly = '#c2a56a';
+      K.loft([[-.5, .006, -.055, -.04], [-.36, .03, -.075, -.015], [-.2, .075, -.085, .045], [-.02, .11, -.085, .085],
+        [.15, .095, -.075, .08], [.24, .07, -.055, .07], [.33, .11, -.055, .075], [.43, .085, -.05, .045], [.5, .035, -.035, .01]],
+        8, up => up < -.35 ? belly : up > .55 ? dark : skin);
+      for (const s of [-1, 1]) {
+        leg(K, [.15, -.02, s * .08], [.2, -.035, s * .18], [.23, -.112, s * .2], .033, skin, { phase: s > 0 ? 0 : Math.PI, toeHex: belly });
+        leg(K, [-.16, -.02, s * .07], [-.2, -.03, s * .17], [-.17, -.112, s * .2], .037, skin, { phase: s > 0 ? Math.PI : 0, toeHex: belly });
+        eye(K, [.39, .058, s * .085], .024, '#e89a34', [.6, .25, s * .75]);
+        for (let i = 0; i < 2; i++) {
+          const id = K.part('whisker', [.47, -.035, s * .035]);
+          const end = [.55 - i * .06, -.105, s * (.06 + i * .07)];
+          K.rod([.47, -.035, s * .035], end, .006, .003, dark, { part: id, w: [0, 1], sides: 4 });
+          K.lump(end, [.009, .012, .009], hex, { part: id, b: K.glow });
+        }
+      }
+      const cups = [[.3, .075, 0, .09, .06], [.14, .075, .035, .15, .082], [.08, .08, -.07, .1, .07], [-.02, .08, .02, .2, .092],
+        [-.1, .065, .08, .09, .062], [-.13, .065, -.05, .14, .078], [-.23, .04, .02, .11, .062], [.02, .07, -.1, .06, .048], [-.34, -.005, 0, .075, .042]];
+      for (const [x, y, z, h, r] of cups) {
+        const id = K.part('stalk', [x, y, z]);
+        const lean = unit([-.25 + (R() - .5) * .5, 1, z * 3 + (R() - .5) * .5]);
+        const neck = add([x, y, z], lean, h * .55), lip = add(neck, lean, r * 1.15);
+        K.rod([x, y - .02, z], neck, r * .24, r * .34, '#6c6a44', { part: id, w: [0, .8], sides: 4 });
+        const u = unit(cross(lean, [0, 0, 1])), v = cross(lean, u), N = 7;
+        const at = (p, rad, i) => add(add(p, u, Math.cos(i / N * TAU) * rad), v, Math.sin(i / N * TAU) * rad);
+        const waist = add(neck, lean, r * .45);
+        const outer = R() < .5 ? '#79503a' : '#5f6340';
+        for (let i = 0; i < N; i++) {
+          K.quad(K.lit, at(neck, r * .34, i), at(neck, r * .34, i + 1), at(waist, r * .85, i + 1), at(waist, r * .85, i), K.dab(outer), id, 1);
+          const a = at(lip, r * (1 + (i % 2) * .22), i), b = at(lip, r * (1 + ((i + 1) % N % 2) * .22), i + 1);
+          K.quad(K.lit, at(waist, r * .85, i), at(waist, r * .85, i + 1), b, a, K.dab(outer), id, 1);
+          // Inside: a bright heart fading toward a pale lip.
+          K.tri(K.glow, add(neck, lean, r * .2), at(waist, r * .74, i), at(waist, r * .74, i + 1), K.flat(hex, 1.1), id, 1);
+          K.quad(K.glow, at(waist, r * .74, i), at(waist, r * .74, i + 1), at(lip, r * .86, i + 1), at(lip, r * .86, i), K.flat(hex, .55 + R() * .2), id, 1);
+          K.quad(K.lit, at(lip, r * .86, i), at(lip, r * .86, i + 1), b, a, K.dab('#b9a878'), id, 1);
+        }
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = -.3 + R() * .55, s = R() < .5 ? -1 : 1;
+        K.lump([x, .02 + R() * .025, s * (.065 + R() * .03)], [.015, .012, .015], '#55796c');
+      }
+    },
+
+    // A salamander wide as a raft: shovel head, a slow jaw, rings of light down its back.
+    sumpmaw(K, hex) {
+      const R = K.R, hide = '#6a3322', dark = '#4a231c', belly = '#8b8656';
+      K.loft([[-.3, .07, -.095, -.015], [-.16, .2, -.11, .035], [.02, .23, -.11, .05], [.14, .18, -.1, .035], [.22, .19, -.07, .035]],
+        10, up => up < -.3 ? belly : up > .75 ? dark : hide);
+      // Skull and lip in one, hammer-wide; the lower jaw hangs under it.
+      K.loft([[.18, .2, -.045, .04], [.29, .345, -.04, .045], [.4, .28, -.035, .025], [.5, .11, -.03, -.005]], 10, up => up < -.4 ? '#251416' : up > .6 ? hide : dark, { jitter: .05 });
+      const jaw = K.part('jaw', [.2, -.06, 0]);
+      K.loft([[.2, .18, -.1, -.05], [.3, .305, -.095, -.048], [.41, .25, -.085, -.046], [.495, .09, -.075, -.045]], 10, up => up > .4 ? '#3a1a1c' : belly, { part: jaw, jitter: .05 });
+      for (let i = -4; i <= 4; i++) {
+        const z = i * .055, x = .5 - Math.pow(Math.abs(i) / 4, 2) * .11;
+        K.rod([x - .015, -.047, z], [x - .01, -.02 - R() * .008, z], .009, .001, '#d9cfa6', { part: jaw, sides: 4 });
+      }
+      const tail = [[-.28, -.05, 0], [-.37, -.06, .03], [-.44, -.07, .085], [-.485, -.075, .15], [-.47, -.075, .205]];
+      tail.slice(1).forEach((p, i) => K.rod(tail[i], p, .068 - i * .016, i === 3 ? .002 : .052 - i * .016, i % 2 ? dark : hide, { sides: 6 }));
+      for (const s of [-1, 1]) {
+        leg(K, [.12, -.05, s * .17], [.17, -.04, s * .29], [.22, -.112, s * .31], .045, hide, { phase: s > 0 ? 0 : Math.PI, toes: 4 });
+        leg(K, [-.15, -.05, s * .17], [-.21, -.035, s * .29], [-.17, -.112, s * .33], .052, hide, { phase: s > 0 ? Math.PI : 0, toes: 4 });
+        K.lump([.325, .045, s * .28], [.042, .026, .042], dark);
+        eye(K, [.337, .068, s * .285], .022, '#d5f7c0', [.45, .8, s * .3], { socket: '#2a1412' });
+        K.lump([.47, .002, s * .035], [.012, .008, .012], '#1d0e10');
+      }
+      // Three rows of rings, sitting just proud of the hide.
+      for (const [x, y, z, r] of [[.12, .056, 0, .032], [.01, .066, 0, .042], [-.11, .062, 0, .036], [-.21, .038, 0, .026],
+        [.08, .048, .1, .03], [-.04, .054, .12, .038], [-.16, .038, .09, .026], [.08, .048, -.1, .03], [-.04, .054, -.12, .038], [-.16, .038, -.09, .026],
+        [.27, .058, .11, .024], [.27, .058, -.11, .024], [-.33, -.004, .015, .018], [-.41, -.02, .06, .014]]) {
+        const n = unit([0, 1, z * 2]);
+        K.lump([x, y - .016, z], [r * 1.3, .014, r * 1.3], dark);
+        K.ring([x, y + .004, z], n, r * .55, r * .95, hex);
+      }
+    },
+
+    // A walking heap of bog: brow of weed, one low lamp of an eye.
+    mirehulk(K, hex) {
+      const R = K.R, hide = '#4d4a2e', moss = '#626b36', dark = '#2c2b1f';
+      K.loft([[-.46, .08, -.08, .03], [-.34, .25, -.09, .22], [-.13, .34, -.095, .36], [.09, .32, -.09, .38], [.24, .24, -.08, .27], [.34, .17, -.075, .15]],
+        9, up => up > .5 ? moss : up < -.3 ? dark : hide, { jitter: .14 });
+      // The hood that juts over the face.
+      K.loft([[.16, .29, .19, .31], [.3, .33, .19, .275], [.37, .24, .2, .24]], 8, up => up > .2 ? moss : dark, { jitter: .18 });
+      K.loft([[.24, .15, -.005, .19], [.39, .14, .01, .17], [.43, .1, .04, .14]], 8, () => hide);
+      const jaw = K.part('jaw', [.28, -.01, 0], { amp: .6 });
+      K.loft([[.26, .19, -.08, -.005], [.4, .2, -.075, .01], [.47, .11, -.055, -.005]], 8, up => up > .5 ? '#1b1a14' : '#74713f', { part: jaw });
+      for (const s of [-1, 1]) {
+        K.rod([.41, .012, 0], [.44, -.004, s * .17], .016, .012, '#8a8450');
+        leg(K, [.18, -.01, s * .23], [.27, -.04, s * .31], [.31, -.108, s * .3], .072, hide, { phase: s > 0 ? 0 : Math.PI, toeHex: dark, toe: .085, amp: .7 });
+        leg(K, [-.25, -.01, s * .23], [-.25, -.05, s * .32], [-.22, -.108, s * .33], .075, hide, { phase: s > 0 ? Math.PI : 0, toeHex: dark, toe: .085, amp: .7 });
+      }
+      // The lamp: one tall dim slot, off to the left of the face, its light spilling up under the brow.
+      K.lump([.425, .105, .075], [.04, .092, .062], dark, { jitter: .1 });
+      K.lump([.456, .11, .075], [.022, .064, .031], hex, { b: K.glow, jitter: .1 });
+      K.lump([.478, .11, .075], [.008, .042, .006], '#10221c', { jitter: .05 });
+      for (const [x, y, z] of [[.452, .178, .075], [.462, .045, .09]]) K.lump([x, y, z], [.016, .008, .024], '#456b5c', { b: K.glow });
+      // A drowned stump and its roots, grown into one shoulder.
+      K.rod([-.1, .31, -.12], [-.17, .47, -.17], .058, .036, '#4a3b28', { sides: 6 });
+      K.rod([-.14, .4, -.15], [-.06, .48, -.25], .022, .004, '#4a3b28', { sides: 4 });
+      K.rod([-.17, .47, -.17], [-.25, .5, -.14], .02, .003, '#3a2e20', { sides: 4 });
+      // Foxfire in the cracks of its back: faint, but enough to show from above.
+      for (let i = 0; i < 9; i++) {
+        const x = -.3 + i * .058, z = Math.sin(i * 2.3) * .13;
+        K.lump([x, .372 - z * z * 1.1 - Math.abs(x + .02) * .17, z], [.016, .009, .012], '#5f9c80', { b: K.glow, jitter: .5 });
+      }
+      // Hanging weed, from the hood and the flanks. Each curtain swings from where it grows.
+      const hang = (p, len, w, across) => {
+        const id = K.part('weed', p);
+        const colour = R() < .65 ? '#6f6a30' : '#8a5a2c';
+        const side = add([0, 0, 0], across, w), mid = add(p, [(R() - .5) * .03, -len * .6, (R() - .5) * .03]);
+        K.quad(K.lit, sub(p, side), add(p, side), add(mid, side, .6), add(mid, side, -.6), K.dab(colour), id, [0, 0, .6, .6]);
+        K.blade(add(mid, side, -.6), add(mid, side, .6), add(p, [0, -len, 0]), colour, { part: id, w: [.6, .6, 1] });
+        if (R() < .4) K.lump(add(p, [0, -len, 0]), [.012, .018, .012], '#3b2c1c', { part: id });
+      };
+      for (let i = 0; i < 9; i++) {
+        const z = (i / 8 - .5) * .58, x = .42 - Math.abs(z) * .25;
+        hang([x, .2, z], Math.abs(z) < .09 ? .045 : .1 + R() * .13, .02, [0, 0, 1]);
+      }
+      for (let i = 0; i < 18; i++) {
+        const s = i % 2 ? 1 : -1, x = -.37 + (i >> 1) / 8 * .62 + R() * .04;
+        const wide = .34 - Math.pow(Math.abs(x + .05), 1.6) * .5;
+        hang([x, .14 + R() * .07, s * (wide + .012)], .13 + R() * .11, .032, [1, 0, 0]);
+      }
+      for (let i = 0; i < 12; i++) {
+        const x = -.3 + R() * .5, z = (R() - .5) * .4;
+        K.lump([x, .34 - z * z * 1.2 - Math.abs(x) * .14, z], [.07, .04, .06], R() < .5 ? moss : '#77713a', { jitter: .4 });
+      }
+    },
+
+    // A pale grub that swims: bristles, a stand of reeds, motes that drift off it.
+    reedgrub(K, hex) {
+      const R = K.R, pale = '#b9bda0', shade = '#8f9880', under = '#2b4a4c';
+      const spine = [[-.5, .008, -.055, -.035], [-.4, .06, -.08, .005], [-.3, .08, -.09, .05], [-.21, .12, -.095, .09], [-.11, .115, -.095, .1],
+        [-.02, .165, -.1, .14], [.08, .15, -.1, .14], [.18, .18, -.095, .15], [.27, .15, -.09, .12], [.37, .14, -.08, .095], [.45, .095, -.065, .06], [.5, .04, -.05, .02]];
+      K.loft(spine, 9, (up, x) => up < -.25 ? under : x > .28 || up > .7 ? pale : shade, { jitter: .06 });
+      for (let i = 0; i < 90; i++) {
+        const [x, hw, lo, hi] = spine[1 + Math.floor(R() * 9)], a = R() * Math.PI, mid = (lo + hi) / 2;
+        const p = [x + (R() - .5) * .05, mid + Math.sin(a) * (hi - mid) * .92, Math.cos(a) * hw * .92];
+        const out = unit([-.75, Math.sin(a) + .2, Math.cos(a)]), tip = add(p, out, .055 + R() * .06);
+        K.tri(K.lit, add(p, [.01, 0, 0]), add(p, [-.01, 0, 0]), tip, K.dab(R() < .6 ? '#d6d6b8' : '#6e7a50'), 0, 1);
+      }
+      for (const [x, y, z, h] of [[.14, .12, .03, .3], [.0, .11, -.07, .26], [-.04, .11, .08, .2], [-.16, .07, -.02, .34], [.08, .12, -.1, .17], [-.27, .03, .04, .19]]) {
+        const id = K.part('stalk', [x, y, z], { amp: 1.3 });
+        const bend = [x - h * .2, y + h * .65, z * 1.6], tip = [x - h * .5, y + h, z * 2.1];
+        K.rod([x, y - .02, z], bend, .012, .007, '#66703c', { part: id, w: [0, .55], sides: 4 });
+        K.rod(bend, tip, .007, .004, '#66703c', { part: id, w: [.55, 1], sides: 4 });
+        K.blade(add(tip, [.03, -.02, 0]), add(tip, [-.012, .012, .02]), add(tip, [-.08, .085, 0]), '#4a5c34', { part: id, w: [1, 1, 1] });
+        K.blade(add(tip, [.03, -.02, 0]), add(tip, [-.012, .012, -.02]), add(tip, [-.08, .085, 0]), '#4a5c34', { part: id, w: [1, 1, 1] });
+        K.blade(add(bend, [.01, -.02, 0]), add(bend, [-.01, .012, 0]), add(bend, [-.09, .03, z < 0 ? -.035 : .035]), '#7c8448', { part: id, w: [.55, .55, .8] });
+        K.lump(add(tip, [.004, .005, 0]), [.013, .02, .013], hex, { part: id, b: K.glow });
+      }
+      for (const s of [-1, 1]) {
+        [[.27, .12], [.08, .13], [-.12, .1]].forEach(([x, w], i) => {
+          leg(K, [x, -.065, s * w], [x + .025, -.075, s * (w + .075)], [x + .045, -.11, s * (w + .09)], .038, under, { phase: i * 2.1 + (s > 0 ? 0 : Math.PI), toes: 2, toe: .04 });
+        });
+        eye(K, [.445, .048, s * .068], .023, '#cfd68a', [.85, .3, s * .4], { slit: true, socket: '#56604a' });
+        K.rod([.5, -.022, 0], [.47, -.048, s * .07], .009, .004, '#31403a');
+      }
+      for (let i = 0; i < 16; i++) {
+        const p = [-.35 + R() * .65, .14 + R() * .24, (R() - .5) * .5];
+        const id = K.part('mote', p, { amp: .5 + R() });
+        K.lump(p, [.008, .008, .008], hex, { part: id, b: K.glow, jitter: .1 });
+      }
+    },
+
+    // Long knees, a wet narrow body, torn red sails and a tail that forks like roots.
+    rootstalker(K, hex) {
+      const R = K.R, skin = '#3d4a40', dark = '#27322e', bone = '#a7a686';
+      K.loft([[-.2, .02, .035, .07], [-.11, .05, .02, .105], [-.03, .038, .02, .085], [.11, .075, .025, .175], [.21, .06, .045, .165], [.27, .032, .065, .135]],
+        7, up => up < -.3 ? '#59604a' : up > .6 ? dark : skin);
+      // Neck down to a long low head.
+      K.rod([.25, .1, 0], [.34, .075, 0], .034, .027, skin, { sides: 6 });
+      K.loft([[.32, .038, .045, .11], [.4, .055, .035, .105], [.5, .015, .02, .05]], 6, up => up < -.3 ? bone : dark);
+      const jaw = K.part('jaw', [.35, .045, 0]);
+      K.loft([[.35, .034, .015, .042], [.48, .012, .002, .018]], 6, () => bone, { part: jaw });
+      for (const s of [-1, 1]) {
+        eye(K, [.405, .09, s * .045], .016, '#e9c27a', [.6, .35, s * .7]);
+        for (let i = 0; i < 4; i++) K.rod([.39 + i * .028, .038 - i * .005, s * (.038 - i * .007)], [.395 + i * .028, .012 - i * .004, s * (.04 - i * .007)], .006, .001, '#d6cfae', { sides: 4 });
+        // Gill slits down the neck and chest.
+        for (let i = 0; i < 4; i++) {
+          const x = .255 - i * .037, z = s * (.052 + Math.min(i, 2) * .012 + .006);
+          K.quad(K.glow, [x, .135, z], [x - .013, .137, z], [x - .034, .065, z * 1.04], [x - .021, .063, z * 1.04], K.flat(hex, 1 - i * .1), 0, 1);
+        }
+        leg(K, [.17, .08, s * .06], [.14, .22, s * .22], [.31, -.125, s * .27], .03, skin, { phase: s > 0 ? 0 : Math.PI, toeHex: dark, toe: .075 });
+        leg(K, [-.1, .065, s * .04], [-.02, .2, s * .2], [-.2, -.125, s * .26], .032, dark, { phase: s > 0 ? Math.PI : 0, toeHex: dark, toe: .075 });
+      }
+      // Ragged back fins: several torn points to each sail.
+      [[.2, .155, .12], [.12, .165, .18], [.035, .12, .1], [-.05, .085, .14], [-.12, .095, .09], [-.18, .075, .065]].forEach(([x, y, h], i) => {
+        const id = K.part('weed', [x, y, 0], { amp: .35 });
+        const colour = i % 2 ? '#b4442c' : '#8e2e22';
+        const s = (R() - .5) * .07;
+        K.blade([x + .045, y - .015, 0], [x - .035, y - .015, 0], [x - .055, y + h, s], colour, { part: id });
+        K.blade([x + .015, y - .015, 0], [x - .045, y - .012, 0], [x - .11, y + h * .62, -s], '#c9603a', { part: id });
+        K.blade([x + .045, y - .015, 0], [x, y - .015, 0], [x - .005, y + h * .7, s * .4], colour, { part: id });
+      });
+      for (let i = 0; i < 6; i++) K.lump([.2 - i * .068, [.182, .172, .125, .092, .097, .08][i], 0], [.012, .008, .01], hex, { b: K.glow });
+      // The root tail: a trunk that forks and forks.
+      const root = (from, to, r, part, w0, w1) => K.rod(from, to, r, r * .55, r > .012 ? skin : '#5b4a34', { part, w: [w0, w1], sides: 4 });
+      root([-.19, .055, 0], [-.3, .015, 0], .028, 0, 1, 1);
+      for (const [mid, a, b] of [[[-.38, -.02, .075], [-.5, -.07, .17], [-.48, .035, .085]], [[-.4, .02, -.035], [-.53, -.01, -.11], [-.5, -.09, -.02]], [[-.37, -.07, -.01], [-.45, -.11, .05], [-.42, -.115, -.09]]]) {
+        const id = K.part('weed', [-.3, .015, 0], { amp: .5 });
+        root([-.3, .015, 0], mid, .016, id, 0, .5);
+        root(mid, a, .009, id, .5, 1); root(mid, b, .008, id, .5, 1);
+        K.lump(a, [.008, .008, .008], hex, { part: id, b: K.glow }); K.lump(b, [.007, .007, .007], hex, { part: id, b: K.glow });
+        root(lerp(mid, a, .5), add(lerp(mid, a, .5), [-.035, .045, .025]), .005, id, .75, 1);
+      }
+    },
+
+    // A pale soft face peering out from under a load of slate, with stones strapped to its legs.
+    slateeater(K, hex) {
+      const R = K.R, slate = ['#2c2e3a', '#3b3c4a', '#22242c', '#4a4858'], flesh = '#a89078', shade = '#75625a';
+      const stone = () => slate[Math.floor(R() * slate.length)];
+      K.loft([[-.25, .12, -.06, .06], [-.05, .2, -.075, .09], [.14, .14, -.07, .085]], 8, up => up < -.3 ? shade : slate[0]);
+      K.loft([[.1, .11, -.06, .085], [.22, .135, -.055, .11], [.33, .105, -.055, .09], [.39, .065, -.05, .04]], 9, up => up < -.2 ? shade : flesh, { jitter: .05 });
+      // Feelers hanging from the mouth.
+      for (let i = -2; i <= 2; i++) {
+        const z = i * .032, id = K.part('whisker', [.37, -.012, z]);
+        K.rod([.37, -.012, z], [.45 - Math.abs(i) * .012, -.115 + Math.abs(i) * .012, z * 1.5], .017, .002, i % 2 ? shade : flesh, { part: id, w: [0, 1], sides: 5 });
+      }
+      for (const [x, y, z, r] of [[.368, .05, .045, .029], [.368, .05, -.045, .029], [.335, .1, .078, .02], [.335, .1, -.078, .02], [.33, .115, 0, .015]]) {
+        eye(K, [x, y, z], r, hex, [.75, .5, z * 4], { socket: '#54463e' });
+      }
+      // The pile: big plates low and forward, long shards raked up and back.
+      const shard = (p, len, wide, dir) => {
+        const d = unit(dir), u = unit(cross(d, [0, 0, 1])), v = cross(d, u), id = 0;
+        const base = [add(p, u, wide), add(p, v, wide * .8), add(p, u, -wide * .7), add(p, v, -wide * .8)];
+        const top = [add(add(p, d, len), u, wide * .3), add(add(p, d, len * .72), v, wide * .55), add(add(p, d, len * .6), u, -wide * .45), add(add(p, d, len * .82), v, -wide * .4)];
+        const colour = stone();
+        for (let i = 0; i < 4; i++) K.quad(K.lit, base[i], base[(i + 1) % 4], top[(i + 1) % 4], top[i], K.dab(colour, .14), id, 1);
+        K.quad(K.lit, top[0], top[1], top[2], top[3], K.dab(colour, .2), id, 1);
+        // A seam of light in the upper face of the slate.
+        const from = add(p, v, -wide * .9), to = add(add(p, d, len * .8), v, -wide * .47);
+        const a = add(lerp(from, to, .25), [0, .006, 0]), c = add(lerp(from, to, .7), [0, .006, 0]);
+        K.tri(K.glow, add(a, u, .007), add(a, u, -.007), c, K.flat('#6d84ae'), id, 1);
+      };
+      for (const [x, y, z, len, wide, lift] of [[.12, .08, 0, .2, .085, .6], [.04, .08, .1, .22, .08, .55], [.04, .08, -.1, .22, .08, .55],
+        [-.04, .09, .02, .42, .1, .65], [-.1, .06, .11, .34, .08, .45], [-.1, .06, -.11, .34, .08, .45], [-.16, .08, -.02, .36, .085, .5],
+        [-.18, .02, .05, .3, .07, .12], [-.18, .02, -.07, .28, .065, .15], [.0, .12, -.06, .28, .06, 1.1]]) {
+        shard([x, y, z], len, wide, [-1, lift + R() * .15, z * 2.2 + (R() - .5) * .3]);
+      }
+      for (let i = 0; i < 12; i++) K.lump([-.2 + R() * .34, .08 + R() * .05, (R() - .5) * .3], [.05, .035, .05], stone(), { jitter: .45 });
+      for (let i = 0; i < 7; i++) {
+        const p = [-.19 + R() * .3, .115 + R() * .04, (R() - .5) * .25];
+        K.ring(add(p, [0, .035, 0]), [0, 1, 0], 0, .009, '#6d84ae', { sides: 4 });
+      }
+      for (const s of [-1, 1]) {
+        [[.17, .27, .34, .11], [-.02, -.04, .37, .18], [-.19, -.28, .31, .16]].forEach(([hx, fx, fz, hz], i) => {
+          const id = leg(K, [hx, -.005, s * hz], [(hx + fx) / 2, .09, s * (fz - .09)], [fx, -.095, s * fz], .028, shade, { phase: i * 2.2 + (s > 0 ? 0 : Math.PI), toes: 0 });
+          K.lump([fx, -.052, s * (fz + .008)], [.052, i ? .068 : .08, .05], stone(), { part: id, jitter: .35, spread: .14 });
+        });
+      }
+    },
+  };
+
+  // ---- model --------------------------------------------------------------------------------------------------------
+  // How each moves: tail wave (sideways travel at the tail tip), breath, strides per body length.
+  const MOVE = {
+    bellmoss: { wave: .075, breath: .03, stride: .5, swing: .48 },
+    sumpmaw: { wave: .06, breath: .045, stride: .55, swing: .4 },
+    mirehulk: { wave: .012, breath: .05, stride: .45, swing: .36 },
+    reedgrub: { wave: .085, breath: .045, stride: .4, swing: .5 },
+    rootstalker: { wave: .05, breath: .025, stride: .65, swing: .34 },
+    slateeater: { wave: 0, breath: .028, stride: .42, swing: .3 },
+  };
+
+  function fadeHook(material, uniform) {
+    const before = material.onBeforeCompile, keyBefore = material.customProgramCacheKey;
+    const own = Object.prototype.hasOwnProperty.call(material, 'customProgramCacheKey');
+    const base = own ? null : String(before);
+    material.onBeforeCompile = function (shader, renderer) {
+      before.call(this, shader, renderer);
+      shader.uniforms.uOddFade = uniform;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOddFade;')
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uOddFade < .999 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) >= uOddFade) discard;');
+    };
+    material.customProgramCacheKey = function () { return (own ? keyBefore.call(this) : base) + '|oddfade'; };
+  }
+
+  function build(T, id, seed = 1, options = {}) {
+    if (!MODELS[id]) return null;
+    let n = typeof seed === 'number' && Number.isFinite(seed) ? Math.floor(Math.abs(seed * 7919)) : 0;
+    for (const c of `${id}${typeof seed === 'number' ? '' : seed}`) n = (n * 31 + c.charCodeAt(0)) % 2147483647;
+    const K = kit(T, n), hex = GLOW[id], move = MOVE[id];
+    MODELS[id](K, hex);
+
+    const litFade = { value: 1 }, glowFade = { value: 1 };
+    const plain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true });
+    const material = (options.material && options.material(plain)) || plain;
+    fadeHook(material, litFade);
+    const glowMaterial = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    fadeHook(glowMaterial, glowFade);
+
+    const group = new T.Group();
+    const layers = [[K.lit, material], [K.glow, glowMaterial]].map(([bucket, mat]) => {
+      const geometry = new T.BufferGeometry();
+      const position = new T.Float32BufferAttribute(bucket.pos.slice(), 3);
+      position.setUsage(T.DynamicDrawUsage);
+      geometry.setAttribute('position', position);
+      geometry.setAttribute('color', new T.Float32BufferAttribute(bucket.col, 3));
+      // flatShading takes its normals from the screen; these are only here for passes that expect the attribute.
+      geometry.computeVertexNormals();
+      const mesh = new T.Mesh(geometry, mat);
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      return { mesh, geometry, position, base: Float32Array.from(bucket.pos), part: Uint8Array.from(bucket.part), weight: Float32Array.from(bucket.weight) };
+    });
+    const mesh = layers[0].mesh;
+    mesh.castShadow = true;
+
+    const parts = K.parts, matrices = parts.map(() => new T.Matrix4());
+    const turnBy = new T.Matrix4(), back = new T.Matrix4(), euler = new T.Euler();
+    let stroke = K.R() * TAU, step = K.R() * TAU, walk = 0, curl = 0, clock = K.R() * 40;
+    const motion = { kind: 'odd', cycles: 0, freq: 0, U: 0, amp: .5 };
+
+    function pose(time, buried, hooked) {
+      const thrash = hooked ? 1 : 0, speed = hooked ? 3 : 1;
+      for (let i = 1; i < parts.length; i++) {
+        const p = parts[i], t = time * speed + p.phase;
+        let rx = 0, ry = 0, rz = 0, dx = 0, dy = 0, dz = 0;
+        if (p.kind === 'leg') {
+          const s = Math.sin(step + p.phase), lift = Math.max(0, Math.cos(step + p.phase)), side = Math.sign(p.pivot[2]) || 1;
+          // Swing about the upright axis (fore and aft), and pick the foot up on the way forward.
+          ry = -side * s * move.swing * p.amp * walk;
+          rx = -side * lift * .28 * p.amp * walk;
+          rz = Math.sin(time * 1.3 + p.phase) * .025 * (1 - walk) + Math.sin(t * 6) * .25 * thrash;
+          rx += side * buried * .25;
+          dy = buried * .02;
+        } else if (p.kind === 'jaw') {
+          const gape = Math.pow(Math.max(0, Math.sin(time * .55 + p.phase)), 6);
+          rz = -(.02 + .025 * (1 + Math.sin(time * 1.6)) + gape * .2 + thrash * (.18 + .16 * Math.sin(time * 9))) * p.amp;
+        } else if (p.kind === 'stalk') {
+          rx = Math.sin(t * 1.1) * .09 * p.amp;
+          rz = (Math.sin(t * .8 + 1.7) * .07 + walk * .12 + Math.sin(step * 2 + p.phase) * .05 * walk) * p.amp;
+        } else if (p.kind === 'weed') {
+          rx = Math.sin(t * 1.25) * .2 * p.amp + Math.sin(step + p.phase) * .12 * walk * p.amp;
+          rz = (Math.sin(t * .9 + 2) * .14 - walk * .4) * p.amp;
+          ry = Math.sin(t * .7) * .15 * p.amp;
+        } else if (p.kind === 'whisker') {
+          rx = Math.sin(t * 1.9) * .2;
+          rz = Math.sin(t * 1.4 + 1) * .16 - walk * .35;
+        } else if (p.kind === 'mote') {
+          dx = Math.sin(t * .6) * .035 * p.amp - walk * .03;
+          dy = Math.sin(t * .93 + 2) * .03 * p.amp;
+          dz = Math.cos(t * .5) * .035 * p.amp;
+        }
+        const [x, y, z] = p.pivot;
+        turnBy.makeRotationFromEuler(euler.set(rx, ry, rz));
+        matrices[i].makeTranslation(x + dx, y + dy, z + dz).multiply(turnBy).multiply(back.makeTranslation(-x, -y, -z));
+      }
+      const breath = Math.sin(time * 1.8) * move.breath * (1 - walk * .5);
+      const wave = move.wave * (.3 + walk * .9 + thrash * 1.2) * (1 - buried * .9);
+      const bob = id === 'mirehulk' || id === 'rootstalker' ? Math.abs(Math.sin(step)) * .016 * walk : 0;
+      for (const layer of layers) {
+        const out = layer.position.array, base = layer.base;
+        for (let v = 0, i = 0; v < base.length; v += 3, i++) {
+          let x = base[v], y = base[v + 1], z = base[v + 2];
+          const which = layer.part[i], w = layer.weight[i], standing = which && parts[which].kind === 'leg' ? w : 0;
+          if (which && w) {
+            const e = matrices[which].elements;
+            const nx = e[0] * x + e[4] * y + e[8] * z + e[12], ny = e[1] * x + e[5] * y + e[9] * z + e[13], nz = e[2] * x + e[6] * y + e[10] * z + e[14];
+            x += (nx - x) * w; y += (ny - y) * w; z += (nz - z) * w;
+          }
+          // Breath swells the body from the belly up; feet stay where they stand.
+          const up = y + .09;
+          if (up > 0) y += (up * breath + bob) * (1 - standing);
+          z *= 1 + breath * .55 * (1 - standing);
+          const tail = clamp((.18 - x) / .68, 0, 1);
+          z += (Math.sin(stroke + x * 7) * wave + curl) * tail * tail;
+          // A little answering swing of the head.
+          z -= Math.sin(stroke + 1.4) * wave * .18 * clamp((x - .2) / .3, 0, 1);
+          out[v] = x; out[v + 1] = y; out[v + 2] = z;
+        }
+        layer.position.needsUpdate = true;
+      }
+    }
+
+    function update(dt, { pace = 0, turn = 0, size = 100, time, buried = 0, hooked = false } = {}) {
+      dt = clamp(dt || 0, 0, .1);
+      clock = time === undefined ? clock + dt : time;
+      const lengths = pace / Math.max(8, size);
+      walk += (clamp(lengths * 3, 0, 1) * (1 - buried) - walk) * (1 - Math.exp(-dt * 5));
+      const beats = clamp(lengths / move.stride, 0, 4) * (1 - buried);
+      const strides = hooked ? Math.max(2.4, beats) : beats;
+      step = (step + TAU * strides * dt) % TAU;
+      stroke = (stroke + TAU * Math.max(.22, strides) * dt) % TAU;
+      curl += (clamp(turn * .05, -.1, .1) - curl) * (1 - Math.exp(-dt * 4));
+      motion.cycles += Math.max(.22, strides) * dt; motion.freq = Math.max(.22, strides); motion.U = lengths; motion.amp = .2 + walk;
+      glowMaterial.color.setScalar(.86 + .2 * Math.sin(clock * 1.5) + .05 * Math.sin(clock * 4.3));
+      if (!group.visible) return;
+      pose(clock, buried, hooked);
+    }
+
+    function fade(amount) {
+      const a = clamp(amount, 0, 1);
+      litFade.value = a;
+      // The lights come through ahead of the body, so they are what gives it away.
+      glowFade.value = Math.min(1, a * 1.7);
+    }
+
+    pose(clock, 0, false);
+    return { group, mesh, material, plan: 'odd', motion, update, fade,
+      dispose() { for (const layer of layers) layer.geometry.dispose(); material.dispose(); glowMaterial.dispose(); } };
+  }
+
+  globalThis.HushOdd = { ids: Object.keys(MODELS), has: id => Object.prototype.hasOwnProperty.call(MODELS, id), glow: GLOW, build };
+})();
+
+// The three strange places (world.realms): the Sunken Village, Wreckers' Cove and the Unlit Sea. Their scenery, what they
+// do to the light (`mood`), and a layer of small lights drawn over the finished painting (`glow`), so that they still
+// shine when everything else has gone dark: stars lying on the water, waking algae, the glow of things under the hull,
+// and the great eye.
+globalThis.HushRealmFx = (() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  function create(T, kit) {
+    const { scene, aquatic } = kit;
+    const lam = color => aquatic(new T.MeshLambertMaterial({ color, flatShading: true }));
+    const glowScene = new T.Scene();
+
+    // ---- soft points ----------------------------------------------------------------------------------------------
+    const shared = { uTime: { value: 0 }, uScale: { value: 600 }, uCentre: { value: new T.Vector2() }, uBoat: { value: new T.Vector2() }, uNight: { value: 0 }, uHush: { value: 1 },
+      uWake: { value: Array.from({ length: 14 }, () => new T.Vector3(0, 0, 0)) } };
+    // `box` > 0: the points repeat every `box` units round the boat, so a small cloud covers an endless sea.
+    function cloud(n, { box = 0, algae = false, dynamic = false, hard = 0 } = {}) {
+      const geo = new T.BufferGeometry();
+      const pos = new T.BufferAttribute(new Float32Array(n * 3), 3), col = new T.BufferAttribute(new Float32Array(n * 3), 3),
+        size = new T.BufferAttribute(new Float32Array(n), 1), seed = new T.BufferAttribute(new Float32Array(n), 1), alpha = new T.BufferAttribute(new Float32Array(n), 1);
+      if (dynamic) for (const a of [pos, col, size, alpha]) a.setUsage(T.DynamicDrawUsage);
+      geo.setAttribute('position', pos); geo.setAttribute('color', col); geo.setAttribute('aSize', size); geo.setAttribute('aSeed', seed); geo.setAttribute('aAlpha', alpha);
+      const material = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
+        uniforms: { ...shared, uBox: { value: box }, uAlgae: { value: algae ? 1 : 0 }, uHard: { value: hard } },
+        vertexShader: `attribute vec3 color; attribute float aSize, aSeed, aAlpha; uniform float uTime, uScale, uBox, uAlgae, uNight, uHush; uniform vec2 uCentre, uBoat; uniform vec3 uWake[14];
+          varying vec3 vColor; varying float vA;
+          void main() {
+            vec3 p = position;
+            if (uBox > 0.) p.xz = mod(p.xz - uCentre + uBox*.5, uBox) - uBox*.5 + uCentre;
+            p.x += sin(uTime*.7 + aSeed*31.)*2.5; p.z += cos(uTime*.55 + aSeed*17.)*2.;
+            float a = aAlpha, big = aSize;
+            float twinkle = .55 + .45*sin(uTime*(.8 + aSeed*2.6) + aSeed*63.);
+            if (uAlgae > .5) {
+              // Still water keeps them nearly dark. What the hull has just stirred burns, and fades behind it.
+              float woke = 0.;
+              for (int i = 0; i < 14; i++) { float d = distance(p.xz, uWake[i].xy); woke = max(woke, uWake[i].z*exp(-d*d/(52.*52.))); }
+              a *= uNight*(.18 + .2*twinkle + woke*1.9) * smoothstep(20., 44., distance(p.xz, uBoat));
+              big *= 1. + woke*1.2;
+            } else if (uBox > 0.) a *= uNight*twinkle;
+            vec4 mv = modelViewMatrix*vec4(p,1.);
+            gl_Position = projectionMatrix*mv;
+            gl_PointSize = clamp(big*uScale/max(1.,-mv.z), 1., 420.);
+            vColor = color; vA = a*uHush*(uBox > 0. ? smoothstep(uBox*.5, uBox*.34, distance(p.xz, uCentre)) : 1.);
+          }`,
+        fragmentShader: `uniform float uHard; varying vec3 vColor; varying float vA;
+          void main() { vec2 q = gl_PointCoord - .5; float d = length(q)*2.;
+            float soft = exp(-d*d*4.5) - exp(-4.5); float core = smoothstep(.55,.15,d);
+            float k = mix(soft, soft*.45 + core, uHard);
+            if (k*vA < .004) discard; gl_FragColor = vec4(vColor*k*vA, 1.); }` });
+      const points = new T.Points(geo, material);
+      points.frustumCulled = false;
+      glowScene.add(points);
+      const tint = new T.Color();
+      return { points, n, pos, col, size, seed, alpha,
+        set(i, x, y, z, colour, s, a) { pos.setXYZ(i, x, y, z); tint.set(colour); col.setXYZ(i, tint.r, tint.g, tint.b); size.setX(i, s); alpha.setX(i, a); seed.setX(i, (i * .61803) % 1); },
+        flush(count = n) { pos.needsUpdate = col.needsUpdate = size.needsUpdate = alpha.needsUpdate = seed.needsUpdate = true; geo.setDrawRange(0, count); } };
+    }
+
+    // Stars lying on the black water, and a broken road of moonlight.
+    const stars = cloud(1500, { box: 1500, hard: 1 });
+    {
+      const r = rng(11);
+      for (let i = 0; i < stars.n; i++) {
+        const bright = r() < .035;
+        stars.set(i, r() * 1500, .5, r() * 1500, bright ? '#fff6e0' : r() < .5 ? '#bcd4ff' : '#e8f0ff', bright ? 7 + r() * 5 : 1.6 + r() * 2.6, bright ? .95 : .25 + r() * .5);
+      }
+      stars.flush();
+    }
+    // Living light in the water: long curling threads of it, with loose specks between.
+    const algae = cloud(5200, { box: 1100, algae: true });
+    {
+      const r = rng(23);
+      let i = 0;
+      while (i < 3800) {
+        let x = r() * 1100, z = r() * 1100, a = r() * TAU;
+        const len = 40 + Math.floor(r() * 70), tone = r() < .7 ? '#1f7dff' : r() < .6 ? '#21e6d0' : '#6a5cff';
+        for (let k = 0; k < len && i < 3800; k++, i++) {
+          a += (r() - .5) * .5 + Math.sin(k * .13) * .09; x += Math.cos(a) * 4.2; z += Math.sin(a) * 4.2;
+          algae.set(i, x + (r() - .5) * 16, -3, z + (r() - .5) * 16, tone, 4 + r() * 9, .25 + r() * .55);
+        }
+      }
+      for (; i < algae.n; i++) algae.set(i, r() * 1100, -3, r() * 1100, r() < .8 ? '#3aa0ff' : '#8affe0', 2 + r() * 4, .3 + r() * .6);
+      algae.flush();
+    }
+    // Great slow blooms of it, far down.
+    const blooms = cloud(70, { box: 1500 });
+    {
+      const r = rng(31);
+      for (let i = 0; i < blooms.n; i++) blooms.set(i, r() * 1500, -40, r() * 1500, r() < .75 ? '#0a3cae' : '#06726e', 90 + r() * 190, .12 + r() * .16);
+      blooms.flush();
+    }
+    const beasts = cloud(420, { dynamic: true });
+    const lamps = cloud(120, { dynamic: true });
+    const fliers = cloud(260, { dynamic: true });
+
+    // ---- the great eye --------------------------------------------------------------------------------------------
+    function painted(draw) {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      draw(c.getContext('2d'));
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+    }
+    const hull = { bow: { value: new T.Vector2() }, stern: { value: new T.Vector2() } };
+    const irisMap = painted(g => {
+      const r = rng(5);
+      g.filter = 'blur(2px)';
+      const ring = g.createRadialGradient(256, 256, 40, 256, 256, 250);
+      ring.addColorStop(0, '#2a1800'); ring.addColorStop(.3, '#e8b02a'); ring.addColorStop(.46, '#b8560e'); ring.addColorStop(.66, '#46200a'); ring.addColorStop(.8, '#0d2a20'); ring.addColorStop(1, '#000000');
+      g.fillStyle = ring; g.beginPath(); g.arc(256, 256, 250, 0, TAU); g.fill();
+      for (let i = 0; i < 520; i++) {
+        const a = r() * TAU, from = 55 + r() * 50, to = from + 20 + r() * 90;
+        g.strokeStyle = r() < .5 ? 'rgba(255,214,90,' + (.1 + r() * .4) + ')' : 'rgba(40,10,0,' + (.2 + r() * .5) + ')';
+        g.lineWidth = 1 + r() * 5; g.beginPath(); g.moveTo(256 + Math.cos(a) * from, 256 + Math.sin(a) * from); g.lineTo(256 + Math.cos(a + (r() - .5) * .14) * to, 256 + Math.sin(a + (r() - .5) * .14) * to); g.stroke();
+      }
+    });
+    const pupilMap = painted(g => {
+      g.filter = 'blur(5px)'; g.fillStyle = '#000';
+      g.beginPath(); g.moveTo(256, 62); g.bezierCurveTo(318, 160, 318, 352, 256, 450); g.bezierCurveTo(194, 352, 194, 160, 256, 62); g.fill();
+      g.filter = 'none'; g.filter = 'blur(3px)'; g.fillStyle = 'rgba(190,230,255,.55)'; g.beginPath(); g.ellipse(222, 190, 6, 10, .5, 0, TAU); g.fill(); g.filter = 'none';
+    });
+    const flat = (map, blending, order) => {
+      // (It lies under the boat, so it is cut away where the hull is.)
+      const material = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending, uniforms: { tMap: { value: map }, uAmount: { value: 0 }, uBow: hull.bow, uStern: hull.stern },
+        vertexShader: 'varying vec2 vUv; varying vec2 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }',
+        fragmentShader: 'uniform sampler2D tMap; uniform float uAmount; uniform vec2 uBow, uStern; varying vec2 vUv, vAt; void main(){ vec4 c = texture2D(tMap, vUv); vec2 ab = uBow - uStern; float t = clamp(dot(vAt - uStern, ab)/max(1., dot(ab,ab)), 0., 1.); float off = distance(vAt, uStern + ab*t); gl_FragColor = vec4(c.rgb, c.a*uAmount*smoothstep(15., 34., off));\n#include <colorspace_fragment>\n }' });
+      const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
+      m.renderOrder = order; m.visible = false; glowScene.add(m); return m;
+    };
+    const iris = flat(irisMap, T.AdditiveBlending, 2), pupil = flat(pupilMap, T.NormalBlending, 3);
+
+    // ---- scenery ----------------------------------------------------------------------------------------------------
+    const built = new Map();
+    const box = (w, h, d, mat, x = 0, y = 0, z = 0, ry = 0, rz = 0) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(0, ry, rz); m.castShadow = true; return m; };
+    function roof(w, h, d, mat) {
+      const s = new T.Shape(); s.moveTo(-d / 2 - 5, 0); s.lineTo(0, h); s.lineTo(d / 2 + 5, 0); s.lineTo(-d / 2 - 5, 0);
+      const geo = new T.ExtrudeGeometry(s, { depth: w + 8, bevelEnabled: false }); geo.translate(0, 0, -(w + 8) / 2); geo.rotateY(Math.PI / 2);
+      const m = new T.Mesh(geo, mat); m.castShadow = true; return m;
+    }
+    function village(zone) {
+      const g = new T.Group(), r = rng(101), solids = [], bob = [], lights = [];
+      const walls = ['#8a7a62', '#6e6a58', '#9a8a70', '#7a5a46'].map(lam), roofs = ['#7a3a2a', '#3e5a56', '#5a4a38', '#8a5a30'].map(lam),
+        wood = lam('#6a4e32'), pale = lam('#8c7656'), dark = new T.MeshBasicMaterial({ color: '#0b1214' }), moss = lam('#56703a'), cloth = lam('#b8ad90');
+      // Houses in loose lanes round the empty rock, each leaning its own way and drowned to its own depth.
+      for (let i = 0; i < 24; i++) {
+        const a = i * 2.39996 + r(), far = 190 + Math.sqrt((i + .5) / 24) * 410, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        const w = 48 + r() * 46, d = 36 + r() * 24, h = 46 + r() * 40, sunk = h * (.14 + r() * .5), house = new T.Group();
+        house.add(box(w, h, d, walls[i % 4], 0, h / 2, 0));
+        const top = roof(w, 20 + r() * 16, d, roofs[(i * 3) % 4]); top.position.y = h; house.add(top);
+        for (let k = 0; k < 3; k++) for (const side of [-1, 1]) if (r() < .8) house.add(box(8, 11, 1, dark, -w * .32 + k * w * .32, h * .68, side * (d / 2 + .4)));
+        if (r() < .5) house.add(box(9, 26, 9, walls[(i + 1) % 4], w * .28, h + 18, 0));
+        if (r() < .7) for (let k = 0; k < 4; k++) house.add(box(10 + r() * 14, 3, 9 + r() * 10, moss, (r() - .5) * w * .8, h + 4 + r() * 8, (r() - .5) * d * .6, r() * 3));
+        house.position.set(x, -sunk, z); house.rotation.set((r() - .5) * .22, r() * TAU, (r() - .5) * .24);
+        // A lamp nobody has put out, in one window in three.
+        if (i % 3 === 0) lights.push([x, h * .62 - sunk + 4, z + d * .3, i % 2 ? '#ffb648' : '#ff8a3a', 20]);
+        g.add(house); solids.push({ x, y: z, r: Math.max(w, d) * .48 });
+      }
+      // The bell tower, gone over to one side.
+      { const t = new T.Group(); t.add(box(44, 150, 44, walls[1], 0, 75, 0)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) t.add(box(8, 36, 8, wood, sx * 18, 168, sz * 18));
+        const cap = new T.Mesh(new T.ConeGeometry(38, 46, 4), roofs[1]); cap.position.y = 208; cap.rotation.y = Math.PI / 4; t.add(cap);
+        const bell = new T.Mesh(new T.CylinderGeometry(6, 13, 17, 8), lam('#8a7a38')); bell.position.y = 166; t.add(bell);
+        t.position.set(zone.x - 250, -48, zone.y - 190); t.rotation.set(.08, .5, .21); g.add(t); solids.push({ x: zone.x - 250, y: zone.y - 190, r: 30 }); }
+      // Broken walks on stilts.
+      for (let w = 0; w < 7; w++) {
+        const a = w * .9 + r(), far = 170 + r() * 330, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far, run = a + Math.PI / 2;
+        for (let k = 0; k < 14; k++) {
+          const px = x + Math.cos(run) * k * 9, pz = z + Math.sin(run) * k * 9;
+          if (r() < .18) continue;
+          g.add(box(7.6, 2.2, 26 + r() * 6, pale, px, 7 + Math.sin(k * .7 + w) * 2 - (r() < .12 ? 7 : 0), pz, -run, (r() - .5) * .14));
+          if (k % 3 === 0) for (const side of [-12, 12]) g.add(box(3.4, 34, 3.4, wood, px - Math.sin(run) * side, -6, pz + Math.cos(run) * side));
+        }
+      }
+      // What floats: planks, barrels, the backs of boats, masts with their rags.
+      for (let i = 0; i < 110; i++) {
+        const a = r() * TAU, far = 100 + r() * 560, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far, pick = r();
+        let m;
+        if (pick < .5) m = box(16 + r() * 30, 2, 4 + r() * 4, r() < .5 ? wood : pale);
+        else if (pick < .72) { m = new T.Mesh(new T.CylinderGeometry(6, 6, 13, 9), wood); m.rotation.z = Math.PI / 2; }
+        else if (pick < .86) m = box(10 + r() * 8, 9, 10 + r() * 8, pale);
+        else if (pick < .94) { m = new T.Mesh(new T.SphereGeometry(1, 9, 5, 0, TAU, 0, Math.PI / 2), lam(r() < .5 ? '#7a3a28' : '#2e5a60')); m.scale.set(30 + r() * 18, 11, 12 + r() * 4); }
+        else { m = new T.Group(); m.add(box(70, 4, 4, wood)); const rag = new T.Mesh(new T.PlaneGeometry(30, 22, 4, 3), cloth); rag.material.side = T.DoubleSide; rag.rotation.x = -Math.PI / 2; rag.position.set(10, 0, 12); m.add(rag); }
+        m.position.set(x, .6, z); m.rotation.y = r() * TAU;
+        g.add(m); bob.push({ m, y: .6, phase: r() * TAU, tilt: m.rotation.z });
+      }
+      return { g, solids, bob, lights };
+    }
+    function cove(zone) {
+      const g = new T.Group(), r = rng(202), solids = [], bob = [], lights = [];
+      const rock = ['#2e3a36', '#3a443a', '#242e30', '#444a3e'].map(lam), wood = lam('#4a3626'), old = lam('#6a5236'), sail = lam('#8a8064'), moss = lam('#3e5a34');
+      sail.side = T.DoubleSide;
+      // A ring of broken stacks, open on one side. Those on the near side are kept low, to see over them.
+      for (let i = 0; i < 74; i++) {
+        const a = i / 74 * TAU + (r() - .5) * .07;
+        if (Math.abs(Math.atan2(Math.sin(a - .4), Math.cos(a - .4))) < .55) continue;
+        const far = zone.r - 40 + r() * 130, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far;
+        const near = clamp(Math.sin(a), 0, 1), wide = 34 + r() * 46, tall = (70 + r() * 170) * (1 - Math.min(1, near * 1.7) * .84);
+        const stack = new T.Mesh(new T.CylinderGeometry(wide * (.25 + r() * .4), wide, tall, 5 + Math.floor(r() * 3), 2), rock[i % 4]);
+        stack.position.set(x, tall / 2 - 24, z); stack.rotation.set((r() - .5) * .2, r() * TAU, (r() - .5) * .2); stack.castShadow = true; g.add(stack);
+        if (r() < .6) { const cap = new T.Mesh(new T.IcosahedronGeometry(wide * .4, 0), moss); cap.position.set(x, tall - 26, z); cap.scale.y = .45; g.add(cap); }
+        solids.push({ x, y: z, r: wide * .9 });
+      }
+      // Great hulls, broken on the rocks and against each other.
+      for (let i = 0; i < 9; i++) {
+        const a = i * .71 + 1.3, far = 190 + r() * 270, x = zone.x + Math.cos(a) * far, z = zone.y + Math.sin(a) * far, long = 110 + r() * 110, wide = long * .17, ship = new T.Group();
+        const shell = new T.Mesh(new T.SphereGeometry(1, 14, 7, 0, TAU, Math.PI / 2, Math.PI / 2), old);
+        shell.scale.set(long / 2, wide * 1.5, wide); shell.position.y = wide * 1.1; shell.material.side = T.DoubleSide; ship.add(shell);
+        for (let k = 0; k < 9; k++) {
+          const t = -.82 + k * .205, half = Math.sqrt(Math.max(0, 1 - t * t)) * wide;
+          const rib = new T.Mesh(new T.TorusGeometry(half, 2.2, 5, 10, Math.PI), wood); rib.rotation.set(Math.PI, Math.PI / 2, 0); rib.position.set(t * long / 2, wide * 1.15, 0); ship.add(rib);
+          if (r() < .6) for (const side of [-1, 1]) if (r() < .7) ship.add(box(3, 8 + r() * 26, 3, wood, t * long / 2, wide * 1.2 + 8, side * half));
+        }
+        for (let k = 0; k < 2; k++) if (r() < .8) {
+          const mast = box(5, 90 + r() * 70, 5, wood, -long * .18 + k * long * .38, 60, 0, 0, (r() - .5) * .7); ship.add(mast);
+          const yard = box(64, 3, 3, wood, mast.position.x, 82, 0, Math.PI / 2 + (r() - .5)); ship.add(yard);
+          const rag = new T.Mesh(new T.PlaneGeometry(56, 46, 6, 4), sail), p = rag.geometry.attributes.position;
+          for (let v = 0; v < p.count; v++) if (p.getY(v) < -8) p.setY(v, p.getY(v) + r() * 26);
+          rag.geometry.computeVertexNormals(); rag.position.set(mast.position.x, 58, 2); rag.rotation.y = yard.rotation.y; ship.add(rag);
+        }
+        ship.position.set(x, -wide * (.5 + r() * .8), z); ship.rotation.set((r() - .5) * .55, r() * TAU, (r() - .5) * .32);
+        g.add(ship); solids.push({ x, y: z, r: wide * 1.2 });
+        if (i % 2 === 0) lights.push([x, wide * 1.4, z, '#ff9a3a', 30]);
+      }
+      // The traders' rock: awnings, stilts and strings of lamps.
+      const cx = zone.x + 250, cz = zone.y - 120;
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * TAU, x = cx + Math.cos(a) * 92, z = cz + Math.sin(a) * 92;
+        g.add(box(46, 3, 30, old, x, 9, z, -a)); for (const s of [-18, 18]) g.add(box(4, 34, 4, wood, x + Math.cos(a) * s, -6, z + Math.sin(a) * s));
+        if (i % 2 === 0) { const tent = new T.Mesh(new T.ConeGeometry(24, 24, 4), lam(['#8a3a2a', '#2e5a5a', '#8a6a2a'][i / 2])); tent.position.set(x, 37, z); g.add(tent); g.add(box(3, 24, 3, wood, x, 20, z)); }
+        for (let k = 0; k < 5; k++) { const t = (k + .5) / 5, b = a + t * TAU / 6; lights.push([cx + Math.cos(b) * 92, 30 - Math.sin(t * Math.PI) * 8, cz + Math.sin(b) * 92, k % 2 ? '#ffb648' : '#ff6a3a', 13]); }
+      }
+      for (let i = 0; i < 60; i++) {
+        const a = r() * TAU, far = 90 + r() * 480, m = box(12 + r() * 30, 2, 3 + r() * 4, r() < .5 ? wood : old, zone.x + Math.cos(a) * far, .6, zone.y + Math.sin(a) * far, r() * TAU);
+        g.add(m); bob.push({ m, y: .6, phase: r() * TAU, tilt: 0 });
+      }
+      return { g, solids, bob, lights };
+    }
+
+    // ---- the animals' own lights --------------------------------------------------------------------------------
+    // Their glowing markings are drawn a second time over the painting, so the murk cannot put them out.
+    const shine = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false, side: T.DoubleSide });
+    const ghosts = new Set();
+    function adopt(model) {
+      const own = model.group.children[1];
+      if (!own) return model;
+      const ghost = new T.Mesh(own.geometry, shine);
+      ghost.matrixAutoUpdate = false; ghost.frustumCulled = false; ghost.visible = false;
+      glowScene.add(ghost);
+      const pair = { ghost, own, group: model.group }, drop = model.dispose.bind(model);
+      ghosts.add(pair);
+      model.dispose = () => { glowScene.remove(ghost); ghosts.delete(pair); drop(); };
+      return model;
+    }
+
+    // ---- per frame ------------------------------------------------------------------------------------------------
+    let card = null, shown = '', wakeAt = 0, wakeNext = 0, jumpIn = 3, jumped = false;
+    const wake = shared.uWake.value, leaps = [];
+    function announce(realm) {
+      const id = realm && realm.k > .55 ? realm.id : '';
+      if (id === shown) return;
+      shown = id;
+      if (!id) return;
+      if (!card) {
+        card = document.createElement('div'); card.id = 'realm-card';
+        card.style.cssText = 'position:fixed;left:50%;top:19%;transform:translateX(-50%);z-index:6;pointer-events:none;color:#f4f1e4;font:400 30px/1 "Palatino Linotype",serif;letter-spacing:.42em;text-transform:uppercase;text-shadow:0 2px 18px #000;opacity:0;transition:opacity 1.8s;white-space:nowrap';
+        document.body.append(card);
+      }
+      card.textContent = realm.name; card.style.opacity = '1';
+      clearTimeout(card.timer); card.timer = setTimeout(() => { card.style.opacity = '0'; }, 4200);
+    }
+    // What the place does to the hour and the air. `k` eases in from its far edge.
+    function mood(state) {
+      const realm = state.realm;
+      if (!realm) return null;
+      const k = realm.k * realm.k * (3 - 2 * realm.k);
+      if (realm.id === 'night') return { id: 'night', k, night: clamp(k * 1.5, 0, 1), abyss: clamp((k - .15) / .8, 0, 1), sunOff: clamp(k * 1.3, 0, 1), fog: [.03, .05, .09], fogAmt: 0 };
+      if (realm.id === 'cove') return { id: 'cove', k, night: k * .78, abyss: k * .34, sunOff: k * .75, fog: [.07, .15, .13], fogAmt: k * .46 };
+      return { id: 'village', k, night: k * .68, abyss: k * .2, sunOff: k * .75, fog: [.10, .19, .18], fogAmt: k * .55 };
+    }
+
+    function update(dt, { state, world, time, camera, height, dim }) {
+      const b = state.boat, zones = world.realms || [], m = mood(state);
+      // For looking at a place without sailing to it: `?verify&realm=village|cove|night` starts the boat at its edge.
+      if (!jumped) {
+        jumped = true;
+        const query = new URLSearchParams(globalThis.location?.search || ''), want = query.has('verify') && zones.find(z => z.id === query.get('realm'));
+        if (want) Object.assign(b, { x: want.x, y: want.y + (want.id === 'night' ? 1000 : 330), angle: -Math.PI / 2, vx: 0, vy: 0 });
+      }
+      shared.uTime.value = time;
+      shared.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      shared.uCentre.value.set(b.x, b.y); shared.uBoat.value.set(b.x, b.y);
+      const night = m && m.id === 'night' ? m.abyss : 0;
+      shared.uNight.value = night;
+      announce(state.realm);
+      // Scenery is made when a place comes near and kept after.
+      for (const zone of zones) {
+        if (zone.id === 'night') continue;
+        const near = Math.hypot(zone.x - b.x, zone.y - b.y) < zone.r + 1400;
+        let set = built.get(zone.id);
+        if (near && !set) {
+          set = (zone.id === 'village' ? village : cove)(zone);
+          scene.add(set.g); built.set(zone.id, set);
+        }
+        if (!set) continue;
+        if (set.g.visible !== near || !set.told) { set.g.visible = near; set.told = true; world.setSolids?.('realm-' + zone.id, near ? set.solids : null); }
+        if (near) for (const f of set.bob) { f.m.position.y = f.y + Math.sin(time * 1.3 + f.phase) * 1.7; f.m.rotation.x = Math.sin(time * .9 + f.phase) * .09; }
+      }
+      // The eye. While it is open everything else is hushed.
+      const gaze = state.gaze, open = gaze ? clamp(gaze.open ?? 1, 0, 1) : 0;
+      shared.uHush.value = 1 - open * .93;
+      iris.visible = pupil.visible = open > .01;
+      if (gaze && open > .01) {
+        const s = (gaze.size || 420) * .66, lid = clamp(open * 1.15, .02, 1), breathe = 1 + Math.sin(time * .9) * .025;
+        // It lies a little off to one side, so the skiff rides over the rim of the pupil and both are seen.
+        const ex = gaze.x - s * .2, ez = gaze.y + s * .13, c = Math.cos(b.angle), sn = Math.sin(b.angle);
+        hull.bow.value.set(b.x + c * 34, b.y + sn * 34); hull.stern.value.set(b.x - c * 40, b.y - sn * 40);
+        iris.position.set(ex, -8, ez); iris.scale.set(s * breathe, 1, s * .76 * lid * breathe);
+        iris.material.uniforms.uAmount.value = clamp(open * 1.4, 0, 1) * (.52 + Math.sin(time * .9) * .05);
+        const toBoat = Math.max(1, Math.hypot(b.x - ex, b.y - ez));
+        pupil.position.set(ex + (b.x - ex) / toBoat * s * .07, -8, ez + (b.y - ez) / toBoat * s * .06);
+        pupil.scale.set(s * .56 * (1 - open * .15), 1, s * .56 * lid); pupil.material.uniforms.uAmount.value = clamp(open * 1.4, 0, 1);
+      }
+      // What the hull stirs: a new mark every eighth of a second while it moves, each burning out over some seconds.
+      const speed = Math.hypot(b.vx || 0, b.vy || 0);
+      for (const w of wake) w.z = Math.max(0, w.z - dt * .16);
+      wakeAt += dt;
+      if (wakeAt > .42) { wakeAt = 0; wake[wakeNext].set(b.x - Math.cos(b.angle) * 30, b.y - Math.sin(b.angle) * 30, clamp(.25 + speed / 130, 0, 1)); wakeNext = (wakeNext + 1) % wake.length; }
+      // Under the hull, the glow comes before the animal: a soft stain of its colour, then two points that might be eyes.
+      let n = 0;
+      if (m) for (const e of [...state.creatures, ...state.schools]) {
+        if (n > beasts.n - 4) break;
+        if (!e.lurk && m.id !== 'night') continue;
+        const d = Math.hypot(e.x - b.x, e.y - b.y);
+        if (d > 760 || e.worm) continue;
+        const colour = globalThis.HushOdd?.glow?.[e.species] || globalThis.HushWorld?.species?.[e.species]?.palette?.[3] || '#6adcff';
+        const size = e.size || 90, up = clamp(e.shown ?? 0, 0, 1), far = clamp((760 - d) / 260, 0, 1), pulse = .72 + .28 * Math.sin(time * 1.4 + (e.phase || 0) * 9);
+        const c = Math.cos(e.angle || 0), s = Math.sin(e.angle || 0), a = far * pulse * (.3 + m.k * .7);
+        beasts.set(n++, e.x, -14, e.y, colour, size * 1.7, a * (.62 - up * .3));
+        beasts.set(n++, e.x - c * size * .2, -12, e.y - s * size * .2, colour, size * .7, a * (.55 - up * .28));
+        for (const side of [-1, 1]) beasts.set(n++, e.x + c * size * .36 - s * size * .09 * side, -8, e.y + s * size * .36 + c * size * .09 * side, colour, 10 + size * .045, a * (up > .7 ? .5 : .95));
+      }
+      beasts.flush(n);
+      // Lamps of the cove, and the boat's own lantern in the dark.
+      let l = 0;
+      for (const set of built.values()) if (set.g.visible) for (const [x, y, z, colour, s] of set.lights) if (l < lamps.n - 2) lamps.set(l++, x, y, z, colour, s * (1 + Math.sin(time * 5 + x) * .08), .9);
+      if (night > .05) { lamps.set(l++, b.x + Math.cos(b.angle) * 34, 22, b.y + Math.sin(b.angle) * 34, '#ffb65a', 26, night * .85); }
+      lamps.flush(l);
+      // Fish that leave the black water in a streak of their own light.
+      let f = 0;
+      if (night > .5 && open < .1) {
+        jumpIn -= dt;
+        if (jumpIn <= 0 && leaps.length < 4) {
+          jumpIn = 1.5 + Math.random() * 5;
+          const a = Math.random() * TAU, far = 90 + Math.random() * 280, heading = Math.random() * TAU;
+          leaps.push({ x: b.x + Math.cos(a) * far, z: b.y + Math.sin(a) * far, vx: Math.cos(heading) * (60 + Math.random() * 60), vz: Math.sin(heading) * (60 + Math.random() * 60), t: 0, life: .9 + Math.random() * .7, high: 26 + Math.random() * 46 });
+        }
+      }
+      for (let i = leaps.length - 1; i >= 0; i--) {
+        const p = leaps[i]; p.t += dt;
+        if (p.t > p.life + .7) { leaps.splice(i, 1); continue; }
+        for (let k = 0; k < 46 && f < fliers.n; k++) {
+          const t = p.t - k * .014;
+          if (t < 0 || t > p.life) continue;
+          const u = t / p.life;
+          fliers.set(f++, p.x + p.vx * t, 4 * p.high * u * (1 - u), p.z + p.vz * t, k < 6 ? '#c8fff4' : '#1fd8d0', 13 - k * .22, (1 - k / 46) * .8);
+        }
+      }
+      fliers.flush(f);
+      return m;
+    }
+
+    // Over the finished picture.
+    function glow(renderer, camera) {
+      let lent = false;
+      for (const g of ghosts) {
+        g.ghost.visible = Boolean(g.group.parent) && g.group.visible;
+        if (g.ghost.visible) { g.ghost.matrix.copy(g.own.matrixWorld); g.ghost.matrixWorldNeedsUpdate = true; lent = true; }
+      }
+      shine.opacity = .8 * shared.uHush.value;
+      const on = lent || shared.uNight.value > .01 || beasts.points.geometry.drawRange.count > 0 || lamps.points.geometry.drawRange.count > 0 || iris.visible;
+      if (!on) return;
+      stars.points.visible = algae.points.visible = blooms.points.visible = shared.uNight.value > .01;
+      const was = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(glowScene, camera);
+      renderer.autoClear = was;
+    }
+
+    return { update, glow, mood, adopt };
+  }
+
+  return { create };
+})();
+
 // Boss icons: one flat drawn emblem per great one, thirty in all. Each is a square of hard-edged colour shapes
 // (the animal's own three to five colours, no gradients, no outlines) on a blue-black ground with a faint halo.
 // HushBossIcons.svg(id, size) gives the markup, .url(id, size) a cached data URL for an <img>.
@@ -37461,6 +38438,10 @@ globalThis.HushFrogs = (() => {
         if (!art[entity.species]) return null;
         palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
       }
+      if (globalThis.HushOdd?.has(entity.species)) {
+        const odd = globalThis.HushOdd.build(T, entity.species, Math.abs(Math.round(entity.x * 3 + entity.y * 7)) % 9973, { material: aquatic });
+        return realmFx ? realmFx.adopt(odd) : odd;
+      }
       return menagerie.make(entity, data, palettes[entity.species]);
     }
     // The trader: a kitchen and tea house on the back of an old turtle. Striped awnings, a lantern at every post,
@@ -37746,9 +38727,9 @@ globalThis.HushFrogs = (() => {
     const rushA = new T.Vector3(), rushB = new T.Vector3();
     const paintUniforms = { uSmear: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearB: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearR: { value: new T.Vector3() }, uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uTitleHaze: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uTitleHaze: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) }, uAbyss: { value: 0 }, uPoolAt: { value: new T.Vector2(.5, .5) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uTitleHaze; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uTitleHaze; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform float uAbyss; uniform vec2 uPoolAt; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -37843,6 +38824,8 @@ globalThis.HushFrogs = (() => {
             float pool = exp(-dot(q,q)*13.);
             dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
             color = mix(color, dark, uNight);
+            // The unlit sea: nothing is left but what gives its own light, and a small warm ring under the lantern.
+            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*34.); vec3 black = color*vec3(.020,.040,.095) + vec3(.0016,.0042,.011) + color*vec3(.72,.55,.34)*lamp; color = mix(color, black, uAbyss); }
           }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
@@ -39556,6 +40539,7 @@ globalThis.HushFrogs = (() => {
     const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
+    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic }) : null;
     if (weather) scene.add(weather.group);
     const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
@@ -40043,6 +41027,12 @@ globalThis.HushFrogs = (() => {
         const kt = clamp((hour - k0[0]) / Math.max(1e-4, k1[0] - k0[0]), 0, 1), ks = kt * kt * (3 - 2 * kt);
         sky.set(k0[1] + (k1[1] - k0[1]) * ks, k0[2] + (k1[2] - k0[2]) * ks, k0[3] + (k1[3] - k0[3]) * ks);
         paint.uniforms.uNight.value = (k0[4] + (k1[4] - k0[4]) * ks) * (1 - pale) * (yardOn ? .4 : 1);
+        // A strange place turns the hour its own way, whatever the day is doing.
+        const air = realmFx ? realmFx.mood(state) : null;
+        if (air) paint.uniforms.uNight.value += (1 - paint.uniforms.uNight.value) * air.night;
+        paintUniforms.uAbyss.value = air ? air.abyss * (yardOn ? .5 : 1) : 0;
+        projector.set(b.x, 8, b.y).project(camera);
+        paintUniforms.uPoolAt.value.set(projector.x * .5 + .5, projector.y * .5 + .5);
         paint.uniforms.uSpan.value = 1.15 * zoom;
         paint.uniforms.uDrift.value.set(-time * .008, -time * .006);
         nightNow = paint.uniforms.uNight.value;
@@ -40066,7 +41056,7 @@ globalThis.HushFrogs = (() => {
             el = 50 * Math.PI / 180; az = Math.PI * (.62 + .1 * n); power = .30 * sm(0, .18, n) * sm(1, .82, n);
             cr = .62; cg = .76; cb = 1;
           }
-          const through = power * (1 - cover * .8);
+          const through = power * (1 - cover * .8) * (1 - (air ? air.sunOff : 0));
           SUN.set(Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el));
           const sinT = Math.cos(el) / 1.33, tanT = sinT / Math.sqrt(1 - sinT * sinT);
           shared.uSunDown.value.set(Math.cos(az) * tanT, -Math.sin(az) * tanT, through);
@@ -40347,7 +41337,12 @@ globalThis.HushFrogs = (() => {
             const u = haze[i - 1], v = haze[i], s = clamp((h - u[0]) / Math.max(1e-4, v[0] - u[0]), 0, 1), thick = (u[4] + (v[4] - u[4]) * s) * .7;
             if (thick > paint.uniforms.uFogAmt.value) { paint.uniforms.uFog.value.set(u[1] + (v[1] - u[1]) * s, u[2] + (v[2] - u[2]) * s, u[3] + (v[3] - u[3]) * s); paint.uniforms.uFogAmt.value = thick; }
           }
-          for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
+          if (realmFx) {
+          const air = realmFx.update(dt, { state, world, time, camera, height: renderer.domElement.height });
+          if (air && air.fogAmt > paint.uniforms.uFogAmt.value) { paint.uniforms.uFog.value.set(air.fog[0], air.fog[1], air.fog[2]); paint.uniforms.uFogAmt.value = air.fogAmt; }
+          if (air && air.id === 'night') paint.uniforms.uFogAmt.value *= 1 - air.abyss;
+        }
+        for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
           pale += (near * near * (3 - 2 * near) - pale) * (1 - Math.exp(-dt * .6));
           paint.uniforms.uPale.value = pale;
           if (weather) {
@@ -40699,6 +41694,8 @@ globalThis.HushFrogs = (() => {
         const tall = long * (item.plan === 'turtle' ? .2 : item.plan === 'jelly' ? .36 : .13);
         const squash = clamp((ceiling - ground) / (girth + tall), .3, 1);
         let wantY = bottomLiver ? ground + girth : Math.max(-depth, ground + girth * squash);
+        // (The cove's own animals lie just under the skin of the swamp, or its murk would swallow them whole.)
+        if (item.plan === 'odd') wantY = -(2 + long * .035);
         wantY = Math.min(wantY, ceiling - tall * squash) - (item.den ? 0 : buried * girth * 1.5);
         if (item.den) wantY = -bedAt(seatX, seatZ) + girth;
         item.y = item.y === null ? wantY : item.y + (wantY - item.y) * (1 - Math.exp(-dt * (bottomLiver ? 9 : 3.5)));
@@ -40837,6 +41834,7 @@ globalThis.HushFrogs = (() => {
       paintQuad.material = look === 'glade' ? glade : look === 'fine' ? fine : paint;
       renderer.setRenderTarget(null);
       renderer.render(paintScene, paintCamera);
+      realmFx?.glow(renderer, camera);
 
       // Names and notices drawn over the scene.
       overlay.setTransform(1, 0, 0, 1, 0, 0);

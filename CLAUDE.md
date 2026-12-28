@@ -576,3 +576,10 @@ git push -u origin 3d-rebuild
 - Deep water with a hidden giant, the tea-stained and violet waters, and the push-back current have not been
   checked on screen, only in code or rule simulation.
 - `README.md` still describes the 2D game and its controls (WASD still sails; V toggles a low-res mode).
+
+### 27 Dec, three strange places
+`world.realms` (village, Wreckers' Cove, the Unlit Sea; `REALMS` / `REALM_FAUNA` in `world.js`, `state.realm = { id, name, k }`).
+Scenery, hour and fog, and the glow layer drawn over the finished painting (star reflections, algae, creature lights, the
+great eye) are in `src/realms3d.js`; the six cove animals in `src/odd3d.js`. The worm lives only in the Unlit Sea.
+`?verify&realm=village|cove|night` starts the boat at a place. Not yet played through: the worm fight in the dark, catching
+a cove animal, docking at the cove trader, sailing in from outside to watch the hour change.

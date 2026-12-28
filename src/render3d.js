@@ -2050,6 +2050,10 @@
         if (!art[entity.species]) return null;
         palettes[entity.species] ??= menagerie.paletteFrom(art[entity.species]);
       }
+      if (globalThis.HushOdd?.has(entity.species)) {
+        const odd = globalThis.HushOdd.build(T, entity.species, Math.abs(Math.round(entity.x * 3 + entity.y * 7)) % 9973, { material: aquatic });
+        return realmFx ? realmFx.adopt(odd) : odd;
+      }
       return menagerie.make(entity, data, palettes[entity.species]);
     }
     // The trader: a kitchen and tea house on the back of an old turtle. Striped awnings, a lantern at every post,
@@ -2335,9 +2339,9 @@
     const rushA = new T.Vector3(), rushB = new T.Vector3();
     const paintUniforms = { uSmear: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearB: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, uSmearR: { value: new T.Vector3() }, uRush: { value: new T.Vector2() }, uSunAmt: { value: 1 }, tDepth: { value: easel.depthTexture }, tBloom: { value: bloomA.texture }, tSoft: { value: softA.texture }, uPixel: { value: new T.Vector2() }, uInvProj: { value: new T.Matrix4() }, uCamWorld: { value: new T.Matrix4() },
       uNearFar: { value: new T.Vector2(20, 4000) }, uFocus: { value: 400 }, uBloom: { value: .55 }, tScene: { value: easel.texture }, uTexel: { value: new T.Vector2() }, uHue: { value: new T.Vector3(.1, .5, .55) },
-        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uTitleHaze: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) } };
+        uAspect: { value: 1 }, uTime: shared.uTime, uDread: { value: 0 }, uFog: { value: new T.Vector3(1, 1, 1) }, uFogAmt: { value: 0 }, uTitleHaze: { value: 0 }, uSky: { value: new T.Vector3(1, 1, 1) }, uMood: { value: new T.Vector3(1, 1, 1) }, uNight: { value: 0 }, uSpan: { value: 1.2 }, uDrift: { value: new T.Vector2() }, uPale: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new T.Vector3(1, 1, 1) }, uAbyss: { value: 0 }, uPoolAt: { value: new T.Vector2(.5, .5) } };
     const paintVertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uTitleHaze; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
+    const paintShader = (filter) => `uniform sampler2D tScene, tDepth, tBloom, tSoft; uniform vec2 uPixel, uNearFar; uniform mat4 uInvProj, uCamWorld; uniform float uFocus, uBloom; uniform vec2 uTexel; uniform vec3 uHue; uniform vec3 uFog; uniform float uFogAmt; uniform float uTitleHaze; uniform float uAspect, uTime, uDread, uPale, uFlash; uniform vec3 uTint; uniform vec3 uSky; uniform vec3 uMood; uniform float uNight, uSpan; uniform float uAbyss; uniform vec2 uPoolAt; uniform vec2 uDrift; uniform vec2 uRush; uniform float uSunAmt; uniform vec4 uSmear[3]; uniform vec4 uSmearB[3]; uniform vec3 uSmearR;
         varying vec2 vUv;
         ${noiseGLSL}
         float linZ(float d) { return uNearFar.x*uNearFar.y/(uNearFar.y - d*(uNearFar.y-uNearFar.x)); }
@@ -2432,6 +2436,8 @@
             float pool = exp(-dot(q,q)*13.);
             dark = mix(dark, color*vec3(1.10,.96,.74), pool*.8);
             color = mix(color, dark, uNight);
+            // The unlit sea: nothing is left but what gives its own light, and a small warm ring under the lantern.
+            if(uAbyss > 0.) { vec2 a = (vUv-uPoolAt)*vec2(uAspect,1.25); float lamp = exp(-dot(a,a)*34.); vec3 black = color*vec3(.020,.040,.095) + vec3(.0016,.0042,.011) + color*vec3(.72,.55,.34)*lamp; color = mix(color, black, uAbyss); }
           }   // a boosted deep blue can dip under zero; a negative base is not a colour
           // The white sea: everything goes to paper and fog except what is red, so the gate is the only colour left.
           float redness = clamp((color.r-max(color.g,color.b))*3.2,0.,1.), lum = dot(color,vec3(.3,.55,.15));
@@ -4145,6 +4151,7 @@
     const adrift = new Map();
     // Boss lairs (the red gate in the white sea, the field of stone watchers) and what falls from the sky.
     const lairs = new Map(), weather = globalThis.HushWeather ? globalThis.HushWeather.create(T) : null;
+    const realmFx = globalThis.HushRealmFx ? globalThis.HushRealmFx.create(T, { scene, aquatic }) : null;
     if (weather) scene.add(weather.group);
     const maxZoom = 2.2; // Widest framing of a boss fight, relative to the sailing camera.
     let pale = 0, zoom = 1, reveal = null, lookX = 0, lookZ = 0;
@@ -4632,6 +4639,12 @@
         const kt = clamp((hour - k0[0]) / Math.max(1e-4, k1[0] - k0[0]), 0, 1), ks = kt * kt * (3 - 2 * kt);
         sky.set(k0[1] + (k1[1] - k0[1]) * ks, k0[2] + (k1[2] - k0[2]) * ks, k0[3] + (k1[3] - k0[3]) * ks);
         paint.uniforms.uNight.value = (k0[4] + (k1[4] - k0[4]) * ks) * (1 - pale) * (yardOn ? .4 : 1);
+        // A strange place turns the hour its own way, whatever the day is doing.
+        const air = realmFx ? realmFx.mood(state) : null;
+        if (air) paint.uniforms.uNight.value += (1 - paint.uniforms.uNight.value) * air.night;
+        paintUniforms.uAbyss.value = air ? air.abyss * (yardOn ? .5 : 1) : 0;
+        projector.set(b.x, 8, b.y).project(camera);
+        paintUniforms.uPoolAt.value.set(projector.x * .5 + .5, projector.y * .5 + .5);
         paint.uniforms.uSpan.value = 1.15 * zoom;
         paint.uniforms.uDrift.value.set(-time * .008, -time * .006);
         nightNow = paint.uniforms.uNight.value;
@@ -4655,7 +4668,7 @@
             el = 50 * Math.PI / 180; az = Math.PI * (.62 + .1 * n); power = .30 * sm(0, .18, n) * sm(1, .82, n);
             cr = .62; cg = .76; cb = 1;
           }
-          const through = power * (1 - cover * .8);
+          const through = power * (1 - cover * .8) * (1 - (air ? air.sunOff : 0));
           SUN.set(Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el));
           const sinT = Math.cos(el) / 1.33, tanT = sinT / Math.sqrt(1 - sinT * sinT);
           shared.uSunDown.value.set(Math.cos(az) * tanT, -Math.sin(az) * tanT, through);
@@ -4936,7 +4949,12 @@
             const u = haze[i - 1], v = haze[i], s = clamp((h - u[0]) / Math.max(1e-4, v[0] - u[0]), 0, 1), thick = (u[4] + (v[4] - u[4]) * s) * .7;
             if (thick > paint.uniforms.uFogAmt.value) { paint.uniforms.uFog.value.set(u[1] + (v[1] - u[1]) * s, u[2] + (v[2] - u[2]) * s, u[3] + (v[3] - u[3]) * s); paint.uniforms.uFogAmt.value = thick; }
           }
-          for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
+          if (realmFx) {
+          const air = realmFx.update(dt, { state, world, time, camera, height: renderer.domElement.height });
+          if (air && air.fogAmt > paint.uniforms.uFogAmt.value) { paint.uniforms.uFog.value.set(air.fog[0], air.fog[1], air.fog[2]); paint.uniforms.uFogAmt.value = air.fogAmt; }
+          if (air && air.id === 'night') paint.uniforms.uFogAmt.value *= 1 - air.abyss;
+        }
+        for (const [id, lair] of lairs) if (!here.has(id)) { scene.remove(lair.group); lair.dispose(); lairs.delete(id); }
           pale += (near * near * (3 - 2 * near) - pale) * (1 - Math.exp(-dt * .6));
           paint.uniforms.uPale.value = pale;
           if (weather) {
@@ -5288,6 +5306,8 @@
         const tall = long * (item.plan === 'turtle' ? .2 : item.plan === 'jelly' ? .36 : .13);
         const squash = clamp((ceiling - ground) / (girth + tall), .3, 1);
         let wantY = bottomLiver ? ground + girth : Math.max(-depth, ground + girth * squash);
+        // (The cove's own animals lie just under the skin of the swamp, or its murk would swallow them whole.)
+        if (item.plan === 'odd') wantY = -(2 + long * .035);
         wantY = Math.min(wantY, ceiling - tall * squash) - (item.den ? 0 : buried * girth * 1.5);
         if (item.den) wantY = -bedAt(seatX, seatZ) + girth;
         item.y = item.y === null ? wantY : item.y + (wantY - item.y) * (1 - Math.exp(-dt * (bottomLiver ? 9 : 3.5)));
@@ -5426,6 +5446,7 @@
       paintQuad.material = look === 'glade' ? glade : look === 'fine' ? fine : paint;
       renderer.setRenderTarget(null);
       renderer.render(paintScene, paintCamera);
+      realmFx?.glow(renderer, camera);
 
       // Names and notices drawn over the scene.
       overlay.setTransform(1, 0, 0, 1, 0, 0);

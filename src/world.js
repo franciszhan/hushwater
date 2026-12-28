@@ -1427,6 +1427,32 @@
   // waters it lives in, a depth band and a group size; every place has a danger level; and what is dealt into a
   // chunk is drawn from the species of that water whose band is near that level, in a pyramid of numbers.
   const ROLES = ["shoaler", "grazer", "forager", "bottom", "drifter", "ambusher", "hunter", "apex"];
+  // ---- the three strange places ---------------------------------------------------------------------------------
+  // One of each to a sea: the sunken village near enough to find early, the wreckers' cove past it, and the unlit sea
+  // far out, which few will ever reach. `r` is the heart of the place; the light and water turn over `blend` more.
+  const REALMS = [
+    { id: "village", name: "The Sunken Village", dist: 1550, turn: 0, r: 620, blend: 420, biome: "shoal" },
+    { id: "cove", name: "Wreckers' Cove", dist: 2600, turn: 2.3, r: 600, blend: 450, biome: "marsh" },
+    { id: "night", name: "The Unlit Sea", dist: 4600, turn: 4.2, r: 1100, blend: 1000, biome: "trench" },
+  ];
+  // What lives in each, by weight.
+  const REALM_FAUNA = {
+    village: [["gardenocto", 4], ["reedcaiman", 3], ["rootcroc", 1], ["pancake", 2], ["mudbaron", 2], ["lanternfrog", 3], ["mudskip", 2]],
+    cove: [["bellmoss", 3], ["sumpmaw", 2], ["mirehulk", 1], ["reedgrub", 3], ["rootstalker", 2], ["slateeater", 2]],
+    night: [["glowshark", 2], ["luremother", 1], ["gulper", 1], ["cloaksquid", 2], ["lanterncomb", 3], ["moonsaucer", 3]],
+  };
+  const realmCache = new Map();
+  function realmsOf(seed) {
+    let list = realmCache.get(seed);
+    if (list) return list;
+    const spin = hash(29, 31, seed ^ 0x5ea1) * TAU;
+    list = REALMS.map((z) => ({ ...z, x: Math.round(PORT.x + Math.cos(spin + z.turn) * z.dist), y: Math.round(PORT.y + Math.sin(spin + z.turn) * z.dist) }));
+    if (realmCache.size >= 6) realmCache.delete(realmCache.keys().next().value);
+    realmCache.set(seed, list);
+    return list;
+  }
+  const realmIn = (seed, x, y) => realmsOf(seed).find((z) => Math.hypot(z.x - x, z.y - y) < z.r) || null;
+
   const PREY = new Set(["shoaler", "grazer", "forager", "bottom", "drifter"]);
   // Animals of the old waters that also live in the new ones.
   const settlers = {
@@ -1610,6 +1636,7 @@
     function biomeAt(x, y) {
       const r2 = x * x + y * y;
       if (r2 < 350 * 350) return "shelf";
+      for (const zone of realmsOf(seed)) if (Math.hypot(x - zone.x, y - zone.y) < zone.r + zone.blend * 0.35) return zone.biome;
       const detail = noise(x / 310, y / 310, seed ^ 6703);
       let outletBiome = "shelf";
       let strongest = 0;
@@ -2961,7 +2988,14 @@
       const here = (spot) => Math.floor(spot.x / CHUNK) === cx && Math.floor(spot.y / CHUNK) === cy;
       const crowds = (x, y, pad = 0) => fixed.lairs.some((lair) => Math.hypot(lair.x - x, lair.y - y) < (lair.kind === "metropolis" ? 780 : LAIR_CLEAR) + pad) ||
         fixed.ports.some((port) => port.kind !== "home" && Math.hypot(port.x - x, port.y - y) < 330 + pad) ||
-        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad) || gravesNear(x, y, GRAVE_R + 80 + pad).length > 0;
+        fixed.spots.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.clear + pad) || gravesNear(x, y, GRAVE_R + 80 + pad).length > 0 ||
+        realmsOf(seed).some((z) => Math.hypot(z.x - x, z.y - y) < z.r + pad);
+      // The strange places' own ground: the empty island in the middle of the village, the traders' rock in the cove.
+      for (const zone of realmsOf(seed)) {
+        if (zone.id === "village" && here(zone)) cells.islands.push({ id: "realm/village", x: zone.x, y: zone.y, size: 210, angle: 0.7, radius: 69, variant: 0, feature: null });
+        const stall = { x: zone.x + 250, y: zone.y - 120 };
+        if (zone.id === "cove" && here(stall)) cells.islands.push({ id: "realm/cove", x: stall.x, y: stall.y, size: 170, angle: 2.4, radius: 170 * 0.33, variant: 0, feature: "trader", port: true });
+      }
       for (const port of fixed.ports) {
         if (!here(port) || port.kind === "home") continue;
         if (port.kind === "island") cells.islands.push({ id: port.id, x: port.x, y: port.y, size: 176, angle: port.angle, radius: 176 * 0.33, variant: 0, feature: "trader", port: true });
@@ -2996,13 +3030,15 @@
           cells.creatures.push(chief);
         });
       }
-      for (const chief of fixed.chiefs) if (here(chief)) cells.creatures.push(makeChief(chief));
+      // (No pirate and no sea chief keeps to the strange places or their edges.)
+      const haunted = (spot, pad = 500) => realmsOf(seed).some((z) => Math.hypot(z.x - spot.x, z.y - spot.y) < z.r + pad);
+      for (const chief of fixed.chiefs) if (here(chief) && !haunted(chief)) cells.creatures.push(makeChief(chief));
       for (const npc of fixed.npcs) if (here(npc)) cells.creatures.push(Object.assign(entity(npc.id, npc.species, npc.x, npc.y, npc.angle, seed), { npc: npc.npc, name: npc.name }));
       // Pirates live only in pirate water (`PIRATE_SEAS`): one patrol on its beat, and now and then a fort on a rock of its own.
       // Each pirate sea has one crew (`crewOf`): its base, a fort on a rock, and its patrol, which sails out from the
       // base and round by its beat and back. A crew whose base has been broken is gone for the voyage.
       for (const fort of fixed.forts) {
-        if (!here(fort) || crewBroken(fort.crew)) continue;
+        if (!here(fort) || crewBroken(fort.crew) || haunted(fort, 700)) continue;
         cells.islands.push({ id: fort.id, x: fort.x, y: fort.y, size: fort.size, angle: fort.angle, radius: fort.size * 0.33, variant: 1, feature: "fort", crew: fort.crew.id, name: fort.crew.baseName });
         const guns = flyColours(entity(fort.id + "/fort", "fort", fort.x, fort.y, fort.angle, seed), fort.crew);
         guns.size = fort.size * 0.8;
@@ -3014,7 +3050,7 @@
         cells.creatures.push(guns);
       }
       for (const patrol of fixed.patrols) {
-        if (!here(patrol) || crewBroken(patrol.crew)) continue;
+        if (!here(patrol) || crewBroken(patrol.crew) || haunted(patrol, 1100) || haunted(patrol.crew.base, 700)) continue;
         // The beat is a round that touches the base at one end and the patrol's station at the other.
         const home = patrol.crew.base, span = Math.hypot(patrol.x - home.x, patrol.y - home.y);
         const beat = { x: (patrol.x + home.x) / 2, y: (patrol.y + home.y) / 2, r: Math.max(PATROL_BEAT, span / 2 - 110) };
@@ -3097,7 +3133,7 @@
       const mx = (cx + 0.5) * CHUNK, my = (cy + 0.5) * CHUNK;
       // Groups are bigger than single animals were, so there are fewer of them; and some water is simply quiet.
       const density = (WATER_DENSITY[biomeAt(mx, my)] ?? 2.4) * GROUPS_PER_SLOT * livelyAt(mx, my);
-      const slots = Math.floor(density) + (room(7, 4569) < density % 1 ? 1 : 0);
+      const slots = realmIn(seed, mx, my) ? 3 : Math.floor(density) + (room(7, 4569) < density % 1 ? 1 : 0);
       const apexHere = room(71, 2203) < 0.25;
       let apex = false;
       for (let slot = 0; slot < slots; slot++) {
@@ -3110,7 +3146,8 @@
             !cells.schools.some((fish) => distance(fish, { x, y }) < 150) &&
             !cells.creatures.some((fish) => distance(fish, { x, y }) < 170);
           if (!clear) continue;
-          const here = ecologyOf(biomeAt(x, y), x, y);
+          const zone = realmIn(seed, x, y);
+          const here = zone ? { species: REALM_FAUNA[zone.id].filter(([id]) => species[id]).map(([id, weight]) => ({ id, weight, role: "own" })) } : ecologyOf(biomeAt(x, y), x, y);
           const allowed = here.species.filter((entry) => entry.role !== "apex" || (apexHere && !apex));
           // (`ecologyOf` has already taken the hunters out of any water with nothing in it for them to eat.)
           // An apex animal has one chunk in four to itself, so there its share is four times what the pyramid says.
@@ -3125,15 +3162,18 @@
           const heading = room(index, 1447) * TAU;
           const lead = cx + "/" + cy + "/e" + slot;
           // The one in front: an alpha one group in twelve, one herd in three.
-          const alpha = !data.legend && room(index, 2711) < (habit === "herd" ? 1 / 3 : ALPHA_CHANCE);
+          const alpha = !zone && !data.legend && room(index, 2711) < (habit === "herd" ? 1 / 3 : ALPHA_CHANCE);
           const young = habit === "family" ? count - 1 : habit === "herd" ? 1 + Math.floor(room(index, 3301) * 2) : 0;
           const grown = habit === "school" ? 0.85 + room(index, 4703) * 0.3 : undefined;
-          const list = data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools;
+          const list = zone || data.rare || !PREY.has(data.role) ? cells.creatures : cells.schools;
           for (let k = 0; k < count; k++) {
             // The rest are dealt round the first, a body length or two away, and follow it from then on.
             const a = heading + k * 2.4, r = k ? 30 + data.size * 0.35 + room(index + k, 313) * 34 : 0;
             const kin = { age: k === 0 ? (alpha ? "alpha" : "adult") : k >= count - young ? "baby" : "adult", group: lead, leader: k ? lead : null, grown: k === 0 && alpha ? undefined : grown };
-            list.push(entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin));
+            const made = entity(k ? lead + "." + k : lead, pick.id, x + Math.cos(a) * r, y + Math.sin(a) * r, heading + (room(index + k, 67) - 0.5), seed, kin);
+            // (The cove's own animals lie out of sight until the boat is nearly over them; only their glow gives them away.)
+            if (zone && zone.id !== "village") made.lurk = true;
+            list.push(made);
           }
           if (data.role === "apex") apex = true;
           break;
@@ -4899,7 +4939,7 @@
         const ev = state.event;
         const showing = ev?.kind === "bloom" && distance(item, ev) < ev.radius ? Math.max(item.showing, 0.6) : data.rare && state.storm > 0.5 ? Math.max(item.showing, 0.55) : item.showing;
         // (A radiant comes up about every twelve seconds, and is up a little over half the time.)
-        goal = item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
+        goal = item.lurk && !item.radiant ? clamp((250 - distance(item, state.boat)) / 110, 0, 1) : item.radiant ? ((state.time / 12 + item.phase) % 1 > 1 - RADIANT_UP ? 1 : 0.1) : (state.time / item.period + item.phase) % 1 > 1 - showing ? 1 : 0;
       }
       // It goes under and keeps swimming, so it comes up next wherever that took it. It is never moved there.
       item.shown += (goal - item.shown) * (1 - Math.exp(-dt * (goal > item.shown ? 1.5 : 1.0)));
@@ -5487,18 +5527,15 @@
     // lair, a port or a pirate base.
     function graveFirst() {
       if (graveOne) return graveOne;
-      const turn0 = hash(11, 23, seed ^ 0x6a7e) * TAU;
-      for (let k = 0; k < 16; k++) {
-        const a = turn0 + k * 0.4, x = Math.round(PORT.x + Math.cos(a) * GRAVE_FIRST), y = Math.round(PORT.y + Math.sin(a) * GRAVE_FIRST);
-        if (k === 15 || graveClear(x, y)) return (graveOne = graveMake("grave:first", x, y, 0));
-      }
-      return graveOne;
+      const night = realmsOf(seed).find((z) => z.id === "night");
+      return (graveOne = graveMake("grave:first", night.x, night.y, 0));
     }
     function graveIn(i, j) {
       const key = i + "," + j;
       if (graveCells.has(key)) return graveCells.get(key);
       let made = null;
-      if (hash(i * 31 + 7, j * 17 - 3, seed ^ 0x6a7e) < GRAVE_RATE) {
+      // (There is one graveyard and one worm, in the unlit sea.)
+      if (GRAVE_RATE < 0) {
         const x = Math.round((i + 0.25 + 0.5 * hash(i, j, seed ^ 0x1f3d)) * GRAVE_CELL), y = Math.round((j + 0.25 + 0.5 * hash(j, i, seed ^ 0x2c5b)) * GRAVE_CELL), first = graveFirst();
         if (Math.hypot(x - PORT.x, y - PORT.y) > GRAVE_FAR && Math.hypot(x - first.x, y - first.y) > GRAVE_R * 2 + 600 && graveClear(x, y)) made = graveMake("grave:" + key, x, y, Math.abs(i * 131 + j * 17) + 1);
       }
@@ -5663,6 +5700,18 @@
         setSolids("worm", hard.map((hump) => ({ x: hump.x, y: hump.y, r: hump.r * HUMP_SOLID })));
       }
     }
+    // `state.realm` = { id, name, k (0 at its far edge to 1 in its heart) } while the boat is in or near a strange
+    // place, else null. The light, the air and the glow are turned by `k`.
+    function maintainRealm() {
+      const boat = state.boat;
+      let near = null;
+      for (const zone of realmsOf(seed)) {
+        const k = clamp((zone.r + zone.blend - distance(zone, boat)) / zone.blend, 0, 1);
+        if (k > 0 && (!near || k > near.k)) near = { id: zone.id, name: zone.name, k };
+      }
+      state.realm = near;
+    }
+
     // Only the graveyard worm opens the great eye under the skiff.
     function maintainGaze(dt) {
       const boat = state.boat, worm = state.worm;
@@ -6024,6 +6073,7 @@
       maintainEncounters(dt);
       maintainAllies(dt);
       maintainWorm(dt);
+      maintainRealm();
       maintainGaze(dt);
       settleSolids(dt);
       maintainHazards(dt);
@@ -8269,7 +8319,7 @@
       return true;
     }
     while (state.quests.length < 3) state.quests.push(newQuest());
-    const world = { travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
+    const world = { realms: realmsOf(seed), travel, tackle, state, update, biomeAt, seaAt, crewOf, atlasNear, lampList, inHazard, ecology, startEvent, livelyAt, piracyAt, atPort, getRepairCost, rodPool, cast, fish, reel, reelPlan, fire, net, netWorthy, harpoon, strike, dash, sprint, setSolids, solidAt, graveyards, itemCount, itemMost: (id) => (itemById[id] ? stackMost(itemById[id]) : 0), adjustLine, interact, serialize };
     latestWorld = world;
     return world;
   }

@@ -231,7 +231,15 @@
     ['sleepershark', 'Sleeper Shark', 'shark', 'ice', 462, 'R', 'hide', 5, 150, ['#6a6a62', '#34342e', '#a8a89c', '#2a2a24'], { half: 50, fierce: 3, eye: '#c8d8d0' }, 'Four hundred years old and half blind. It is in no hurry, because nothing gets away.'],
     ['frostkrill', 'Frost Krill', 'shrimp', 'ice', 16, 'C', 'frost', 1, 6, ['#f09a8a', '#b85a4a', '#ffd8c8', '#ffffff'], { shoal: ['#f09a8a', '#ffd8c8', '#f09a8a', '#ffffff'] }, 'Too small to matter and too many to count. Everything here eats them, or eats what does.'],
     ['lanterncomb', 'Lantern Comb', 'jelly', 'ice', 72, 'U', 'ink', 2, 26, ['#b8e0f0', '#5a9ab8', '#ffffff', '#f6f0ff'], { glow: '#ff7ad8' }, 'Rows of tiny paddles beat along its sides and break the light into colours.'],
+    // The wreckers' cove: things that glow. They keep to it (no water of their own), so their last column is empty.
+    ['bellmoss', 'Bellmoss Newt', 'frog', 'mangrove', 96, 'U', 'fiber', 2, 46, ['#2f4a52', '#142428', '#b8a878', '#7affc8'], { glow: '#7affc8' }, 'It grows lamps on its back and seems not to know.'],
+    ['sumpmaw', 'Sumpmaw', 'frog', 'mangrove', 168, 'R', 'hide', 3, 92, ['#6a2e1e', '#2e140c', '#b07a4a', '#c8f0d0'], { glow: '#c8f0d0' }, 'Wider than it is long. It waits with its chin in the mud.'],
+    ['mirehulk', 'Mirehulk', 'turtle', 'mangrove', 196, 'R', 'plate', 3, 104, ['#4a4a30', '#22221a', '#8a8458', '#6af0ff'], { glow: '#6af0ff', moss: true }, 'A hill of hanging weed with one eye, and the eye is patient.'],
+    ['reedgrub', 'Reedgrub', 'slug', 'mangrove', 80, 'C', 'fiber', 1, 30, ['#c8ccb0', '#5a6a5a', '#f0f0dc', '#d8ff8a'], { glow: '#d8ff8a' }, 'Pale bristles and tall reeds. Motes follow it about.'],
+    ['rootstalker', 'Rootstalker', 'croc', 'mangrove', 142, 'U', 'hide', 2, 58, ['#3a3430', '#1a1614', '#8a5a40', '#ff6a4a'], { glow: '#ff6a4a' }, 'Its tail divides like a root, and divides again.'],
+    ['slateeater', 'Slate Eater', 'crab', 'mangrove', 110, 'U', 'chitin', 2, 52, ['#3a3a46', '#1c1c24', '#a89088', '#a8b8ff'], { glow: '#a8b8ff' }, 'It carries a quarry on its back and looks out from under it with too many eyes.'],
   ];
+  const COVE = new Set(['bellmoss', 'sumpmaw', 'mirehulk', 'reedgrub', 'rootstalker', 'slateeater']);
 
   const catalog = {};
   const paint = (id, draw, seed) => {
@@ -247,6 +255,7 @@
       tug: size > 90 ? 2.2 + rod * .6 : undefined, motion: motions[plan], plan, fierce: o.fierce || 0, shoal: o.shoal,
       palette, look: o,
     };
+    if (COVE.has(id)) Object.assign(catalog[id], { water: [], habitat: "Wreckers' Cove" });
     paint(id, c => plans[plan](c, palette, o), 40 + index);
   });
 
