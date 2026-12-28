@@ -1,0 +1,118 @@
+/* Wicka's interface, laid over hud.css. Thin lines, open space, round portraits; the sea is the background of everything.
+   Corners: top left what you carry and what you just caught, top right the chart and the tasks, bottom left the tool in
+   hand, bottom right your own strength. */
+:root { --w-ink: #f4f1e4; --w-dim: #c4d3cc; --w-line: #f4f1e466; --w-gold: #ffd877; --w-smoke: #06181dcc; }
+
+/* ---- the catch: the animal itself, alive, in a ring ---------------------------------------------------------- */
+#hud-result.hud-result { position: fixed; top: 74px; left: 22px; right: auto; bottom: auto; width: auto; max-width: min(430px, 46vw);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; text-shadow: 0 1px 5px #00121add; }
+#hud-result .hud-result-art { width: 150px; height: 150px; border-radius: 50%; overflow: visible; background: radial-gradient(circle, #0d3a40e6 0 62%, #0d3a4000 71%); }
+#hud-result .hud-result-art::before { content: ""; position: absolute; inset: 9px; border: 1px solid var(--w-line); border-radius: 50%; }
+#hud-result[data-tone="first"] .hud-result-art::before { border: 2px solid var(--w-gold); box-shadow: 0 0 22px #ffd87766, inset 0 0 22px #ffd87733; }
+#hud-result .hud-live { position: relative; width: 190px; height: 140px; display: grid; place-items: center; }
+#hud-result .hud-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 8px #00101699); }
+#hud-result .hud-live.on img, #hud-result .hud-live.on > svg { display: none; }
+#hud-result .hud-result-art .hud-result-tags { top: auto; bottom: -4px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+#hud-result .hud-result-info { padding: 0 0 0 2px; }
+#hud-result .hud-result-info strong { display: block; padding-bottom: 7px; border-bottom: 1px solid var(--w-line); font-size: 19px; letter-spacing: .16em; text-transform: uppercase; color: var(--w-ink); }
+#hud-result .hud-result-info .hud-eyebrow { color: var(--w-dim); letter-spacing: .24em; }
+#hud-result .hud-chip { background: var(--w-smoke); border: 0; border-radius: 99px; }
+
+/* ---- the chart and the tasks: top right ---------------------------------------------------------------------- */
+#hud-radar { top: 20px !important; right: 20px !important; bottom: auto !important; }
+#hush-hud .hud-corner { top: 22px; right: 190px; }
+#chart-button { position: fixed !important; top: 140px !important; right: 24px !important; bottom: auto !important; left: auto !important; width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; border-radius: 50% !important; background: var(--w-smoke) !important; border: 1px solid var(--w-line) !important; box-shadow: none !important; font-size: 11px; overflow: hidden; }
+#hud-track { top: 190px !important; right: 24px !important; }
+#hud-sky { bottom: 130px !important; right: 26px !important; }
+
+/* ---- your own strength: bottom right, two long thin lines and the level in a ring ---------------------------- */
+#hush-hud .hud-navigation { display: contents; }
+#hush-hud #hud-vitals.hud-gauge { position: fixed; right: 26px; bottom: 26px; width: min(300px, 30vw); padding: 0 66px 0 0; background: none; border: 0; gap: 11px; min-height: 58px; align-content: center; }
+#hud-vitals .hud-bar { grid-template-columns: 1fr auto; gap: 10px; }
+#hud-vitals .hud-bar > svg { display: none; }
+#hud-vitals .hud-bar .hud-meter { height: 3px; background: #f4f1e433; box-shadow: 0 1px 5px #00121acc; }
+#hud-vitals .hud-bar-level .hud-meter { height: 1px; }
+#hud-vitals .hud-bar-hull output { grid-column: 2; font-size: 12px; letter-spacing: .12em; color: var(--w-ink); }
+#hud-vitals .hud-bar-level { grid-template-columns: 1fr auto; }
+#hud-vitals .hud-bar-level .hud-meter { grid-column: 1; grid-row: 1; }
+#hud-vitals .hud-bar-level output#hud-xp-count { grid-column: 2; grid-row: 1; font-size: 10px; letter-spacing: .1em; color: var(--w-dim); }
+#hud-vitals .hud-bar-level > b { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 54px; height: 54px; display: grid; place-content: center; justify-items: center;
+  border: 2px solid var(--w-line); border-radius: 50%; background: var(--w-smoke); font-size: 9px; letter-spacing: .2em; color: var(--w-dim); }
+#hud-vitals .hud-bar-level > b output { font-size: 19px; letter-spacing: 0; color: var(--w-ink); }
+
+/* ---- what you carry: top left, bare ----------------------------------------------------------------------------- */
+#hush-hud .hud-purse { position: fixed; left: 24px; top: 22px; display: flex; gap: 18px; }
+#hush-hud .hud-area { background: none; border: 0; border-bottom: 1px solid var(--w-line); border-radius: 0; padding: 3px 2px; box-shadow: none; text-shadow: 0 1px 5px #00121a; }
+#hud-buffs { left: 24px !important; top: 58px !important; }
+
+/* ---- the tool in hand: a cross of rings ------------------------------------------------------------------------ */
+#hush-hud .hud-kit { left: 26px; bottom: 26px; }
+#hush-hud .hud-kit-main { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--w-ink); background: var(--w-smoke); box-shadow: 0 0 0 7px #f4f1e41a; }
+#hush-hud .hud-kit-side { border-radius: 50%; border: 1px solid var(--w-line); background: #06181d99; }
+
+/* ---- what to do: a dark slip at the left, out of the middle of the picture -------------------------------------- */
+#hud-goal { left: 22px !important; right: auto !important; top: auto !important; bottom: 138px; transform: none !important; max-width: 300px !important; justify-items: start !important; text-align: left !important;
+  padding: 10px 16px !important; border-radius: 10px !important; background: var(--w-smoke) !important; }
+#hush-hud .hud-round { background: #06181d99; border: 1px solid var(--w-line); border-radius: 50%; }
+
+/* ---- the yard, after the ship design screens: the boat large in the middle with its points marked, shelves across the
+   top, the chosen thing down the left, the ship's figures down the right ------------------------------------------- */
+#hud-yard[open] { grid-template-columns: clamp(250px, 21vw, 330px) minmax(0, 1fr) clamp(220px, 18vw, 290px); grid-template-rows: 54px auto auto minmax(0, 1fr) auto; gap: 8px 20px; padding: 14px 24px 18px;
+  background: linear-gradient(180deg, #0a2730f0 0%, #0a2730c4 34%, #0a273000 54%, #0a273000 82%, #05161bd9 100%); }
+#hud-yard .hud-yard-head { display: contents; }
+#hud-yard .hud-yard-name { grid-column: 1 / -1; grid-row: 1; justify-self: center; display: flex; align-items: baseline; gap: 14px; text-align: center; }
+#hud-yard .hud-yard-head h1 { margin: 0; font-size: clamp(18px, 1.8vw, 27px); letter-spacing: .28em !important; }
+#hud-yard .hud-wallet { grid-column: 3; grid-row: 5; justify-self: end; align-self: center; margin: 0; background: none; border: 0; }
+#hud-yard #hud-yard-leave { grid-column: 1; grid-row: 5; justify-self: start; align-self: center; background: var(--w-smoke); border: 1px solid var(--w-ink); border-radius: 99px; padding: 12px 24px; color: var(--w-ink); letter-spacing: .2em; text-transform: uppercase; }
+/* the services, named in words, over their shelf */
+#hud-yard .hud-rail { grid-column: 2; grid-row: 2; justify-self: stretch; align-self: start; display: flex; flex-flow: row wrap; justify-content: center; gap: 2px 4px; margin: 0; padding: 0 0 6px; background: none; border: 0; border-bottom: 1px solid var(--w-line); }
+#hud-yard .hud-rail .hud-tab { display: flex; align-items: center; gap: 6px; width: auto; height: 32px; padding: 0 9px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--w-dim); }
+#hud-yard .hud-rail .hud-tab svg { width: 17px; height: 17px; }
+#hud-yard .hud-rail .hud-tab span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+#hud-yard .hud-rail .hud-tab:hover { color: var(--w-ink); }
+#hud-yard .hud-rail .hud-tab[aria-pressed="true"] { background: none; color: var(--w-gold); border-bottom-color: var(--w-gold); }
+#hud-yard .hud-yard-panel { display: contents; }
+#hud-yard .hud-yard-panel > h2 { display: none; }
+#hud-yard #hud-yard-main { grid-column: 2; grid-row: 3; max-height: 34vh; min-height: 0; margin: 0; overflow: auto; padding: 8px 10px; border: 0; background: #06181d73; }
+#hud-yard #hud-yard-main .hud-grid { justify-content: center; }
+#hud-yard #hud-yard-detail { grid-column: 1; grid-row: 2 / 5; align-self: start; max-height: 100%; min-height: 0; overflow: auto; padding: 16px; border: 1px solid var(--w-line); border-radius: 3px; background: #06181dd9; }
+#hud-yard #hud-yard-detail .hud-card-art { display: none; }
+#hud-yard .hud-stats { grid-column: 3; grid-row: 2 / 4; align-self: start; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--w-line); border-radius: 3px; background: #06181dd9; }
+#hud-yard .hud-stats::before { content: "Ship statistics"; padding-bottom: 8px; border-bottom: 1px solid var(--w-line); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--w-ink); }
+#hud-yard .hud-stat { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+#hud-yard .hud-stat > span { display: block; }
+#hud-yard .hud-stat .hud-meter { grid-column: 1 / -1; grid-row: 2; width: auto; height: 3px; }
+#hud-yard .hud-stat output { grid-column: 3; grid-row: 1; }
+#hud-yard .hud-tile { border-radius: 2px; background: #0b2a2e99; border: 1px solid #f4f1e433; }
+#hud-yard .hud-tile[aria-pressed="true"] { border-color: var(--w-gold); box-shadow: inset 0 0 0 1px var(--w-gold); }
+#hud-yard .hud-yard-notice { grid-column: 2; grid-row: 4; align-self: end; justify-self: center; }
+#hud-yard #hud-yard-main .hud-tile { min-width: 56px; min-height: 56px; }
+#hud-iron { bottom: 20px !important; }
+/* the ladders lie on their sides here, a row each, so a whole shelf is seen at once */
+#hud-yard .hud-forge, #hud-yard .hud-arms { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: none; }
+#hud-yard .hud-ladder, #hud-yard .hud-arms-line { display: flex; align-items: center; justify-items: initial; gap: 8px; }
+#hud-yard .hud-ladder h3 { order: 0; margin: 0 6px 0 0; }
+#hud-yard .hud-rungs { flex-direction: row; width: auto; gap: 6px; }
+#hud-yard .hud-rungs::before, #hud-yard .hud-rungs::after, #hud-yard .hud-arms-line .hud-tile + .hud-tile::before { display: none; }
+#hud-yard .hud-arms-line h4 { width: 110px; min-height: 0; text-align: right; }
+#hud-yard .hud-rungs .hud-tile, #hud-yard .hud-arms-line .hud-tile { width: 56px; height: 56px; flex: 0 0 56px; }
+#hud-yard .hud-look, #hud-yard .hud-repair { max-width: 520px; margin: 0 auto; }
+/* the points on the boat */
+#yard-pins { position: fixed; inset: 0; pointer-events: none; }
+#yard-pins .yard-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; color: var(--w-ink); }
+#yard-pins .yard-pin i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--w-ink); background: #06181dd9; box-shadow: 0 2px 10px #0009; }
+#yard-pins .yard-pin svg { width: 23px; height: 23px; }
+#yard-pins .yard-pin span { position: absolute; top: 27px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+#yard-pins .yard-pin:hover i { background: #0d3a40; }
+#yard-pins .yard-pin[aria-pressed="true"] i { background: #f4f1e4; border-color: var(--w-gold); color: #0b2a2e; }
+
+/* ---- the field book: a full sheet of dark water, hairlines, no boxes ------------------------------------------ */
+#hud-dialog .hud-dialog-frame { background: linear-gradient(160deg, #0a2a31f2, #061a20fa); border: 1px solid #f4f1e42e; border-radius: 4px; box-shadow: 0 30px 90px #000c; }
+#hud-dialog .hud-tile { border-radius: 3px; background: #0b2a2e66; border: 1px solid #f4f1e426; }
+#hud-dialog .hud-tile[aria-pressed="true"] { border-color: var(--w-gold); box-shadow: inset 0 0 0 1px var(--w-gold); }
+#hud-dialog .hud-detail { background: none; border-left: 1px solid #f4f1e433; }
+
+@media (max-width: 900px) {
+  #hush-hud .hud-corner { right: 20px; top: 180px; flex-direction: column; }
+  #hud-goal { max-width: 46vw !important; }
+}

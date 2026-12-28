@@ -1,0 +1,57 @@
+#chart-button {
+  position:fixed;z-index:6;bottom:22px;right:22px;width:150px;height:150px;
+  border:1px solid #ffe7ab70;background:none;border-radius:50%;padding:0;cursor:pointer;
+  color:#ffe9b6;box-shadow:0 2px 12px #00151a48;transition:box-shadow .2s;
+}
+#chart-button:hover,#chart-button:focus-visible{box-shadow:0 0 0 3px #ffdb8766,0 0 24px #ffe4a348}
+#chart-button kbd{position:absolute;bottom:0;left:4px;border:1px solid #ffe1a599;border-radius:5px;padding:2px 6px;background:#0c2930;font:600 12px var(--h-type)}
+.sea-chart {
+  position:fixed;inset:0;margin:auto;padding:0;border:0;background:#0d2230;color:#f6e9c8;
+  width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;user-select:none;
+  font:500 14px/1.2 var(--h-type);isolation:isolate;
+}
+.sea-chart::backdrop{background:#0a1e29}
+.sea-chart .chart{width:100%;height:100%;outline:none;display:block;touch-action:none;cursor:crosshair}
+.sea-chart .chart.drag{cursor:grabbing!important}
+.chart-frame{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 100px #031019ba}
+.chart-frame:after{content:"";position:absolute;inset:13px;border:1px solid #ecce894d;outline:1px solid #ecce891f;outline-offset:4px}
+.sea-chart header{position:absolute;left:38px;top:36px;pointer-events:none;text-shadow:0 2px 5px #02212b,0 0 22px #01151d}
+.sea-chart header div{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#ebcc87}
+.sea-chart h2{font:normal clamp(24px,3vw,42px)/1.24 Georgia,serif;letter-spacing:.015em;margin:4px 0}
+.sea-chart button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;gap:9px;
+  min-width:40px;height:40px;padding:0 10px;background:#0b222def;color:inherit;
+  border:1px solid #dcb97963;border-radius:50%;font:inherit;box-shadow:0 2px 8px #021b2399}
+.sea-chart button:is(:hover,:focus-visible):enabled{color:#fff7dd;background:#29545b;border-color:#ffe7ac;outline:none}
+.sea-chart svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:19px;height:19px}
+.sea-chart button:disabled,.sea-chart button[aria-pressed=false]{opacity:.48;filter:grayscale(1)}
+.sea-chart button:disabled{cursor:default}
+.sea-chart nav,.chart-zoom,.passage,.pin-state,.chart-hints{position:absolute;display:flex;align-items:center;gap:8px}
+.sea-chart nav{top:clamp(104px,14vh,132px);left:38px}
+#layer-fish{color:#a0f3ce}#layer-anchor,#layer-route{color:#ffe299}#layer-skull{color:#ffa089}
+.chart-zoom{right:34px;bottom:34px;flex-direction:column}
+#resume{position:absolute;right:34px;top:32px}
+.sea-chart .passage,.chart-hints,.pin-state{bottom:31px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.sea-chart .passage button{padding:0 18px;border-radius:24px}
+.pin-state{top:32px;bottom:auto;color:#ffcd93;padding:4px 4px 4px 16px;background:#0a2431e8;border:1px solid #ebc1887a;border-radius:28px}
+
+#clear{min-width:30px;height:30px;padding:0 5px;background:none;border:none;box-shadow:none}
+.chart-hints{font-size:13px;text-shadow:0 1px 4px #051b21;color:#e5e9db;pointer-events:none}
+.chart-hints i{height:14px;border-left:1px solid #e7dfb957;margin:0 6px}
+.chart-tip{position:absolute;background:#09232ffa;color:#f8efd3;border:1px solid #d5ce9666;border-radius:6px;padding:8px 13px;pointer-events:none;box-shadow:0 4px 12px #051b2144}
+.chart-tip[data-tone=danger]{color:#ff997e}.chart-tip[data-tone=warn]{color:#f5cf7c}
+.sea-chart [hidden],#chart-button[hidden]{display:none}
+@media(max-width:760px){.chart-hints{display:none}.sea-chart .pin-state{top:100px}.sea-chart .passage{bottom:75px}.sea-chart header{left:24px}.sea-chart nav{left:24px;top:100px;flex-direction:column}}
+.sea-chart aside {
+  position:absolute;top:50%;transform:translateY(-50%);width:min(252px,64vw);padding:14px 16px 16px;
+  background:linear-gradient(160deg,#123f47f7,#081e29f7);border:1px solid #ddc89782;border-radius:12px;
+  box-shadow:0 8px 35px #03131f66,inset 0 0 0 4px #071e2a42;backdrop-filter:blur(8px);
+}
+.sea-chart .catch-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sea-chart h3{margin:0;font:normal 19px/1.25 Georgia,serif}
+.sea-chart #dismiss{min-width:28px;height:28px;padding:0;box-shadow:none;background:transparent;border:0}
+.catch-list{margin:10px 0 13px;border-block:1px solid #e2cd9740;padding:5px 0;display:grid;gap:2px}
+.catch-list div{display:flex;align-items:center;gap:10px;font-size:14px;color:#fff7da}
+.catch-list img{width:71px;height:51px;object-fit:contain;filter:drop-shadow(0 4px 4px #051a23aa)}
+.sea-chart #pin{width:100%;background:#eccb89;color:#152f36;border-radius:7px;border:0;box-shadow:none;font-weight:600}
+.sea-chart #pin:hover{background:#ffe2a6;color:#132e36}
+@media(max-height:570px){.catch-list img{height:34px;width:49px}.sea-chart aside{top:52%}}
