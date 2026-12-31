@@ -7432,6 +7432,7 @@ three/build/three.module.js:
   }
   // What a pet is good for, with everything it has added up. A big one's style counts for more (x0.8 at size 0.6,
   // x1.2 at 1.4); no pet's dart is ever worth more than `PET_ASSIST_MOST` ordinary ones.
+  const CHIP_GAP = 0.6, CHIP_HITS = 260;
   const PET_ASSIST = 0.009, PET_ASSIST_MOST = 1.8, ASSIST_BOSS = 0.45;
   function petSkill(pet) {
     const style = PET_STYLES[pet.style], nature = PET_NATURES[pet.nature], grown = 0.8 + 0.5 * (pet.size - 0.6);
@@ -10970,6 +10971,13 @@ three/build/three.module.js:
         }
         if (element && big && element === weaknessOf(item.species)) amount *= 1.6;
         if (big && (item.stagger > 0 || state.time < (item.dazed || 0))) amount *= STAGGER_HURT;
+        // However poor the gun, hits that land keep the bar moving: a knocked-out pal must not leave a fight that
+        // cannot be finished. Timed, so a fast or many-shot weapon gets no more of it than a slow one.
+        if (big && shot && state.time >= (item.chipAt || 0)) {
+          item.chipAt = state.time + CHIP_GAP;
+          // (Thinner for one far above the boat: still moving, but not a way to beat it from the first water.)
+          amount = Math.max(amount, item.maxHp / (CHIP_HITS * (1 + Math.max(0, -over - 5) / 5)));
+        }
       }
       if (big) {
         item.hurt = 1;
